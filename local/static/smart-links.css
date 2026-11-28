@@ -1,0 +1,4 @@
+body{margin:0;padding:16px;background:var(--op-bg);color:var(--op-text);font-family:var(--op-font)}
+.smart-link-service{box-sizing:border-box;max-width:720px;margin:24px auto;padding:clamp(16px,5vw,32px);background:var(--op-panel);border:1px solid var(--op-line);border-radius:var(--op-radius);box-shadow:var(--op-shadow)}
+.smart-link-service img{display:block;width:120px;max-width:100%;height:auto}
+.smart-link-service h1{color:var(--op-accent);overflow-wrap:anywhere}

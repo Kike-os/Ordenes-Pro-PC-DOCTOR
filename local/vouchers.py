@@ -39,7 +39,7 @@ def when(value):
 def _tracking(c, oid):
     try:
         import order_tracking
-        return order_tracking.active(c, oid)['url'] or ''
+        return order_tracking.active(c, oid).get('qr_url', '')
     except Exception:
         return ''
 

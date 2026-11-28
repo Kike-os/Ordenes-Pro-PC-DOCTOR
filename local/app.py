@@ -35,6 +35,7 @@ import remote_db
 import mail_tracking
 import reception
 import public_identity
+import smart_links
 import licenses
 import license_sales
 import no_show
@@ -693,7 +694,7 @@ def no_show_notify(c,row,token,rectify=False):
                'Número de cita: '+row['public_code'],'Servicio: '+service,'Fecha y hora: '+when.strftime('%d/%m/%Y, %H:%M')+' (hora de Ecuador)','','Disculpe las molestias.']
         link=None
     else:
-        link=public_base_url().rstrip('/')+'/reagendar/'+token
+        link=smart_links.url('cita-tecnica', token)
         subject='PC-DOCTOR S.A. | Reagenda tu cita técnica'
         lines=['Estimado/a '+row['customer_name']+':','','No se registró su asistencia a la cita técnica reservada. Nos gustaría atenderle en otra fecha: puede elegir un nuevo horario disponible desde su enlace privado.','',
                'Número de cita: '+row['public_code'],'Servicio: '+service,'Fecha y hora reservadas: '+when.strftime('%d/%m/%Y, %H:%M')+' (hora de Ecuador)','','[Reagendar mi cita]('+link+')','',
@@ -758,7 +759,7 @@ def license_sale_mail_lines(c,sale_id,link):
 
 def license_delivery_reply(c,delivery,token,user,send_mail,sale=None):
     """Enlace privado de la entrega y, si se pide, correo al cliente con el enlace (nunca con credenciales)."""
-    link=public_base_url().rstrip('/')+'/licencias/'+token;row=licenses.delivery_row(c,delivery)
+    link=smart_links.url('licencias', token);row=licenses.delivery_row(c,delivery)
     client=c.execute('SELECT name,email FROM clients WHERE id=?',(row['client_id'],)).fetchone() if row['client_id'] else None
     c.commit();result='not_requested'
     email=(client['email'] or '').strip() if client else ''
@@ -1148,7 +1149,18 @@ class Handler(BaseHTTPRequestHandler):
         # No registrar URL de recuperación, contraseñas, tokens ni datos personales.
         pass
 
+    def smart_link_response(self, status, body, content_type):
+        service = getattr(self, 'smart_link_service', '')
+        headers = [('X-Robots-Tag', 'noindex, nofollow, noarchive')] if service else []
+        location = getattr(self, 'smart_link_location', '')
+        if status == 303 and location:
+            headers.append(('Location', location))
+        if service and status == 200 and isinstance(body, str) and content_type.startswith('text/html'):
+            body = smart_links.decorate(body, service)
+        return body, headers
+
     def reply(self, status, body, content_type='application/json; charset=utf-8', cookie=None, filename=None):
+        body, extra_headers = self.smart_link_response(status, body, content_type)
         if isinstance(body, dict):
             body = json.dumps(body, ensure_ascii=False).encode()
         elif isinstance(body, str):
@@ -1164,6 +1176,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header('X-Content-Type-Options', 'nosniff')
         self.send_header('Referrer-Policy', 'no-referrer')
         self.send_header('Content-Security-Policy', getattr(self,'content_policy',None) or DEFAULT_CSP)
+        for key, value in extra_headers:
+            self.send_header(key, value)
         if cookie:
             for value in (cookie if isinstance(cookie, (list, tuple)) else [cookie]):
                 self.send_header('Set-Cookie', value)
@@ -1229,7 +1243,24 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         self.hide_costs=False   # 1.5.291: se decide en cada petición (una conexión puede atender varias)
         path = urlsplit(self.path).path
-        files = {**{'/static/'+name:name for name in ('battery-widget.js','battery-widget.css','customer-device.js','customer-device.css')}, '/static/label.css':'label.css','/static/tracking.css':'tracking.css','/static/design-tokens.css':'design-tokens.css','/static/public-identity.css':'public-identity.css','/static/public-identity.js':'public-identity.js','/static/licencias.css':'licencias.css','/static/app.css':'app.css','/static/app.js':'app.js','/static/i18n.js':'i18n.js','/static/service-picker.js':'service-picker.js','/static/licenses.js':'licenses.js','/static/inventory.js':'inventory.js','/static/sales.js':'sales.js','/static/reschedule.js':'reschedule.js','/static/form-validation.js':'form-validation.js','/static/appointments.js':'appointments.js','/static/pqrs.js':'pqrs.js','/static/pqrs-admin.js':'pqrs-admin.js','/static/adi-widget.js':'adi-widget.js','/static/adi-orb.js':'adi-orb.js','/static/ui-select.js':'ui-select.js','/static/ticket.css':'ticket.css','/static/phone-input.js':'phone-input.js','/static/phone-input.css':'phone-input.css','/static/libphonenumber-max.js':'libphonenumber-max.js','/static/seguimiento-a4.css':'seguimiento-a4.css','/static/portal.css':'portal.css','/static/ticket.js':'ticket.js','/static/quote.css':'quote.css','/static/quote-sign.js':'quote-sign.js','/static/quote-premium.css':'quote-premium.css','/static/quote-premium.js':'quote-premium.js','/static/echarts.min.js':'echarts.min.js','/static/logo-original.png':'logo-original.png',
+        service, path, redirect = smart_links.resolve(path)
+        self.smart_link_service = service
+        self.smart_link_location = ''
+        if redirect:
+            self.smart_link_location = path
+            return self.reply(303, b'', 'text/plain; charset=utf-8')
+        slug = path.removeprefix('/')
+        if slug in smart_links.SERVICES:
+            self.smart_link_service = slug
+            return self.reply(200, smart_links.service_page(slug), 'text/html; charset=utf-8')
+        image = re.fullmatch(r'/static/link-previews/([a-z-]+)\.png', path)
+        if image and image[1] in smart_links.SERVICES:
+            preview = ROOT / 'static' / 'link-previews' / (image[1] + '.png')
+            if preview.is_file():
+                self.cache_policy = 'public, max-age=86400'
+                return self.reply(200, preview.read_bytes(), 'image/png')
+            return self.reply(404, {'error': 'Imagen no disponible.'})
+        files = {**{'/static/'+name:name for name in ('battery-widget.js','battery-widget.css','customer-device.js','customer-device.css','smart-links.css')}, '/static/label.css':'label.css','/static/tracking.css':'tracking.css','/static/design-tokens.css':'design-tokens.css','/static/public-identity.css':'public-identity.css','/static/public-identity.js':'public-identity.js','/static/licencias.css':'licencias.css','/static/app.css':'app.css','/static/app.js':'app.js','/static/i18n.js':'i18n.js','/static/service-picker.js':'service-picker.js','/static/licenses.js':'licenses.js','/static/inventory.js':'inventory.js','/static/sales.js':'sales.js','/static/reschedule.js':'reschedule.js','/static/form-validation.js':'form-validation.js','/static/appointments.js':'appointments.js','/static/pqrs.js':'pqrs.js','/static/pqrs-admin.js':'pqrs-admin.js','/static/adi-widget.js':'adi-widget.js','/static/adi-orb.js':'adi-orb.js','/static/ui-select.js':'ui-select.js','/static/ticket.css':'ticket.css','/static/phone-input.js':'phone-input.js','/static/phone-input.css':'phone-input.css','/static/libphonenumber-max.js':'libphonenumber-max.js','/static/seguimiento-a4.css':'seguimiento-a4.css','/static/portal.css':'portal.css','/static/ticket.js':'ticket.js','/static/quote.css':'quote.css','/static/quote-sign.js':'quote-sign.js','/static/quote-premium.css':'quote-premium.css','/static/quote-premium.js':'quote-premium.js','/static/echarts.min.js':'echarts.min.js','/static/logo-original.png':'logo-original.png',
                  '/favicon.ico':'favicon.ico','/static/favicon.ico':'favicon.ico','/static/favicon-16.png':'favicon-16.png','/static/favicon-32.png':'favicon-32.png','/static/logo-firma.png':'logo-firma.png','/static/favicon-48.png':'favicon-48.png',
                  '/apple-touch-icon.png':'apple-touch-icon.png','/apple-touch-icon-precomposed.png':'apple-touch-icon.png','/static/apple-touch-icon.png':'apple-touch-icon.png'}
         # Logotipos de marcas: solo nombres simples dentro de static/brands; si el archivo no existe la interfaz usa un icono genérico.
@@ -1592,7 +1623,7 @@ class Handler(BaseHTTPRequestHandler):
                     import quote_pdf
                     number=re.sub(r'\D','',str(document.get('identification') or ''))
                     live=quotes.active_link(c,quote,quote_page[1],now)
-                    return self.reply(200,quote_pdf.render(quotes.with_pdf_photos(c,quotes.detail(c,quote)),dict(document,identification=number[:2]+'*'*max(0,len(number)-2) if number else ''),dict(live,url=public_base_url().rstrip('/')+'/presupuesto/'+quote_page[1]) if live else None),'application/pdf',filename=quote['code']+'-PRESUPUESTO.pdf')
+                    return self.reply(200,quote_pdf.render(quotes.with_pdf_photos(c,quotes.detail(c,quote)),dict(document,identification=number[:2]+'*'*max(0,len(number)-2) if number else ''),dict(live,url=smart_links.url('presupuesto', quote_page[1])) if live else None),'application/pdf',filename=quote['code']+'-PRESUPUESTO.pdf')
                 if quote['status']!='enviado':
                     rows=quotes.items_of(c,quote['id'])
                     return self.reply(200,quotes.result_page(quote_page[1],quote,document,rows,quotes.bank_html(quotes.bank_for(c,quote)),__import__('quote_page').extras(c,rows),now,quotes.successor(c,quote),quotes.newer(c,quote)),'text/html; charset=utf-8')
@@ -1735,7 +1766,7 @@ class Handler(BaseHTTPRequestHandler):
                 if tracking_page[2]:
                     # Códigos reales de la tarjeta pública: el QR lleva al propio enlace de seguimiento y el de barras al número de la orden.
                     if not found:return self.reply(404,{'error':'Enlace no disponible.'})
-                    if tracking_page[2]=='/qr.svg':return self.reply(200,qr_image(order_tracking.url(tracking_page[1])+'#'+found['code'],'svg'),'image/svg+xml')
+                    if tracking_page[2]=='/qr.svg':return self.reply(200,qr_image(order_tracking.legacy_url(tracking_page[1])+'#'+found['code'],'svg'),'image/svg+xml')
                     import barcode128
                     return self.reply(200,barcode128.svg(found['code']),'image/svg+xml')
                 portal_on=bool(found) and __import__('client_portal').installed(c) and __import__('client_portal').settings(c)['enabled']
@@ -2379,7 +2410,7 @@ class Handler(BaseHTTPRequestHandler):
                     import order_tracking
                     link=order_tracking.active(c,row['id'])
                     if not link['active']:return self.reply(404,{'error':'La orden no tiene un enlace de seguimiento activo.'})
-                    return self.reply(200, qr_image(link['url']+'#'+code,'png'), 'image/png')
+                    return self.reply(200, qr_image(link['qr_url']+'#'+code,'png'), 'image/png')
                 if detail[3]:
                     return self.reply(200, qr_image(row['qr_url'],detail[3]), 'image/svg+xml' if detail[3]=='svg' else 'image/png')
                 if detail[2]=='stay.pdf':
@@ -2416,7 +2447,7 @@ class Handler(BaseHTTPRequestHandler):
                         import order_tracking
                         ticket_query=parse_qs(urlsplit(self.path).query);copy=ticket_query.get('copy',['cliente'])[0]
                         if copy not in ('cliente','taller','ambas'):return self.reply(400,{'error':'Copia inválida.'})
-                        pdf_order['tracking_url']=order_tracking.active(c,row['id'])['url']
+                        pdf_order['tracking_url']=order_tracking.active(c,row['id']).get('qr_url','')
                         # 1.5.272: «modo=digital» para ver o compartir (firma visual a color); sin él, el ticket para la impresora térmica.
                         digital=ticket_query.get('modo',[''])[0]=='digital'
                         return self.reply(200,render_thermal(pdf_order,copy,digital),'application/pdf',filename='TICKET-'+code+('-DIGITAL' if digital else '')+receipt_suffix(pdf_order)+'.pdf')
@@ -2424,6 +2455,8 @@ class Handler(BaseHTTPRequestHandler):
                 result = dict(row)
                 import order_tracking
                 result['tracking']=order_tracking.active(c,row['id'])
+                if user['role'] in ('administrador','tecnico'):
+                    result['smart_links']=smart_links.order_inventory(c,row['id'],reception_now())
                 # Equipos de la orden, identidad permanente del equipo y pagos de este ingreso.
                 result['group']=equipment.group(c,row['id']);
                 if user['role'] in ('administrador','tecnico') and result['group']:
@@ -3470,7 +3503,7 @@ class Handler(BaseHTTPRequestHandler):
                     if quote_get[3]:
                         import quote_pdf
                         token=parse_qs(urlsplit(self.path).query).get('t',[''])[0];live=quotes.active_link(c,found,token,reception_now())
-                        return self.reply(200,quote_pdf.render(quotes.with_pdf_photos(c,quotes.detail(c,found)),order_document(c,found['order_id']),dict(live,url=public_base_url().rstrip('/')+'/presupuesto/'+token) if live else None),'application/pdf',filename=found['code']+'-PRESUPUESTO.pdf')
+                        return self.reply(200,quote_pdf.render(quotes.with_pdf_photos(c,quotes.detail(c,found)),order_document(c,found['order_id']),dict(live,url=smart_links.url('presupuesto', token)) if live else None),'application/pdf',filename=found['code']+'-PRESUPUESTO.pdf')
                     return self.reply(200,{'quote':quotes.detail(c,found)})
                 except quotes.QuoteError as error:return self.reply(error.status,{'error':str(error)})
             if path == '/api/tracking':
@@ -3526,6 +3559,8 @@ class Handler(BaseHTTPRequestHandler):
         return self.reply(404, {'error':'Recurso no disponible.'})
 
     def do_POST(self):
+        self.smart_link_service = ''
+        self.smart_link_location = ''
         self.hide_costs=False
         if urlsplit(self.path).path=='/api/public/whatsapp/webhook':
             # Avisos de entrega y lectura de WhatsApp Business: solo cuentan con la firma de Meta (X-Hub-Signature-256).
@@ -4306,7 +4341,7 @@ class Handler(BaseHTTPRequestHandler):
                             if action=='save':proformas.save(c,data,user,now,pid)
                             elif action=='send':
                                 c.commit();c.execute('BEGIN IMMEDIATE')
-                                token=proformas.send(c,pid,user,now,str(data.get('recipient','') or ''));link=public_base_url().rstrip('/')+'/proforma/'+token
+                                token=proformas.send(c,pid,user,now,str(data.get('recipient','') or ''));link=smart_links.url('proforma', token)
                                 result=proformas.detail(c,pid,now);c.commit()
                                 customer=result['proforma']
                                 instruction=public_identity.instruction(public_identity.kind(customer['client_identification'],customer['client_document_type']))
@@ -4329,7 +4364,7 @@ class Handler(BaseHTTPRequestHandler):
                                 body=str(data.get('body','')).strip()
                                 if not 1<=len(body)<=4000:return self.reply(400,{'error':'Escribe un mensaje de hasta 4.000 caracteres.'})
                                 if limited(c,'mail-send:'+str(user['id']),40,3600):return self.reply(429,{'error':'Alcanzaste el límite de envíos por hora.'})
-                                body+='\n\nEnlace privado para consultar y aprobar la proforma:\n'+preview['link']+'\n\n'+preview['instruction']
+                                body+='\n\nEnlace privado para consultar y aprobar la proforma:\n\n'+preview['link']+'\n\n'+preview['instruction']
                                 pdf=proformas.pdf(c,pid,now,public=True)
                                 attached={'name':preview['filename'],'type':'application/pdf','data':base64.b64encode(pdf).decode('ascii')}
                                 try:
@@ -6355,7 +6390,7 @@ class Handler(BaseHTTPRequestHandler):
                             slot='quote-sending:'+str(found['id'])
                             if not claim_slot(c,slot,90):return self.reply(409,{'error':'Este presupuesto ya se está enviando. Espera unos segundos y revisa su estado.','sending':True})
                             try:
-                                token=quotes.send(c,quotes.get(c,found['id']),email,user,now);link=public_base_url().rstrip('/')+'/presupuesto/'+token
+                                token=quotes.send(c,quotes.get(c,found['id']),email,user,now);link=smart_links.url('presupuesto', token)
                                 order_workspace.event(c,found['order_id'],user['id'],now,'follow_up','Presupuesto '+found['code']+' enviado al cliente para su aprobación.')
                                 __import__('repair_status').auto(c,found['order_id'],'quote_sent',now,user['id'])  # 1.5.257: espera la aprobación
                                 audit(c,user['id'],'quote_sent',found['order_id'])
@@ -6366,7 +6401,7 @@ class Handler(BaseHTTPRequestHandler):
                                         detail=quotes.detail(c,quotes.get(c,found['id']))
                                         body='\n'.join(['Estimado/a '+document['client']+':','','Le enviamos el presupuesto N.º '+found['code']+' correspondiente a su orden de servicio '+document['code']+'.','',
                                             'Total cotizado: '+quotes.usd(detail['totals']['quoted'])+' (impuestos incluidos).']+(['Válido hasta el '+appointments.date.fromisoformat(detail['valid_until']).strftime('%d/%m/%Y')+'.'] if detail['valid_until'] else [])+['',
-                                            'Para revisar el detalle y aprobar o rechazar cada servicio, ingrese al siguiente enlace privado:',link,'',
+                                            'Para revisar el detalle y aprobar o rechazar cada servicio, ingrese al siguiente enlace privado:','',link,'',
                                             public_identity.instruction(public_identity.kind(document.get('identification'), document.get('document_type'))).rstrip('.') + '. El enlace es personal: no lo reenvíes.','',
                                             'No se ejecutará ningún trabajo sin su autorización.','','Atentamente,','','Departamento de Servicio Técnico','PC-DOCTOR S.A.'])
                                         import quote_pdf
@@ -6756,7 +6791,7 @@ class Handler(BaseHTTPRequestHandler):
                     import order_tracking
                     copy=str(data.get('copy') or 'cliente')
                     if copy not in ('cliente','taller','ambas'):return self.reply(400,{'error':'Copia inválida.'})
-                    order['tracking_url']=order_tracking.active(c,oid)['url']
+                    order['tracking_url']=order_tracking.active(c,oid).get('qr_url','')
                     # Cada copia es un ticket de una página: «ambas» envía dos trabajos con corte propio.
                     pdfs=[render_thermal(order,one) for one in (('cliente','taller') if copy=='ambas' else (copy,))]
                     c.execute("INSERT INTO thermal_print_jobs(request_key,order_id,actor_id,state,created_at) VALUES (?,?,?,'pending',?)",(key,oid,user['id'],reception_now().isoformat()))

@@ -9,6 +9,8 @@ import html as html_lib
 import re
 import threading
 
+import smart_links
+
 FACT = re.compile(r'^([^:\n]{2,42}):[ \t]+(\S.*)$')
 URL = re.compile(r'https?://[^\s<>"\']+')
 SHIELD = re.compile(r'https?://[^\s<>"\']+|[\w.+-]+@[\w-]+(?:\.[\w-]+)+|PCD-\d{8}-\d{3,}(?:-[EP]\d+)*|OP-\d+|EQ-\d+|\$\s?\d[\d.,]*|\b\d{1,2}[/-]\d{1,2}[/-]\d{2,4}\b|\b\d{1,2}:\d{2}\b|\+?\d[\d ]{6,}\d|«[^»\n]{1,80}»')
@@ -158,8 +160,8 @@ def html(body, title, signature_html='', quoted_html=''):
             rows.append('<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:4px 0 10px;"><tr><td bgcolor="#1d5fb0" style="background-color:#1d5fb0;border-radius:6px;"><a href="%s" style="display:inline-block;padding:12px 26px;%sfont-size:15px;font-weight:bold;color:#ffffff;text-decoration:none;">%s</a></td></tr></table>'
                         '<p style="margin:0 0 16px;%sfont-size:12px;line-height:18px;color:#5b6b82;word-break:break-all;">%s</p>' % (e(url), FONT, e(label), FONT, e(url)))
         elif kind == 'link':
-            rows.append('<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:2px 0 8px;"><tr><td bgcolor="#1d5fb0" style="background-color:#1d5fb0;border-radius:6px;"><a href="%s" style="display:inline-block;padding:11px 22px;%sfont-size:14px;font-weight:bold;color:#ffffff;text-decoration:none;">Abrir enlace seguro</a></td></tr></table>'
-                        '<p style="margin:0 0 16px;%sfont-size:12px;line-height:18px;color:#5b6b82;word-break:break-all;">%s</p>' % (e(value), FONT, FONT, e(value)))
+            rows.append('<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:2px 0 8px;"><tr><td bgcolor="#1d5fb0" style="background-color:#1d5fb0;border-radius:6px;"><a href="%s" style="display:inline-block;padding:11px 22px;%sfont-size:14px;font-weight:bold;color:#ffffff;text-decoration:none;">%s</a></td></tr></table>'
+                        '<p style="margin:0 0 16px;%sfont-size:12px;line-height:18px;color:#5b6b82;word-break:break-all;">%s</p>' % (e(value), FONT, e(smart_links.action_label(value) or 'Abrir enlace seguro'), FONT, e(value)))
         else:
             text = '<br>'.join(e(line) for line in value.split('\n'))
             text = re.sub(r'(https?://[^\s<>&]+)', r'<a href="\1" style="color:#1d5fb0;">\1</a>', text)

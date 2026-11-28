@@ -490,7 +490,8 @@ def compose(c, oid, template, followup_ids=None, history_ids=(), cost=None, orde
     for line in closing:
         lines += ['', line]
     if tracking_url:
-        lines += ['', 'Puede revisar el estado de su orden aquí: %s' % tracking_url]
+        from smart_links import action_label
+        lines += ['', action_label(tracking_url) or 'Puede revisar el estado de su orden aquí:', '', tracking_url]
     lines += ['', 'PC-DOCTOR', company.get('specialty', 'Servicio Técnico Especializado')] + (['Tel.: ' + phone] if phone else [])
     if any(s['type'] == 'history' for s in chosen):
         warnings.append('Incluye registros técnicos anteriores, que eran internos: revisa que todo se pueda comunicar.')
@@ -579,7 +580,8 @@ def ai_wrap(c, oid, template, body, cost=None, tracking_url='', company=None):
     for line in closing:
         lines += ['', line]
     if tracking_url:
-        lines += ['', 'Puede revisar el estado de su orden aquí: %s' % tracking_url]
+        from smart_links import action_label
+        lines += ['', action_label(tracking_url) or 'Puede revisar el estado de su orden aquí:', '', tracking_url]
     lines += ['', 'Atentamente,', 'Departamento Técnico – PC-DOCTOR'] + (['Tel.: ' + phone] if phone else [])
     return {'body': '\n'.join(lines), 'warnings': warnings}
 

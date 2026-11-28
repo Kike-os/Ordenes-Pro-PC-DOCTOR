@@ -8,6 +8,27 @@
   },
   "releases": [
     {
+      "version": "1.6.11",
+      "date": "2026-11-28T17:39:48-05:00",
+      "type": "patch",
+      "status": "publicada",
+      "summary": "Smart Link Intelligence y estabilidad del indicador de batería",
+      "changes": {
+        "features": [],
+        "improvements": [
+          "Smart Link Intelligence incorpora enlaces descriptivos, vistas previas institucionales y acciones de seguimiento en la ficha de órdenes."
+        ],
+        "fixes": [
+          "El indicador compartido de batería recupera la animación al sincronizar preferencias entre pestañas y conserva la fase y las referencias SVG al actualizar la orden.",
+          "Conserva los destinos históricos de los códigos QR de seguimiento y condiciones en recibos, comprobantes y tickets térmicos."
+        ],
+        "security": [],
+        "performance": []
+      },
+      "published_by": "Kike-os",
+      "authorized_by": "Usuario solicitante: autorización administrativa expresa en esta conversación"
+    },
+    {
       "version": "1.6.10",
       "date": "2026-11-28T08:23:49-05:00",
       "type": "patch",

@@ -4,6 +4,19 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.6.11 — 2026-11-28 17:39 (UTC-05:00)
+
+Smart Link Intelligence y estabilidad del indicador de batería
+
+### Mejoras realizadas
+
+- Smart Link Intelligence incorpora enlaces descriptivos, vistas previas institucionales y acciones de seguimiento en la ficha de órdenes.
+
+### Errores corregidos
+
+- El indicador compartido de batería recupera la animación al sincronizar preferencias entre pestañas y conserva la fase y las referencias SVG al actualizar la orden.
+- Conserva los destinos históricos de los códigos QR de seguimiento y condiciones en recibos, comprobantes y tickets térmicos.
+
 ## v1.6.10 — 2026-11-28 08:23 (UTC-05:00)
 
 Battery Health Premium 6.5.1: corrección visual y de clasificación

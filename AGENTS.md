@@ -45,3 +45,14 @@ Responde en español y sigue las reglas de operación de [CLAUDE.md](CLAUDE.md).
 - Conserva el SVG aprobado, sus cinco segmentos, geometría, tipografía y colores semánticos corporativos. Cada definición SVG referenciada requiere un identificador único y estable durante la vida del indicador.
 - Reutiliza la instancia y conserva la fase en las actualizaciones de datos. Limita la iluminación interna al relleno registrado y respeta las preferencias de movimiento.
 - Verifica la regresión visual, el contraste, los permisos, la impresión y la estabilidad prolongada con datos ficticios. Requiere autorización administrativa expresa antes de producción.
+
+## Smart Link Intelligence
+
+- Genera los enlaces públicos nuevos mediante `local/smart_links.py`. Usa rutas descriptivas y HTTPS corporativo con los mismos tokens y controles de acceso.
+- Conserva los enlaces ya enviados, las rutas de formularios, las cookies por orden y los QR impresos. Las vistas previas públicas solo describen el servicio. Nunca incluyen tokens, datos de la orden ni datos personales.
+- Usa las plantillas Meta aprobadas y los botones de Mail Pro. Revisa permisos, caducidad, revocación y privacidad antes de publicar.
+
+## Regresión de movimiento de batería
+
+- Verifica 1, 5, 10 y 25 indicadores visibles y el desplazamiento en un listado de 50. Comprueba el tiempo de animación efectivo y las referencias SVG locales de cada instancia.
+- Comprueba cambios de pestaña, preferencias, reapertura, recarga y sincronización en Chrome, Edge y Firefox. Ejecuta una prueba continua de 30 minutos con datos ficticios antes de publicar un cambio del motor.

@@ -14,7 +14,8 @@ from datetime import datetime, timedelta
 
 from corporate import settings
 from order_tracking import HEAD
-from reception import ECUADOR_TZ, public_base_url
+import smart_links
+from reception import ECUADOR_TZ
 
 EXPIRES_DAYS, CODE_MINUTES, PASS_MINUTES = 7, 10, 30
 MAX_ID_ATTEMPTS, MAX_CODE_ATTEMPTS, MAX_CODE_SENDS = 5, 5, 5
@@ -64,7 +65,7 @@ def ordered(decisions):
 
 
 def link(token):
-    return public_base_url().rstrip('/') + '/autorizar/' + token
+    return smart_links.url('autorizacion', token)
 
 
 def create(c, order, user, now):

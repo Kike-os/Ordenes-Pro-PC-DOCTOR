@@ -10,7 +10,8 @@ from datetime import datetime
 import maintenance
 from corporate import settings
 from order_tracking import HEAD
-from reception import ECUADOR_TZ, public_base_url
+from reception import ECUADOR_TZ
+import smart_links
 
 STAGES = (30, 15, 7, 3, 0)
 BATCH = 3
@@ -31,7 +32,7 @@ def stage_for(days_left):
 
 
 def link(token):
-    return public_base_url().rstrip('/') + '/mantenimiento/' + token
+    return smart_links.url('mantenimiento', token)
 
 
 def pending(c, today):

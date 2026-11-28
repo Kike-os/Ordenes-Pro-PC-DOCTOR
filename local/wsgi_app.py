@@ -23,6 +23,7 @@ os.environ.setdefault('SESSION_SECURE', 'true')
 
 class WSGIHandler(core.Handler):
     def reply(self, status, body, content_type='application/json; charset=utf-8', cookie=None, filename=None):
+        body, extra_headers = self.smart_link_response(status, body, content_type)
         if isinstance(body, dict):
             body = json.dumps(body, ensure_ascii=False).encode('utf-8')
         elif isinstance(body, str):
@@ -35,6 +36,7 @@ class WSGIHandler(core.Handler):
             ('Referrer-Policy', 'no-referrer'),
             ('Content-Security-Policy', getattr(self,'content_policy',None) or core.DEFAULT_CSP),
         ]
+        self.response_headers.extend(extra_headers)
         # Mismo criterio que el servidor local: los documentos de la orden se guardan con su número real.
         if filename:
             self.response_headers.append(('Content-Disposition', core.content_disposition(filename)))

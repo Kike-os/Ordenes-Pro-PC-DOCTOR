@@ -125,7 +125,7 @@ class CustomerDeviceVisualTests(unittest.TestCase):
         browser = playwright.chromium.launch()
         self.addCleanup(browser.close)
         initial = datetime.now(timezone.utc)
-        token = 'seguimiento-ficticio'
+        token = 'seguimiento-fixture-01'
         def projection(percent, hazards=()):
             return {'device': [('Tipo', 'Portátil'), ('Serie', '••••1984'), ('Recepción', '2026-11-28')], 'kind': 'portatil',
                     'battery': device.battery_view(assessment(percent, share=['health'], hazards=hazards),

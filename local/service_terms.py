@@ -5,7 +5,7 @@ import html
 import json
 import re
 import secrets
-from reception import public_base_url
+import smart_links
 
 TITLE='Condiciones de Recepción y Servicios'
 MECHANISM='checkbox_presencial'
@@ -82,7 +82,7 @@ def current(c,now):
 def metadata(row):
     if not row:return None
     data={key:row[key] for key in ('id','version','effective_date','title','content_hash','published_at')}
-    data['url']=public_base_url()+'/conditions/'+row['id']
+    data['url']=smart_links.url('condiciones-servicio', row['id'])
     data['local_url']='/conditions/'+row['id']
     data['pdf_url']='/conditions/'+row['id']+'.pdf'
     return data

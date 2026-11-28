@@ -45,7 +45,7 @@ class PublicIdentityVisualTests(unittest.TestCase):
             raise unittest.SkipTest('Instala Chromium mediante playwright install chromium.')
         cls.browser = cls.playwright.chromium.launch()
         cls.addClassCleanup(cls.browser.close)
-        token = 'identidad-ficticia'
+        token = 'seguimiento-fixture-01'
         order = {'code': 'OP-FICTICIA', 'identification': '1790016919001', 'document_type': 'ruc'}
         now_ms = int(time.time() * 1000)
         tracking = order_tracking._cancel_block(
@@ -155,10 +155,10 @@ class PublicIdentityVisualTests(unittest.TestCase):
     def test_session_countdown_clears_content_and_returns_to_verification(self):
         info = self.account_info
         self.pages['/session'] = client_portal.account_page(
-            'identidad-ficticia', info, client_portal.DEFAULTS,
+            'seguimiento-fixture-01', info, client_portal.DEFAULTS,
             expires_at=info['checked_at']+timedelta(seconds=3), verified=True)
-        target = '/s/identidad-ficticia/cuenta'
-        self.pages[target] = client_portal.form_page('identidad-ficticia', 'OP-FICTICIA', 'Tu acceso venció.', 'error', document_kind='ruc')
+        target = '/s/seguimiento-fixture-01/cuenta'
+        self.pages[target] = client_portal.form_page('seguimiento-fixture-01', 'OP-FICTICIA', 'Tu acceso venció.', 'error', document_kind='ruc')
         self.addCleanup(self.pages.pop, '/session')
         self.addCleanup(self.pages.pop, target)
         page = self.open_page('/session', 390)
@@ -175,9 +175,9 @@ class PublicIdentityVisualTests(unittest.TestCase):
     def test_expiration_fallback_without_javascript(self):
         info = self.account_info
         self.pages['/session-offline'] = client_portal.account_page(
-            'identidad-ficticia', info, client_portal.DEFAULTS, expires_at=info['checked_at']+timedelta(seconds=2))
-        target = '/s/identidad-ficticia/cuenta'
-        self.pages[target] = client_portal.form_page('identidad-ficticia', 'OP-FICTICIA', 'Tu acceso venció.', 'error')
+            'seguimiento-fixture-01', info, client_portal.DEFAULTS, expires_at=info['checked_at']+timedelta(seconds=2))
+        target = '/s/seguimiento-fixture-01/cuenta'
+        self.pages[target] = client_portal.form_page('seguimiento-fixture-01', 'OP-FICTICIA', 'Tu acceso venció.', 'error')
         self.addCleanup(self.pages.pop, '/session-offline')
         self.addCleanup(self.pages.pop, target)
         page = self.open_page('/session-offline', 390, javascript=False)

@@ -332,6 +332,7 @@ def check_message(ctx, text, channel='whatsapp'):
 
 def payment_message(c, oid, ctx, now=None):
     """Recordatorio de saldo con los valores REALES. No se envía desde aquí; avisa si ya hubo uno reciente."""
+    import client_portal
     import order_followups
     import order_tracking
     # La plantilla «Recordatorio de pago» usa el saldo de la ORDEN (con varios equipos, el de todos): los mismos valores aquí.
@@ -339,7 +340,9 @@ def payment_message(c, oid, ctx, now=None):
     if money.get('balance_cents', 0) <= 0:
         raise AdiOrderError('Esta orden no registra saldo pendiente: no corresponde un recordatorio de pago.', 409)
     try:
-        url = order_tracking.active(c, oid)['url']
+        tracking = order_tracking.active(c, oid)
+        portal_enabled = client_portal.installed(c) and client_portal.settings(c)['enabled']
+        url = tracking.get('account_url', '') if portal_enabled else tracking['url']
     except Exception:
         url = ''
     draft = order_followups.compose(c, oid, 'pago', followup_ids=[], tracking_url=url)

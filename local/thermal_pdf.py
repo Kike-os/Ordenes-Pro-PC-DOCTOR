@@ -7,7 +7,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parent/'vendor'))
 import pydyf
 import segno
 from receipt_pdf import WIDTHS
-from reception import ECUADOR_TZ,DEVICE_TYPES
+from reception import ECUADOR_TZ,DEVICE_TYPES,public_base_url
 from corporate import settings
 from code128 import widths as barcode_widths
 from technical_access import SCOPES
@@ -71,7 +71,8 @@ def render_thermal(order,copy='cliente',digital=False):
     access=order.get('access_authorization');destructive=order.get('destructive_authorization');terms=order.get('terms')
     link=terms['url'] if terms else settings()['website'].rstrip('/')+'/conditions'
     # Segundo QR: condiciones completas (la versión aceptada o, si no hay aceptación, las vigentes). Los dos QR comparten fila y tamaño.
-    terms_matrix=list(segno.make_qr(link,error='m').matrix)
+    terms_qr=public_base_url()+terms['local_url'] if terms else link
+    terms_matrix=list(segno.make_qr(terms_qr,error='m').matrix)
     half_width=(W-2*M-8)/2
     qr_unit=next((n*DOT for n in (5,4,3) if (max(len(matrix),len(terms_matrix))+8)*n*DOT<=half_width),None)
     if qr_unit is None:raise ValueError('El QR excede el ancho imprimible.')

@@ -127,7 +127,7 @@ class RepairStatusFlow(unittest.TestCase):
             post('/api/order-status', id=str(oid), status='listo')
             self.assertEqual(len(sent), 1)
             body = sent[0].get_body(('plain',)).get_content() if hasattr(sent[0], 'get_body') else str(sent[0])
-            self.assertIn('disponible para retiro', body);self.assertIn('/s/', body)
+            self.assertIn('disponible para retiro', body);self.assertIn('/seguimiento-reparacion/', body)
             post('/api/order-status', id=str(oid), status='pruebas', comment='Se repite una prueba de carga (ficticio).')
             post('/api/order-status', id=str(oid), status='listo')  # el mismo aviso dentro de 72 h: no se repite
             self.assertEqual(len(sent), 1)

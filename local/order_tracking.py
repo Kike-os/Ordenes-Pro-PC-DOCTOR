@@ -10,6 +10,7 @@ import html
 import re
 import secrets
 import public_identity
+import smart_links
 
 from corporate import settings
 from reception import DEVICE_TYPES,ECUADOR_TZ,public_base_url
@@ -18,13 +19,21 @@ TOKEN=re.compile(r'[A-Za-z0-9_-]{22}')
 PHASES=(('Recibido',('pendiente',)),('En proceso',('diagnostico','reparacion','esperando_cliente','presupuesto','esperando_repuesto','revision_recurrente','pruebas')),('Listo',('listo','espera_entrega')),('Entregado',('entregado',)))
 
 
+def legacy_url(token):
+    return public_base_url() + '/s/' + token
+
+
 def url(token):
-    return public_base_url()+'/s/'+token
+    return smart_links.url('seguimiento-reparacion', token)
 
 
 def active(c,oid):
     row=c.execute("SELECT token,created_at FROM order_tracking_links WHERE order_id=? AND revoked_at='' ORDER BY id DESC LIMIT 1",(oid,)).fetchone()
-    return {'active':True,'url':url(row['token']),'created_at':row['created_at']} if row else {'active':False,'url':'','created_at':''}
+    if not row:
+        return {'active':False,'url':'','created_at':''}
+    token = row['token']
+    return {'active':True, 'url':url(token), 'qr_url':legacy_url(token), 'created_at':row['created_at'],
+            'account_url':smart_links.url('estado-de-cuenta', token)}
 
 
 def create(c,oid,actor,now):

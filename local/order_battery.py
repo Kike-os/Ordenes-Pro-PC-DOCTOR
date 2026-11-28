@@ -106,7 +106,10 @@ def attach(c, units):
         row = latest.get(unit['id'])
         unit['battery'].update(_summary(row))
         if advanced and row and row['payload']:
-            unit['battery']['safety'] = bool(json.loads(row['payload']).get('hazards'))
+            diagnostic = json.loads(row['payload'])
+            unit['battery']['safety'] = bool(diagnostic.get('hazards'))
+            if diagnostic.get('condition') == 'absent':
+                unit['battery']['condition'] = 'absent'
 
 
 

@@ -366,8 +366,77 @@ class OrderBatteryVisualTests(unittest.TestCase):
                 for phases, expected in zip(offsets, (.5, .25, .75)):
                     for offset, proportion in phases:
                         self.assertAlmostEqual(offset, 0, places=4)
-                        self.assertAlmostEqual(proportion, expected, places=4)
+                        # Firefox redondea los límites del SVG a fracciones de píxel.
+                        self.assertAlmostEqual(proportion, expected, delta=.002)
                 page.close()
+
+    def test_motion_preference_recovers_across_tabs_of_the_same_session(self):
+        context = self.browser.new_context()
+        self.addCleanup(context.close)
+        peer = context.new_page()
+        page = context.new_page()
+        for tab in (peer, page):
+            tab.route('http://battery.test/', lambda route: route.fulfill(
+                content_type='text/html', body='<main></main>'))
+            tab.goto('http://battery.test/')
+        page.evaluate("localStorage.setItem('ordenes-pro:bateria-sin-animaciones','1')")
+        page.add_style_tag(path=STATIC / 'battery-widget.css')
+        page.add_script_tag(path=STATIC / 'battery-widget.js')
+        page.evaluate("""()=>{
+            const widget=document.querySelector('main');
+            BatteryWidget.render(widget,()=> '')({status:'evaluada',percent:85});
+        }""")
+        glow = page.locator('.equip-battery-glow').first
+        self.assertEqual(glow.evaluate('n=>getComputedStyle(n).animationName'), 'none')
+        peer.evaluate("localStorage.removeItem('ordenes-pro:bateria-sin-animaciones')")
+        page.wait_for_function("""()=>document.querySelector('.equip-battery-glow')
+            .getAnimations().some(a=>a.playState==='running'&&a.currentTime>0)""", timeout=2500)
+
+    def test_many_order_widgets_run_and_recover_without_svg_collisions(self):
+        page = self.page(1280, 'dark')
+        page.add_style_tag(content='.equip-picker{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;max-height:470px;overflow:auto}')
+        page.evaluate("""()=>{
+            window.appendOrders=count=>{
+                const values=[0,.1,15,36,45,65,85,89,99.9,100];
+                for(let i=document.querySelectorAll('.equip-battery-widget').length;i<count;i++){
+                    addBattery(values[i%values.length],i+1);
+                }
+            };
+            window.sampleMotion=()=>[...document.querySelectorAll('.equip-battery-widget[data-battery-visible]')].map(node=>{
+                const target=node.querySelector(node.dataset.tone==='rojo'?'.equip-battery-case':'.equip-battery-glow');
+                const animation=target.getAnimations()[0];
+                return [node.dataset.orderId,animation?.playState,animation?.currentTime];
+            });
+        }""")
+        for total in (1, 5, 10, 25, 50):
+            with self.subTest(total=total):
+                page.evaluate('appendOrders', total)
+                expected = min(total, 25)
+                page.wait_for_function("total=>sampleMotion().filter(([,state,time])=>state==='running'&&time>0).length>=total", arg=expected)
+                early = dict((key, time) for key, _, time in page.evaluate('sampleMotion()')[:expected])
+                page.wait_for_function('early=>Object.entries(early).every(([key,before])=>sampleMotion()'
+                                       ".some(([id,state,time])=>id===key&&state==='running'&&time>before))", arg=early)
+        result = page.evaluate("""()=>{
+            const widgets=[...document.querySelectorAll('.equip-battery-widget')];
+            const findId=attr=>attr?.startsWith("url(#")?attr.slice(5,-1):null;
+            const ids=widgets.flatMap(widget=>[...widget.querySelectorAll('defs [id]')].map(node=>node.id));
+            const local=widgets.every(widget=>[...widget.querySelectorAll('[clip-path],[fill^="url("]')].every(node=>{
+                const id=findId(node.getAttribute('clip-path'))||findId(node.getAttribute('fill'));
+                return widget.querySelector('defs [id="'+id+'"]')!==null;
+            }));
+            return [ids.length,new Set(ids).size,local];
+        }""")
+        self.assertEqual(result, [350, 350, True])
+        last = page.locator('.equip-battery-widget').last
+        last.scroll_into_view_if_needed()
+        page.wait_for_function("()=>sampleMotion().some(([id,state,time])=>id==='50'&&state==='running'&&time>0)")
+        page.locator('.equip-picker').evaluate('node=>node.scrollTop=0')
+        page.wait_for_function("()=>sampleMotion().some(([id,state,time])=>id==='1'&&state==='running'&&time>0)")
+        first = page.locator('.equip-battery-widget').first
+        first.evaluate("node=>node.paintBattery({status:'pendiente',percent:null,condition:'absent'})")
+        self.assertIn('Batería no instalada', first.inner_text())
+        self.assertNotIn('%', first.inner_text())
+        self.assertEqual(first.evaluate('n=>n.getAnimations({subtree:true}).length'), 0)
 
     def test_only_visible_widgets_run_animations(self):
         page = self.page(390, 'dark')

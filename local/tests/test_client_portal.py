@@ -52,7 +52,7 @@ class ClientPortalTests(unittest.TestCase):
         cookie, csrf, post, order, token, pid = self.setup_portal()
         base = '/s/%s/cuenta' % token
         page = self.get('/s/' + token)
-        self.assertIn(base, page['body'])                                               # el seguimiento enlaza al portal
+        self.assertIn('/estado-de-cuenta/' + token, page['body'])                                               # el seguimiento enlaza al portal
         form = self.get(base)
         self.assertEqual(form['status'], 200);self.assertIn('Ingresa los últimos 4 dígitos de tu cédula registrada', form['body'])
         self.assertNotIn('$35,00', form['body'])                                       # sin verificar no hay datos
@@ -209,7 +209,7 @@ class ClientPortalTests(unittest.TestCase):
         self.assertEqual(post('/api/portal/settings', receipts='si')['status'], 400)
         self.assertEqual(post('/api/portal/settings', enabled=False)['status'], 200)
         self.assertEqual(self.get(base, session)['status'], 503)                        # portal apagado
-        self.assertNotIn(base, self.get('/s/' + token)['body'])                          # y el seguimiento ya no lo ofrece
+        self.assertNotIn('/estado-de-cuenta/' + token, self.get('/s/' + token)['body'])                          # y el seguimiento ya no lo ofrece
         post('/api/portal/settings', enabled=True)
         for _ in range(6):
             self.post_form(base, {'last4': '1111'}, ip='10.0.0.9')

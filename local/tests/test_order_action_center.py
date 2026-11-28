@@ -1,5 +1,8 @@
 """Regresión de la ficha real con Chromium y datos ficticios."""
 from http.server import ThreadingHTTPServer
+import os
+import re
+from pathlib import Path
 from threading import Thread
 import unittest
 from uuid import uuid4
@@ -18,6 +21,79 @@ class OrderActionCenterTests(unittest.TestCase):
     setUpClass = classmethod(test_app.SecurityTests.setUpClass.__func__)
     setUp, tearDown = test_app.SecurityTests.setUp, test_app.SecurityTests.tearDown
     request, login, order_data = test_app.SecurityTests.request, test_app.SecurityTests.login, test_app.SecurityTests.order_data
+
+    def test_real_order_batteries_resume_after_tab_preference_reload_and_refresh(self):
+        cookie, csrf = self.login()
+        ids = []
+        for value in ('85', '45'):
+            fields = {'request_key': str(uuid4()), 'type': 'portatil'}
+            if ids:
+                fields.update(group_order_id=str(ids[0]), new_unit='1')
+            created = self.request('/api/orders', self.order_data(fields), cookie=cookie, csrf=csrf)
+            self.assertIn(created['status'], (200, 201), created['body'])
+            ids.append(created['body']['id'])
+            url = f'/api/orders/{ids[-1]}/battery'
+            saved = self.request(url, {'revision': '0', 'status': 'evaluada', 'percent': value}, cookie=cookie, csrf=csrf)
+            self.assertEqual(saved['status'], 200, saved['body'])
+        server = ThreadingHTTPServer(('127.0.0.1', 0), app.Handler)
+        Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        base = f'http://127.0.0.1:{server.server_port}'
+        destination = os.getenv('BATTERY_CAPTURE_DIR')
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch()
+            context = browser.new_context(viewport={'width': 1536, 'height': 960}, record_video_dir=destination)
+            name, value = cookie.split('=', 1)
+            context.add_cookies([{'name': name, 'value': value, 'url': base}])
+            page = context.new_page()
+            peer = context.new_page()
+            peer.goto(base)
+            peer.evaluate("localStorage.setItem('ordenes-pro:bateria-sin-animaciones','1')")
+            page.goto(f'{base}/#orders?id={ids[0]}')
+            widgets = page.locator('.equip-battery-trigger')
+            expect(widgets).to_have_count(2)
+            widgets.first.scroll_into_view_if_needed()
+            self.assertEqual(widgets.evaluate_all(
+                "nodes=>nodes.map(n=>getComputedStyle(n.querySelector('.equip-battery-glow')).animationName)"), ['none', 'none'])
+            peer.evaluate("localStorage.removeItem('ordenes-pro:bateria-sin-animaciones')")
+            page.bring_to_front()
+            running = """()=>[...document.querySelectorAll('.equip-battery-trigger')].length===2 &&
+                [...document.querySelectorAll('.equip-battery-trigger')].every(node=>
+                    node.querySelector('.equip-battery-glow').getAnimations()
+                      .some(a=>a.playState==='running'&&a.currentTime>0))"""
+            page.wait_for_function(running)
+            page.evaluate("window.originalBatteries=[...document.querySelectorAll('.equip-battery-trigger svg')]")
+            page.evaluate('(id)=>showOrderDetail(id)', ids[0])
+            page.wait_for_function(running)
+            self.assertTrue(page.evaluate("originalBatteries.every((node,i)=>node===document.querySelectorAll('.equip-battery-trigger svg')[i])"))
+            widgets.first.click()
+            dialog = page.get_by_role('dialog', name='Gestión de batería')
+            expect(dialog).to_be_visible()
+            page.keyboard.press('Escape')
+            expect(dialog).to_have_count(0)
+            page.wait_for_function(running)
+            page.reload()
+            widgets.first.scroll_into_view_if_needed()
+            page.wait_for_function(running)
+            tracking = page.locator('.ex-card[data-key=tracking]')
+            tracking.locator('.ex-head').focus()
+            page.keyboard.press('Enter')
+            expect(tracking.get_by_role('button', name=re.compile(r'^Smart Link Center'))).to_have_attribute('aria-expanded', 'true')
+            share = tracking.get_by_role('link', name='Compartir por WhatsApp')
+            expect(share).to_have_attribute('href', re.compile(r'^https://wa\.me/\?text='))
+            expect(tracking.get_by_role('link', name='Compartir por correo')).to_have_attribute(
+                'href', re.compile(r'^mailto:\?subject='))
+            tracking.locator('.ex-head').click()
+            if destination:
+                widgets.first.scroll_into_view_if_needed()
+                page.wait_for_timeout(3800)
+                page.screenshot(path=Path(destination) / 'ordenes-reales-ficticias.png')
+                video = page.video
+            context.close()
+            if destination:
+                video.path().replace(Path(destination) / 'ordenes-reales-ficticias.webm')
+            browser.close()
 
     def test_actions_and_manual_disclosures(self):
         cookie, csrf = self.login()

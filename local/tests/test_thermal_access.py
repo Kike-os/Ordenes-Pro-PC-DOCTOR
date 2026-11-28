@@ -2,6 +2,7 @@ import json
 import sqlite3
 import unittest
 from unittest.mock import patch
+from urllib.parse import urlsplit
 import test_app
 import app
 app.os.environ.setdefault('LOGIN_CAPTCHA','off')  # Las pruebas inician sesión sin verificación salvo que la activen.
@@ -113,8 +114,10 @@ class ThermalAccessTests(unittest.TestCase):
     def test_public_tracking_link_is_random_limited_and_revocable(self):
         cookie,csrf,data,oid=self.create(request_key='thermal-tracking-request-0001',serial='SERIE-PRIVADA-1')
         order=self.request('/api/orders/'+str(oid),cookie=cookie)['body']['order'];link=order['tracking']['url']
-        self.assertRegex(link,r'^https://[^/]+/s/[A-Za-z0-9_-]{22}$');self.assertNotIn(order['code'],link)
-        path=link[link.index('/s/'):]
+        self.assertRegex(link,r'^https://[^/]+/seguimiento-reparacion/[A-Za-z0-9_-]{22}$');self.assertNotIn(order['code'],link)
+        path=urlsplit(link).path
+        legacy=urlsplit(order['tracking']['qr_url']).path
+        self.assertEqual(self.request(legacy)['status'],200)
         page=self.request(path);self.assertEqual(page['status'],200)
         self.assertIn(order['code'],page['body']);self.assertIn('En espera',page['body'])
         # La página pública no expone datos personales ni técnicos reservados.
@@ -124,16 +127,25 @@ class ThermalAccessTests(unittest.TestCase):
         self.assertEqual(self.request('/s/x')['status'],404)
         for copy,pages in (('cliente',1),('taller',1),('ambas',2)):
             r=self.request('/api/orders/%d/thermal.pdf?copy=%s'%(oid,copy),cookie=cookie);self.assertEqual(r['status'],200);self.assertEqual(r['body'].count(b'/Type /Page/'),pages)
+        import thermal_pdf
+        with patch.object(thermal_pdf.segno, 'make_qr', wraps=thermal_pdf.segno.make_qr) as make_qr:
+            ticket = self.request('/api/orders/%d/thermal.pdf' % oid, cookie=cookie)
+        self.assertEqual(ticket['status'], 200)
+        self.assertEqual([call.args[0] for call in make_qr.call_args_list], [
+            order['tracking']['qr_url'] + '#' + order['code'],
+            app.public_base_url() + order['terms']['local_url'],
+        ])
         self.assertEqual(self.request('/api/orders/%d/thermal.pdf?copy=otra'%oid,cookie=cookie)['status'],400)
         url='/api/orders/%d/tracking'%oid
         self.assertEqual(self.request(url,{'action':'revoke'},cookie=cookie)['status'],403)
         self.assertEqual(self.request(url,{'action':'borrar'},cookie=cookie,csrf=csrf)['status'],400)
         revoked=self.request(url,{'action':'revoke'},cookie=cookie,csrf=csrf);self.assertEqual((revoked['status'],revoked['body']['tracking']['active']),(200,False))
         self.assertEqual(self.request(path)['status'],404)
+        self.assertEqual(self.request(legacy)['status'],404)
         self.assertEqual(self.request('/api/orders/%d/thermal.pdf'%oid,cookie=cookie)['status'],200)
         renewed=self.request(url,{'action':'create'},cookie=cookie,csrf=csrf)['body']['tracking']
         self.assertTrue(renewed['active']);self.assertNotEqual(renewed['url'],link)
-        self.assertEqual(self.request(path)['status'],404);self.assertEqual(self.request(renewed['url'][renewed['url'].index('/s/'):])['status'],200)
+        self.assertEqual(self.request(path)['status'],404);self.assertEqual(self.request(urlsplit(renewed['url']).path)['status'],200)
         self.assertEqual(self.request('/api/orders/'+str(oid),cookie=cookie)['body']['order']['qr_url'],order['qr_url'])
         with app.connect() as c:self.assertEqual(c.execute('select count(*) from order_tracking_links').fetchone()[0],2)
 

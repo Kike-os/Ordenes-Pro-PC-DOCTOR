@@ -14,6 +14,7 @@ Solo lectura: nada de lo que hace el cliente cambia pagos, órdenes ni facturas.
 import hashlib
 import hmac
 import html
+import smart_links
 import json
 import public_identity
 import secrets
@@ -168,23 +169,23 @@ def account_page(token, info, cfg, *, expires_at=None, verified=False):
     parts = ['<section class="portal-card"><p class="portal-who">%s · Orden <strong>%s</strong> · %s</p><p class="portal-status">Estado: <strong>%s</strong></p></section>'
              % (e(o['client']), e(o['code']), e(' '.join(x for x in (o['brand'], o['model']) if x) or 'Equipo'), e(o['status_label']))]
     parts.append('<section class="portal-card"><h2>Seguimiento verificado</h2><p>Consulta el equipo y el diagnóstico autorizado.</p>'
-                 '<a class="portal-callout-link" href="%s/seguimiento">Abrir seguimiento verificado</a></section>' % base)
+                 '<a class="portal-callout-link" href="%s">Abrir seguimiento verificado</a></section>' % e(smart_links.path_for('diagnostico-tecnico', token)))
     if cfg['balance']:
         label = 'Saldo a tu favor' if m['credit_cents'] else 'Saldo pendiente'
         parts.append('<section class="portal-card"><h2>Saldo de la orden</h2><dl class="portal-money"><div><dt>Total</dt><dd>%s</dd></div><div><dt>Pagado</dt><dd>%s</dd></div>'
                      '<div class="portal-strong"><dt>%s</dt><dd>%s</dd></div></dl><p class="portal-soft">Calculado el %s. Puede cambiar con nuevos cargos o pagos.</p></section>'
                      % (_usd(m['budget_cents']), _usd(m['paid_cents']), label, _usd(m['credit_cents'] or m['balance_cents']), info['checked_at'].strftime('%d/%m/%Y %H:%M')))
     if cfg['receipts']:
-        rows = ''.join('<li><span>%s · %s · %s</span><strong>%s</strong><a href="%s/recibo/%d.pdf">Recibo %s</a></li>' % (
-            e(_date(p['at'])), 'Devolución' if p['kind'] == 'devolucion' else 'Pago', e(p['method']), _usd(p['amount_cents']), base, p['id'], e(p['receipt'])) for p in info['payments'])
+        rows = ''.join('<li><span>%s · %s · %s</span><strong>%s</strong><a href="%s">Recibo %s</a></li>' % (
+            e(_date(p['at'])), 'Devolución' if p['kind'] == 'devolucion' else 'Pago', e(p['method']), _usd(p['amount_cents']), e(smart_links.path_for('recibo-pago', token, p['id'])), e(p['receipt'])) for p in info['payments'])
         parts.append('<section class="portal-card"><h2>Pagos registrados</h2>%s</section>' % (('<ul class="portal-list">%s</ul>' % rows) if rows else '<p class="portal-soft">Todavía no hay pagos registrados en esta orden.</p>'))
     docs = []
     if cfg['delivery'] and info['delivered']:
-        docs.append('<li><span>Comprobante de entrega del equipo</span><a href="%s/entrega.pdf">Descargar</a></li>' % base)
+        docs.append('<li><span>Comprobante de entrega del equipo</span><a href="%s">Descargar</a></li>' % e(smart_links.path_for('comprobante-entrega', token)))
     if cfg['invoices']:
         for inv in info['invoices']:
             docs.append('<li><span>Factura %s · %s · %s</span>%s</li>' % (e(inv['number']), e(_date(inv['date'])), _usd(inv['total_cents']),
-                                                                    ('<a href="%s/factura/%d.pdf">Descargar RIDE</a>' % (base, inv['id'])) if inv['has_pdf'] else '<em>RIDE en preparación</em>'))
+                                                                    ('<a href="%s">Descargar RIDE</a>' % e(smart_links.path_for('factura-electronica', token, inv['id']))) if inv['has_pdf'] else '<em>RIDE en preparación</em>'))
     if cfg['statement']:
         docs.append('<li><span>Estado de cuenta (todas tus órdenes con saldo)</span><a href="%s/estado.pdf">Descargar</a></li>' % base)
     if docs:
@@ -219,5 +220,5 @@ def account_page(token, info, cfg, *, expires_at=None, verified=False):
 
 def tracking_callout(token):
     return ('<section class="portal-callout"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h16v14H3z M3 6l12-3v3 M19 10h3v6h-6v-6z"/></svg>'
-            '<strong>Acceso protegido</strong><a class="portal-callout-link" href="/s/%s/cuenta">Acceder a mi estado de cuenta</a>'
-            '<small>Verifica tu identidad para consultar la ficha técnica autorizada y los documentos. El acceso dura %d minutos.</small></section>') % (html.escape(token), MINUTES)
+            '<strong>Acceso protegido</strong><a class="portal-callout-link" href="%s">Acceder a mi estado de cuenta</a>'
+            '<small>Verifica tu identidad para consultar la ficha técnica autorizada y los documentos. El acceso dura %d minutos.</small></section>') % (html.escape(smart_links.path_for('estado-de-cuenta', token)), MINUTES)

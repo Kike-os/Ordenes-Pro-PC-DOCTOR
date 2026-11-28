@@ -53,10 +53,13 @@ class VoucherTests(unittest.TestCase):
             self.assertIn(expected, words)
         self.assertFalse(has_qr(a5['body']))                                          # sin seguimiento activo: no hay QR
         with app.connect() as c:
-            link = order_tracking.create(c, order['id'], self.uid, app.reception_now());c.commit()
+            order_tracking.create(c, order['id'], self.uid, app.reception_now())
+            links = order_tracking.active(c, order['id'])
+            c.commit()
         with_qr = self.request(path, cookie=cookie)['body']
         self.assertTrue(has_qr(with_qr))
-        self.assertIn(link.encode(), with_qr)                                          # el QR lleva el enlace seguro (con token)
+        self.assertIn(links['qr_url'].encode(), with_qr)
+        self.assertNotIn(links['url'].encode(), with_qr)
         ticket = self.request(path + '?formato=termico', cookie=cookie)
         self.assertEqual(ticket['status'], 200)
         tw = text(ticket['body'])

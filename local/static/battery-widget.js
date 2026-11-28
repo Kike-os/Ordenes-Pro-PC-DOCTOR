@@ -16,35 +16,53 @@ function batteryBasisPoints(value){
 }
 const batteryMotionKey='ordenes-pro:bateria-sin-animaciones';
 const batteryWidgetSelector='.equip-battery-widget';
-let batteryIconSequence=0,batteryObserver;
+let batteryIconSequence=0,batteryObserver,motionInitialized=false;
 const mountedWidgets=new WeakMap();
 function setBatteryMotionDisabled(disabled){
  document.documentElement.toggleAttribute('data-battery-motion-disabled',disabled);
 }
-function initBatteryMotion(){
- if(!batteryIconSequence){
-  try{setBatteryMotionDisabled(localStorage.getItem(batteryMotionKey)==='1');}catch{}
-  const updateVisibility=()=>document.documentElement.toggleAttribute('data-battery-page-hidden',document.hidden);
-  document.addEventListener('visibilitychange',updateVisibility);
-  updateVisibility();
-  if('IntersectionObserver' in window){
-   batteryObserver=new IntersectionObserver(entries=>{
-    for(const entry of entries)entry.target.toggleAttribute('data-battery-visible',entry.isIntersecting);
-   });
-   new MutationObserver(records=>{
-    for(const record of records)for(const removed of record.removedNodes){
-     if(removed.nodeType!==1||removed.isConnected)continue;
-     if(removed.matches(batteryWidgetSelector))batteryObserver.unobserve(removed);
-     for(const widget of removed.querySelectorAll(batteryWidgetSelector))batteryObserver.unobserve(widget);
-    }
-    for(const record of records)for(const added of record.addedNodes){
-     if(added.nodeType!==1||!added.isConnected)continue;
-     if(added.matches(batteryWidgetSelector))batteryObserver.observe(added);
-     for(const widget of added.querySelectorAll(batteryWidgetSelector))batteryObserver.observe(widget);
-    }
-   }).observe(document.body,{childList:true,subtree:true});
-  }
+function readMotionPreference(){
+ try{setBatteryMotionDisabled(localStorage.getItem(batteryMotionKey)==='1');}catch{}
+}
+function syncPageMotion(){
+ document.documentElement.toggleAttribute('data-battery-page-hidden',document.hidden);
+ if(document.hidden)return;
+ readMotionPreference();
+ if(!batteryObserver)return;
+ for(const widget of document.querySelectorAll(batteryWidgetSelector)){
+  batteryObserver.unobserve(widget);
+  batteryObserver.observe(widget);
  }
+}
+function initBatteryMotion(){
+ if(motionInitialized)return;
+ motionInitialized=true;
+ document.addEventListener('visibilitychange',syncPageMotion);
+ window.addEventListener('pageshow',event=>{if(event.persisted)syncPageMotion();});
+ window.addEventListener('storage',event=>{
+  if(event.key===null||event.key===batteryMotionKey)readMotionPreference();
+ });
+ if('IntersectionObserver' in window){
+  batteryObserver=new IntersectionObserver(entries=>{
+   for(const entry of entries){
+    if(entry.target.isConnected)entry.target.toggleAttribute('data-battery-visible',entry.isIntersecting);
+   }
+  });
+  new MutationObserver(records=>{
+   for(const record of records)for(const removed of record.removedNodes){
+    if(removed.nodeType!==1||removed.isConnected)continue;
+    if(removed.matches(batteryWidgetSelector))batteryObserver.unobserve(removed);
+    for(const widget of removed.querySelectorAll(batteryWidgetSelector))batteryObserver.unobserve(widget);
+   }
+   for(const record of records)for(const added of record.addedNodes){
+    if(added.nodeType!==1||!added.isConnected)continue;
+    if(added.matches(batteryWidgetSelector))batteryObserver.observe(added);
+    for(const widget of added.querySelectorAll(batteryWidgetSelector))batteryObserver.observe(widget);
+   }
+  }).observe(document.body,{childList:true,subtree:true});
+ }
+ syncPageMotion();
+ if(document.hidden)readMotionPreference();
 }
 function batteryHealthPremium(node,formatOrderDate){
  if(mountedWidgets.has(node))return mountedWidgets.get(node);
@@ -89,18 +107,19 @@ function batteryHealthPremium(node,formatOrderDate){
  const wear=el('span',undefined,'equip-battery-wear');
  const reviewed=el('time',undefined,'sr-only');
  visual.append(icon,condition);copy.append(title,status,percent,wear,reviewed);node.append(visual,copy);
- let previousPoints,previousStatus,previousDate,previousSafety,previousWear;
+ let previousPoints,previousStatus,previousDate,previousSafety,previousWear,previousAbsent;
  const paint=record=>{
-  const points=record.status==='evaluada'?batteryBasisPoints(record.percent):null;
+  const absent=record.condition==='absent'||record.advanced?.condition==='absent';
+  const points=record.status==='evaluada'&&!absent?batteryBasisPoints(record.percent):null;
   const measured=points!==null;
   const safety=record.safety===true||!!record.advanced?.hazards?.length;
   const showWear=record.showWear!==false;
-  if(points!==previousPoints||record.status!==previousStatus||safety!==previousSafety||showWear!==previousWear){
+  if(points!==previousPoints||record.status!==previousStatus||safety!==previousSafety||showWear!==previousWear||absent!==previousAbsent){
    const [,tone,label]=measured?batteryConditions.find(([min])=>points>=min*100):
     [0,'pendiente',BATTERY_STATES[record.status==='no_evaluada'?'no_evaluada':'pendiente']];
    node.dataset.tone=tone;
    node.toggleAttribute('data-battery-safety',safety);
-   status.hidden=measured;status.textContent=measured?'':label;
+   status.hidden=measured;status.textContent=measured?'':absent?'Batería no instalada':label;
    percent.hidden=!measured;percent.textContent=measured?batteryValue({...record,percent:points/100}):'';
    title.textContent=safety?'Riesgo crítico':'SALUD DE BATERÍA';
    condition.hidden=!measured;
@@ -112,7 +131,7 @@ function batteryHealthPremium(node,formatOrderDate){
     if(level.style.getPropertyValue('--battery-fill')!==String(fill))level.style.setProperty('--battery-fill',fill);
     level.toggleAttribute('data-battery-filled',fill>0);
    });
-   previousPoints=points;previousStatus=record.status;previousSafety=safety;previousWear=showWear;
+   previousPoints=points;previousStatus=record.status;previousSafety=safety;previousWear=showWear;previousAbsent=absent;
   }
   const date=record.created_at||'';
   if(date!==previousDate){

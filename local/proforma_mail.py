@@ -6,7 +6,7 @@ import document_style
 import mail_pro
 import proformas
 import public_identity
-from reception import public_base_url
+import smart_links
 
 KIND = 'proforma'
 
@@ -49,7 +49,6 @@ def prepare(c, pid, token, now):
             raise proformas.ProformaError('La identificación de la ficha del cliente cambió. Revisa la proforma antes de enviar.', 409)
         recipient = client['email'] or ''
     kind = public_identity.kind(row['client_identification'], row['client_document_type'])
-    base = public_base_url().rstrip('/')
     filename = document_style.filename('PROFORMA', row['code'])
     sender = mail_pro.settings()['username']
     key = outbox_key(pid, link['id'])
@@ -60,7 +59,7 @@ def prepare(c, pid, token, now):
         'body': ('Hola ' + row['client_name'] + ':\n\nAdjuntamos la proforma ' + row['code'] +
                  '. Puedes revisar su contenido y registrar tu decisión desde el enlace privado incluido al final del mensaje.\n\n'
                  'Gracias por confiar en PC-DOCTOR S.A.'),
-        'link': base + '/proforma/' + token, 'instruction': public_identity.instruction(kind),
+        'link': smart_links.url('proforma', token), 'instruction': public_identity.instruction(kind),
         'filename': filename, 'status': previous['status'] if previous else 'pending',
         'message_id': previous['message_id'] if previous else '',
     }
