@@ -9,7 +9,7 @@ from playwright.sync_api import sync_playwright
 
 
 STATIC = Path(__file__).resolve().parents[1] / 'static'
-VALUES = (0, 0.1, 15, 20, 36, 40, 50, 60, 65, 80, 85, 99.9, 100, None)
+VALUES = (0, 0.1, 15, 20, 31.78, 40, 50, 60, 65, 80, 85, 99.9, 100, None)
 FIXTURE = '''<!doctype html><html lang="es"><meta charset="utf-8">
 <style>body{background:#15283d;color:#fff;font:15px system-ui}
 main{display:flex;gap:12px;flex-wrap:wrap}h1{font-size:20px}</style>
@@ -18,7 +18,7 @@ MOUNT = '''values=>{
     for(const percent of values){
         const node=document.createElement('div');
         document.querySelector('main').append(node);
-        BatteryWidget.render(node,()=> '')({status:percent===null?'pendiente':'evaluada',percent});
+        BatteryWidget.render(node,()=> '')({status:percent===null?'pendiente':'evaluada',percent,safety:percent===31.78});
     }
 }'''
 MEASURE = '''()=>{
@@ -41,16 +41,19 @@ MEASURE = '''()=>{
 REFRESH = '''()=>{
     const widgets=[...document.querySelectorAll('.equip-battery-widget')];
     const glow=widgets.find(node=>node.dataset.tone==='verde').querySelector('.equip-battery-glow');
+    const outline=document.querySelector('[data-battery-safety] .equip-battery-case');
     window.refreshFixture=()=>{
         const before=glow.getAnimations()[0].currentTime;
+        const criticalBefore=outline.getAnimations()[0].currentTime;
         BatteryWidget.preserveMotion(widgets,()=>{
             const parent=document.createElement('main');
             parent.append(...widgets);
             document.querySelector('main').replaceWith(parent);
         });
         const after=glow.getAnimations()[0].currentTime;
+        const criticalAfter=outline.getAnimations()[0].currentTime;
         return {
-            restart:after<before,before,after,
+            restart:after<before||criticalAfter<criticalBefore,before,after,criticalBefore,criticalAfter,
             nodes:document.querySelectorAll('.equip-battery-widget').length,
             stable:widgets.every(node=>node.isConnected),
             timers:timerCalls,frameP95:frameP95(),animations:document.getAnimations().length
@@ -100,6 +103,7 @@ def measure(browser, out, duration):
     page.evaluate(REFRESH)
     session = page.context.new_cdp_session(page)
     began = monotonic()
+    previous = None
     with (out / 'estabilidad-chromium.jsonl').open('w', encoding='utf8') as log:
         while True:
             elapsed = monotonic() - began
@@ -113,6 +117,10 @@ def measure(browser, out, duration):
             print(json.dumps(entry), file=log, flush=True)
             assert info['stable'] and not info['restart'] and info['nodes'] == len(VALUES), entry
             assert not errors and not info['timers'], entry
+            if previous is not None:
+                assert info['before'] > previous['after'], entry
+                assert info['criticalBefore'] > previous['criticalAfter'], entry
+            previous = info
             if elapsed >= duration:
                 break
             sleep(min(15, duration - elapsed))

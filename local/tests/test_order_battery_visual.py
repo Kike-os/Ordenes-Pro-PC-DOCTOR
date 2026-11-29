@@ -507,11 +507,25 @@ class OrderBatteryVisualTests(unittest.TestCase):
             risk.paintBattery({status:'evaluada',percent:100,advanced:{hazards:['inflamacion']}});
             empty.paintBattery({status:'evaluada',percent:''});
             return [getComputedStyle(risk.querySelector('svg')).color,
-                risk.getAnimations({subtree:true}).length,
+                getComputedStyle(risk.querySelector('.equip-battery-case')).animationName,
+                getComputedStyle(risk.querySelector('.equip-battery-glow')).animationName,
                 risk.querySelector('.equip-battery-percent').textContent,
                 risk.querySelector('.equip-battery-title').textContent,
                 risk.querySelector('.equip-battery-condition').textContent,
                 empty.dataset.tone,empty.querySelector('.equip-battery-percent').hidden,
                 BatteryWidget.basisPoints('25,5'),BatteryWidget.basisPoints('25.5')];
         }""")
-        self.assertEqual(result, [COLORS['dark'][0], 0, '100 %', 'Riesgo crítico', 'Excelente', 'pendiente', True, 2550, 2550])
+        self.assertEqual(result, [COLORS['dark'][0], 'equip-battery-outline-pulse', 'none',
+            '100 %', 'Riesgo crítico', 'Excelente', 'pendiente', True, 2550, 2550])
+        page.evaluate("""()=>document.querySelector('.equip-battery-trigger')
+            .paintBattery({status:'evaluada',percent:31.78,safety:true})""")
+        page.wait_for_function("""()=>{
+            const outline=document.querySelector('.equip-battery-case');
+            const pulse=outline.getAnimations()[0];
+            return pulse?.playState==='running' && pulse.currentTime>0 &&
+                Number(getComputedStyle(outline).strokeOpacity)<1;
+        }""")
+        self.assertEqual(page.locator('.equip-battery-percent').first.inner_text(), '31,78 %')
+        page.emulate_media(reduced_motion='reduce')
+        self.assertEqual(page.locator('.equip-battery-case').first.evaluate(
+            'node=>getComputedStyle(node).animationName'), 'none')

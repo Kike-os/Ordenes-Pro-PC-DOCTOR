@@ -34,7 +34,7 @@
  animation:var(--battery-wave,none) var(--battery-cycle,0s) ease-in-out infinite;
  animation-delay:calc(var(--battery-segment) * var(--battery-delay,0s));
 }
-.equip-battery-widget[data-tone=rojo]:not([data-battery-safety]) .equip-battery-case{
+.equip-battery-widget:is([data-tone=rojo],[data-battery-safety]) .equip-battery-case{
  animation:equip-battery-outline-pulse 3.6s ease-in-out infinite;
 }
 .equip-battery-widget:not([data-battery-visible]) *,

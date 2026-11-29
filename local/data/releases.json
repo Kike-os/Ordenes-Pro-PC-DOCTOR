@@ -8,6 +8,24 @@
   },
   "releases": [
     {
+      "version": "1.6.12",
+      "date": "2026-11-29T09:06:38-05:00",
+      "type": "patch",
+      "status": "publicada",
+      "summary": "Pulso de batería con alerta crítica",
+      "changes": {
+        "features": [],
+        "improvements": [],
+        "fixes": [
+          "El indicador de batería recupera el pulso del contorno cuando hay una alerta de riesgo crítico y mantiene el relleno fijo y la advertencia visible."
+        ],
+        "security": [],
+        "performance": []
+      },
+      "published_by": "Kike-os",
+      "authorized_by": "Administración (autorización expresa en conversación)"
+    },
+    {
       "version": "1.6.11",
       "date": "2026-11-28T17:39:48-05:00",
       "type": "patch",

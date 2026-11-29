@@ -4,6 +4,14 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.6.12 — 2026-11-29 09:06 (UTC-05:00)
+
+Pulso de batería con alerta crítica
+
+### Errores corregidos
+
+- El indicador de batería recupera el pulso del contorno cuando hay una alerta de riesgo crítico y mantiene el relleno fijo y la advertencia visible.
+
 ## v1.6.11 — 2026-11-28 17:39 (UTC-05:00)
 
 Smart Link Intelligence y estabilidad del indicador de batería
