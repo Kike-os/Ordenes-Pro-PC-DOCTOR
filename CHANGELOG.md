@@ -4,6 +4,23 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.7.0 — 2026-11-29 13:27 (UTC-05:00)
+
+ADI Privacy Guard 1.0 con protecciones de datos y confidencialidad
+
+### Nuevas funcionalidades
+
+- ADI Privacy Guard 1.0: autorizaciones granulares por orden, política PCD-POL-ST-001 v1.1, centro de privacidad y panel en la ficha de orden.
+
+### Mejoras realizadas
+
+- Sincronización de la autorización digital del cliente hacia alcances granulares sin reescribir el historial ni las aceptaciones previas.
+
+### Actualizaciones de seguridad
+
+- Bóveda AES-256-GCM de credenciales temporales con revelación auditada, caducidad y borrado con evidencia; las contraseñas no salen en tickets, PDF ni notificaciones.
+- Minimización de textos y payloads hacia proveedores de IA y exclusión de secretos en documentos públicos.
+
 ## v1.6.14 — 2026-11-29 11:50 (UTC-05:00)
 
 Relleno permanente de batería separado del reflejo luminoso

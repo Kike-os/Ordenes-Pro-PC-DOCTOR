@@ -48,6 +48,7 @@ import order_search
 import stay
 import technical_access
 import device_authorizations
+import adi_privacy_guard
 import thermal_printing
 import tempfile
 import subprocess
@@ -1904,6 +1905,43 @@ class Handler(BaseHTTPRequestHandler):
                         return self.reply(400,{'error':'Página de historial inválida.'})
                     return self.reply(200,order_battery.read(c,oid,int(before) if before else None))
                 except order_battery.BatteryError as error:return self.reply(error.status,{'error':str(error)})
+            # ADI Privacy Guard 1.0 · consultas de política, centro y ficha por orden.
+            privacy_order_get=re.fullmatch(r'/api/orders/([0-9]{1,9})/privacy(?:/(audit|credentials|incidents|rights))?',path)
+            if path in ('/api/privacy','/api/privacy/policy','/api/privacy/dashboard') or privacy_order_get:
+                if user['role'] not in ('administrador','tecnico'):
+                    return self.reply(403,{'error':'Acceso no permitido.'})
+                now=reception_now()
+                try:
+                    if path=='/api/privacy/policy':
+                        return self.reply(200,{'policy':adi_privacy_guard.policy_public(c,now=now)})
+                    if path in ('/api/privacy','/api/privacy/dashboard'):
+                        if user['role']!='administrador':
+                            return self.reply(403,{'error':'Solo administración consulta el centro de privacidad.'})
+                        return self.reply(200,adi_privacy_guard.dashboard(c,now=now))
+                    oid=int(privacy_order_get[1])
+                    order=c.execute('SELECT o.*,d.client_id FROM orders o JOIN devices d ON d.id=o.device_id WHERE o.id=?',(oid,)).fetchone()
+                    if not order:return self.reply(404,{'error':'Orden no disponible.'})
+                    order=dict(order)
+                    device_authorizations.attach(c,order,c.execute("SELECT COALESCE(NULLIF(kind,''),category) t FROM devices WHERE id=?",(order['device_id'],)).fetchone()['t'] if order.get('device_id') else '')
+                    section=privacy_order_get[2] or ''
+                    if section=='audit':
+                        return self.reply(200,{'events':adi_privacy_guard.list_audit(c,order_id=oid,limit=100)})
+                    if section=='credentials':
+                        return self.reply(200,{'credentials':adi_privacy_guard.list_credentials(c,oid)})
+                    if section=='incidents':
+                        rows=[r for r in adi_privacy_guard.list_incidents(c,limit=200) if r.get('order_id')==oid]
+                        return self.reply(200,{'incidents':rows})
+                    if section=='rights':
+                        rows=[r for r in adi_privacy_guard.list_rights_requests(c,limit=200) if r.get('order_id')==oid]
+                        return self.reply(200,{'requests':rows})
+                    adi_privacy_guard.attach(c,order,user=user,now=now)
+                    return self.reply(200,{
+                        'privacy_guard':order.get('privacy_guard'),
+                        'privacy_policy':order.get('privacy_policy'),
+                        'credentials':adi_privacy_guard.list_credentials(c,oid),
+                    })
+                except adi_privacy_guard.PrivacyError as error:
+                    return self.reply(error.status,{'error':str(error),'fields':error.fields})
             lab_original=re.fullmatch(r'/api/adi/lab/knowledge/([0-9]{1,9})/original',path)
             if lab_original:
                 import adi_lab
@@ -2492,6 +2530,10 @@ class Handler(BaseHTTPRequestHandler):
                 technical_access.attach(c,result)
                 order_workspace.attach(c,result)
                 device_authorizations.attach(c,result,row['type'])
+                # ADI Privacy Guard 1.0: resumen real de autorizaciones granulares (sin inventar estados).
+                if user['role'] in ('administrador','tecnico'):
+                    adi_privacy_guard.attach(c,result,user=user,now=reception_now())
+                    result['privacy_credentials']=adi_privacy_guard.list_credentials(c,result['id'])
                 result['current_problem']=row['problem']
                 result['previous_codes']=[r[0] for r in c.execute('SELECT code FROM order_code_aliases WHERE order_id=? ORDER BY created_at,code',(result['id'],))]
                 # Versión oficial vigente, para consultarla desde órdenes sin aceptación registrada (no implica que esta orden la haya aceptado).
@@ -3798,6 +3840,11 @@ class Handler(BaseHTTPRequestHandler):
                 if signed:
                     state=client_authorization.summary(c,found['order_id']);decisions=state['evidence']['decisions']
                     order_workspace.event(c,found['order_id'],None,now,'follow_up','Autorización electrónica del cliente registrada: '+('servicio autorizado' if decisions['service']=='authorized' else 'servicio NO autorizado')+'.')
+                    # Traduce la firma histórica a alcances granulares de Privacy Guard sin borrar el historial.
+                    try:
+                        adi_privacy_guard.sync_from_legacy(c,document,decisions,now=now,source='client_link')
+                    except Exception as privacy_error:
+                        print('privacy-sync',type(privacy_error).__name__,flush=True)
                     c.commit();notice='not_configured'
                     try:
                         if mail_pro.configured():
@@ -3840,7 +3887,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(400, {'error':'Solicitud inválida.'})
             data = json.loads(self.rfile.read(length))
             appointment_config_post=path=='/api/appointments/config'
-            if not isinstance(data, dict) or any(not isinstance(v,(str,bool)) and not (battery_post and not battery_post[2] and k in ('advanced','report') and isinstance(v,dict)) and not (quote_json and k=='items' and isinstance(v,list)) and not (workspace_post and ((k=='lines' and isinstance(v,list)) or (k=='revision' and type(v) is int))) and not (appointment_config_post and ((k in ('hours','services','staff_hours') and isinstance(v,list)) or (k in ('holiday','new_service') and isinstance(v,dict)))) and not (path=='/api/business-hours' and k in ('hours','closures','request_limits') and isinstance(v,list)) and not (path=='/api/licenses/sales' and ((k=='items' and isinstance(v,list)) or (k=='payment' and isinstance(v,dict)))) and not (path=='/api/licenses/products/adjust' and k=='unit_ids' and isinstance(v,list) and len(v)<=500) and not (path in ('/api/licenses/new','/api/licenses/units/bulk','/api/licenses/check') and k=='rows' and isinstance(v,list) and len(v)<=licenses.MAX_BULK) and not (path=='/api/whatsapp/settings' and ((k=='events' and isinstance(v,dict) and len(v)<=60) or (k=='reminder_days' and isinstance(v,list) and len(v)<=3))) for k,v in data.items()):
+            # ADI Privacy Guard: ids numéricos y ttl_hours en bóveda / derechos / incidencias.
+            privacy_json=bool(path in ('/api/privacy/incident','/api/privacy/right') or re.fullmatch(r'/api/privacy/(incident|right)/[0-9]{1,9}',path) or re.fullmatch(r'/api/orders/[0-9]{1,9}/privacy(?:/(authorize|credential|incident|right))?',path))
+            if not isinstance(data, dict) or any(not isinstance(v,(str,bool)) and not (battery_post and not battery_post[2] and k in ('advanced','report') and isinstance(v,dict)) and not (quote_json and k=='items' and isinstance(v,list)) and not (workspace_post and ((k=='lines' and isinstance(v,list)) or (k=='revision' and type(v) is int))) and not (appointment_config_post and ((k in ('hours','services','staff_hours') and isinstance(v,list)) or (k in ('holiday','new_service') and isinstance(v,dict)))) and not (path=='/api/business-hours' and k in ('hours','closures','request_limits') and isinstance(v,list)) and not (path=='/api/licenses/sales' and ((k=='items' and isinstance(v,list)) or (k=='payment' and isinstance(v,dict)))) and not (path=='/api/licenses/products/adjust' and k=='unit_ids' and isinstance(v,list) and len(v)<=500) and not (path in ('/api/licenses/new','/api/licenses/units/bulk','/api/licenses/check') and k=='rows' and isinstance(v,list) and len(v)<=licenses.MAX_BULK) and not (path=='/api/whatsapp/settings' and ((k=='events' and isinstance(v,dict) and len(v)<=60) or (k=='reminder_days' and isinstance(v,list) and len(v)<=3))) and not (privacy_json and k in ('id','ttl_hours','order_id','client_id','assigned_to') and type(v) is int) for k,v in data.items()):
                 return self.reply(400, {'error':'Datos inválidos.'})
             path = urlsplit(self.path).path
             with connect() as c:
@@ -6868,6 +6917,87 @@ class Handler(BaseHTTPRequestHandler):
                     status,payload=send_client_authorization(c,int(client_route[1]),user)
                     if status==200:audit(c,user['id'],'client_authorization_sent',int(client_route[1]))
                     return self.reply(status,payload)
+                # ADI Privacy Guard 1.0 · mutaciones (autorizaciones, bóveda, derechos, incidencias).
+                privacy_post=re.fullmatch(r'/api/orders/([0-9]{1,9})/privacy(?:/(authorize|credential|incident|right))?',path)
+                privacy_admin=re.fullmatch(r'/api/privacy/(incident|right)/([0-9]{1,9})',path)
+                if privacy_post or privacy_admin or path in ('/api/privacy/incident','/api/privacy/right'):
+                    if user['role'] not in ('administrador','tecnico'):
+                        return self.reply(403,{'error':'Acceso no permitido.'})
+                    now=reception_now()
+                    forwarded=(self.headers.get('X-Forwarded-For') or '').split(',')[0].strip()
+                    ip=forwarded or self.client_address[0]
+                    try:
+                        if privacy_admin:
+                            kind, rid = privacy_admin[1], int(privacy_admin[2])
+                            if kind=='incident':
+                                row=adi_privacy_guard.update_incident(c,rid,data,user,now)
+                            else:
+                                if user['role']!='administrador':
+                                    return self.reply(403,{'error':'Solo administración gestiona solicitudes de derechos.'})
+                                row=adi_privacy_guard.update_rights_request(c,rid,data,user,now)
+                            audit(c,user['id'],'privacy_'+kind+'_updated',rid);c.commit()
+                            key='request' if kind=='right' else kind
+                            return self.reply(200,{'ok':True,key:row})
+                        if path=='/api/privacy/incident':
+                            row=adi_privacy_guard.create_incident(c,data,user,now)
+                            audit(c,user['id'],'privacy_incident_created');c.commit()
+                            return self.reply(200,{'ok':True,'incident':row})
+                        if path=='/api/privacy/right':
+                            if user['role']!='administrador':
+                                return self.reply(403,{'error':'Solo administración gestiona solicitudes de derechos.'})
+                            row=adi_privacy_guard.create_rights_request(c,data,user,now)
+                            audit(c,user['id'],'privacy_right_created');c.commit()
+                            return self.reply(200,{'ok':True,'request':row})
+                        oid=int(privacy_post[1])
+                        order_row=c.execute('SELECT o.*,d.client_id,COALESCE(NULLIF(d.kind,\'\'),d.category) type FROM orders o JOIN devices d ON d.id=o.device_id WHERE o.id=?',(oid,)).fetchone()
+                        if not order_row:return self.reply(404,{'error':'Orden no disponible.'})
+                        order=dict(order_row)
+                        device_authorizations.attach(c,order,order.get('type') or '')
+                        action=privacy_post[2] or str(data.get('action') or '')
+                        if action in ('authorize','') and (privacy_post[2]=='authorize' or data.get('scope_key')):
+                            summary=adi_privacy_guard.set_authorization(
+                                c,order,str(data.get('scope_key') or ''),str(data.get('status') or ''),
+                                user=user,purpose=str(data.get('purpose') or ''),notes=str(data.get('notes') or ''),
+                                now=now,source='staff',ip=ip,
+                            )
+                            audit(c,user['id'],'privacy_authorization',oid);c.commit()
+                            return self.reply(200,{'ok':True,'privacy_guard':summary})
+                        if action=='credential' or privacy_post[2]=='credential':
+                            sub=str(data.get('op') or data.get('subaction') or 'store')
+                            if sub=='store':
+                                # temporary_code: valor de acceso temporal; no se registra en logs ni auditoría.
+                                meta=adi_privacy_guard.store_credential(
+                                    c,order,str(data.get('label') or ''),str(data.get('temporary_code') or ''),
+                                    user,now,ttl_hours=data.get('ttl_hours') or 72,
+                                )
+                                audit(c,user['id'],'privacy_credential_stored',oid);c.commit()
+                                return self.reply(200,{'ok':True,'credential':meta})
+                            if sub=='reveal':
+                                meta=adi_privacy_guard.reveal_credential(c,int(data.get('id') or 0),user,now)
+                                audit(c,user['id'],'privacy_credential_viewed',oid);c.commit()
+                                return self.reply(200,{'ok':True,'credential':meta})
+                            if sub=='delete':
+                                meta=adi_privacy_guard.delete_credential(c,int(data.get('id') or 0),user,now)
+                                audit(c,user['id'],'privacy_credential_deleted',oid);c.commit()
+                                return self.reply(200,meta)
+                            return self.reply(400,{'error':'Operación de credencial no válida.'})
+                        if action=='incident' or privacy_post[2]=='incident':
+                            payload=dict(data);payload['order_id']=oid;payload.setdefault('client_id',order.get('client_id'))
+                            row=adi_privacy_guard.create_incident(c,payload,user,now)
+                            audit(c,user['id'],'privacy_incident_created',oid);c.commit()
+                            return self.reply(200,{'ok':True,'incident':row})
+                        if action=='right' or privacy_post[2]=='right':
+                            if user['role']!='administrador':
+                                return self.reply(403,{'error':'Solo administración gestiona solicitudes de derechos.'})
+                            payload=dict(data);payload['order_id']=oid;payload.setdefault('client_id',order.get('client_id'))
+                            row=adi_privacy_guard.create_rights_request(c,payload,user,now)
+                            audit(c,user['id'],'privacy_right_created',oid);c.commit()
+                            return self.reply(200,{'ok':True,'request':row})
+                        return self.reply(400,{'error':'Acción de privacidad no válida.'})
+                    except adi_privacy_guard.PrivacyError as error:
+                        return self.reply(error.status,{'error':str(error),'fields':error.fields})
+                    except (TypeError,ValueError):
+                        return self.reply(400,{'error':'Datos de privacidad inválidos.'})
                 consent_match=re.fullmatch(r'/api/orders/([0-9]+)/authorizations',path)
                 if consent_match:
                     oid=int(consent_match[1]);order=c.execute('SELECT o.*,cl.name client,COALESCE(NULLIF(d.kind,\'\'),d.category) type FROM orders o JOIN devices d ON d.id=o.device_id JOIN clients cl ON cl.id=d.client_id WHERE o.id=?',(oid,)).fetchone()

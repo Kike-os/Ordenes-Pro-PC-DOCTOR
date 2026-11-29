@@ -270,6 +270,16 @@ def ask(c, text, now, history=(), user=None):
     import adi_ai
     import os
     import urllib.error
+    # ADI Privacy Guard: minimiza la consulta y el historial antes del proveedor.
+    try:
+        import adi_privacy_guard as _privacy
+        text = _privacy.minimize_text(text)
+        history = [
+            dict(item, content=_privacy.minimize_text(item.get('content', ''))) if isinstance(item, dict) else item
+            for item in (history or ())
+        ]
+    except Exception:
+        pass
     key = adi_ai.openai_key()
     if not key:
         return None

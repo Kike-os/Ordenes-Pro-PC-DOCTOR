@@ -14331,6 +14331,56 @@ body:has(.ax) #adi-widget{display:none}
 @media (prefers-reduced-motion:reduce){.rm-led,.rm-bar i::after,.rm-btn[data-loading=true] svg{animation:none!important}.rm-bar i{transition:none}}
 .rm-dialog .rm-head{margin:0}
 
+/* ADI Privacy Guard 1.0 · panel de orden y centro de configuración */
+.privacy-guard-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin:0 0 6px}
+.privacy-guard-head h3{margin:0}
+.privacy-indicator{display:inline-flex;align-items:center;padding:3px 10px;border-radius:999px;font-size:11.5px;font-weight:700;border:1px solid #334a6b;background:#152238;color:#b4c3da;max-width:100%;line-height:1.3}
+.privacy-indicator[data-tone=ok]{background:#0d2e22;border-color:#2f8a6366;color:#86efc0}
+.privacy-indicator[data-tone=info]{background:#0f2747;border-color:#3b6fb366;color:#a9cdff}
+.privacy-indicator[data-tone=warn]{background:#3a2a0a;border-color:#a1741f88;color:#fcd38a}
+.privacy-indicator[data-tone=danger]{background:#3a1218;border-color:#b4434f88;color:#ffb3bb}
+.privacy-indicator[data-tone=muted]{background:#152238;border-color:#334a6b;color:#b4c3da}
+.privacy-note,.privacy-guard .privacy-note{display:block;margin:6px 0 0;font-size:11.5px;line-height:1.45;color:#9fb3d1}
+.privacy-scope-list{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px}
+.privacy-scope-list>li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px 10px;align-items:start;padding:10px 12px;border:1px solid #223450;border-radius:12px;background:#0c182b}
+.privacy-scope-meta{display:grid;gap:2px;min-width:0}
+.privacy-scope-meta strong{font-size:13px;color:#e8f0ff}
+.privacy-scope-meta small{font-size:11.5px;color:#9fb3d1;line-height:1.4}
+.privacy-scope-list>li>b{justify-self:end;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;border:1px solid #334a6b;background:#152238;color:#b4c3da;white-space:nowrap}
+.privacy-scope-list>li>b[data-status=authorized]{background:#0d2e22;border-color:#2f8a6366;color:#86efc0}
+.privacy-scope-list>li>b[data-status=pending]{background:#3a2a0a;border-color:#a1741f88;color:#fcd38a}
+.privacy-scope-list>li>b[data-status=denied],.privacy-scope-list>li>b[data-status=revoked]{background:#3a1218;border-color:#b4434f88;color:#ffb3bb}
+.privacy-scope-list>li>b[data-status=not_required]{background:#152238;border-color:#334a6b;color:#b4c3da}
+.privacy-scope-acts{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.privacy-scope-btn{min-height:30px;font-size:12px}
+.privacy-vault{margin-top:14px;padding-top:12px;border-top:1px dashed #23395c;display:grid;gap:8px}
+.privacy-vault h4{margin:0;font-size:13px;color:#dbe7ff}
+.privacy-cred-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.privacy-cred-list>li{display:grid;gap:6px;padding:10px 12px;border:1px solid #223450;border-radius:12px;background:#0c182b}
+.privacy-cred-list>li>span{font-size:13px;font-weight:600;color:#e8f0ff}
+.privacy-cred-list>li>small{font-size:11.5px;color:#9fb3d1}
+.privacy-reveal{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;border:1px solid #3b6fb366;background:#0f2747}
+.privacy-reveal code{font-size:13px;color:#e8f0ff;overflow-wrap:anywhere}
+.privacy-tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.privacy-audit-list{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px;max-height:min(50vh,420px);overflow:auto}
+.privacy-audit-list>li{padding:8px 10px;border:1px solid #223450;border-radius:10px;background:#0c182b;font-size:12px;line-height:1.45;color:#c5d5ee}
+.privacy-center{display:grid;gap:16px}
+.privacy-kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.privacy-kpi{display:grid;gap:4px;padding:12px 14px;border-radius:12px;border:1px solid #23395c;background:linear-gradient(160deg,#0f2038,#0b172b);border-bottom:3px solid #64748b}
+.privacy-kpi[data-tone=ok]{border-bottom-color:#22c55e}.privacy-kpi[data-tone=warn]{border-bottom-color:#f59e0b}
+.privacy-kpi[data-tone=danger]{border-bottom-color:#ef4444}.privacy-kpi[data-tone=info]{border-bottom-color:#3b82f6}
+.privacy-kpi strong{font-size:22px;font-weight:800;color:#fff;font-variant-numeric:tabular-nums}
+.privacy-kpi span{font-size:12px;color:#9fb4d4}
+.privacy-center-block{display:grid;gap:8px;padding:14px;border:1px solid #23395c;border-radius:14px;background:#0d1b31}
+.privacy-center-block h3{margin:0;font-size:14px;color:#e8f0ff}
+@media(max-width:720px){
+ .privacy-scope-list>li{grid-template-columns:minmax(0,1fr); }
+ .privacy-scope-list>li>b{justify-self:start}
+}
+@media(prefers-reduced-motion:reduce){
+ .privacy-indicator,.privacy-kpi{transition:none}
+}
+
 /* ───── PC-DOCTOR Mail Pro Fluent 2.0 (solo .mail-fluent; docs/MAIL-FLUENT.md) ───── */
 .mail-shell.mail-v2.mail-fluent{--mf-s0:#0a1322;--mf-s1:#0d1829;--mf-s2:#111e33;--mf-s3:#16253e;--mf-line:#ffffff10;--mf-line2:#ffffff1c;--mf-text:#e8eef9;--mf-soft:#9db0cc;--mf-accent:#3b82f6;--mf-r:12px;--mf-t:.18s cubic-bezier(.2,0,0,1);
  display:grid;grid-template-columns:var(--mf-side,232px) 8px var(--mf-list,380px) 8px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:0;row-gap:10px;max-width:none;

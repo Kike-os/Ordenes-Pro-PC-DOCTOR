@@ -8,6 +8,29 @@
   },
   "releases": [
     {
+      "version": "1.7.0",
+      "date": "2026-11-29T13:27:31-05:00",
+      "type": "minor",
+      "status": "publicada",
+      "summary": "ADI Privacy Guard 1.0 con protecciones de datos y confidencialidad",
+      "changes": {
+        "features": [
+          "ADI Privacy Guard 1.0: autorizaciones granulares por orden, política PCD-POL-ST-001 v1.1, centro de privacidad y panel en la ficha de orden."
+        ],
+        "improvements": [
+          "Sincronización de la autorización digital del cliente hacia alcances granulares sin reescribir el historial ni las aceptaciones previas."
+        ],
+        "fixes": [],
+        "security": [
+          "Bóveda AES-256-GCM de credenciales temporales con revelación auditada, caducidad y borrado con evidencia; las contraseñas no salen en tickets, PDF ni notificaciones.",
+          "Minimización de textos y payloads hacia proveedores de IA y exclusión de secretos en documentos públicos."
+        ],
+        "performance": []
+      },
+      "published_by": "Kike-os",
+      "authorized_by": "Administración PC-DOCTOR (autorización expresa en chat)"
+    },
+    {
       "version": "1.6.14",
       "date": "2026-11-29T11:50:24-05:00",
       "type": "patch",

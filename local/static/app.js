@@ -2795,8 +2795,8 @@ function renderSettings(data){
  const root=$('module-content');root.replaceChildren();const params=routeState().params,shell=el('div',undefined,'config-shell'),nav=el('nav',undefined,'config-nav'),panes=el('div',undefined,'config-panes');nav.setAttribute('aria-label','Categorías de configuración');
  const gear='M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0';
  const titleIcon=el('span',undefined,'system-title-icon');titleIcon.append(systemIcon(gear));$('module-title').prepend(titleIcon);
- const icons={portal:systemIcons.security,backups:'M12 2C7 2 3 3.8 3 6v12c0 2.2 4 4 9 4s9-1.8 9-4V6c0-2.2-4-4-9-4z M3 6c0 2.2 4 4 9 4s9-1.8 9-4 M3 12c0 2.2 4 4 9 4 M17 15v6 M14 18l3 3 3-3',signature:'m21 17-2.156-1.868A.5.5 0 0 0 18 15.5v.5a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1c0-2.545-3.991-3.97-8.5-4a1 1 0 0 0 0 5c4.153 0 4.745-11.295 5.708-13.5a2.5 2.5 0 1 1 3.31 3.284 M3 21h18',adi:'M12 3l1.9 5.8L20 10l-6.1 1.2L12 17l-1.9-5.8L4 10l6.1-1.2z M19 3v4 M17 5h4 M5 17v4 M3 19h4',catalog:'M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M17 14v6 M14 17h6',profile:'M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2 M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0',security:systemIcons.security,users:'M18 21a8 8 0 0 0-16 0 M15 8a5 5 0 1 1-10 0 5 5 0 0 1 10 0 M22 20c0-3.37-2-6.5-4-8a5 5 0 0 0-.45-8.3',services:'M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z M3 7l9 6 9-6',hours:'M12 6v6l4 2 M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z',policies:'M7 11V7a5 5 0 0 1 10 0v4 M5 11h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2z',terms:'M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z M14 2v4a2 2 0 0 0 2 2h4 M10 9H8 M16 13H8 M16 17H8',devauth:'M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z M9 12l2 2 4-4',status:'M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2',integrations:'M12 22v-5 M9 8V2 M15 8V2 M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8z'};
- const pending=(data.requests||[]).filter(request=>request.approval==='pending').length,tabs=[['profile','Mi perfil'],['security','Seguridad y sesiones'],['users','Gestión de Usuarios y Accesos'],['services','Correo y servicios'],['adi','Personalidad y Voz de ADI'],['hours','Horarios y Disponibilidad'],['catalog','Catálogo de productos y servicios'],['policies','Políticas de acceso'],['terms','Condiciones del servicio'],['signature','Firma electrónica'],...(admin()?[['portal','Portal del cliente'],['integrations','Integraciones'],['backups','Respaldos']]:[]),['devauth','Autorizaciones por equipo'],['status','Estado del sistema']],sections={};
+ const icons={portal:systemIcons.security,backups:'M12 2C7 2 3 3.8 3 6v12c0 2.2 4 4 9 4s9-1.8 9-4V6c0-2.2-4-4-9-4z M3 6c0 2.2 4 4 9 4s9-1.8 9-4 M3 12c0 2.2 4 4 9 4 M17 15v6 M14 18l3 3 3-3',signature:'m21 17-2.156-1.868A.5.5 0 0 0 18 15.5v.5a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1c0-2.545-3.991-3.97-8.5-4a1 1 0 0 0 0 5c4.153 0 4.745-11.295 5.708-13.5a2.5 2.5 0 1 1 3.31 3.284 M3 21h18',adi:'M12 3l1.9 5.8L20 10l-6.1 1.2L12 17l-1.9-5.8L4 10l6.1-1.2z M19 3v4 M17 5h4 M5 17v4 M3 19h4',catalog:'M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M17 14v6 M14 17h6',profile:'M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2 M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0',security:systemIcons.security,users:'M18 21a8 8 0 0 0-16 0 M15 8a5 5 0 1 1-10 0 5 5 0 0 1 10 0 M22 20c0-3.37-2-6.5-4-8a5 5 0 0 0-.45-8.3',services:'M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z M3 7l9 6 9-6',hours:'M12 6v6l4 2 M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z',policies:'M7 11V7a5 5 0 0 1 10 0v4 M5 11h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2z',terms:'M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z M14 2v4a2 2 0 0 0 2 2h4 M10 9H8 M16 13H8 M16 17H8',devauth:'M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z M9 12l2 2 4-4',privacy:'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z M9 12l2 2 4-4',status:'M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2',integrations:'M12 22v-5 M9 8V2 M15 8V2 M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8z'};
+ const pending=(data.requests||[]).filter(request=>request.approval==='pending').length,tabs=[['profile','Mi perfil'],['security','Seguridad y sesiones'],['users','Gestión de Usuarios y Accesos'],['services','Correo y servicios'],['adi','Personalidad y Voz de ADI'],['hours','Horarios y Disponibilidad'],['catalog','Catálogo de productos y servicios'],['policies','Políticas de acceso'],['terms','Condiciones del servicio'],['signature','Firma electrónica'],...(admin()?[['portal','Portal del cliente'],['integrations','Integraciones'],['backups','Respaldos']]:[]),['devauth','Autorizaciones por equipo'],...(admin()?[['privacy','Privacidad y datos']]:[]),['status','Estado del sistema']],sections={};
  const pane=(key,title,lead)=>{const section=el('section',undefined,'data-panel config-pane');section.dataset.pane=key;section.hidden=true;section.id='config-'+key;section.setAttribute('aria-labelledby','config-title-'+key);const head=el('header'),h=el('h2',title);h.id='config-title-'+key;h.tabIndex=-1;head.append(h);if(lead)head.append(el('p',lead));section.append(head);sections[key]=section;panes.append(section);return section;};
  const facts=entries=>{const list=el('dl',undefined,'config-facts');for(const[label,value,state]of entries){const row=el('div'),dd=el('dd');if(value instanceof Node)dd.append(value);else dd.textContent=value;if(state)dd.dataset.state=state;row.append(el('dt',label),dd);list.append(row);}return list;};
  const pill=(text,state)=>{const node=el('span',text,'config-pill');node.dataset.state=state;return node;};
@@ -2937,6 +2937,7 @@ function renderSettings(data){
  if(admin()){const bk=pane('backups','Centro de Respaldos','Copia diaria cifrada de la base central a las 02:00 (hora de Ecuador), hecha por el servidor, subida a Google Drive y verificada restaurándola en un entorno aislado.');renderBackupSettings(bk);}
  if(admin()){const integ=pane('integrations','Integraciones · WhatsApp Business','Conexión oficial con Meta para los avisos al cliente: credenciales, webhook, plantillas, eventos, envío de prueba e historial.');renderWhatsAppSettings(integ);}
  renderAuthorizationProfiles(pane('devauth','Autorizaciones por equipo','Qué autorizaciones de acceso y datos se piden según el tipo de equipo. Rige para lo que se registre en adelante: no cambia decisiones ya registradas.'));
+ if(admin()){renderPrivacyCenter(pane('privacy','Privacidad y datos','ADI Privacy Guard 1.0: política versionada, autorizaciones granulares, bóveda temporal, derechos e incidencias. Controles internos; no certifica cumplimiento externo.'));}
  // Estado del sistema: tarjetas compactas con datos reales (configuración, último diagnóstico de ADI AutoCare y registro de versiones).
  const status=pane('status','Estado del sistema','Datos reales de esta instalación: acceso, seguridad, usuarios, solicitudes y actualizaciones.');
  {const grid=el('div',undefined,'sysst-grid'),glyphs={link:'M15 3h6v6 M10 14 21 3 M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6',shield:'M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z M9 12l2 2 4-4',
@@ -4092,14 +4093,17 @@ function executiveOrderPanel(order){
     const zoom=button('',()=>{const img=section.querySelector('.tracking-link-qr img');if(!img)return toast('El enlace está desactivado: no hay código QR.','info');const d=smallDialog('Código QR del seguimiento');d.classList.add('ex-qr-dialog');const big=new Image();big.src=img.src;big.alt=img.alt;big.width=big.height=280;const save=el('a','Descargar QR','secondary');save.href=img.src;save.download='seguimiento-'+order.code+'.png';const box=el('div',undefined,'ex-qr-big');box.append(big,el('small','Orden '+order.code+' · el cliente lo escanea para consultar su orden.'),save);d.append(box);},'secondary ex-qr-zoom');
     zoom.append(systemIcon(EX_GLYPH.zoom),el('span','Ampliar QR'));section.querySelector('.tracking-link-grid')?.after(zoom);
     section.addEventListener('click',event=>{if(event.target.closest('.tracking-link-qr img'))zoom.click();});}});}
- // ---- 3. Autorizaciones
- {const a=order.access_authorization,ca=order.client_authorization,p=order.authorization_profile,needsAccess=!p||(p.sections||['os','files','risk']).some(k=>k==='os'||k==='files');
+ // ---- 3. Autorizaciones (+ ADI Privacy Guard 1.0)
+ {const a=order.access_authorization,ca=order.client_authorization,p=order.authorization_profile,pg=order.privacy_guard,needsAccess=!p||(p.sections||['os','files','risk']).some(k=>k==='os'||k==='files');
   const tech=a?(a.decision==='authorized'?['Acceso: autorizado','verde']:['Acceso: no autorizado','ambar']):needsAccess?['Acceso: no consta','ambar']:['Acceso: no aplica','gris'];
   const dig=ca?['Digital: '+({pending:'pendiente',signed:'firmada',rejected:'no autorizada',expired:'enlace caducado',revoked:'enlace reemplazado',locked:'bloqueada'}[ca.status]||ca.status_label.toLowerCase()),ca.status==='signed'?'verde':ca.status==='pending'?'ambar':ca.status==='rejected'?'rojo':'gris']:['Digital: sin enlace','gris'];
+  const privTone={green:'verde',blue:'azul',yellow:'ambar',red:'rojo',gray:'gris'}[pg?.indicator?.code]||'gris';
+  const priv=pg?['Privacidad: '+(pg.indicator?.label||pg.indicator?.code||'sin datos'),privTone]:['Privacidad: sin datos','gris'];
   const pending=ca&&ca.status==='pending';
-  exCard(panel,{key:'auth',title:'Autorizaciones',glyph:EX_GLYPH.shield,alert:pending||(!a&&needsAccess&&order.status!=='entregado')?'warn':'',chips:[exChip(tech[0],tech[1]),exChip(dig[0],dig[1])],
-   summary:[a?'Técnica '+formatOrderDate(a.recorded_at).split(',')[0]+' · '+a.operator:'Sin decisión técnica registrada',ca&&ca.evidence?'firmada el '+formatOrderDate(ca.signed_at).split(',')[0]:pending?'digital pendiente de respuesta':''].filter(Boolean).join(' · '),
-   build(inner){if(order.access_authorization||order.destructive_authorization||order.authorization_profile)appendAccessEvidence(inner,order);appendClientAuthorization(inner,order);
+  const privAlert=pg&&(pg.indicator?.code==='red'||pg.open_incidents>0);
+  exCard(panel,{key:'auth',title:'Autorizaciones',glyph:EX_GLYPH.shield,alert:privAlert?'bad':(pending||(!a&&needsAccess&&order.status!=='entregado')?'warn':''),chips:[exChip(tech[0],tech[1]),exChip(dig[0],dig[1]),exChip(priv[0],priv[1])],
+   summary:[a?'Técnica '+formatOrderDate(a.recorded_at).split(',')[0]+' · '+a.operator:'Sin decisión técnica registrada',ca&&ca.evidence?'firmada el '+formatOrderDate(ca.signed_at).split(',')[0]:pending?'digital pendiente de respuesta':'',pg?('Privacy Guard · '+(pg.policy_version||'')+(pg.open_incidents?' · '+pg.open_incidents+' incidencia(s)':'')):''].filter(Boolean).join(' · '),
+   build(inner){if(order.access_authorization||order.destructive_authorization||order.authorization_profile)appendAccessEvidence(inner,order);appendClientAuthorization(inner,order);appendPrivacyGuard(inner,order);
     for(const s of inner.querySelectorAll(':scope>section.terms-evidence'))s.classList.add('ex-auth');}});}
  // ---- 4. Permanencia en taller
  {const info=order.stay;let summary='Sin fecha de ingreso registrada',chips=[],alert='';
@@ -9051,6 +9055,83 @@ function appendClientAuthorization(root,order){
  if(admin()){const auto=el('label',undefined,'client-auth-auto'),box=el('input');box.type='checkbox';box.checked=!!order.client_authorization_auto;box.onchange=async()=>{box.disabled=true;try{await api('/api/client-authorization/settings',{auto:box.checked});toast(box.checked?'El enlace de autorización se enviará al registrar cada orden nueva.':'Envío automático desactivado.','success');}catch(error){box.checked=!box.checked;toast(error.message,'error');}finally{box.disabled=false;}};auto.append(box,el('span','Enviar este enlace automáticamente al registrar cada orden nueva'));section.append(auto);}
  section.append(el('small','No es una firma electrónica certificada: registra las decisiones del cliente con su fecha, hora y el método de verificación (enlace, últimos cuatro dígitos y código por correo).','client-auth-note'));
  root.append(section);
+}
+// ADI Privacy Guard 1.0 · alcances granulares, indicador real, bóveda temporal y auditoría (sin secretos en pantalla salvo reveal explícito).
+const PRIVACY_STATUS_OPTS=[['pending','Pendiente'],['authorized','Autorizado'],['denied','No autorizado'],['revoked','Revocado'],['not_required','No requerido']];
+function privacyTone(code){return ({green:'ok',blue:'info',yellow:'warn',red:'danger',gray:'muted'}[code]||'muted');}
+function appendPrivacyGuard(root,order){
+ if(!['administrador','tecnico'].includes(currentUser?.role))return;
+ const section=el('section',undefined,'terms-evidence privacy-guard'),guard=order.privacy_guard||{},policy=order.privacy_policy||{},creds=order.privacy_credentials||[];
+ const head=el('div',undefined,'privacy-guard-head'),badge=el('span',guard.indicator?.label||'Sin indicador','privacy-indicator');
+ badge.dataset.tone=privacyTone(guard.indicator?.code);head.append(el('h3','ADI Privacy Guard'),badge);section.append(head);
+ section.append(el('p',(policy.code||'PCD-POL-ST-001')+' v'+(policy.version||guard.policy_version||'—')+(policy.effective_date?' · vigente '+policy.effective_date:'')+(guard.open_incidents?' · '+guard.open_incidents+' incidencia(s) abierta(s)':''),'small'));
+ if(!guard.personal_access_needed)section.append(el('p','Para este equipo el acceso a información personal no es requerido por el perfil de autorizaciones.','privacy-note'));
+ const list=el('ul',undefined,'privacy-scope-list');
+ for(const item of guard.items||[]){const li=el('li'),mark=el('b',item.status_label||item.status);mark.dataset.status=item.status||'pending';
+  const meta=el('div',undefined,'privacy-scope-meta');meta.append(el('strong',item.label||item.key),el('small',item.purpose||item.default_purpose||''));
+  if(item.granted_at)meta.append(el('small','Registrado: '+formatOrderDate(item.granted_at)+(item.evidence_hash?' · huella '+item.evidence_hash.slice(0,12)+'…':'')));
+  const acts=el('div',undefined,'privacy-scope-acts');
+  if(['administrador','tecnico'].includes(currentUser?.role)){
+   const edit=button('Registrar',()=>openPrivacyAuthorization(order,item),'secondary privacy-scope-btn');acts.append(edit);
+  }
+  li.append(meta,mark,acts);list.append(li);}
+ section.append(list);
+ const vault=el('div',undefined,'privacy-vault');vault.append(el('h4','Credenciales temporales cifradas'));
+ if(!creds.length)vault.append(el('p','No hay credenciales temporales activas en esta orden.','small'));
+ else{const ul=el('ul',undefined,'privacy-cred-list');for(const row of creds){const li=el('li');li.append(el('span',row.label||('Credencial #'+row.id)),el('small',(row.status||'')+(row.expires_at?' · caduca '+formatOrderDate(row.expires_at):'')));
+  const rowActs=el('div',undefined,'privacy-scope-acts');
+  if(row.status!=='deleted'){rowActs.append(button('Ver',async()=>{try{const r=await api('/api/orders/'+order.id+'/privacy/credential',{op:'reveal',id:row.id});const secret=r.credential?.secret||'';const box=el('div',undefined,'privacy-reveal');box.append(el('code',secret),button('Copiar',async()=>{try{await navigator.clipboard.writeText(secret);toast('Copiado. No se guarda en el navegador.','success');}catch{toast('No se pudo copiar.','error');}},'secondary'));
+   li.append(box);toast('Visualización auditada. El valor no queda en logs.','info');}catch(error){toast(error.message,'error');}},'secondary'));
+   rowActs.append(button('Eliminar',async()=>{if(await confirmClose({title:'¿Eliminar la credencial temporal?',text:'Se sobrescribe el cifrado y queda evidencia de borrado. No se puede recuperar.',keep:'Cancelar',discard:'Eliminar'})!=='discard')return;try{await api('/api/orders/'+order.id+'/privacy/credential',{op:'delete',id:row.id});toast('Credencial eliminada.','success');await showOrderDetail(order.id);}catch(error){toast(error.message,'error');}},'text-action'));}
+  li.append(rowActs);ul.append(li);}vault.append(ul);}
+ const store=button('Guardar acceso temporal',async()=>{const label=await askText('Credencial temporal','Etiqueta visible (sin la clave)','Acceso técnico temporal','Continuar',80);if(label===null)return;const code=await askText('Valor temporal','Se cifra en el servidor. No lo escribas en notas ni tickets.','','Cifrar y guardar',200);if(code===null||!String(code).trim())return;
+  try{await api('/api/orders/'+order.id+'/privacy/credential',{op:'store',label:label||'Acceso técnico temporal',temporary_code:String(code).trim(),ttl_hours:72});toast('Credencial cifrada. Solo se revela con auditoría.','success');await showOrderDetail(order.id);}catch(error){toast(error.message,'error');}},'secondary');
+ vault.append(store,el('small','Las contraseñas no se imprimen ni viajan a PDF, enlaces o notificaciones.','privacy-note'));section.append(vault);
+ const tools=el('div',undefined,'privacy-tools');
+ tools.append(button('Ver auditoría',async()=>{try{const r=await api('/api/orders/'+order.id+'/privacy/audit');const d=smallDialog('Auditoría de privacidad · '+order.code);const ul=el('ul',undefined,'privacy-audit-list');for(const ev of r.events||[])ul.append(Object.assign(el('li'),{textContent:formatOrderDate(ev.created_at)+' · '+(ev.actor_name||'sistema')+' · '+ev.event_type+(ev.detail?' · '+ev.detail:'')}));if(!ul.children.length)ul.append(el('li','Sin eventos registrados.'));d.append(ul);}catch(error){toast(error.message,'error');}},'secondary'));
+ tools.append(button('Registrar incidencia',async()=>{const title=await askText('Incidencia de privacidad','Título descriptivo','','Continuar',160);if(!title||title.trim().length<8)return;const description=await askText('Detalle','Qué ocurrió (sin pegar contraseñas ni datos sensibles)','','Registrar',2000);if(description===null)return;
+  try{await api('/api/orders/'+order.id+'/privacy/incident',{category:'other',severity:'medium',title:title.trim(),description:String(description||'')});toast('Incidencia registrada.','success');await showOrderDetail(order.id);}catch(error){toast(error.message,'error');}},'secondary'));
+ section.append(tools,el('small','Privacy Guard no certifica cumplimiento externo: registra controles internos y evidencia real.','privacy-note'));
+ root.append(section);
+}
+async function openPrivacyAuthorization(order,item){
+ const dialog=el('dialog',undefined,'workspace-editor');dialog.setAttribute('aria-label','Autorización de privacidad');const form=el('form');form.noValidate=true;
+ const header=el('header');header.append(el('h2',(item.label||item.key)+' · '+order.code),closeIcon(()=>requestModalClose(dialog)));
+ const body=el('div',undefined,'workspace-edit-fields');
+ const statusWrap=el('label',undefined,'full'),status=el('select');status.name='status';for(const[v,t]of PRIVACY_STATUS_OPTS)status.add(new Option(t,v));status.value=item.status||'pending';statusWrap.append(el('span','Estado'),status);
+ const purpose=el('textarea');purpose.name='purpose';purpose.rows=3;purpose.maxLength=500;purpose.value=item.purpose||item.default_purpose||'';purpose.required=true;
+ const notes=el('textarea');notes.name='notes';notes.rows=2;notes.maxLength=500;notes.value=item.notes||'';
+ body.append(statusWrap,fld(body,'Finalidad del acceso (obligatoria si autoriza)',purpose),fld(body,'Notas internas (sin contraseñas)',notes));
+ const statusMsg=el('p','','message');statusMsg.setAttribute('role','status');const footer=el('footer'),save=el('button','Guardar','primary');save.type='submit';
+ footer.append(button('Cancelar',()=>requestModalClose(dialog)),save);form.append(header,body,statusMsg,footer);dialog.append(form);document.body.append(dialog);
+ dialog.addEventListener('close',()=>dialog.remove(),{once:true});dialog.showModal();
+ form.onsubmit=async e=>{e.preventDefault();if(save.disabled)return;save.disabled=true;statusMsg.textContent='';
+  try{await api('/api/orders/'+order.id+'/privacy/authorize',{scope_key:item.key,status:status.value,purpose:purpose.value.trim(),notes:notes.value.trim()});dialog.close();toast('Autorización de privacidad actualizada.','success');await showOrderDetail(order.id);}
+  catch(err){statusMsg.textContent=err.message;save.disabled=false;}};
+}
+async function renderPrivacyCenter(root){
+ const holder=el('div',undefined,'privacy-center');root.append(holder);
+ if(!admin()){holder.append(el('p','Solo administración consulta el centro de privacidad.','config-note'));return;}
+ let data;try{data=await api('/api/privacy/dashboard');}catch(error){holder.append(el('p',error.message,'config-note'));return;}
+ const c=data.counts||{},pol=data.policy||{};
+ const kpis=el('div',undefined,'privacy-kpis');
+ for(const[label,value,tone]of [['Pendientes',c.pending_authorizations,'warn'],['Autorizados',c.authorized_scopes,'ok'],['Incidencias abiertas',c.open_incidents,c.open_incidents?'danger':'ok'],['Derechos en trámite',c.open_rights_requests,'info'],['Credenciales activas',c.active_credentials,'info']]){const card=el('div',undefined,'privacy-kpi');card.dataset.tone=tone;card.append(el('strong',String(value??0)),el('span',label));kpis.append(card);}
+ holder.append(kpis);
+ holder.append(el('p',(pol.code||'')+' v'+(pol.version||'')+(pol.effective_date?' · '+pol.effective_date:'')+(pol.content_hash?' · huella '+String(pol.content_hash).slice(0,16)+'…':''),'config-note'));
+ if(data.disclaimer)holder.append(el('p',data.disclaimer,'privacy-note'));
+ const scopes=el('section',undefined,'privacy-center-block');scopes.append(el('h3','Alcances independientes (por defecto pendientes)'));
+ const ul=el('ul',undefined,'privacy-scope-list');for(const s of data.scopes||[]){const li=el('li');li.append(el('strong',s.label),el('small',s.purpose||''));ul.append(li);}scopes.append(ul);holder.append(scopes);
+ const ret=el('section',undefined,'privacy-center-block');ret.append(el('h3','Retención declarada'));
+ const rl=el('ul',undefined,'privacy-audit-list');for(const r of data.retention||[])rl.append(Object.assign(el('li'),{textContent:(r.label||r.key)+' · '+(r.days||0)+' días'+(r.legal_hold?' · conservación legal':'')}));ret.append(rl);holder.append(ret);
+ const ev=el('section',undefined,'privacy-center-block');ev.append(el('h3','Eventos recientes'));
+ const elist=el('ul',undefined,'privacy-audit-list');for(const e of data.recent_events||[])elist.append(Object.assign(el('li'),{textContent:formatOrderDate(e.created_at)+' · '+(e.actor_name||'sistema')+' · '+e.event_type+(e.detail?' · '+e.detail:'')}));
+ if(!elist.children.length)elist.append(el('li','Sin eventos todavía.'));ev.append(elist);holder.append(ev);
+ const actions=el('div',undefined,'privacy-tools');
+ actions.append(button('Nueva solicitud de derechos',async()=>{const type=await askText('Tipo de derecho','access, rectification, update, erasure, opposition, portability, suspension o consent_revocation','access','Continuar',40);if(!type)return;const description=await askText('Descripción','Detalle de la solicitud del titular','','Registrar',2000);if(description===null)return;
+  try{const r=await api('/api/privacy/right',{request_type:String(type).trim(),requester_name:'Registro interno',description:String(description||'')});toast('Solicitud '+(r.request?.code||'')+' registrada.','success');holder.remove();await renderPrivacyCenter(root);}catch(error){toast(error.message,'error');}},'secondary'));
+ actions.append(button('Registrar incidencia global',async()=>{const title=await askText('Incidencia','Título','','Continuar',160);if(!title||title.trim().length<8)return;const description=await askText('Detalle','Sin datos sensibles innecesarios','','Registrar',2000);if(description===null)return;
+  try{const r=await api('/api/privacy/incident',{category:'other',severity:'medium',title:title.trim(),description:String(description||'')});toast('Incidencia '+(r.incident?.code||'')+' abierta.','success');holder.remove();await renderPrivacyCenter(root);}catch(error){toast(error.message,'error');}},'secondary'));
+ holder.append(actions);
 }
 // Configuración → Autorizaciones por equipo: apartados de cada categoría, excepción de datos y tipo de equipo de cada categoría.
 async function renderAuthorizationProfiles(root){const holder=el('div',undefined,'devauth');root.append(holder);

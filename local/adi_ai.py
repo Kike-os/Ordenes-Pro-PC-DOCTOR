@@ -121,6 +121,13 @@ def _post(url,payload,headers):
 
 def _complete(system,user,long=False):
     """Texto generado y consumo en tokens. Lanza AdiError si no hay proveedor o falla. `long`: informes (más salida permitida)."""
+    # ADI Privacy Guard: minimiza el texto de usuario antes de enviarlo al proveedor.
+    try:
+        import adi_privacy_guard as _privacy
+        user = _privacy.minimize_text(user)
+        system = _privacy.minimize_text(system, keep_emails=True)
+    except Exception:
+        pass
     name=provider()
     if name=='anthropic':
         # Claude Opus 5.5 razona siempre y ese razonamiento cuenta en max_tokens: margen suficiente para que la respuesta no quede cortada.

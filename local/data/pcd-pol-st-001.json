@@ -1,0 +1,107 @@
+{
+  "code": "PCD-POL-ST-001",
+  "title": "Políticas Generales de Servicio Técnico, Garantía, Confidencialidad y Protección de Datos Personales",
+  "version": "1.1",
+  "previous_version": "1.0",
+  "effective_date": "2026-11-29",
+  "company": "PC-DOCTOR S.A.",
+  "product": "Órdenes Pro · ADI Privacy Guard 1.0",
+  "note": "Documento corporativo versionado. Las aceptaciones históricas conservan la versión vigente al momento de la firma. No se modifican retroactivamente.",
+  "legal_basis": [
+    "Constitución de la República del Ecuador, artículo 66, numerales 19 y 20",
+    "Ley Orgánica de Protección de Datos Personales",
+    "Reglamento General de la Ley Orgánica de Protección de Datos Personales",
+    "Código Orgánico Integral Penal, artículo 178",
+    "Ley Orgánica de Defensa del Consumidor",
+    "Disposiciones aplicables de la Superintendencia de Protección de Datos Personales"
+  ],
+  "disclaimer": "Este documento describe controles y políticas internas de PC-DOCTOR S.A. No constituye certificación de cumplimiento emitida por autoridad pública ni asesoría jurídica externa.",
+  "sections": [
+    {
+      "id": "servicio-garantia",
+      "title": "1. Reparación y garantía",
+      "paragraphs": [
+        "Todos los servicios de reparación realizados en PC-DOCTOR S.A. están respaldados por una garantía limitada. Cualquier problema relacionado con la reparación realizada por nuestro taller será evaluado y resuelto sin costo adicional dentro del período de garantía aplicable.",
+        "Después de completar una reparación se aplica un sello de garantía. Si el sello se rompe o se altera, la garantía puede anularse.",
+        "La garantía no contempla: mal uso evidente, rayones o inoperancia por uso indebido; indicios de desarme no autorizado; cables o conectores rotos; deterioro por humedad o agentes corrosivos; daños por anomalías del fluido eléctrico; sistemas operativos, programas e información del cliente; daños por elementos nocivos ajenos al diseño; accesorios no adquiridos en PC-DOCTOR S.A.; o daños por software no original o malware."
+      ]
+    },
+    {
+      "id": "plazo-retiro",
+      "title": "2. Plazo de retiro",
+      "paragraphs": [
+        "Los clientes disponen de un máximo de tres meses para retirar su equipo después de haber sido notificados de la finalización del servicio. Transcurrido ese plazo, PC-DOCTOR S.A. puede retener o disponer del equipo conforme a la normativa aplicable para recuperar costos de almacenamiento y servicio pendiente."
+      ]
+    },
+    {
+      "id": "evaluacion-costos",
+      "title": "3. Evaluación de costos",
+      "paragraphs": [
+        "Antes de ejecutar una reparación se entrega una cotización inicial. Si durante el proceso aparecen hallazgos adicionales, se notifica al cliente y se obtiene su aprobación antes de continuar con servicios o costos no contemplados."
+      ]
+    },
+    {
+      "id": "privacidad-datos",
+      "title": "4. Privacidad, confidencialidad y protección de datos personales",
+      "paragraphs": [
+        "PC-DOCTOR S.A. trata los datos personales con responsabilidad y minimización. El acceso a información personal del equipo requiere autorización específica, registrada y con finalidad técnica definida. La aceptación general de la orden no autoriza por sí sola la revisión de archivos personales.",
+        "Queda prohibido el acceso injustificado, la reproducción, el almacenamiento indebido, la divulgación o el uso de fotografías y videos personales, conversaciones privadas, correos, información bancaria o financiera, documentos personales, información médica, credenciales, datos biométricos, información familiar o íntima, y demás datos sensibles o confidenciales, salvo la estricta necesidad del servicio autorizado y con base jurídica correspondiente.",
+        "Las contraseñas del cliente, cuando deban conservarse temporalmente para el servicio, se almacenan cifradas, con visualización restringida, enmascaramiento y eliminación cuando dejen de ser necesarias. No se incluyen en tickets, PDF públicos, enlaces ni notificaciones.",
+        "Los enlaces públicos y el portal del cliente validan identidad, usan tokens seguros, controlan intentos y no exponen datos confidenciales. Los controles del frontend no sustituyen las validaciones del servidor.",
+        "Las integraciones de inteligencia artificial (ADI y proveedores externos) aplican minimización: no se envían innecesariamente contraseñas, fotografías personales, documentos confidenciales, información bancaria, conversaciones privadas, archivos personales ni identificadores completos de clientes."
+      ]
+    },
+    {
+      "id": "autorizaciones",
+      "title": "5. Autorizaciones específicas por orden",
+      "paragraphs": [
+        "Cada orden puede registrar de forma independiente, y desactivadas por defecto: acceso técnico al sistema operativo; respaldo de información; recuperación de archivos; migración de información; clonación de almacenamiento; formateo y reinstalación; eliminación de información autorizada.",
+        "Toda autorización registra número de orden, identificación del cliente, alcance y finalidad, fecha y hora, técnico responsable, versión documental, evidencia de aceptación y, cuando corresponda, revocaciones o modificaciones."
+      ]
+    },
+    {
+      "id": "derechos",
+      "title": "6. Derechos de las personas titulares",
+      "paragraphs": [
+        "Las personas pueden solicitar acceso, rectificación, actualización, eliminación, oposición, portabilidad, suspensión del tratamiento o revocación del consentimiento respecto de sus datos personales, conforme a la normativa ecuatoriana aplicable.",
+        "Cada solicitud se registra con fechas, plazos, responsable, estado y respuesta. No se eliminan registros sujetos a obligaciones legales, garantías, reclamaciones o conservación obligatoria."
+      ]
+    },
+    {
+      "id": "incidentes",
+      "title": "7. Incidentes de seguridad",
+      "paragraphs": [
+        "PC-DOCTOR S.A. registra y gestiona incidencias tales como accesos indebidos, pérdida de información, divulgación no autorizada, filtraciones, exposición de credenciales u otras vulneraciones, con medidas de contención, evaluación, mitigación y notificación cuando corresponda."
+      ]
+    },
+    {
+      "id": "conservacion",
+      "title": "8. Conservación y eliminación",
+      "paragraphs": [
+        "Se diferencian los registros administrativos de Órdenes Pro de las copias técnicas de archivos del cliente. Una copia solo se declara eliminada cuando existe evidencia verificable del borrado. Las políticas de retención son configurables y no anulan obligaciones legales de conservación."
+      ]
+    }
+  ],
+  "privacy_categories": [
+    "Fotografías y videos personales",
+    "Conversaciones privadas",
+    "Correos electrónicos",
+    "Información bancaria y financiera",
+    "Documentos personales",
+    "Información médica",
+    "Credenciales y contraseñas",
+    "Información empresarial confidencial",
+    "Datos biométricos",
+    "Información familiar e íntima",
+    "Datos sensibles y confidenciales"
+  ],
+  "authorization_scopes": [
+    {"key": "os_access", "label": "Acceso técnico al sistema operativo", "purpose": "Ingreso al sistema y pruebas de funcionamiento con la sesión autorizada."},
+    {"key": "backup", "label": "Respaldo de información", "purpose": "Copia de seguridad de datos específicos necesarios para el servicio."},
+    {"key": "file_recovery", "label": "Recuperación de archivos", "purpose": "Recuperación de archivos concretos autorizados por el cliente."},
+    {"key": "migration", "label": "Migración de información", "purpose": "Traslado de información entre medios o equipos autorizados."},
+    {"key": "clone", "label": "Clonación de almacenamiento", "purpose": "Clonado del medio de almacenamiento para diagnóstico o transferencia autorizada."},
+    {"key": "format_reinstall", "label": "Formateo y reinstalación", "purpose": "Formateo del medio y reinstalación del sistema cuando el servicio lo requiera."},
+    {"key": "authorized_deletion", "label": "Eliminación de información autorizada", "purpose": "Borrado de información expresamente autorizada por el cliente."}
+  ]
+}

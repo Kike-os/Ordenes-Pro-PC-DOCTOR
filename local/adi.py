@@ -192,6 +192,12 @@ def admin_reply(c,text,now,history=(),user=None):
 
 def ask(text,admin=False,context=None):
  import adi_ai
+ # ADI Privacy Guard: no envía secretos ni datos personales completos al proveedor.
+ try:
+  import adi_privacy_guard as _privacy
+  text=_privacy.minimize_text(text)
+  if context is not None:context=_privacy.minimize_payload(context)
+ except Exception:pass
  api_key=adi_ai.openai_key()
  if not api_key:return None
  session=None if admin else _SESSION.get()
