@@ -4,6 +4,18 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.7.1 — 2026-11-29 15:28 (UTC-05:00)
+
+Battery Health Premium 6.6.0 con tipografía compacta y altura uniforme
+
+### Mejoras realizadas
+
+- Battery Health Premium 6.6.0: tipografía compacta, altura fija 84 px, salud/desgaste sincronizados y motor 6.6.0 compartido.
+
+### Errores corregidos
+
+- El indicador de batería iguala la altura evaluada/pendiente a 84 px y elimina animaciones residuales al pasar a no instalada, pendiente o no evaluada.
+
 ## v1.7.0 — 2026-11-29 13:27 (UTC-05:00)
 
 ADI Privacy Guard 1.0 con protecciones de datos y confidencialidad

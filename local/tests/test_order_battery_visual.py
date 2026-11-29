@@ -130,7 +130,8 @@ class OrderBatteryVisualTests(unittest.TestCase):
                 self.assertTrue(dialog.get_by_role('heading', name='Gestión de batería').is_visible())
                 self.assertEqual(dialog.get_by_role('tab').locator('svg').count(), 3)
                 self.assertEqual(dialog.locator('.battery-tool-card').count(), 4)
-                self.assertTrue(dialog.get_by_text('Battery Health Premium 6.5.1',exact=True).is_visible())
+                self.assertTrue(dialog.get_by_text('Battery Health Premium 6.6.0',exact=True).is_visible())
+                self.assertEqual(dialog.locator('.equip-battery-widget').first.get_attribute('data-battery-engine'), '6.6.0')
                 self.assertEqual(dialog.locator('.battery-advanced-panel[open]').count(), 0)
                 self.assertTrue(dialog.get_by_role('alert').is_visible())
                 if width >= 768:
@@ -528,8 +529,10 @@ class OrderBatteryVisualTests(unittest.TestCase):
             const risk=document.querySelector('.equip-battery-trigger');
             return [getComputedStyle(risk.querySelector('.equip-battery-title')).color,
                 getComputedStyle(risk.querySelector('.equip-battery-case')).stroke,
-                getComputedStyle(risk.querySelector('.equip-battery-percent')).color];
-        }"""), [COLORS['dark'][0], COLORS['dark'][0], COLORS['dark'][4]])
+                getComputedStyle(risk.querySelector('.equip-battery-percent')).color,
+                getComputedStyle(risk.querySelector('.equip-battery-wear')).color,
+                getComputedStyle(risk.querySelector('.equip-battery-condition')).color];
+        }"""), [COLORS['dark'][0], COLORS['dark'][0], COLORS['dark'][4], COLORS['dark'][4], COLORS['dark'][4]])
         page.evaluate("""()=>document.querySelector('.equip-battery-trigger')
             .paintBattery({status:'evaluada',percent:31.78,safety:true})""")
         page.wait_for_function("""()=>{
@@ -542,6 +545,7 @@ class OrderBatteryVisualTests(unittest.TestCase):
                 wave?.playState==='running' && wave.currentTime>0;
         }""")
         self.assertEqual(page.locator('.equip-battery-percent').first.inner_text(), '31,78 %')
+        self.assertEqual(page.locator('.equip-battery-wear').first.inner_text(), 'Desgaste: 68,22 %')
         self.assertEqual(page.locator('.equip-battery-glow').first.evaluate(
             'node=>getComputedStyle(node).animationName'), 'equip-battery-inner-pulse')
         page.emulate_media(reduced_motion='reduce')
@@ -549,3 +553,53 @@ class OrderBatteryVisualTests(unittest.TestCase):
             'node=>getComputedStyle(node).animationName'), 'none')
         self.assertEqual(page.locator('.equip-battery-glow').first.evaluate(
             'node=>getComputedStyle(node).animationName'), 'none')
+
+    def test_health_wear_percent_and_tone_stay_synchronized(self):
+        page = self.page(768, 'dark', 'reduce')
+        page.evaluate('()=>{addBattery(85,1)}')
+        widget = page.locator('.equip-battery-widget')
+        self.assertEqual(widget.get_attribute('data-battery-engine'), '6.6.0')
+        self.assertEqual(page.evaluate('BatteryWidget.version'), '6.6.0')
+        result = page.evaluate("""()=>{
+            const node=document.querySelector('.equip-battery-widget');
+            const paint=node.paintBattery;
+            const samples=[];
+            for(const value of [100, 85, 45, 31.78, 0]){
+              paint({status:'evaluada',percent:value});
+              samples.push({
+                tone:node.dataset.tone,
+                percent:node.querySelector('.equip-battery-percent').textContent,
+                wear:node.querySelector('.equip-battery-wear').textContent,
+                condition:node.querySelector('.equip-battery-condition').textContent,
+                colors:[
+                  getComputedStyle(node.querySelector('.equip-battery-percent')).color,
+                  getComputedStyle(node.querySelector('.equip-battery-wear')).color,
+                  getComputedStyle(node.querySelector('.equip-battery-condition')).color,
+                  getComputedStyle(node.querySelector('svg')).color,
+                ],
+                fills:[...node.querySelectorAll('.equip-battery-level')].map(level=>
+                  Number(level.style.getPropertyValue('--battery-fill'))),
+                label:node.getAttribute('aria-label'),
+              });
+            }
+            return samples;
+        }""")
+        expected = [
+            ('esmeralda', '100 %', 'Desgaste: 0 %', 'Excelente', [1, 1, 1, 1, 1]),
+            ('verde', '85 %', 'Desgaste: 15 %', 'Buen estado', [1, 1, 1, 1, .25]),
+            ('naranja', '45 %', 'Desgaste: 55 %', 'Desgaste elevado', [1, 1, .25, 0, 0]),
+            ('rojo', '31,78 %', 'Desgaste: 68,22 %', 'Estado crítico', [1, .589, 0, 0, 0]),
+            ('rojo', '0 %', 'Desgaste: 100 %', 'Estado crítico', [0, 0, 0, 0, 0]),
+        ]
+        for sample, (tone, percent, wear, condition, fills) in zip(result, expected):
+            self.assertEqual(sample['tone'], tone)
+            self.assertEqual(sample['percent'], percent)
+            self.assertEqual(sample['wear'], wear)
+            self.assertEqual(sample['condition'], condition)
+            self.assertEqual(sample['colors'][0], sample['colors'][1])
+            self.assertEqual(sample['colors'][0], sample['colors'][2])
+            self.assertEqual(sample['colors'][0], sample['colors'][3])
+            for actual, want in zip(sample['fills'], fills):
+                self.assertAlmostEqual(actual, want, places=3)
+            self.assertIn(condition, sample['label'])
+            self.assertIn(percent.replace(' %', ''), sample['label'])

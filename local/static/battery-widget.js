@@ -1,5 +1,6 @@
 'use strict';
 const BatteryWidget=(()=>{
+const VERSION='6.6.0';
 const el=(tag,text,cls)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(cls)node.className=cls;return node;};
 const BATTERY_STATES={pendiente:'Pendiente de diagnóstico',evaluada:'Evaluada',no_evaluada:'No se pudo evaluar'};
 const batteryNumber=new Intl.NumberFormat('es-EC',{maximumFractionDigits:2});
@@ -64,10 +65,24 @@ function initBatteryMotion(){
  syncPageMotion();
  if(document.hidden)readMotionPreference();
 }
+function batteryToneMeta(points,status,absent){
+ if(points===null){
+  const key=status==='no_evaluada'?'no_evaluada':'pendiente';
+  return {tone:'pendiente',label:absent?'Batería no instalada':BATTERY_STATES[key],health:null,wear:null};
+ }
+ const [,tone,label]=batteryConditions.find(([min])=>points>=min*100);
+ return {
+  tone,
+  label,
+  health:points/100,
+  wear:(10000-points)/100,
+ };
+}
 function batteryHealthPremium(node,formatOrderDate){
  if(mountedWidgets.has(node))return mountedWidgets.get(node);
  initBatteryMotion();
  node.classList.add('equip-battery-widget');
+ node.dataset.batteryEngine=VERSION;
  // El portal monta el indicador en un nodo que ya está en el documento.
  if(!batteryObserver)node.setAttribute('data-battery-visible','');
  else if(node.isConnected)batteryObserver.observe(node);
@@ -77,6 +92,7 @@ function batteryHealthPremium(node,formatOrderDate){
  icon.setAttribute('aria-hidden','true');icon.setAttribute('focusable','false');
  const finish='battery-finish-'+(++batteryIconSequence);
  const glow=finish+'-glow';
+ // Geometría SVG aprobada: cinco segmentos, carcasa, borde y terminal.
  const geometry=[[43,91],[144,91],[244,91],[345,91],[439,77]];
  // Relleno permanente y reflejo luminoso van en capas hermanas: el brillo
  // nunca comparte transformaciones animadas con el relleno base.
@@ -91,10 +107,10 @@ function batteryHealthPremium(node,formatOrderDate){
    '<rect class="equip-battery-glow" style="--battery-segment:'+i+'" x="'+x+'" y="42" width="'+width+
    '" height="162" fill="url(#'+glow+')"/></g></g>');
  icon.innerHTML='<defs><linearGradient id="'+finish+'" x2="0" y2="1">'+
-  '<stop stop-color="white" stop-opacity=".14"/><stop offset=".22" stop-color="white" stop-opacity=".02"/>'+
-  '<stop offset="1" stop-color="#001c2a" stop-opacity=".09"/></linearGradient>'+
+  '<stop stop-color="white" stop-opacity=".16"/><stop offset=".24" stop-color="white" stop-opacity=".03"/>'+
+  '<stop offset="1" stop-color="#001c2a" stop-opacity=".1"/></linearGradient>'+
   '<linearGradient id="'+glow+'" x2="1" y2="0"><stop stop-color="white" stop-opacity="0"/>'+
-  '<stop offset=".48" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/></linearGradient>'+
+  '<stop offset=".5" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/></linearGradient>'+
   geometry.map(([x,width],i)=>'<clipPath id="'+finish+'-clip-'+i+'"><rect x="'+x+'" y="42" width="'+width+
    '" height="162" rx="13"/></clipPath>').join('')+'</defs>'+
   '<rect class="equip-battery-case" x="16" y="16" width="526" height="215" rx="37"/>'+
@@ -114,6 +130,25 @@ function batteryHealthPremium(node,formatOrderDate){
  const reviewed=el('time',undefined,'sr-only');
  visual.append(icon,condition);copy.append(title,status,percent,wear,reviewed);node.append(visual,copy);
  let previousPoints,previousStatus,previousDate,previousSafety,previousWear,previousAbsent;
+ const applyFills=points=>{
+  const measured=points!==null;
+  levels.forEach((level,i)=>{
+   const fill=measured?Math.max(0,Math.min(1,(points-i*2000)/2000)):0;
+   const next=String(fill);
+   if(level.style.getPropertyValue('--battery-fill')!==next){
+    level.style.setProperty('--battery-fill',next);
+    lights[i].style.setProperty('--battery-fill',next);
+   }
+   level.toggleAttribute('data-battery-filled',fill>0);
+   lights[i].toggleAttribute('data-battery-filled',fill>0);
+  });
+ };
+ // Cancela onda, pulso y transiciones al pasar a pendiente/no evaluada/no instalada.
+ const stopResidualMotion=()=>{
+  for(const animation of node.getAnimations({subtree:true})){
+   try{animation.cancel();}catch{}
+  }
+ };
  const paint=record=>{
   const absent=record.condition==='absent'||record.advanced?.condition==='absent';
   const points=record.status==='evaluada'&&!absent?batteryBasisPoints(record.percent):null;
@@ -121,25 +156,27 @@ function batteryHealthPremium(node,formatOrderDate){
   const safety=record.safety===true||!!record.advanced?.hazards?.length;
   const showWear=record.showWear!==false;
   if(points!==previousPoints||record.status!==previousStatus||safety!==previousSafety||showWear!==previousWear||absent!==previousAbsent){
-   const [,tone,label]=measured?batteryConditions.find(([min])=>points>=min*100):
-    [0,'pendiente',BATTERY_STATES[record.status==='no_evaluada'?'no_evaluada':'pendiente']];
-   node.dataset.tone=tone;
-   node.toggleAttribute('data-battery-safety',safety);
-   status.hidden=measured;status.textContent=measured?'':absent?'Batería no instalada':label;
-   percent.hidden=!measured;percent.textContent=measured?batteryValue({...record,percent:points/100}):'';
-   title.textContent=safety?'Riesgo crítico':'SALUD DE BATERÍA';
+   const meta=batteryToneMeta(points,record.status,absent);
+   // Salud, desgaste, porcentaje y tono se escriben juntos para no desincronizar la UI.
+   node.dataset.tone=meta.tone;
+   node.toggleAttribute('data-battery-safety',safety&&measured);
+   title.textContent=safety&&measured?'Riesgo crítico':'SALUD DE BATERÍA';
+   status.hidden=measured;
+   status.textContent=measured?'':meta.label;
+   percent.hidden=!measured;
+   percent.textContent=measured?batteryNumber.format(meta.health)+' %':'';
    condition.hidden=!measured;
-   condition.textContent=measured?label:'';
+   condition.textContent=measured?meta.label:'';
    wear.hidden=!measured||!showWear;
-   wear.textContent=wear.hidden?'':'Desgaste: '+batteryNumber.format((10000-points)/100)+' %';
-   if(points!==previousPoints)levels.forEach((level,i)=>{
-    const fill=measured?Math.max(0,Math.min(1,(points-i*2000)/2000)):0;
-    if(level.style.getPropertyValue('--battery-fill')!==String(fill)){
-     level.style.setProperty('--battery-fill',fill);
-     lights[i].style.setProperty('--battery-fill',fill);
-    }
-    level.toggleAttribute('data-battery-filled',fill>0);
-   });
+   wear.textContent=wear.hidden?'':'Desgaste: '+batteryNumber.format(meta.wear)+' %';
+   if(points!==previousPoints)applyFills(points);
+   if(!measured)stopResidualMotion();
+   const summary=[
+    safety&&measured?'Riesgo crítico':null,
+    measured?meta.label+' · Salud '+batteryNumber.format(meta.health)+' %':meta.label,
+    measured&&showWear?'Desgaste '+batteryNumber.format(meta.wear)+' %':null,
+   ].filter(Boolean).join(' · ');
+   node.setAttribute('aria-label',summary);
    previousPoints=points;previousStatus=record.status;previousSafety=safety;previousWear=showWear;previousAbsent=absent;
   }
   const date=record.created_at||'';
@@ -172,5 +209,17 @@ function preserveMotion(widgets,replace){
   if(animation&&animation.currentTime<time)animation.currentTime=time;
  }
 }
-return {preserveMotion,states:BATTERY_STATES,number:batteryNumber,value:batteryValue,basisPoints:batteryBasisPoints,motionKey:batteryMotionKey,setMotionDisabled:setBatteryMotionDisabled,render:batteryHealthPremium,conditions:batteryConditions};
+return {
+ version:VERSION,
+ preserveMotion,
+ states:BATTERY_STATES,
+ number:batteryNumber,
+ value:batteryValue,
+ basisPoints:batteryBasisPoints,
+ motionKey:batteryMotionKey,
+ setMotionDisabled:setBatteryMotionDisabled,
+ render:batteryHealthPremium,
+ conditions:batteryConditions,
+ toneMeta:batteryToneMeta,
+};
 })();

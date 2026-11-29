@@ -1,13 +1,18 @@
+/* Battery Health Premium 6.6.0 — motor visual compartido (admin, portal, A4). */
 .equip-battery-widget {
  color-scheme:dark;
  --battery-ink:light-dark(#4c607b,#aab9ce);
  --battery-surface:var(--op-panel,light-dark(#fff,#0d1b30));
  --battery-edge:var(--op-line,light-dark(#d9e1ec,#2f4a73));
  --battery-text:var(--op-text,light-dark(#0f1b2d,#e7efff));
- display:flex;gap:8px;align-items:center;
- width:231px;max-width:100%;min-height:67px;padding:8px;border:1px solid var(--battery-edge);border-radius:9px;
- background:linear-gradient(120deg,color-mix(in srgb,var(--battery-ink) 9%,var(--battery-surface)),var(--battery-surface) 65%);
+ --battery-muted:var(--op-muted,light-dark(#55657c,#93a4bd));
+ display:flex;gap:10px;align-items:center;box-sizing:border-box;
+ width:236px;max-width:100%;min-height:84px;height:84px;padding:9px 10px;border:1px solid var(--battery-edge);border-radius:10px;
+ background:
+  linear-gradient(155deg,color-mix(in srgb,var(--battery-ink) 12%,var(--battery-surface)),var(--battery-surface) 58%),
+  var(--battery-surface);
  color:var(--battery-text);min-width:0;
+ box-shadow:inset 0 1px 0 color-mix(in srgb,var(--battery-ink) 14%,transparent);
 }
 :root[data-theme=light] .equip-battery-widget{color-scheme:light}
 .equip-battery-widget[data-tone=esmeralda]{--battery-ink:light-dark(#087551,#51e8ad)}
@@ -21,7 +26,7 @@
 }
 .equip-battery-rim{fill:none;stroke:#234051;stroke-width:2}
 .equip-battery-slot{fill:#203748}
-.equip-battery-slot-shine{fill:#adc6d9;opacity:.1}
+.equip-battery-slot-shine{fill:#adc6d9;opacity:.12}
 .equip-battery-terminal,.equip-battery-level,.equip-battery-fill{fill:currentColor}
 /* Relleno permanente y capa de luz: misma escala de capacidad, capas hermanas. */
 .equip-battery-level,.equip-battery-light{
@@ -34,14 +39,16 @@
 .equip-battery-light,.equip-battery-sheen,.equip-battery-glow{pointer-events:none}
 /* Solo el reflejo anima opacidad/desplazamiento; nunca el relleno base. */
 .equip-battery-glow{opacity:0;transform-box:fill-box;transform-origin:center}
-.equip-battery-widget[data-tone=esmeralda]{--battery-cycle:3.6s;--battery-wave:equip-battery-wave;--battery-light:.29;--battery-delay:.14s}
-.equip-battery-widget[data-tone=verde]{--battery-cycle:3.6s;--battery-wave:equip-battery-wave;--battery-light:.22;--battery-delay:.14s}
-.equip-battery-widget[data-tone=amarillo]{--battery-cycle:3.6s;--battery-wave:equip-battery-inner-pulse;--battery-light:.17;--battery-delay:.10s}
-.equip-battery-widget[data-tone=naranja]{--battery-cycle:3.6s;--battery-wave:equip-battery-wave;--battery-light:.15;--battery-delay:.10s}
-.equip-battery-widget[data-tone=rojo]{--battery-cycle:3.6s;--battery-wave:equip-battery-inner-pulse;--battery-light:.22;--battery-delay:.10s}
+/* Perfiles de animación por tono: ciclo unificado y retardo escalonado estable. */
+.equip-battery-widget[data-tone=esmeralda]{--battery-cycle:3.6s;--battery-wave:equip-battery-wave;--battery-light:.3;--battery-delay:.12s}
+.equip-battery-widget[data-tone=verde]{--battery-cycle:3.6s;--battery-wave:equip-battery-wave;--battery-light:.24;--battery-delay:.12s}
+.equip-battery-widget[data-tone=amarillo]{--battery-cycle:3.6s;--battery-wave:equip-battery-inner-pulse;--battery-light:.18;--battery-delay:.12s}
+.equip-battery-widget[data-tone=naranja]{--battery-cycle:3.6s;--battery-wave:equip-battery-wave;--battery-light:.16;--battery-delay:.12s}
+.equip-battery-widget[data-tone=rojo]{--battery-cycle:3.6s;--battery-wave:equip-battery-inner-pulse;--battery-light:.24;--battery-delay:.12s}
 /* Con alerta crítica el relleno conserva el tono de salud y gana iluminación interior. */
 .equip-battery-widget[data-battery-safety]{--battery-light:.34}
-.equip-battery-widget .equip-battery-level[data-battery-filled] + .equip-battery-light .equip-battery-glow{
+.equip-battery-widget .equip-battery-level[data-battery-filled] + .equip-battery-light .equip-battery-glow,
+.equip-battery-widget .equip-battery-light[data-battery-filled] .equip-battery-glow{
  animation:var(--battery-wave,none) var(--battery-cycle,0s) ease-in-out infinite;
  animation-delay:calc(var(--battery-segment) * var(--battery-delay,0s));
 }
@@ -53,27 +60,56 @@
 .equip-battery-widget:not([data-battery-visible]) *,
 :root[data-battery-page-hidden] .equip-battery-widget *{animation-play-state:paused!important}
 :root[data-battery-motion-disabled] .equip-battery-widget *{animation:none!important;transition:none!important}
+/* Pendiente / no evaluada / no instalada: sin onda, pulso ni transición residual. */
+.equip-battery-widget[data-tone=pendiente] .equip-battery-case,
+.equip-battery-widget[data-tone=pendiente] .equip-battery-glow,
+.equip-battery-widget[data-tone=pendiente] .equip-battery-level,
+.equip-battery-widget[data-tone=pendiente] .equip-battery-light{
+ animation:none!important;transition:none!important;
+}
 @keyframes equip-battery-wave{
  0%{opacity:0;transform:translateX(-95%)}
- 19%{opacity:var(--battery-light)}
- 40%,100%{opacity:0;transform:translateX(95%)}
+ 18%{opacity:var(--battery-light)}
+ 42%,100%{opacity:0;transform:translateX(95%)}
 }
 @keyframes equip-battery-inner-pulse{
- 0%,65%,100%{opacity:0;transform:scaleX(.7)}
- 33%{opacity:var(--battery-light);transform:scaleX(1)}
+ 0%,65%,100%{opacity:0;transform:scaleX(.72)}
+ 32%{opacity:var(--battery-light);transform:scaleX(1)}
 }
 @keyframes equip-battery-outline-pulse{50%{stroke-opacity:.78}}
-.equip-battery-visual{flex:1 1 0;display:grid;grid-template:35px auto / minmax(0,1fr);place-items:center;min-width:0;height:49px}
-.equip-battery-icon{max-width:112px;max-height:100%}
-.equip-battery-condition{width:max-content;max-width:calc(100% + 16px);color:var(--battery-ink);font-size:10.5px;font-weight:600;line-height:1.15;text-align:center;overflow-wrap:anywhere}
-.equip-battery-copy{flex:0 1 119px;max-width:calc(100% - 34px);display:grid;overflow-wrap:anywhere;align-content:center;min-width:0;align-self:stretch;border-inline-start:1px solid var(--battery-edge);padding-inline-start:8px}
-.equip-battery-title{white-space:nowrap;font-size:10.5px;font-weight:600;line-height:1.15;letter-spacing:.5px}
-.equip-battery-status{color:var(--battery-ink);font-size:12px;font-weight:600;line-height:1.25}
-.equip-battery-percent{color:var(--battery-ink);font-size:24px;font-weight:700;line-height:1.03;font-variant-numeric:tabular-nums;white-space:nowrap}
-.equip-battery-wear{font-size:11px;line-height:1.1;font-variant-numeric:tabular-nums}
+.equip-battery-visual{
+ flex:1 1 0;display:grid;grid-template:36px auto / minmax(0,1fr);
+ place-items:center;align-content:center;gap:2px;min-width:0;min-height:52px;
+}
+.equip-battery-icon{max-width:118px;max-height:36px}
+.equip-battery-condition{
+ width:max-content;max-width:calc(100% + 12px);color:var(--battery-ink);
+ font-size:10.5px;font-weight:650;line-height:1.2;letter-spacing:.02em;
+ text-align:center;overflow-wrap:anywhere;
+}
+.equip-battery-copy{
+ flex:0 1 122px;max-width:calc(100% - 36px);display:grid;gap:1px;
+ overflow-wrap:anywhere;align-content:center;min-width:0;align-self:stretch;
+ border-inline-start:1px solid color-mix(in srgb,var(--battery-edge) 88%,var(--battery-ink));
+ padding-inline-start:10px;
+}
+.equip-battery-title{
+ white-space:nowrap;font-size:10px;font-weight:700;line-height:1.2;
+ letter-spacing:.08em;text-transform:uppercase;color:var(--battery-muted);
+}
+.equip-battery-status{color:var(--battery-ink);font-size:12.5px;font-weight:650;line-height:1.25}
+.equip-battery-percent{
+ color:var(--battery-ink);font-size:23px;font-weight:750;line-height:1.05;
+ font-variant-numeric:tabular-nums;white-space:nowrap;letter-spacing:-.01em;
+}
+/* Desgaste hereda el mismo tono semántico que salud y porcentaje. */
+.equip-battery-wear{
+ color:var(--battery-ink);font-size:11px;font-weight:600;line-height:1.2;
+ font-variant-numeric:tabular-nums;opacity:.92;
+}
 .equip-battery-review{font-size:11px;line-height:1.3}
 @media(prefers-reduced-motion:reduce){.equip-battery-widget *{animation:none!important;transition:none!important}}
 /* Advertencia en título, contorno y terminal; el relleno sigue el color de salud. */
-.equip-battery-widget[data-battery-safety] .equip-battery-title{color:light-dark(#b32640,#ff8190)}
+.equip-battery-widget[data-battery-safety] .equip-battery-title{color:light-dark(#b32640,#ff8190);letter-spacing:.06em}
 .equip-battery-widget[data-battery-safety] .equip-battery-case{stroke:light-dark(#b32640,#ff8190)}
 .equip-battery-widget[data-battery-safety] .equip-battery-terminal{fill:light-dark(#b32640,#ff8190)}

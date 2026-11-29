@@ -8,6 +8,26 @@
   },
   "releases": [
     {
+      "version": "1.7.1",
+      "date": "2026-11-29T15:28:20-05:00",
+      "type": "patch",
+      "status": "publicada",
+      "summary": "Battery Health Premium 6.6.0 con tipografía compacta y altura uniforme",
+      "changes": {
+        "features": [],
+        "improvements": [
+          "Battery Health Premium 6.6.0: tipografía compacta, altura fija 84 px, salud/desgaste sincronizados y motor 6.6.0 compartido."
+        ],
+        "fixes": [
+          "El indicador de batería iguala la altura evaluada/pendiente a 84 px y elimina animaciones residuales al pasar a no instalada, pendiente o no evaluada."
+        ],
+        "security": [],
+        "performance": []
+      },
+      "published_by": "Kike-os",
+      "authorized_by": "Administración PC-DOCTOR (autorización expresa FASE 2 en chat)"
+    },
+    {
       "version": "1.7.0",
       "date": "2026-11-29T13:27:31-05:00",
       "type": "minor",
