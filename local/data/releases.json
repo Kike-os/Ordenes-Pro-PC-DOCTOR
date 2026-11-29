@@ -8,6 +8,24 @@
   },
   "releases": [
     {
+      "version": "1.6.13",
+      "date": "2026-11-29T11:24:06-05:00",
+      "type": "patch",
+      "status": "publicada",
+      "summary": "Alerta crítica de batería con relleno e iluminación de salud",
+      "changes": {
+        "features": [],
+        "improvements": [],
+        "fixes": [
+          "Con alerta crítica de batería el relleno conserva el tono de salud, recupera la iluminación interior y deja la advertencia en el título, el contorno y el terminal."
+        ],
+        "security": [],
+        "performance": []
+      },
+      "published_by": "Kike-os",
+      "authorized_by": "Usuario solicitante: autorización administrativa expresa en esta conversación"
+    },
+    {
       "version": "1.6.12",
       "date": "2026-11-29T09:06:38-05:00",
       "type": "patch",

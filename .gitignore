@@ -23,3 +23,9 @@ clientes*.csv
 informe-importacion*.csv
 
 .venv/
+
+# Artefactos locales de pruebas y capturas (no versionar).
+media/
+output/
+tmp/
+local/tests/_find_battery_offset.py

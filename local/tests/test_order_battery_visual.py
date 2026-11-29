@@ -285,7 +285,9 @@ class OrderBatteryVisualTests(unittest.TestCase):
         profiles = widgets.evaluate_all("""nodes=>nodes.map(n=>['.equip-battery-case','.equip-battery-terminal',
             '.equip-battery-glow'].map(s=>{const c=getComputedStyle(n.querySelector(s));
                 return [c.animationName,c.animationDuration];}))""")
-        self.assertEqual(profiles[0], [['equip-battery-outline-pulse', '3.6s'], ['none', '0s'], ['none', '0s']])
+        self.assertEqual(profiles[0], [
+            ['equip-battery-outline-pulse', '3.6s'], ['none', '0s'], ['equip-battery-inner-pulse', '3.6s'],
+        ])
         self.assertEqual(profiles[1][2], ['equip-battery-wave', '3.6s'])
         self.assertEqual(profiles[3][2], ['equip-battery-inner-pulse', '3.6s'])
         self.assertEqual(profiles[5][2], ['equip-battery-wave', '3.6s'])
@@ -515,17 +517,30 @@ class OrderBatteryVisualTests(unittest.TestCase):
                 empty.dataset.tone,empty.querySelector('.equip-battery-percent').hidden,
                 BatteryWidget.basisPoints('25,5'),BatteryWidget.basisPoints('25.5')];
         }""")
-        self.assertEqual(result, [COLORS['dark'][0], 'equip-battery-outline-pulse', 'none',
+        self.assertEqual(result, [COLORS['dark'][4], 'equip-battery-outline-pulse', 'equip-battery-wave',
             '100 %', 'Riesgo crítico', 'Excelente', 'pendiente', True, 2550, 2550])
+        self.assertEqual(page.evaluate("""()=>{
+            const risk=document.querySelector('.equip-battery-trigger');
+            return [getComputedStyle(risk.querySelector('.equip-battery-title')).color,
+                getComputedStyle(risk.querySelector('.equip-battery-case')).stroke,
+                getComputedStyle(risk.querySelector('.equip-battery-percent')).color];
+        }"""), [COLORS['dark'][0], COLORS['dark'][0], COLORS['dark'][4]])
         page.evaluate("""()=>document.querySelector('.equip-battery-trigger')
             .paintBattery({status:'evaluada',percent:31.78,safety:true})""")
         page.wait_for_function("""()=>{
             const outline=document.querySelector('.equip-battery-case');
+            const glow=document.querySelector('.equip-battery-glow');
             const pulse=outline.getAnimations()[0];
+            const wave=glow.getAnimations()[0];
             return pulse?.playState==='running' && pulse.currentTime>0 &&
-                Number(getComputedStyle(outline).strokeOpacity)<1;
+                Number(getComputedStyle(outline).strokeOpacity)<1 &&
+                wave?.playState==='running' && wave.currentTime>0;
         }""")
         self.assertEqual(page.locator('.equip-battery-percent').first.inner_text(), '31,78 %')
+        self.assertEqual(page.locator('.equip-battery-glow').first.evaluate(
+            'node=>getComputedStyle(node).animationName'), 'equip-battery-inner-pulse')
         page.emulate_media(reduced_motion='reduce')
         self.assertEqual(page.locator('.equip-battery-case').first.evaluate(
+            'node=>getComputedStyle(node).animationName'), 'none')
+        self.assertEqual(page.locator('.equip-battery-glow').first.evaluate(
             'node=>getComputedStyle(node).animationName'), 'none')

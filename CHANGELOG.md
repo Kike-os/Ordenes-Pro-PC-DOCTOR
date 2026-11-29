@@ -4,6 +4,14 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.6.13 — 2026-11-29 11:24 (UTC-05:00)
+
+Alerta crítica de batería con relleno e iluminación de salud
+
+### Errores corregidos
+
+- Con alerta crítica de batería el relleno conserva el tono de salud, recupera la iluminación interior y deja la advertencia en el título, el contorno y el terminal.
+
 ## v1.6.12 — 2026-11-29 09:06 (UTC-05:00)
 
 Pulso de batería con alerta crítica
