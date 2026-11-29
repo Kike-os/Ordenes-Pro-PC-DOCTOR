@@ -22,9 +22,17 @@
 .equip-battery-rim{fill:none;stroke:#234051;stroke-width:2}
 .equip-battery-slot{fill:#203748}
 .equip-battery-slot-shine{fill:#adc6d9;opacity:.1}
-.equip-battery-terminal,.equip-battery-level{fill:currentColor}
-/* El brillo móvil cambia los límites del grupo. Ancla el relleno al SVG. */
-.equip-battery-level{transform-box:view-box;transform-origin:var(--battery-segment-start) center;transform:scaleX(var(--battery-fill,0));transition:transform 600ms cubic-bezier(.2,.75,.3,1)}
+.equip-battery-terminal,.equip-battery-level,.equip-battery-fill{fill:currentColor}
+/* Relleno permanente y capa de luz: misma escala de capacidad, capas hermanas. */
+.equip-battery-level,.equip-battery-light{
+ transform-box:view-box;
+ transform-origin:var(--battery-segment-start) center;
+ transform:scaleX(var(--battery-fill,0));
+ transition:transform 600ms cubic-bezier(.2,.75,.3,1);
+}
+.equip-battery-level,.equip-battery-fill,.equip-battery-sheen{opacity:1}
+.equip-battery-light,.equip-battery-sheen,.equip-battery-glow{pointer-events:none}
+/* Solo el reflejo anima opacidad/desplazamiento; nunca el relleno base. */
 .equip-battery-glow{opacity:0;transform-box:fill-box;transform-origin:center}
 .equip-battery-widget[data-tone=esmeralda]{--battery-cycle:3.6s;--battery-wave:equip-battery-wave;--battery-light:.29;--battery-delay:.14s}
 .equip-battery-widget[data-tone=verde]{--battery-cycle:3.6s;--battery-wave:equip-battery-wave;--battery-light:.22;--battery-delay:.14s}
@@ -33,13 +41,15 @@
 .equip-battery-widget[data-tone=rojo]{--battery-cycle:3.6s;--battery-wave:equip-battery-inner-pulse;--battery-light:.22;--battery-delay:.10s}
 /* Con alerta crítica el relleno conserva el tono de salud y gana iluminación interior. */
 .equip-battery-widget[data-battery-safety]{--battery-light:.34}
-.equip-battery-widget .equip-battery-level[data-battery-filled] .equip-battery-glow{
+.equip-battery-widget .equip-battery-level[data-battery-filled] + .equip-battery-light .equip-battery-glow{
  animation:var(--battery-wave,none) var(--battery-cycle,0s) ease-in-out infinite;
  animation-delay:calc(var(--battery-segment) * var(--battery-delay,0s));
 }
+/* Un solo contorno animado en el case; sin filtros ni halo extra. */
 .equip-battery-widget:is([data-tone=rojo],[data-battery-safety]) .equip-battery-case{
  animation:equip-battery-outline-pulse 3.6s ease-in-out infinite;
 }
+.equip-battery-case,.equip-battery-rim{filter:none}
 .equip-battery-widget:not([data-battery-visible]) *,
 :root[data-battery-page-hidden] .equip-battery-widget *{animation-play-state:paused!important}
 :root[data-battery-motion-disabled] .equip-battery-widget *{animation:none!important;transition:none!important}

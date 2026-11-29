@@ -8,6 +8,24 @@
   },
   "releases": [
     {
+      "version": "1.6.14",
+      "date": "2026-11-29T11:50:24-05:00",
+      "type": "patch",
+      "status": "publicada",
+      "summary": "Relleno permanente de batería separado del reflejo luminoso",
+      "changes": {
+        "features": [],
+        "improvements": [],
+        "fixes": [
+          "El indicador de batería separa el relleno permanente de la capa de reflejo luminoso para que los segmentos no desaparezcan durante la animación y elimina el doble contorno luminoso defectuoso."
+        ],
+        "security": [],
+        "performance": []
+      },
+      "published_by": "Kike-os",
+      "authorized_by": "Usuario solicitante: autorización administrativa expresa en esta conversación"
+    },
+    {
       "version": "1.6.13",
       "date": "2026-11-29T11:24:06-05:00",
       "type": "patch",

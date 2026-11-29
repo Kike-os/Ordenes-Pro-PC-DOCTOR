@@ -352,24 +352,29 @@ class OrderBatteryVisualTests(unittest.TestCase):
                 page = self.page(width, 'dark')
                 page.evaluate('()=>{addBattery(50,1);addBattery(85,2);addBattery(95,3)}')
                 offsets = page.evaluate("""()=>[...document.querySelectorAll('.equip-battery-icon')].map(svg=>{
-                    const level=[...svg.querySelectorAll('[data-battery-filled]')].at(-1);
+                    const level=[...svg.querySelectorAll('.equip-battery-level[data-battery-filled]')].at(-1);
                     const index=[...svg.querySelectorAll('.equip-battery-level')].indexOf(level);
                     const slot=svg.querySelectorAll('.equip-battery-slot')[index];
-                    const fill=level.firstElementChild;
-                    const wave=level.querySelector('.equip-battery-glow').getAnimations()[0];
+                    const fill=level.querySelector('.equip-battery-fill');
+                    const wave=svg.querySelectorAll('.equip-battery-light')[index]
+                        .querySelector('.equip-battery-glow').getAnimations()[0];
                     const width=slot.getBoundingClientRect().width;
                     const left=slot.getBoundingClientRect().left;
                     return [0, 342, 684, 1080, 1440].map(phase=>{
                         wave.currentTime=wave.effect.getTiming().delay+phase;
                         const bounds=fill.getBoundingClientRect();
-                        return [(bounds.left-left)/width,bounds.width/width];
+                        const fillStyle=getComputedStyle(fill);
+                        return [(bounds.left-left)/width,bounds.width/width,fillStyle.opacity,fillStyle.visibility];
                     });
                 })""")
                 for phases, expected in zip(offsets, (.5, .25, .75)):
-                    for offset, proportion in phases:
+                    for offset, proportion, opacity, visibility in phases:
                         self.assertAlmostEqual(offset, 0, places=4)
                         # Firefox redondea los límites del SVG a fracciones de píxel.
                         self.assertAlmostEqual(proportion, expected, delta=.002)
+                        # El relleno base permanece opaco y visible durante toda la onda.
+                        self.assertEqual(opacity, '1')
+                        self.assertEqual(visibility, 'visible')
                 page.close()
 
     def test_motion_preference_recovers_across_tabs_of_the_same_session(self):

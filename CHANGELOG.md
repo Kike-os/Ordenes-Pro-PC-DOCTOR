@@ -4,6 +4,14 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.6.14 — 2026-11-29 11:50 (UTC-05:00)
+
+Relleno permanente de batería separado del reflejo luminoso
+
+### Errores corregidos
+
+- El indicador de batería separa el relleno permanente de la capa de reflejo luminoso para que los segmentos no desaparezcan durante la animación y elimina el doble contorno luminoso defectuoso.
+
 ## v1.6.13 — 2026-11-29 11:24 (UTC-05:00)
 
 Alerta crítica de batería con relleno e iluminación de salud

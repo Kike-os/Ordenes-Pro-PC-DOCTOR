@@ -78,10 +78,15 @@ function batteryHealthPremium(node,formatOrderDate){
  const finish='battery-finish-'+(++batteryIconSequence);
  const glow=finish+'-glow';
  const geometry=[[43,91],[144,91],[244,91],[345,91],[439,77]];
+ // Relleno permanente y reflejo luminoso van en capas hermanas: el brillo
+ // nunca comparte transformaciones animadas con el relleno base.
  const segments=geometry.map(([x,width],i)=>
   '<rect class="equip-battery-slot" x="'+x+'" y="42" width="'+width+'" height="162" rx="13"/>'+
-  '<g class="equip-battery-level" style="--battery-segment-start:'+x+'px"><rect x="'+x+'" y="42" width="'+width+'" height="162" rx="13"/>'+
-   '<rect x="'+x+'" y="42" width="'+width+'" height="162" rx="13" fill="url(#'+finish+')"/>'+
+  '<g class="equip-battery-level" style="--battery-segment-start:'+x+'px">'+
+   '<rect class="equip-battery-fill" x="'+x+'" y="42" width="'+width+'" height="162" rx="13"/>'+
+   '<rect class="equip-battery-sheen" x="'+x+'" y="42" width="'+width+'" height="162" rx="13" fill="url(#'+finish+')"/>'+
+  '</g>'+
+  '<g class="equip-battery-light" style="--battery-segment-start:'+x+'px" aria-hidden="true">'+
    '<g clip-path="url(#'+finish+'-clip-'+i+')">'+
    '<rect class="equip-battery-glow" style="--battery-segment:'+i+'" x="'+x+'" y="42" width="'+width+
    '" height="162" fill="url(#'+glow+')"/></g></g>');
@@ -98,6 +103,7 @@ function batteryHealthPremium(node,formatOrderDate){
   segments.join('')+
   '<rect class="equip-battery-slot-shine" x="451" y="48" width="55" height="27" rx="12"/>';
  const levels=[...icon.querySelectorAll('.equip-battery-level')];
+ const lights=[...icon.querySelectorAll('.equip-battery-light')];
  const visual=el('span',undefined,'equip-battery-visual');
  const condition=el('span',undefined,'equip-battery-condition');
  const copy=el('span',undefined,'equip-battery-copy');
@@ -128,7 +134,10 @@ function batteryHealthPremium(node,formatOrderDate){
    wear.textContent=wear.hidden?'':'Desgaste: '+batteryNumber.format((10000-points)/100)+' %';
    if(points!==previousPoints)levels.forEach((level,i)=>{
     const fill=measured?Math.max(0,Math.min(1,(points-i*2000)/2000)):0;
-    if(level.style.getPropertyValue('--battery-fill')!==String(fill))level.style.setProperty('--battery-fill',fill);
+    if(level.style.getPropertyValue('--battery-fill')!==String(fill)){
+     level.style.setProperty('--battery-fill',fill);
+     lights[i].style.setProperty('--battery-fill',fill);
+    }
     level.toggleAttribute('data-battery-filled',fill>0);
    });
    previousPoints=points;previousStatus=record.status;previousSafety=safety;previousWear=showWear;previousAbsent=absent;
