@@ -14684,7 +14684,46 @@ body:has(.ax) #adi-widget{display:none}
 @keyframes pf-wa-spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.pf-wa-card.is-sending .pf-wa-status::before{animation:none}}
 
-.adi-lab-dialog{width:min(760px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto}
+/* ADI Technical Intelligence 8.0 · Laboratorio: encabezado, indicadores y pestañas con una sola región desplazable. */
+.adi-lab-dialog{width:min(920px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:hidden}
+.adi-lab-dialog[open]{display:flex;flex-direction:column;gap:10px;height:min(760px,calc(100dvh - 24px))}
+.adi-lab-dialog>*{flex:none;min-width:0}
+.adi-lab-dialog>.dialog-heading{display:flex;align-items:center;gap:12px;margin:0}
+.adi-lab-heading{flex:1;min-width:0}.adi-lab-heading h2{margin:0;font-size:18px;line-height:1.25}
+.adi-lab-order{margin:2px 0 0;font-size:12.5px;color:#9fb3d1;overflow-wrap:anywhere}
+.adi-lab-mark{display:grid;place-items:center;flex:none;width:40px;height:40px;border:1px solid #3b6fb366;border-radius:12px;background:#0f2747;color:#8ab4ff}
+.adi-lab-mark svg{width:21px;height:21px}
+.adi-lab-chips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:0;padding:0;list-style:none}
+.adi-lab-chips li{display:grid;gap:1px;min-width:0;padding:7px 10px;border:1px solid #23395c;border-left:3px solid #64748b;border-radius:10px;background:#0d1b31}
+.adi-lab-chips span{font-size:11px;color:#9fb3d1}.adi-lab-chips strong{font-size:12.5px;color:#e8f0ff;overflow-wrap:anywhere}
+.adi-lab-chips li[data-tone=ok]{border-left-color:#22c55e}.adi-lab-chips li[data-tone=warn]{border-left-color:#f59e0b}.adi-lab-chips li[data-tone=danger]{border-left-color:#ef4444}
+.adi-lab-tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:thin;border-bottom:1px solid #22385a}
+body .adi-lab-tabs .adi-lab-tab{display:inline-flex;align-items:center;gap:7px;flex:1 0 auto;justify-content:center;min-height:40px;padding:8px 12px;border:0;border-bottom:2px solid transparent;border-radius:9px 9px 0 0;background:none;color:#9fb3d1;font-size:13px;font-weight:600;white-space:nowrap}
+.adi-lab-tab svg{width:16px;height:16px;flex:none}
+body .adi-lab-tabs .adi-lab-tab:hover{background:#12233d;color:#e8f0ff}
+body .adi-lab-tabs .adi-lab-tab[aria-selected=true]{border-bottom-color:#5b9bff;background:#10264a;color:#fff}
+.adi-lab-tab:focus-visible,.adi-lab-pane:focus-visible{outline:2px solid #8ab4ff;outline-offset:-2px}
+.adi-lab-dialog>.adi-lab-status{margin:0}.adi-lab-status:empty{display:none}
+.adi-lab-dialog>.adi-lab-scroll{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain}
+.adi-lab-pane{display:grid;gap:.8rem;align-content:start;padding:2px}.adi-lab-pane[hidden]{display:none}
+.adi-lab-tool h3,.adi-lab-results h3{margin:0;font-size:14.5px}.adi-lab-results h4{margin:.35rem 0 0;font-size:13px}.adi-lab-results p{margin:0;overflow-wrap:anywhere}
+.adi-lab-body>button{justify-self:start}
+.adi-lab-dialog.reception-dialog{max-width:min(920px,calc(100vw - 24px))}
+body .adi-lab-dialog>.dialog-heading{margin:0;padding-bottom:0}
+.adi-lab-tool{display:grid;gap:12px}body .adi-lab-tool .adi-lab-form{margin:0;gap:12px;align-items:start}
+body .adi-lab-tool .adi-lab-form label{margin:0;align-content:start}
+body .adi-lab-tool .adi-lab-form :is(input,select,textarea):not([type=checkbox]){margin:0;min-height:44px}
+body .adi-lab-tool .adi-lab-form :is(input:not([type=checkbox]),select){height:46px}
+body .adi-lab-tool .adi-lab-form>button{grid-column:1/-1;justify-self:start;margin:0;min-width:200px}
+body .adi-lab-tool .adi-lab-confirm{align-items:center}body .adi-lab-tool .adi-lab-confirm input{margin:0}
+.adi-lab-results p{font-size:13.5px;line-height:1.5;color:#c5d5ee}.adi-lab-results>button{justify-self:start}
+@media(max-width:860px){body .adi-lab-tabs .adi-lab-tab{gap:5px;padding-inline:8px}}
+@media(max-width:720px){
+ .adi-lab-dialog[open]{height:calc(100dvh - 24px)}
+ .adi-lab-chips{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.adi-lab-chips li{padding:5px 8px}
+ body .adi-lab-tabs .adi-lab-tab{min-height:44px}
+}
+@media(max-height:620px){.adi-lab-chips{display:flex;overflow-x:auto}.adi-lab-chips li{flex:1 0 auto}}
 .adi-lab-body,.adi-lab-results{display:grid;gap:.65rem;min-width:0}
 .adi-lab-dialog summary{cursor:pointer;font-weight:700}
 .adi-lab-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:.65rem;margin-top:.7rem;align-items:end}

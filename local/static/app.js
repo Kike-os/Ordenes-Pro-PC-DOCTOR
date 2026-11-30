@@ -12025,15 +12025,48 @@ async function renderWhatsAppSettings(pane){
 function adiLabDialog(order) {
  const dialog=smallDialog('Laboratorio ADI · '+order.code);
  dialog.classList.add('adi-lab-dialog');
- const root=el('div',undefined,'adi-lab-body'), output=el('div',undefined,'adi-lab-results');
- const status=el('p',undefined,'message'); status.setAttribute('role','status');
+ const status=el('p',undefined,'message adi-lab-status'); status.setAttribute('role','status');
  const endpoint='/api/orders/'+order.id+'/adi-lab', knowledge='/api/adi/lab/knowledge';
- dialog.append(root,status,output);
+ // ADI Technical Intelligence 8.0 · encabezado con la orden, indicadores reales y una pestaña por tarea.
+ const heading=dialog.querySelector('h2'),header=heading.parentNode,intro=el('div',undefined,'adi-lab-heading'),mark=el('span',undefined,'adi-lab-mark');
+ heading.id='adi-lab-title';heading.textContent='Laboratorio ADI';dialog.setAttribute('aria-labelledby',heading.id);
+ const unit=el('p','Orden '+order.code,'adi-lab-order');
+ mark.append(systemIcon('M9 3h6 M10 3v6L4.5 18.5A2 2 0 0 0 6.2 21h11.6a2 2 0 0 0 1.7-2.5L14 9V3 M7 15h10'));
+ header.prepend(mark,intro);intro.append(heading,unit);
+ const chips=new Map(),chipRow=el('ul',undefined,'adi-lab-chips');chipRow.setAttribute('aria-label','Estado del diagnóstico');
+ for(const [key,name] of [['diagnostico','Diagnóstico'],['mediciones','Mediciones'],['fuentes','Fuentes'],['validacion','Validación']]){
+  const chip=el('li'),value=el('strong','Consultando…');chip.append(el('span',name),value);chips.set(key,[chip,value]);chipRow.append(chip);
+ }
+ function chip(key,text,tone=''){const [node,value]=chips.get(key);value.textContent=text;node.dataset.tone=tone;}
+ const TABS=[['diagnostico','Diagnóstico','M9 11l3 3 8-8 M20 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9'],['vision','Visión','M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z'],
+  ['mediciones','Mediciones','M3 12h4l3 8 4-16 3 8h4'],['firmware','BIOS y UEFI','M6 6h12v12H6z M9 1v3 M15 1v3 M9 20v3 M15 20v3 M1 9h3 M1 15h3 M20 9h3 M20 15h3'],
+  ['conocimiento','Conocimiento','M4 19.5A2.5 2.5 0 0 1 6.5 17H20V2H6.5A2.5 2.5 0 0 0 4 4.5z M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5'],['validacion','Validación','M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z M9 12l2 2 4-4']];
+ const tabList=el('div',undefined,'adi-lab-tabs'),scroll=el('div',undefined,'adi-lab-scroll'),panes={};
+ tabList.setAttribute('role','tablist');tabList.setAttribute('aria-label','Herramientas del Laboratorio ADI');
+ for(const [key,name,glyph] of TABS){
+  const tab=button('',()=>selectTab(key),'adi-lab-tab'),panel=el('div',undefined,'adi-lab-pane'),body=el('div',undefined,'adi-lab-body'),results=el('div',undefined,'adi-lab-results');
+  tab.append(systemIcon(glyph),el('span',name));tab.id='adi-lab-tab-'+key;panel.id='adi-lab-panel-'+key;
+  tab.setAttribute('role','tab');tab.setAttribute('aria-controls',panel.id);panel.setAttribute('role','tabpanel');panel.setAttribute('aria-labelledby',tab.id);panel.tabIndex=0;
+  panel.append(body,results);tabList.append(tab);scroll.append(panel);panes[key]={tab,panel,body,results};
+ }
+ function selectTab(key,focus=false){
+  for(const [name,pane] of Object.entries(panes)){const on=name===key;pane.panel.hidden=!on;pane.tab.setAttribute('aria-selected',String(on));pane.tab.tabIndex=on?0:-1;}
+  scroll.scrollTop=0;status.textContent='';panes[key].tab.scrollIntoView({block:'nearest',inline:'nearest'});
+  if(focus)panes[key].tab.focus();
+ }
+ tabList.addEventListener('keydown',event=>{
+  const keys=TABS.map(([key])=>key),index=keys.findIndex(key=>panes[key].tab===document.activeElement);
+  const next=({ArrowRight:index+1,ArrowLeft:index-1,Home:0,End:keys.length-1})[event.key];
+  if(index<0||next===undefined)return;
+  event.preventDefault();selectTab(keys[(next+keys.length)%keys.length],true);
+ });
+ dialog.append(chipRow,tabList,status,scroll);selectTab('diagnostico');
+ const output=panes.diagnostico.results;
  const categories=[['alimentacion','Alimentación y carga'],['post','Encendido, POST y vídeo'],
   ['firmware','BIOS, UEFI y firmware'],['impresoras','Impresoras'],['consolas','Consolas']];
- function controls(title, fields, label, submit) {
-  const section=el('details',undefined,'workspace-section');
-  section.append(el('summary',title));
+ function controls(tab, title, fields, label, submit) {
+  const section=el('section',undefined,'workspace-section adi-lab-tool');
+  section.append(el('h3',title));
   const form=el('form',undefined,'adi-lab-form');
   const inputs=new Map();
   for(const [key,caption,options] of fields){
@@ -12051,7 +12084,7 @@ function adiLabDialog(order) {
    catch(error){status.textContent=error.message;}
    finally{action.disabled=false;}
   });
-  section.append(form);root.append(section);return section;
+  section.append(form);panes[tab].body.append(section);return section;
  }
  const para=(text)=>el('p',text);
  function documents(rows,review=false){
@@ -12074,7 +12107,7 @@ function adiLabDialog(order) {
    }else card.append(para(row.content));
    if(!review){
     card.append(button('Proponer corrección',()=>{
-     proposal.open=true;
+     selectTab('conocimiento');
      originalFile.value='';
      for(const [key,value] of Object.entries({...row,supersedes:String(row.id),version:''})){
       const field=proposal.querySelector('[name="'+key+'"]');
@@ -12100,14 +12133,21 @@ function adiLabDialog(order) {
   }
   return nodes.length?nodes:[para('No hay documentos para esta consulta.')];
  }
- function renderDraft(snapshot){
+ const measureRow=m=>para(m.point+' · '+m.value+' '+m.unit+' · '+m.conditions);
+ function renderDraft(snapshot,consulted=true){
+  const total=snapshot.measurements.length,device=[snapshot.order.brand,snapshot.order.model].filter(Boolean).join(' ');
+  unit.textContent='Orden '+snapshot.order.code+(device?' · '+device:'');
+  chip('mediciones',total?total+(total===40?' o más':'')+(total===1?' registrada':' registradas'):'Sin registrar',total?'ok':'muted');
+  if(consulted)chip('fuentes',snapshot.sources.length?snapshot.sources.length+(snapshot.sources.length===1?' aprobada':' aprobadas'):'Sin evidencia',snapshot.sources.length?'ok':'warn');
+  else chip('fuentes','Sin consultar','muted');
+  panes.mediciones.results.replaceChildren(el('h3','Mediciones registradas'),...(total?snapshot.measurements.map(measureRow):[para('Sin mediciones registradas.')]));
   output.replaceChildren(el('h3','Borrador de diagnóstico · '+snapshot.order.code),
    el('h4','Historial del equipo'),...(snapshot.prior_orders.length?snapshot.prior_orders.map(item=>para((item.code||'Orden anterior')+' · '+item.status)):[para('Sin órdenes anteriores registradas para este equipo.')]),
    ...(snapshot.recurrences?.repeated?[
     el('h4','Reincidencias del equipo'),
     para(snapshot.recurrences.n+' revisiones registradas en '+snapshot.recurrences.days+' días. Contrasta las condiciones antes de concluir una causa.')
    ]:[]),
-   el('h4','Hallazgos registrados'),...(snapshot.measurements.length?snapshot.measurements.map(m=>para(m.point+' · '+m.value+' '+m.unit+' · '+m.conditions)):[para('Sin mediciones registradas.')]),
+   el('h4','Hallazgos registrados'),...(snapshot.measurements.length?snapshot.measurements.map(measureRow):[para('Sin mediciones registradas.')]),
    el('h4','Comprobaciones pendientes'),...(snapshot.checks.length?snapshot.checks.map(para):[para('Selecciona una categoría para consultar la lista de comprobación.')]),
    el('h4','Fuentes aprobadas'),...(snapshot.source_status==='sin_fuentes'?
     [para('No hay evidencia aprobada para esta consulta.')]:documents(snapshot.sources)));
@@ -12117,31 +12157,30 @@ function adiLabDialog(order) {
   },'secondary');
   output.append(copy);
  }
- const diagnostic=controls('Diagnóstico y fuentes aprobadas', [['category','Categoría',categories],['q','Buscar por término o concepto']],
+ controls('diagnostico','Diagnóstico y fuentes aprobadas', [['category','Categoría',categories],['q','Buscar por término o concepto']],
   'Preparar borrador',async data=>renderDraft(await api(endpoint+'?'+new URLSearchParams(data))));
- diagnostic.open=true;
  function confirmation(caption){
   const label=el('label',undefined,'adi-lab-confirm'), box=el('input');
   box.type='checkbox';box.required=true;
   label.append(el('span',caption),box);return label;
  }
- const visual=controls('Análisis visual',[],'Analizar imagen',async (_,form)=>{
+ const visual=controls('vision','Análisis visual',[],'Analizar imagen',async (_,form)=>{
   const image=visualFile.files[0];
   if(!image||image.size>750000)throw new Error('Selecciona una imagen de hasta 750 KB.');
   status.textContent='Analizando imagen…';
   const result=await api('/api/orders/'+order.id+'/adi-visual',{image:await blobBase64(image),confirmed:true});
-  output.replaceChildren(el('h3','Revisión visual para el técnico'),...result.analysis.split('\n').filter(Boolean).map(para));
+  panes.vision.results.replaceChildren(el('h3','Revisión visual para el técnico'),...result.analysis.split('\n').filter(Boolean).map(para));
   status.textContent='Análisis disponible para revisión.';form.reset();
  });
  const visualFile=el('input');visualFile.type='file';visualFile.accept='image/jpeg,image/png,image/webp';visualFile.required=true;
  const imageLabel=el('label');imageLabel.append(el('span','Imagen técnica · JPG, PNG o WebP, hasta 750 KB'),visualFile);
  visual.querySelector('form').prepend(imageLabel,confirmation('Autorizo enviar esta imagen a OpenAI y confirmo que está libre de datos personales.'));
  if(currentUser?.role==='administrador'){
-  const semantic=controls('Búsqueda semántica', [['category','Categoría',categories],['q','Consulta técnica']],
+  const semantic=controls('conocimiento','Búsqueda semántica', [['category','Categoría',categories],['q','Consulta técnica']],
    'Buscar por significado',async data=>{
     status.textContent='Buscando fuentes relacionadas…';
     const result=await api('/api/adi/lab/semantic',{...data,confirmed:true});
-    output.replaceChildren(el('h3','Fuentes relacionadas por significado'),...documents(result.rows));
+    panes.conocimiento.results.replaceChildren(el('h3','Fuentes relacionadas por significado'),...documents(result.rows));
     status.textContent='Consulta completada.';
    });
   semantic.querySelector('[name=q]').required=true;
@@ -12150,23 +12189,23 @@ function adiLabDialog(order) {
  }
 
  let measurementKey=crypto.randomUUID?.()||String(Date.now())+'-'+Math.random();
- controls('Registrar medición',[['point','Punto de medición'],['value','Valor'],['unit','Unidad',['V','mV','A','mA','Ω','kΩ','MΩ','MHz','°C','W'].map(x=>[x,x])],['conditions','Condiciones']],
+ controls('mediciones','Registrar medición',[['point','Punto de medición'],['value','Valor'],['unit','Unidad',['V','mV','A','mA','Ω','kΩ','MΩ','MHz','°C','W'].map(x=>[x,x])],['conditions','Condiciones']],
   'Guardar medición',async (data,form)=>{
    await api(endpoint,{...data,action:'measure',request_key:measurementKey});
    measurementKey=crypto.randomUUID?.()||String(Date.now())+'-'+Math.random();form.reset();
-   status.textContent='Medición registrada.';renderDraft(await api(endpoint));
+   renderDraft(await api(endpoint),false);status.textContent='Medición registrada.';
   });
- const firmware=controls('Revisión previa de BIOS y UEFI',[['model','Modelo exacto'],['board','Código de placa'],['revision','Revisión'],['chip','Identificación del chip'],
+ const firmware=controls('firmware','Revisión previa de BIOS y UEFI',[['model','Modelo exacto'],['board','Código de placa'],['revision','Revisión'],['chip','Identificación del chip'],
    ['voltage','Voltaje documentado'],['source','Fuente oficial'],['compatibility','Referencia de compatibilidad'],
    ['backup_sha256','SHA-256 del respaldo original'],['image_sha256','SHA-256 de la imagen']],
   'Comprobar ficha',async data=>{
    const result=await api(endpoint,{...data,action:'firmware'});
-   output.replaceChildren(el('h3','Revisión de firmware'),para(result.message),...result.missing.map(item=>para('Falta validar '+item+'.')));
+   panes.firmware.results.replaceChildren(el('h3','Revisión de firmware'),para(result.message),...result.missing.map(item=>para('Falta validar '+item+'.')));
   });
  const firmwareForm=firmware.querySelector('form');
  for(const [index,caption] of [[7,'Calcular hash del respaldo'],[8,'Calcular hash de la imagen']]){
   const label=el('label'),file=el('input');file.type='file';file.accept='.bin,.rom,.fd,.cap,application/octet-stream';
-  label.append(el('span',caption),file);firmwareForm.append(label);
+  label.append(el('span',caption),file);firmwareForm.insertBefore(label,firmwareForm.querySelector('button[type=submit]'));
   const input=firmwareForm.querySelectorAll('label > input')[index];
   file.addEventListener('change',async()=>{
    const selected=file.files[0];input.value='';
@@ -12179,21 +12218,29 @@ function adiLabDialog(order) {
   });
  }
  let diagnosisKey=invKey('adi-diagnosis');
- const diagnosis=controls('Proponer diagnóstico oficial',[['confirmed','Hallazgos confirmados','textarea'],['conclusion','Conclusión técnica','textarea'],
+ const diagnosis=controls('validacion','Proponer diagnóstico oficial',[['confirmed','Hallazgos confirmados','textarea'],['conclusion','Conclusión técnica','textarea'],
    ['pending_checks','Comprobaciones pendientes (opcional)','textarea']], 'Enviar a revisión',async(data,form)=>{
    await api(endpoint,{...data,action:'diagnosis_submit',request_key:diagnosisKey});
    diagnosisKey=invKey('adi-diagnosis');form.reset();status.textContent='Propuesta pendiente de revisión.';
    await loadDiagnoses();
  });
  diagnosis.hidden=true;
- root.append(button('Revisar diagnósticos de esta orden',loadDiagnoses,'secondary'));
+ panes.validacion.body.append(button('Actualizar diagnósticos',loadDiagnoses,'secondary'));
+ function paintDiagnoses(history){
+  diagnosis.hidden=!history.installed;
+  if(!history.installed){chip('diagnostico','No disponible','muted');chip('validacion','No disponible','muted');return;}
+  const waiting=history.rows.filter(row=>row.status==='pendiente').length,latest=history.rows[0]?.status;
+  chip('diagnostico',({pendiente:'Propuesto',aprobado:'Aprobado',devuelto:'Devuelto'})[latest]||'Sin propuesta',({pendiente:'warn',aprobado:'ok',devuelto:'danger'})[latest]||'muted');
+  chip('validacion',waiting?waiting+(waiting===1?' pendiente':' pendientes'):latest==='aprobado'?'Validado':'Sin validar',waiting?'warn':latest==='aprobado'?'ok':'muted');
+ }
  async function loadDiagnoses(){
   try{
    const history=await api(endpoint+'?diagnoses=1');
-   diagnosis.hidden=!history.installed;
-   output.replaceChildren(el('h3','Diagnósticos de esta orden'));
-   if(!history.installed){output.append(para('Aplica la migración 132 en Sistema → Migraciones.'));return;}
-   if(!history.rows.length){output.append(para('Aún no hay propuestas.'));return;}
+   paintDiagnoses(history);
+   const list=panes.validacion.results;
+   list.replaceChildren(el('h3','Diagnósticos de esta orden'));
+   if(!history.installed){list.append(para('Aplica la migración 132 en Sistema → Migraciones.'));return;}
+   if(!history.rows.length){list.append(para('Aún no hay propuestas.'));return;}
    const labels={pendiente:'Pendiente de revisión',aprobado:'Aprobado',devuelto:'Devuelto'};
    for(const row of history.rows){
     const card=el('article',undefined,'workspace-section adi-lab-document');
@@ -12217,14 +12264,14 @@ function adiLabDialog(order) {
      }
      card.append(label,actions);
     }
-    output.append(card);
+    list.append(card);
    }
-  }catch(error){status.textContent=error.message;}
+  }catch(error){status.textContent=error.message;chip('diagnostico','Sin consultar','muted');chip('validacion','Sin consultar','muted');}
  }
- api(endpoint+'?diagnoses=1').then(history=>{diagnosis.hidden=!history.installed;}).catch(error=>{status.textContent=error.message;});
+ loadDiagnoses();
  const visibility=[['tecnico','Personal técnico']];
  if(currentUser?.role==='administrador')visibility.push(['administrador','Administración']);
- const proposal=controls('Proponer conocimiento',[['title','Título'],['source','Fuente'],['source_date','Fecha de la fuente','date'],['version','Versión'],
+ const proposal=controls('conocimiento','Proponer conocimiento',[['title','Título'],['source','Fuente'],['source_date','Fecha de la fuente','date'],['version','Versión'],
    ['category','Categoría',categories],['visibility','Acceso',visibility],['supersedes','ID de fuente que corrige (opcional)'],['content','Extracto autorizado','textarea']],
   'Enviar a revisión',async (data,form)=>{
    const file=originalFile.files[0];
@@ -12239,9 +12286,9 @@ function adiLabDialog(order) {
  const originalLabel=el('label');originalLabel.append(el('span','PDF original autorizado (opcional, hasta 1 MB)'),originalFile);
  const proposalForm=proposal.querySelector('form');
  proposalForm.insertBefore(originalLabel,proposalForm.querySelector('button[type=submit]'));
- root.append(button('Revisar documentos pendientes',async()=>{
-  try{const result=await api(knowledge+'?review=1');output.replaceChildren(el('h3','Documentos pendientes'),...documents(result.rows,true));}
+ panes.conocimiento.body.append(button('Revisar documentos pendientes',async()=>{
+  try{const result=await api(knowledge+'?review=1');panes.conocimiento.results.replaceChildren(el('h3','Documentos pendientes'),...documents(result.rows,true));}
   catch(error){status.textContent=error.message;}
  },'secondary'));
- api(endpoint).then(renderDraft).catch(error=>{status.textContent=error.message;});
+ api(endpoint).then(snapshot=>renderDraft(snapshot,false)).catch(error=>{status.textContent=error.message;for(const key of ['mediciones','fuentes'])chip(key,'Sin consultar','muted');});
 }
