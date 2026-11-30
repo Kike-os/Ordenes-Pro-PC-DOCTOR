@@ -2457,6 +2457,15 @@ class Handler(BaseHTTPRequestHandler):
                 if not c.execute('SELECT 1 FROM orders WHERE id=?', (oid,)).fetchone():
                     return self.reply(404, {'error':'Orden no disponible.'})
                 return self.reply(200, order_communications(c, oid, user))
+            smart_link=re.fullmatch(r'/api/orders/([0-9]{1,9})/smart-link',path)
+            if smart_link:
+                # ADI Smart Link Intelligence 4.0: validación e historial sin tokens; solo personal.
+                if user['role'] not in ('administrador','tecnico'):return self.reply(403,{'error':'Acceso no permitido.'})
+                if not c.execute('SELECT 1 FROM orders WHERE id=?',(int(smart_link[1]),)).fetchone():return self.reply(404,{'error':'Orden no disponible.'})
+                if limited(c,'smart-link:'+str(user['id']),90,60):return self.reply(429,{'error':'Demasiadas consultas. Espera un minuto.'})
+                import smart_link_intelligence
+                result=smart_link_intelligence.report(c,int(smart_link[1]),reception_now());c.commit()
+                return self.reply(200,result)
             detail = re.fullmatch(r'/api/orders/([0-9]+)(?:/(qr\.(svg|png)|tracking-qr\.png|receipt\.pdf|thermal\.pdf|service\.pdf|label\.pdf|stay\.pdf|barcode\.svg|tracking-card))?', path)
             if detail:
                 row = c.execute('SELECT o.*,COALESCE(NULLIF(d.kind,\'\'),d.category) type,d.brand,d.model,d.serial,d.color,d.code device_code,c.id client_id,c.name client,c.identification,c.phone,c.email,c.province,c.city,c.address,c.location_reference,s.label status_label FROM orders o JOIN devices d ON d.id=o.device_id JOIN clients c ON c.id=d.client_id JOIN statuses s ON s.code=o.status WHERE o.id=?',(int(detail[1]),)).fetchone()
