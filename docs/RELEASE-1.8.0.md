@@ -15,7 +15,7 @@
 ## Pendiente para la siguiente versión
 
 - Completar la prueba de 30 minutos en un equipo estable.
-- Margen derecho de «SALUD DE BATERÍA» y medidas exactas en las pruebas.
+- Margen derecho de «SALUD DE BATERÍA» y medidas exactas en las pruebas: corregido en v1.8.1. La prueba de 30 minutos sigue pendiente; un quinto intento llegó a 16:19 y se cortó por un reinicio del entorno.
 
 ## Límite del consentimiento
 

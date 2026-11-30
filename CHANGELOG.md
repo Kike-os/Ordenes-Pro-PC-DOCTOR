@@ -4,6 +4,15 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.8.1 — 2026-11-30 11:48 (UTC-05:00)
+
+Margen del título de batería y geometría 7.0 verificada con medidas exactas
+
+### Errores corregidos
+
+- Battery Health Premium 7.0: el título «SALUD DE BATERÍA» conserva su margen derecho dentro de la tarjeta.
+- La regresión de batería vuelve a exigir medidas exactas y ningún desborde.
+
 ## v1.8.0 — 2026-11-30 11:11 (UTC-05:00)
 
 Customer Repair Experience 6.0, Battery Health Premium 7.0, Smart Link Center 3.0 y ADI Privacy Guard 2.0

@@ -8,6 +8,25 @@
   },
   "releases": [
     {
+      "version": "1.8.1",
+      "date": "2026-11-30T11:48:15-05:00",
+      "type": "patch",
+      "status": "publicada",
+      "summary": "Margen del título de batería y geometría 7.0 verificada con medidas exactas",
+      "changes": {
+        "features": [],
+        "improvements": [],
+        "fixes": [
+          "Battery Health Premium 7.0: el título «SALUD DE BATERÍA» conserva su margen derecho dentro de la tarjeta.",
+          "La regresión de batería vuelve a exigir medidas exactas y ningún desborde."
+        ],
+        "security": [],
+        "performance": []
+      },
+      "published_by": "Kike-os",
+      "authorized_by": "Administración PC-DOCTOR (autorización expresa en chat, 30/11/2026, condicionada"
+    },
+    {
       "version": "1.8.0",
       "date": "2026-11-30T11:11:33-05:00",
       "type": "minor",
