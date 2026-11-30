@@ -4,6 +4,19 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.10.0 — 2026-11-30 15:15 (UTC-05:00)
+
+Laboratorio ADI 8.0: pestañas y diagnóstico profesional
+
+### Nuevas funcionalidades
+
+- Laboratorio ADI en pestañas con encabezado de orden e indicadores de estado (ADI Technical Intelligence 8.0, fase 1).
+- Ficha profesional del diagnóstico: síntomas, hipótesis, pruebas, fuentes, confianza justificada y limitaciones (migración 138).
+
+### Actualizaciones de seguridad
+
+- Un diagnóstico no se aprueba si una fuente citada dejó de estar aprobada, y la confianza exige evidencia registrada.
+
 ## v1.9.0 — 2026-11-30 14:24 (UTC-05:00)
 
 Smart Link Center 4.0 con ADI Smart Link Intelligence 4.0

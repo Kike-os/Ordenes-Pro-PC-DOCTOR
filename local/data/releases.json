@@ -8,6 +8,27 @@
   },
   "releases": [
     {
+      "version": "1.10.0",
+      "date": "2026-11-30T15:15:00-05:00",
+      "type": "minor",
+      "status": "publicada",
+      "summary": "Laboratorio ADI 8.0: pestañas y diagnóstico profesional",
+      "changes": {
+        "features": [
+          "Laboratorio ADI en pestañas con encabezado de orden e indicadores de estado (ADI Technical Intelligence 8.0, fase 1).",
+          "Ficha profesional del diagnóstico: síntomas, hipótesis, pruebas, fuentes, confianza justificada y limitaciones (migración 138)."
+        ],
+        "improvements": [],
+        "fixes": [],
+        "security": [
+          "Un diagnóstico no se aprueba si una fuente citada dejó de estar aprobada, y la confianza exige evidencia registrada."
+        ],
+        "performance": []
+      },
+      "published_by": "Kike-os",
+      "authorized_by": "Administración PC-DOCTOR (autorización expresa en chat, 30/11/2026, condicionada"
+    },
+    {
       "version": "1.9.0",
       "date": "2026-11-30T14:24:05-05:00",
       "type": "minor",
