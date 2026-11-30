@@ -80,10 +80,9 @@ class OrderActionCenterTests(unittest.TestCase):
             tracking.locator('.ex-head').focus()
             page.keyboard.press('Enter')
             expect(tracking.get_by_role('button', name=re.compile(r'^Smart Link Center'))).to_have_attribute('aria-expanded', 'true')
-            share = tracking.get_by_role('link', name='Compartir por WhatsApp')
-            expect(share).to_have_attribute('href', re.compile(r'^https://wa\.me/\?text='))
-            expect(tracking.get_by_role('link', name='Compartir por correo')).to_have_attribute(
-                'href', re.compile(r'^mailto:\?subject='))
+            # Smart Link Center 4.0: sin compartir personal; cuatro acciones autorizadas.
+            expect(tracking.locator('.slc4-actions > *')).to_have_text(['Ver seguimiento', 'Copiar enlace', 'WhatsApp Business', 'Estado de cuenta'])
+            expect(tracking.locator('a[href^="https://wa.me"], a[href^="mailto:"]')).to_have_count(0)
             tracking.locator('.ex-head').click()
             if destination:
                 widgets.first.scroll_into_view_if_needed()

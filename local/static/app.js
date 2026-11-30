@@ -4087,12 +4087,9 @@ function executiveOrderPanel(order){
  };
  // ---- 2. Seguimiento del cliente
  if(order.tracking){const t=order.tracking;
-  exCard(panel,{key:'tracking',title:'Smart Link Center',glyph:EX_GLYPH.qr,chips:[exChip(t.active?'Activo':'Desactivado',t.active?'verde':'gris')],
-   summary:t.active?'Enlace activo desde el '+formatOrderDate(t.created_at).split(',')[0]+' · sin caducidad':'Enlace desactivado',
-   build(inner){const section=orderTrackingSection(order);inner.append(section);
-    const zoom=button('',()=>{const img=section.querySelector('.tracking-link-qr img');if(!img)return toast('El enlace está desactivado: no hay código QR.','info');const d=smallDialog('Código QR del seguimiento');d.classList.add('ex-qr-dialog');const big=new Image();big.src=img.src;big.alt=img.alt;big.width=big.height=280;const save=el('a','Descargar QR','secondary');save.href=img.src;save.download='seguimiento-'+order.code+'.png';const box=el('div',undefined,'ex-qr-big');box.append(big,el('small','Orden '+order.code+' · el cliente lo escanea para consultar su orden.'),save);d.append(box);},'secondary ex-qr-zoom');
-    zoom.append(systemIcon(EX_GLYPH.zoom),el('span','Ampliar QR'));section.querySelector('.tracking-link-grid')?.after(zoom);
-    section.addEventListener('click',event=>{if(event.target.closest('.tracking-link-qr img'))zoom.click();});}});}
+  const state=exChip(t.active?'Activo':'Desactivado',t.active?'verde':'gris');
+  exCard(panel,{key:'tracking',title:'Smart Link Center 4.0',glyph:'M10 13a5 5 0 0 0 7.54 .54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71 M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71',chips:[state],summary:'Gestión inteligente de enlaces',
+   build(inner){inner.append(orderTrackingSection(order,active=>{state.textContent=active?'Activo':'Desactivado';state.dataset.tone=active?'verde':'gris';}));}});}
  // ---- 3. Autorizaciones (+ ADI Privacy Guard 1.0)
  {const a=order.access_authorization,ca=order.client_authorization,p=order.authorization_profile,pg=order.privacy_guard,needsAccess=!p||(p.sections||['os','files','risk']).some(k=>k==='os'||k==='files');
   const tech=a?(a.decision==='authorized'?['Acceso: autorizado','verde']:['Acceso: no autorizado','ambar']):needsAccess?['Acceso: no consta','ambar']:['Acceso: no aplica','gris'];
@@ -4333,114 +4330,103 @@ function orderReceiptMailSection(order){
   actions.replaceChildren();const send=button(info.sent?'Reenviar comprobante':'Enviar comprobante por correo',async()=>{if(info.sent&&await confirmClose({title:'¿Reenviar el comprobante?',text:'Ya se envió una vez a '+order.email+'. Se enviará de nuevo el mismo comprobante.',keep:'No reenviar',discard:'Reenviar comprobante'})!=='discard')return;send.disabled=true;send.dataset.loading='true';state.textContent='En proceso…';const data=await sendReceiptMail(order.id,'manual');send.disabled=false;if(data?.receipt_mail)paint(data.receipt_mail);},'secondary');send.disabled=!order.email||!info.configured;actions.append(send);const pdf=el('a','Descargar PDF','secondary');pdf.href='/api/orders/'+order.id+'/receipt.pdf';pdf.target='_blank';pdf.rel='noopener';actions.append(pdf);}
  paint(order.receipt_mail);return section;
 }
-// Enlace público de seguimiento (QR del ticket): aleatorio, sin datos personales y revocable.
-function orderTrackingSection(order){
- // Smart Link Center 3.0: nombres profesionales, ruta enmascarada, botones con icono y QR real.
- const section=el('section',undefined,'workspace-section order-tracking-link'),head=el('div',undefined,'tracking-link-head'),mark=el('span',undefined,'booking-mark slc-mark'),titles=el('div'),badge=el('span','3.0','slc-version'),grid=el('div',undefined,'tracking-link-grid'),info=el('div',undefined,'tracking-link-info'),state=el('p','','order-tracking-state'),service=el('div',undefined,'slc-service'),facts=el('dl',undefined,'tracking-link-facts'),actions=el('div',undefined,'order-tracking-actions'),qr=el('div',undefined,'tracking-link-qr');
- mark.append(systemIcon('M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71 M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71'));
- titles.append(el('h2','Smart Link Center'),el('p','Enlaces cortos, seguros y descriptivos para el cliente'));
- head.append(mark,titles,badge);info.append(state,service,facts,actions);grid.append(info,qr);section.append(head,grid);
+// Smart Link Center 4.0 · Enterprise Compact: cuatro acciones, QR real del enlace activo e historial plegado.
+// ADI Smart Link Intelligence 4.0 valida en segundo plano (GET /smart-link); solo se muestra lo que el servidor confirma.
+function orderTrackingSection(order,onState=()=>{}){
+ const ICO={view:'M15 3h6v6 M10 14 21 3 M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6',copy:'M8 4h10a2 2 0 0 1 2 2v10 M6 8h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2z',check:'M20 6 9 17l-5-5',wa:'M7.9 20A9 9 0 1 0 4 16.1L2 22z M9 9.5c.4 2.6 2.4 4.700 5 5.200 M9 9.500l1-1 M14 14.700l1.200-1',account:'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z M14 2v6h6 M12 11v7 M14.500 12.500h-3.500a1.200 1.200 0 0 0 0 2.400h2a1.200 1.200 0 0 1 0 2.400H9.500',shield:'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z M9 12l2 2 4-4',alert:'M12 9v4 M12 17h.01 M10.300 3.900 1.800 18a2 2 0 0 0 1.700 3h17a2 2 0 0 0 1.700-3L13.700 3.900a2 2 0 0 0-3.400 0z',save:'M12 3v12 M7 10l5 5 5-5 M5 21h14',zoom:EX_GLYPH.zoom,history:'M3 12a9 9 0 1 0 9-9 9.750 9.750 0 0 0-6.740 2.740L3 8 M3 3v5h5 M12 7v5l4 2',renew:'M3 12a9 9 0 0 1 15-6.700L21 8 M21 3v5h-5 M21 12a9 9 0 0 1-15 6.700L3 16 M3 21v-5h5',revoke:'M18.360 6.640A9 9 0 1 1 5.640 6.640 M12 2v10'};
  const staff=['administrador','tecnico'].includes(currentUser?.role),icon=(node,path)=>{node.prepend(systemIcon(path));return node;};
- const ICO={view:'M15 3h6v6 M10 14 21 3 M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6',copy:'M8 4h10a2 2 0 0 1 2 2v10 M6 8h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2z',wa:'M16.5 13.5c-.3-.2-1.8-.9-2-.9s-.5 0-.7.3-.8.9-1 1.1-.4.3-.7.1a7.4 7.4 0 0 1-2.2-1.4 8.3 8.3 0 0 1-1.5-1.9c-.2-.3 0-.5.1-.6l.5-.6c.1-.2.2-.4.1-.6s-.7-1.7-.9-2.3c-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.6.1-.9.4s-1.2 1.1-1.2 2.8 1.2 3.2 1.4 3.4a11.7 11.7 0 0 0 4.5 3.5c.6.3 1.1.4 1.5.5.6.2 1.2.2 1.7.1.5-.1 1.8-.7 2-1.4s.2-1.3.2-1.4-.2-.2-.5-.3z M12 2a10 10 0 0 0-8.7 15l-1.1 4 4.1-1.1A10 10 0 1 0 12 2z',mail:'M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z M22 6l-10 7L2 6',renew:'M3 12a9 9 0 0 1 15-6.7L21 8 M21 3v5h-5 M21 12a9 9 0 0 1-15 6.7L3 16 M3 21v-5h5',revoke:'M18.36 6.64A9 9 0 1 1 5.64 6.64 M12 2v10',account:'M4 19.5A2.5 2.5 0 0 1 6.5 17H20 M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z'};
- async function change(action){try{const data=await api('/api/orders/'+order.id+'/tracking',{action});paint(data.tracking);toast(action==='revoke'?'Enlace desactivado. El QR de los tickets ya impresos deja de funcionar.':'Se generó un nuevo enlace de seguimiento. Reimprime el ticket para entregar el QR actualizado.',action==='revoke'?'info':'success',undefined,{title:'Smart Link Center'});}catch(error){toast(error.message,'error',undefined,{title:'Smart Link Center'});}}
- function paintQr(tracking){qr.replaceChildren();if(!tracking.active){qr.dataset.state='off';qr.append(systemIcon('M2 2l20 20 M5 3h3a2 2 0 0 1 2 2v3 M3 8V5 M16 3h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-3 M5 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2z'),el('small','Sin código QR: el enlace está desactivado.'));return;}
-  qr.dataset.state='loading';const image=new Image(),source='/api/orders/'+order.id+'/tracking-qr.png?v='+encodeURIComponent(tracking.created_at||Date.now());image.alt='Código QR del seguimiento de la orden '+order.code;image.width=image.height=148;
-  image.onload=()=>{qr.dataset.state='ready';};image.onerror=()=>{qr.dataset.state='error';qr.replaceChildren(systemIcon('M12 9v4 M12 17h.01 M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0'),el('small','No se pudo generar el código QR.'),button('Reintentar',()=>paintQr(tracking),'secondary'));};image.src=source;
-  const save=el('a','Descargar QR','text-action');save.href=source;save.download='seguimiento-'+order.code+'.png';qr.append(el('small','Código QR del seguimiento','tracking-link-label'),image,el('small','El cliente puede escanear este código para consultar el estado de su orden.'),save);}
- function paint(tracking){
-  state.dataset.active=String(!!tracking.active);
-  state.textContent=tracking.active?'Enlace activo':'Enlace desactivado';
-  service.replaceChildren();facts.replaceChildren();
-  const fact=(label,value)=>{const row=el('div');row.append(el('dt',label),el('dd',value));facts.append(row);};
-  const label=tracking.label||'Seguimiento de Reparación';
-  const slug=tracking.slug||'seguimiento';
-  const masked=tracking.masked||('/'+slug+'/••••••••');
-  const actionLabel=tracking.action||'Ver seguimiento';
+ const section=el('section',undefined,'slc4'),grid=el('div',undefined,'slc4-grid'),info=el('div',undefined,'slc4-info'),qr=el('div',undefined,'slc4-qr'),guard=el('p',undefined,'slc4-guard'),actions=el('div',undefined,'slc4-actions');
+ guard.setAttribute('role','status');grid.append(info,qr);section.append(grid,actions);
+ let tracking=order.tracking||{active:false},intel=null,version=0;
+ const historyId='slc4-history-'+order.id,historyBox=el('div',undefined,'slc4-history'),toggle=el('button',undefined,'slc4-toggle'),count=el('span','','slc4-count'),fold=el('div',undefined,'slc4-fold'),content=el('div',undefined,'slc4-fold-inner');
+ toggle.type='button';toggle.setAttribute('aria-controls',historyId);fold.id=historyId;fold.append(content);
+ toggle.append(systemIcon(ICO.history),el('span','Historial y otros enlaces'),count,systemIcon('m6 9 6 6 6-6'));
+ const setOpen=open=>{historyBox.dataset.open=String(open);toggle.setAttribute('aria-expanded',String(open));fold.inert=!open;};
+ toggle.addEventListener('click',()=>setOpen(historyBox.dataset.open!=='true'));
+ if(staff){historyBox.append(toggle,fold);section.append(historyBox);setOpen(false);}
+ async function change(action){
+  try{
+   const data=await api('/api/orders/'+order.id+'/tracking',{action});tracking=order.tracking=data.tracking;intel=null;paint();refresh();
+   toast(action==='revoke'?'Enlace desactivado. El QR de los tickets ya impresos deja de funcionar.':'Se generó un nuevo enlace de seguimiento. Reimprime el ticket para entregar el QR actualizado.',action==='revoke'?'info':'success',undefined,{title:'Smart Link Center'});
+  }catch(error){toast(error.message,'error',undefined,{title:'Smart Link Center'});}
+ }
+ function zoomQr(source){
+  const d=smallDialog('Código QR del seguimiento');d.classList.add('ex-qr-dialog');
+  const big=new Image(),save=el('a','Descargar QR','secondary'),box=el('div',undefined,'ex-qr-big');
+  big.src=source;big.alt='Código QR del seguimiento de la orden '+order.code;big.width=big.height=280;save.href=source;save.download='seguimiento-'+order.code+'.png';
+  box.append(big,el('small','Orden '+order.code+' · el cliente lo escanea para consultar su orden.'),save);d.append(box);
+ }
+ function paintQr(){
+  qr.replaceChildren();
+  if(!tracking.active){qr.dataset.state='off';qr.append(el('small','Sin código QR: enlace desactivado.'));return;}
+  qr.dataset.state='loading';
+  const source='/api/orders/'+order.id+'/tracking-qr.png?v='+encodeURIComponent(tracking.created_at||Date.now()),image=new Image(),tools=el('span',undefined,'slc4-qr-tools');
+  image.alt='Código QR del seguimiento de la orden '+order.code;image.width=image.height=88;
+  image.onload=()=>{qr.dataset.state='ready';};
+  image.onerror=()=>{qr.dataset.state='error';qr.replaceChildren(el('small','No se pudo generar el QR.'),button('Reintentar',paintQr,'text-action'));};
+  image.src=source;
+  const save=el('a',undefined,'slc4-icon');save.href=source;save.download='seguimiento-'+order.code+'.png';save.title='Descargar QR';save.setAttribute('aria-label','Descargar QR');save.append(systemIcon(ICO.save));
+  const zoom=button('',()=>zoomQr(source),'slc4-icon');zoom.title='Ampliar QR';zoom.setAttribute('aria-label','Ampliar QR');zoom.append(systemIcon(ICO.zoom));
+  tools.append(save,zoom);qr.append(image,el('small','QR del seguimiento'),tools);
+ }
+ function paintGuard(){
+  guard.replaceChildren();guard.hidden=true;guard.dataset.tone='';
+  if(!intel)return;
+  if(intel.issues.length){guard.hidden=false;guard.dataset.tone='warn';guard.append(systemIcon(ICO.alert),el('span',intel.issues[0].text));}
+  else if(intel.protected&&tracking.active){guard.hidden=false;guard.dataset.tone='ok';guard.append(systemIcon(ICO.shield),el('span','Enlace protegido · Datos personales ocultos'));}
+ }
+ function paint(){
+  onState(!!tracking.active);info.replaceChildren();actions.replaceChildren();
+  const title=el('div',undefined,'slc4-title');title.append(el('strong','Seguimiento de reparación'),el('span','Orden '+order.code));
+  const box=el('dl',undefined,'slc4-facts'),fact=(label,value)=>{const row=el('div');row.append(el('dt',label),el('dd',value));box.append(row);};
   if(tracking.active){
-   const chip=el('div',undefined,'slc-chip');
-   chip.append(el('strong',label),el('span','/'+slug,'slc-slug'));
-   service.append(chip,el('p',tracking.description||'Consulta el avance de tu servicio técnico.','slc-desc'));
-   fact('Nombre profesional',label);
-   fact('Ruta segura',masked);
-   fact('Orden vinculada',order.code);
-   fact('Creado',formatOrderDate(tracking.created_at));
-   fact('Caducidad','Sin caducidad; se puede desactivar en cualquier momento');
-   fact('Qué muestra','Número de orden, estado, equipo y fechas. Sin datos personales.');
-   if(tracking.account_url){
-    fact('Portal vinculado',(tracking.account_label||'Estado de Cuenta')+' · '+(tracking.account_masked||'/cuenta/••••••••'));
-   }
-  }else{
-   service.append(el('p','No hay un enlace público activo para esta orden.','slc-desc'));
-   fact('Orden vinculada',order.code);
-   fact('Estado','El ticket imprime un QR de uso interno, que requiere sesión.');
-  }
-  actions.replaceChildren();
-  if(tracking.active){
-   const path=tracking.url.replace(/^https?:\/\/[^/]+/,'');
-   const view=icon(el('a',actionLabel,'primary slc-btn'),ICO.view);
-   view.href=path;view.target='_blank';view.rel='noopener noreferrer';
-   const copyBtn=icon(button('Copiar enlace',async()=>{
-    try{await navigator.clipboard.writeText(tracking.url);toast('Enlace seguro copiado. En pantalla se muestra el nombre profesional, no la URL completa.','success',undefined,{title:'Smart Link Center',duration:3500});}
+   fact('Ruta segura',tracking.masked||'/seguimiento/••••••••');fact('Creado',formatOrderDate(tracking.created_at));fact('Vigencia','Sin caducidad');
+   const local=url=>url.replace(/^https?:\/\/[^/]+/,''),open=(text,path,kind,url)=>{const a=icon(el('a',text,'slc4-btn '+kind),path);a.href=local(url);a.target='_blank';a.rel='noopener noreferrer';return a;};
+   const copy=icon(button('Copiar enlace',async()=>{
+    const label=copy.lastChild,done=(text,path)=>{copy.firstChild.replaceWith(systemIcon(path));label.textContent=text;};
+    try{await navigator.clipboard.writeText(tracking.url);done('Copiado',ICO.check);copy.dataset.done='true';setTimeout(()=>{done('Copiar enlace',ICO.copy);delete copy.dataset.done;},1600);}
     catch{toast(tracking.url,'info',undefined,{title:'Copia este enlace',duration:0});}
-   },'secondary slc-btn'),ICO.copy);
-   actions.append(view,copyBtn);
-   const subject='PC-DOCTOR S.A. — '+label;
-   const message=tracking.share_text||(subject+'\n\n'+(tracking.description||'Consulta el avance de tu servicio técnico.')+'\n\n'+actionLabel+':\n'+tracking.url);
-   const whatsapp=icon(el('a','Compartir por WhatsApp','secondary slc-btn slc-wa-share'),ICO.wa);
-   whatsapp.href='https://wa.me/?text='+encodeURIComponent(message);
-   whatsapp.target='_blank';whatsapp.rel='noopener noreferrer';
-   whatsapp.title='Abre WhatsApp personal con el texto del enlace (sin plantilla oficial).';
-   const mail=icon(el('a','Compartir por correo','secondary slc-btn slc-mail'),ICO.mail);
-   mail.href='mailto:?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(message);
-   actions.append(whatsapp,mail);
-   if(staff){
-    const biz=icon(button('WhatsApp Business',()=>smartLinkWhatsAppDialog(order),'secondary slc-btn slc-wa'),ICO.wa);
-    biz.title='Enviar el enlace con la plantilla oficial de Meta (WhatsApp Business).';
-    actions.append(biz);
-   }
-   if(tracking.account_url){
-    const account=icon(el('a',tracking.account_action||'Ver estado de cuenta','secondary slc-btn'),ICO.account);
-    account.href=tracking.account_url.replace(/^https?:\/\/[^/]+/,'');
-    account.target='_blank';account.rel='noopener noreferrer';
-    actions.append(account);
-   }
-  }
-  if(staff){
-   actions.append(icon(button(tracking.active?'Generar nuevo':'Generar enlace',async()=>{
-    if(!tracking.active||await askConfirm('¿Generar un enlace nuevo?','El enlace anterior y el QR de los tickets ya impresos dejarán de funcionar.','Generar enlace nuevo'))change('create');
-   },'secondary tracking-renew slc-btn'),ICO.renew));
-   if(tracking.active)actions.append(icon(button('Desactivar enlace',async()=>{
-    if(await askConfirm('¿Desactivar el enlace de seguimiento?','El QR de los tickets ya impresos dejará de abrir la página.','Desactivar enlace',true))change('revoke');
-   },'secondary tracking-revoke slc-btn'),ICO.revoke));
-  }
-  paintQr(tracking);
+   },'slc4-btn'),ICO.copy);
+   copy.replaceChildren(systemIcon(ICO.copy),el('span','Copiar enlace'));copy.lastChild.setAttribute('aria-live','polite');
+   actions.append(open('Ver seguimiento',ICO.view,'is-primary',tracking.url),copy);
+   if(staff){const wa=icon(button('WhatsApp Business',()=>smartLinkWhatsAppDialog(order,refresh),'slc4-btn is-whatsapp'),ICO.wa);wa.title='Enviar con la plantilla oficial de Meta';actions.append(wa);}
+   if(tracking.account_url)actions.append(open('Estado de cuenta',ICO.account,'',tracking.account_url));
+  }else{fact('Estado','Sin enlace público activo');fact('QR del ticket','Uso interno, requiere sesión');}
+  info.append(title,box,guard);actions.hidden=!actions.children.length;paintQr();paintGuard();paintHistory();
  }
- paint(order.tracking||{active:false});
- if(order.smart_links?.length){
-  const history=el('details',undefined,'ex-sub slc-history'),list=el('ul',undefined,'slc-link-list');
-  history.append(el('summary','Otros enlaces de esta orden · '+order.smart_links.length),list);
-  for(const item of order.smart_links){
-   const row=el('li',undefined,'slc-link-item');
-   const top=el('div',undefined,'slc-link-top');
-   top.append(el('strong',[item.service,item.document].filter(Boolean).join(' · ')));
-   if(item.slug)top.append(el('span','/'+item.slug,'slc-slug'));
-   const status=el('span',item.status||'','slc-status');
-   status.dataset.status=String(item.status||'').toLowerCase();
-   top.append(status);
-   row.append(top);
-   row.append(el('span','Creado '+formatOrderDate(item.created_at)+(item.action?' · '+item.action:''),'slc-link-meta'));
-   if(item.expires_at)row.append(el('small','Vencimiento '+formatOrderDate(item.expires_at)));
-   if(item.accessed)row.append(el('small','Último acceso registrado '+formatOrderDate(item.accessed)));
-   list.append(row);
-  }
-  section.append(history);
+ function paintHistory(){
+  if(!staff)return;
+  content.replaceChildren();count.textContent=intel?String(intel.links.length):'';count.hidden=!intel;
+  if(intel)count.setAttribute('aria-label',intel.links.length+' enlaces vinculados');
+  const admin=el('div',undefined,'slc4-admin');
+  admin.append(icon(button(tracking.active?'Generar nuevo':'Generar enlace',async()=>{
+   if(!tracking.active||await askConfirm('¿Generar un enlace nuevo?','El enlace anterior y el QR de los tickets ya impresos dejarán de funcionar.','Generar enlace nuevo',true))change('create');
+  },'slc4-btn tracking-renew'),ICO.renew));
+  if(tracking.active)admin.append(icon(button('Desactivar enlace',async()=>{
+   if(await askConfirm('¿Desactivar el enlace de seguimiento?','El QR de los tickets ya impresos dejará de abrir la página.','Desactivar enlace',true))change('revoke');
+  },'slc4-btn is-danger tracking-revoke'),ICO.revoke));
+  content.append(admin);
+  if(!intel){content.append(el('p','Consultando historial…','slc4-empty'));return;}
+  if(intel.error){content.append(el('p',intel.error,'slc4-empty'),button('Reintentar',refresh,'text-action'));return;}
+  const group=(name,rows)=>{const box=el('section',undefined,'slc4-group');box.append(el('h4',name));if(rows.length){const list=el('ul');list.append(...rows);box.append(list);}else box.append(el('p','Sin registros.','slc4-empty'));content.append(box);};
+  const row=(text,meta,state)=>{const li=el('li');li.append(el('strong',text),el('small',meta));if(state){const tag=el('span',state,'slc4-tag');tag.dataset.status=state.toLowerCase();li.append(tag);}return li;};
+  group('Enlaces',intel.links.map(x=>row([x.service,x.document].filter(Boolean).join(' · '),['Creado '+formatOrderDate(x.created_at),x.created_by,x.revoked_at&&('Desactivado '+formatOrderDate(x.revoked_at)+(x.revoked_by?' · '+x.revoked_by:'')),x.expires_at&&('Vence '+formatOrderDate(x.expires_at)),x.accessed&&('Último acceso '+formatOrderDate(x.accessed))].filter(Boolean).join(' · '),x.status)));
+  group('Envíos por WhatsApp Business',intel.sends.map(x=>row([x.recipient,x.actor].filter(Boolean).join(' · ')||'Envío',['Registrado '+formatOrderDate(x.created_at),x.sent_at&&('Enviado '+formatOrderDate(x.sent_at)),x.delivered_at&&('Entregado '+formatOrderDate(x.delivered_at)),x.read_at&&('Leído '+formatOrderDate(x.read_at)),x.detail].filter(Boolean).join(' · '),x.label)));
+  group('Creación y modificaciones',intel.events.map(x=>row(x.label,formatOrderDate(x.at*1000)+' · '+x.actor)));
  }
+ async function refresh(){
+  if(!staff)return;const token=++version;
+  try{const data=await api('/api/orders/'+order.id+'/smart-link');if(token!==version)return;intel=data;}
+  catch(error){if(token!==version)return;intel={links:[],events:[],sends:[],issues:[],error:error.message};}
+  paintGuard();paintHistory();if(intel.error)count.hidden=true;
+ }
+ paint();refresh();
  return section;
 }
 // Smart Link Center · WhatsApp Business (plantilla UTILITY con botón URL del enlace activo).
 // Misma tarjeta que proformas: vista previa Meta, consentimiento, envío inmediato e historial de entrega.
 // El token del enlace NUNCA viaja en la respuesta de la API ni en el outbox; solo en el parámetro del botón hacia Meta.
-function smartLinkWhatsAppDialog(order){
+function smartLinkWhatsAppDialog(order,onChange=()=>{}){
  const dialog=invDialog('WhatsApp Business · seguimiento '+order.code),body=el('div',undefined,'inv-body pf-wa slc-wa-body');dialog.append(body);
  body.append(el('p','Envía el enlace de seguimiento con la plantilla oficial de Meta. El cliente abre el botón y ve solo el avance autorizado de su orden.','inv-form-note'));
  const card=el('section',undefined,'pf-wa-card slc-wa-card'),title=el('h4',undefined,'pf-wa-title');
@@ -4467,7 +4453,7 @@ function smartLinkWhatsAppDialog(order){
    if(!busy&&info===current&&delivery){info.delivery=delivery;feedback(delivery.label+' · '+delivery.detail,delivery.status);paint();}
   }catch{}finally{polling=false;}
  },5000);
- dialog.addEventListener('close',()=>clearInterval(check),{once:true});
+ dialog.addEventListener('close',()=>{clearInterval(check);onChange();},{once:true});
  function paint(){
   const delivery=info?.delivery;
   recipient.textContent='Destinatario · '+(info?.recipient||'Sin celular verificado');
@@ -4497,6 +4483,8 @@ function smartLinkWhatsAppDialog(order){
   finally{busy=false;paint();if(!info)template.textContent='Plantilla sin verificar';}
  }
  async function deliver(){
+  if(busy||send.disabled)return;
+  if(!await askConfirm('¿Enviar el enlace por WhatsApp Business?','Se enviará el mensaje de la vista previa a '+info.recipient+' con la plantilla oficial de Meta.','Enviar mensaje'))return;
   if(busy||send.disabled)return;
   busy=true;paint();feedback('Enviando a Meta…','sending');
   try{

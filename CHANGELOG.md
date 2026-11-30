@@ -4,6 +4,19 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.9.0 — 2026-11-30 14:24 (UTC-05:00)
+
+Smart Link Center 4.0 con ADI Smart Link Intelligence 4.0
+
+### Nuevas funcionalidades
+
+- Smart Link Center 4.0: panel compacto con cuatro acciones, QR real ampliable e historial plegado.
+- ADI Smart Link Intelligence 4.0: validación en segundo plano del enlace, sus rutas, el QR y la privacidad de la página pública.
+
+### Mejoras realizadas
+
+- WhatsApp Business pide confirmación antes de enviar el enlace de seguimiento.
+
 ## v1.8.1 — 2026-11-30 11:48 (UTC-05:00)
 
 Margen del título de batería y geometría 7.0 verificada con medidas exactas

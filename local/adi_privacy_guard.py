@@ -1082,6 +1082,8 @@ ALERT_TYPES = {
     'incident_high': 'Incidencia de privacidad alta',
     'incident_critical': 'Incidencia de privacidad crítica',
     'manual': 'Alerta registrada por administración',
+    'smart_link_invalid': 'Enlace de seguimiento con errores de validación',
+    'smart_link_exposure': 'Posible exposición de datos en un enlace público',
 }
 REPEATED_VIEW_LIMIT = 3
 
