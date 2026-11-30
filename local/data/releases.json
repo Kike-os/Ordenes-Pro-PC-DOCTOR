@@ -1,7 +1,12 @@
 {
   "unreleased": {
-    "features": [],
-    "improvements": [],
+    "features": [
+      "Smart Link Center 4.0: panel compacto con cuatro acciones, QR real ampliable e historial plegado.",
+      "ADI Smart Link Intelligence 4.0: validación en segundo plano del enlace, sus rutas, el QR y la privacidad de la página pública."
+    ],
+    "improvements": [
+      "WhatsApp Business pide confirmación antes de enviar el enlace de seguimiento."
+    ],
     "fixes": [],
     "security": [],
     "performance": []

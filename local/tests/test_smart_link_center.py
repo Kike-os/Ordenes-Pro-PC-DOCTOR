@@ -184,7 +184,8 @@ class SmartLinkCenterUiTests(Base):
             expect(card.locator('.slc4-guard')).to_be_hidden()
             self.assertEqual(self.request('/s/' + self.token)['status'], 404)
             # WhatsApp Business con respuesta simulada: nada sale sin confirmar y el segundo envío queda bloqueado.
-            self.request('/api/orders/%d/tracking' % self.oid, {'action': 'create'}, cookie=self.cookie, csrf=self.csrf)
+            with app.connect() as c:
+                order_tracking.create(c, self.oid, self.uid, app.reception_now())
             sent, info = [], {'recipient': '+593990000000', 'reason': '', 'template_state': 'aprobada', 'template_detail': 'Plantilla aprobada por Meta.', 'template': 'ficticia', 'language': 'es',
                               'preview': {'header': 'SEGUIMIENTO', 'body': 'Hola Cliente ficticio', 'button': 'Ver seguimiento'}, 'delivery': None, 'consent': {'state': 'aceptado', 'sources': {}}, 'link': {'active': True}}
 
@@ -196,8 +197,7 @@ class SmartLinkCenterUiTests(Base):
                 else:
                     route.fulfill(json=info if body['action'] == 'whatsapp_preview' else {'delivery': None})
             page.route('**/api/orders/*/tracking', meta)
-            page.goto(base + '/')
-            page.goto(f'{base}/#orders?id={self.oid}')
+            page.reload()
             card = page.locator('.ex-card[data-key=tracking]')
             card.locator('.ex-head').click()
             pages = len(context.pages)

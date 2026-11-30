@@ -3262,6 +3262,7 @@ body .slc4 .slc4-toggle{display:flex;align-items:center;gap:8px;width:100%;heigh
 .slc4-tag{grid-column:2;grid-row:1;align-self:start;padding:1px 8px;border:1px solid #3a4f70;border-radius:999px;font-size:10.5px;font-weight:700;color:#c5d4ea}.slc4-tag[data-status=activo]{border-color:#1f6b4f;color:#86efac}.slc4-tag:is([data-status=caducado],[data-status=caducada]){border-color:#7a5b1f;color:#fbbf24}.slc4-tag:is([data-status=revocado],[data-status=revocada],[data-status=desactivado],[data-status=fallido]){border-color:#6d3a44;color:#f0a3ab}
 .slc4-empty{margin:0;font-size:11.5px;color:#8fa5c4}
 @container (max-width:400px){.slc4-actions{grid-template-columns:repeat(2,minmax(0,1fr))}.slc4-grid{gap:8px;grid-template-columns:minmax(0,1fr) 92px}.slc4-facts{padding:8px 9px}.slc4-facts div{grid-template-columns:minmax(0,1fr);gap:0}body .slc4 .slc4-actions .slc4-btn{padding:0 4px;font-size:11.5px}}
+@container (max-width:300px){body .slc4 .slc4-actions .slc4-btn{gap:4px;padding:0 2px;font-size:10.5px;letter-spacing:-.01em}.slc4-actions .slc4-btn .system-icon{width:14px;height:14px}}
 @media(prefers-reduced-motion:reduce){.slc4 *,.ex-card[data-key=tracking] :is(.ex-body,.ex-inner,.ex-chev svg){transition:none!important;animation:none!important}}
 /* Citas de Hoy: estado vacío compacto (una fila) y lista limitada a tres citas */
 .appointments-panel .live-empty{display:flex;align-items:center;gap:10px;padding:4px 2px}
