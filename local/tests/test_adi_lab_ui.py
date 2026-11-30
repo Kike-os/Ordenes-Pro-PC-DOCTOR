@@ -58,6 +58,8 @@ class AdiLabUiTests(unittest.TestCase):
                         dialog.get_by_role('tab', name=label).click()
                         expect(dialog.get_by_role('tabpanel')).to_have_attribute('aria-labelledby', dialog.get_by_role('tab', selected=True).get_attribute('id'))
                         box = dialog.evaluate("d=>{const s=d.querySelector('.adi-lab-scroll');return [d.scrollWidth-d.clientWidth,s.scrollWidth-s.clientWidth,d.scrollHeight-d.clientHeight,s.clientHeight]}")
+                        spill = dialog.evaluate("d=>[...d.querySelectorAll('.adi-lab-pane:not([hidden]) :is(.adi-lab-form,.adi-lab-tool,.adi-lab-body,.adi-lab-results,.adi-lab-document)')].filter(n=>n.scrollHeight>n.clientHeight+1).map(n=>n.className)")
+                        self.assertEqual(spill, [], label)  # ningún bloque se superpone al siguiente
                         self.assertLessEqual(box[0], 0, label)
                         self.assertLessEqual(box[1], 0, label)
                         self.assertLessEqual(box[2], 0, label)  # una sola región desplazable
@@ -88,6 +90,7 @@ class AdiLabUiTests(unittest.TestCase):
                     dialog.get_by_label('Condiciones').fill('Prueba ficticia')
                     dialog.get_by_role('button', name='Guardar medición').click()
                     expect(dialog.get_by_role('status')).to_have_text('Medición registrada.')
+                    expect(dialog.get_by_role('status')).to_have_class(__import__('re').compile('success'))
                     total = len(self.request('/api/orders/%d/adi-lab' % oid, cookie=cookie)['body']['measurements'])
                     expect(chips).to_contain_text(f'{total} registrada')
                     expect(dialog.get_by_role('tabpanel')).to_contain_text('Línea ficticia · 19.1 V')
@@ -109,6 +112,7 @@ class AdiLabUiTests(unittest.TestCase):
                         dialog.get_by_label('Conclusión técnica').fill('Conclusión ficticia')
                         dialog.get_by_role('button', name='Enviar a revisión').click()
                         expect(dialog.get_by_role('status')).to_contain_text('confianza alta requiere')
+                        expect(dialog.get_by_role('status')).not_to_have_class(__import__('re').compile('success'))
                         dialog.get_by_label('Nivel de confianza').select_option('media')
                         dialog.get_by_role('button', name='Enviar a revisión').click()
                         expect(chips).to_contain_text('1 pendiente')

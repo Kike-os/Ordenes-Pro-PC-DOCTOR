@@ -12026,6 +12026,7 @@ function adiLabDialog(order) {
  const dialog=smallDialog('Laboratorio ADI · '+order.code);
  dialog.classList.add('adi-lab-dialog');
  const status=el('p',undefined,'message adi-lab-status'); status.setAttribute('role','status');
+ const say=(text,ok=false)=>{status.textContent=text;status.classList.toggle('success',ok);};
  const endpoint='/api/orders/'+order.id+'/adi-lab', knowledge='/api/adi/lab/knowledge';
  // ADI Technical Intelligence 8.0 · encabezado con la orden, indicadores reales y una pestaña por tarea.
  const heading=dialog.querySelector('h2'),header=heading.parentNode,intro=el('div',undefined,'adi-lab-heading'),mark=el('span',undefined,'adi-lab-mark');
@@ -12051,7 +12052,7 @@ function adiLabDialog(order) {
  }
  function selectTab(key,focus=false){
   for(const [name,pane] of Object.entries(panes)){const on=name===key;pane.panel.hidden=!on;pane.tab.setAttribute('aria-selected',String(on));pane.tab.tabIndex=on?0:-1;}
-  scroll.scrollTop=0;status.textContent='';panes[key].tab.scrollIntoView({block:'nearest',inline:'nearest'});
+  scroll.scrollTop=0;say('');panes[key].tab.scrollIntoView({block:'nearest',inline:'nearest'});
   if(focus)panes[key].tab.focus();
  }
  tabList.addEventListener('keydown',event=>{
@@ -12079,9 +12080,9 @@ function adiLabDialog(order) {
   }
   const action=el('button',label,'primary');action.type='submit';form.append(action);
   form.addEventListener('submit',async event=>{
-   event.preventDefault();if(action.disabled)return;action.disabled=true;status.textContent='';
+   event.preventDefault();if(action.disabled)return;action.disabled=true;say('');
    try{await submit(Object.fromEntries([...inputs].map(([key,field])=>[key,field.value])),form);}
-   catch(error){status.textContent=error.message;}
+   catch(error){say(error.message);}
    finally{action.disabled=false;}
   });
   section.append(form);panes[tab].body.append(section);return section;
@@ -12123,8 +12124,8 @@ function adiLabDialog(order) {
      const action=button(title,async()=>{
       if(!note.value.trim()){note.focus();return;}
       for(const item of actions.children)item.disabled=true;
-      try{await api(knowledge+'/'+row.id,{status:value,review_note:note.value});card.remove();status.textContent='Revisión registrada.';}
-      catch(error){status.textContent=error.message;for(const item of actions.children)item.disabled=false;}
+      try{await api(knowledge+'/'+row.id,{status:value,review_note:note.value});card.remove();say('Revisión registrada.',true);}
+      catch(error){say(error.message);for(const item of actions.children)item.disabled=false;}
      },'secondary');actions.append(action);
     }
     card.append(note,actions);
@@ -12154,8 +12155,8 @@ function adiLabDialog(order) {
    el('h4','Fuentes aprobadas'),...(snapshot.source_status==='sin_fuentes'?
     [para('No hay evidencia aprobada para esta consulta.')]:documents(snapshot.sources)));
   const copy=button('Copiar borrador',async()=>{
-   try{await navigator.clipboard.writeText(output.innerText.replace(/\nCopiar borrador$/,''));status.textContent='Borrador copiado.';}
-   catch{status.textContent='El navegador no pudo copiar el borrador.';}
+   try{await navigator.clipboard.writeText(output.innerText.replace(/\nCopiar borrador$/,''));say('Borrador copiado.',true);}
+   catch{say('El navegador no pudo copiar el borrador.');}
   },'secondary');
   output.append(copy);
  }
@@ -12169,10 +12170,10 @@ function adiLabDialog(order) {
  const visual=controls('vision','Análisis visual',[],'Analizar imagen',async (_,form)=>{
   const image=visualFile.files[0];
   if(!image||image.size>750000)throw new Error('Selecciona una imagen de hasta 750 KB.');
-  status.textContent='Analizando imagen…';
+  say('Analizando imagen…',true);
   const result=await api('/api/orders/'+order.id+'/adi-visual',{image:await blobBase64(image),confirmed:true});
   panes.vision.results.replaceChildren(el('h3','Revisión visual para el técnico'),...result.analysis.split('\n').filter(Boolean).map(para));
-  status.textContent='Análisis disponible para revisión.';form.reset();
+  say('Análisis disponible para revisión.',true);form.reset();
  });
  const visualFile=el('input');visualFile.type='file';visualFile.accept='image/jpeg,image/png,image/webp';visualFile.required=true;
  const imageLabel=el('label');imageLabel.append(el('span','Imagen técnica · JPG, PNG o WebP, hasta 750 KB'),visualFile);
@@ -12180,10 +12181,10 @@ function adiLabDialog(order) {
  if(currentUser?.role==='administrador'){
   const semantic=controls('conocimiento','Búsqueda semántica', [['category','Categoría',categories],['q','Consulta técnica']],
    'Buscar por significado',async data=>{
-    status.textContent='Buscando fuentes relacionadas…';
+    say('Buscando fuentes relacionadas…',true);
     const result=await api('/api/adi/lab/semantic',{...data,confirmed:true});
     panes.conocimiento.results.replaceChildren(el('h3','Fuentes relacionadas por significado'),...documents(result.rows));
-    status.textContent='Consulta completada.';
+    say('Consulta completada.',true);
    });
   semantic.querySelector('[name=q]').required=true;
   semantic.querySelector('[name=q]').maxLength=180;
@@ -12195,7 +12196,7 @@ function adiLabDialog(order) {
   'Guardar medición',async (data,form)=>{
    await api(endpoint,{...data,action:'measure',request_key:measurementKey});
    measurementKey=crypto.randomUUID?.()||String(Date.now())+'-'+Math.random();form.reset();
-   renderDraft(await api(endpoint),false);status.textContent='Medición registrada.';
+   renderDraft(await api(endpoint),false);say('Medición registrada.',true);
   });
  const firmware=controls('firmware','Revisión previa de BIOS y UEFI',[['model','Modelo exacto'],['board','Código de placa'],['revision','Revisión'],['chip','Identificación del chip'],
    ['voltage','Voltaje documentado'],['source','Fuente oficial'],['compatibility','Referencia de compatibilidad'],
@@ -12212,11 +12213,11 @@ function adiLabDialog(order) {
   file.addEventListener('change',async()=>{
    const selected=file.files[0];input.value='';
    if(!selected)return;
-   if(!crypto.subtle||selected.size<1||selected.size>64*1024*1024){status.textContent='Usa un archivo de 1 byte a 64 MiB en un navegador seguro.';return;}
+   if(!crypto.subtle||selected.size<1||selected.size>64*1024*1024){say('Usa un archivo de 1 byte a 64 MiB en un navegador seguro.');return;}
    try{
     const hash=await crypto.subtle.digest('SHA-256',await selected.arrayBuffer());
     if(file.files[0]===selected)input.value=Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('');
-   }catch{status.textContent='No se pudo leer el archivo.';}
+   }catch{say('No se pudo leer el archivo.');}
   });
  }
  let diagnosisKey=invKey('adi-diagnosis'),professional=false,symptomsReady=false;
@@ -12230,7 +12231,7 @@ function adiLabDialog(order) {
    else for(const key of DETAIL_KEYS)delete data[key];
    await api(endpoint,{...data,action:'diagnosis_submit',request_key:diagnosisKey});
    diagnosisKey=invKey('adi-diagnosis');form.reset();symptomsReady=false;await loadDiagnoses();
-   status.textContent='Propuesta pendiente de revisión.';
+   say('Propuesta pendiente de revisión.',true);
  });
  diagnosis.hidden=true;
  // Fuentes que sustentan la propuesta: solo las aprobadas que el técnico consultó en la pestaña Diagnóstico.
@@ -12292,16 +12293,16 @@ function adiLabDialog(order) {
        for(const action of actions.children)action.disabled=true;
        try{
         await api(endpoint,{action:'diagnosis_review',diagnosis_id:String(row.id),decision,review_note:note.value});
-        status.textContent=decision==='aprobado'?'Diagnóstico oficial de la orden actualizado.':'Propuesta devuelta.';
+        say(decision==='aprobado'?'Diagnóstico oficial de la orden actualizado.':'Propuesta devuelta.',true);
         await loadDiagnoses();
-       }catch(error){status.textContent=error.message;for(const action of actions.children)action.disabled=false;}
+       }catch(error){say(error.message);for(const action of actions.children)action.disabled=false;}
       },'secondary'));
      }
      card.append(label,actions);
     }
     list.append(card);
    }
-  }catch(error){status.textContent=error.message;chip('diagnostico','Sin consultar','muted');chip('validacion','Sin consultar','muted');}
+  }catch(error){say(error.message);chip('diagnostico','Sin consultar','muted');chip('validacion','Sin consultar','muted');}
  }
  loadDiagnoses();
  const visibility=[['tecnico','Personal técnico']];
@@ -12315,7 +12316,7 @@ function adiLabDialog(order) {
     data.original_name=file.name;
     data.original_pdf=ofxB64(new Uint8Array(await file.arrayBuffer()));
    }
-   await api(knowledge,data);form.reset();status.textContent='Documento pendiente de revisión.';
+   await api(knowledge,data);form.reset();say('Documento pendiente de revisión.',true);
   });
  const originalFile=el('input');originalFile.type='file';originalFile.accept='application/pdf,.pdf';
  const originalLabel=el('label');originalLabel.append(el('span','PDF original autorizado (opcional, hasta 1 MB)'),originalFile);
@@ -12323,7 +12324,7 @@ function adiLabDialog(order) {
  proposalForm.insertBefore(originalLabel,proposalForm.querySelector('button[type=submit]'));
  panes.conocimiento.body.append(button('Revisar documentos pendientes',async()=>{
   try{const result=await api(knowledge+'?review=1');panes.conocimiento.results.replaceChildren(el('h3','Documentos pendientes'),...documents(result.rows,true));}
-  catch(error){status.textContent=error.message;}
+  catch(error){say(error.message);}
  },'secondary'));
- api(endpoint).then(snapshot=>renderDraft(snapshot,false)).catch(error=>{status.textContent=error.message;for(const key of ['mediciones','fuentes'])chip(key,'Sin consultar','muted');});
+ api(endpoint).then(snapshot=>renderDraft(snapshot,false)).catch(error=>{say(error.message);for(const key of ['mediciones','fuentes'])chip(key,'Sin consultar','muted');});
 }

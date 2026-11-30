@@ -14710,6 +14710,7 @@ body .adi-lab-tabs .adi-lab-tab[aria-selected=true]{border-bottom-color:#5b9bff;
 .adi-lab-body>button{justify-self:start}
 .adi-lab-dialog.reception-dialog{max-width:min(920px,calc(100vw - 24px))}
 body .adi-lab-dialog>.dialog-heading{margin:0;padding-bottom:0}
+body .adi-lab-dialog .adi-lab-form{max-height:none;overflow:visible}
 .adi-lab-tool{display:grid;gap:12px}body .adi-lab-tool .adi-lab-form{margin:0;gap:12px;align-items:start}
 body .adi-lab-tool .adi-lab-form label{margin:0;align-content:start}
 body .adi-lab-tool .adi-lab-form :is(input,select,textarea):not([type=checkbox]){margin:0;min-height:44px}
@@ -14717,6 +14718,10 @@ body .adi-lab-tool .adi-lab-form :is(input:not([type=checkbox]),select){height:4
 body .adi-lab-tool .adi-lab-form>button{grid-column:1/-1;justify-self:start;margin:0;min-width:200px}
 body .adi-lab-tool .adi-lab-confirm{align-items:center}body .adi-lab-tool .adi-lab-confirm input{margin:0}
 .adi-lab-results p{font-size:13.5px;line-height:1.5;color:#c5d5ee}.adi-lab-results>button{justify-self:start}
+body[data-page=dashboard] dialog.adi-lab-dialog>.adi-lab-status.success:not(:empty){border-color:#22c55e66;background:#0e2a1d;color:#b9f5d0}
+body[data-page=dashboard] dialog.adi-lab-dialog>.adi-lab-status.success:not(:empty)::before{content:"✓";background:#22c55e;color:#04140b}
+.adi-lab-document{display:grid;gap:4px}body .adi-lab-document :is(h4,h5,p){margin:0}body .adi-lab-document h5{margin-top:8px;font-size:11.5px;letter-spacing:.02em;color:#9fb3d1}
+.adi-lab-document details{margin-top:8px}.adi-lab-document summary{font-size:13px}.adi-lab-document .adi-lab-actions{margin-top:8px}
 .adi-lab-sources{grid-column:1/-1;display:grid;gap:8px;min-width:0;margin:0;padding:10px 12px;border:1px solid #304763;border-radius:10px}
 .adi-lab-sources[hidden],.adi-lab-form label[hidden]{display:none!important}.adi-lab-sources legend{padding:0 6px;font-size:12px;font-weight:600;color:#9fb3d1}.adi-lab-sources small{color:#9fb3d1}
 .adi-lab-confidence{display:inline-block;margin-left:8px;padding:2px 9px;border:1px solid #64748b;border-radius:999px;font-size:11px;font-weight:600;color:#e8f0ff;vertical-align:middle}
