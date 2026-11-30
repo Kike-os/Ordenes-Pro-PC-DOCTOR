@@ -15,6 +15,9 @@ COLORS = {
               'rgb(7, 109, 86)', 'rgb(8, 117, 81)'),
 }
 
+SHELL_7 = [(0, 0, 72, 36), (4, 4, 64, 28), (73, 9, 9, 18)]
+SLOTS_7 = [(8 + 11.8 * i, 8, 8.8, 20) for i in range(5)]
+
 
 @unittest.skipUnless(sync_playwright, 'La regresión requiere Python Playwright.')
 class OrderBatteryVisualTests(unittest.TestCase):
@@ -178,16 +181,21 @@ class OrderBatteryVisualTests(unittest.TestCase):
                     const terminal=n.querySelector('.equip-battery-terminal');
                     const slots=[...n.querySelectorAll('.equip-battery-slot')];
                     const levels=[...n.querySelectorAll('.equip-battery-level')];
-                    const box=el=>[el.offsetLeft,el.offsetTop,el.offsetWidth,el.offsetHeight];
+                    const origin=icon.getBoundingClientRect();
+                    const box=el=>{const r=el.getBoundingClientRect();return [r.x-origin.x,r.y-origin.y,r.width,r.height];};
+                    const text=document.createRange();text.selectNodeContents(n.querySelector('.equip-battery-title'));
+                    const style=getComputedStyle(n);
+                    const inner=n.getBoundingClientRect().right-parseFloat(style.borderRightWidth)-parseFloat(style.paddingRight);
                     return {tone:n.dataset.tone, color:getComputedStyle(icon).color,
                         condition:getComputedStyle(n.querySelector('.equip-battery-condition')).color,
                         engine:n.dataset.batteryEngine,
                         segments:slots.length,
                         shell:[box(caseNode),box(rim),box(terminal)],
+                        slots:slots.map(box), titleRoom:inner-text.getBoundingClientRect().right,
                         fill:levels.map(r=>Number(r.style.getPropertyValue('--battery-fill'))),
                         size:[n.offsetWidth,n.offsetHeight,icon.getBoundingClientRect().width],
                         height:n.offsetHeight,
-                        overflow:n.scrollWidth>n.clientWidth+1 || n.scrollHeight>n.clientHeight+1};
+                        overflow:n.scrollWidth>n.clientWidth || n.scrollHeight>n.clientHeight};
                 })""")
                 for item, value, tone in zip(observed, VALUES, TONES):
                     self.assertEqual(item['tone'], tone)
@@ -198,9 +206,11 @@ class OrderBatteryVisualTests(unittest.TestCase):
                     self.assertGreater(contrast(item['color'], 'rgb(255,255,255)' if theme == 'light'
                                                 else 'rgb(21,40,61)'), 4.5)
                     self.assertEqual(item['height'], 84)
-                    self.assertEqual(item['shell'][0][2] > 0, True)
-                    self.assertEqual(item['shell'][1][2] > 0, True)
-                    self.assertEqual(item['shell'][2][2] > 0, True)
+                    # Geometría 7.0 aprobada: carcasa, borde, terminal y cinco ranuras en píxeles.
+                    for actual, expected in zip([*item['shell'], *item['slots']], SHELL_7 + SLOTS_7, strict=True):
+                        for got, want in zip(actual, expected, strict=True):
+                            self.assertAlmostEqual(got, want, delta=.05)
+                    self.assertGreaterEqual(item['titleRoom'], 5)
                     for segment, actual in enumerate(item['fill']):
                         self.assertAlmostEqual(actual, min(1, max(0, value / 20 - segment)))
                     self.assertEqual(item['size'], observed[0]['size'])
@@ -210,7 +220,7 @@ class OrderBatteryVisualTests(unittest.TestCase):
                 self.assertEqual(observed[-1]['fill'], [0] * 5)
                 self.assertIn('Pendiente de diagnóstico', widgets.last.inner_text())
                 self.assertNotIn('%', widgets.last.inner_text())
-                self.assertTrue(page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'))
+                self.assertTrue(page.evaluate('document.documentElement.scrollWidth<=innerWidth'))
 
     def test_selected_card_keeps_border_without_halo_and_preserves_keyboard_focus(self):
         page = self.page(1280, 'dark', 'reduce')
