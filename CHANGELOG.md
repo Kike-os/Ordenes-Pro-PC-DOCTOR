@@ -4,6 +4,19 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.11.0 — 2026-11-30 15:25 (UTC-05:00)
+
+ADI Technical Intelligence 8.0: Laboratorio renovado y diagnóstico profesional
+
+### Nuevas funcionalidades
+
+- ADI Technical Intelligence 8.0: Laboratorio ADI con pestañas, encabezado de la orden e indicadores de estado.
+- Ficha profesional del diagnóstico con síntomas, hipótesis, pruebas, fuentes, confianza justificada y limitaciones (migración 138).
+
+### Actualizaciones de seguridad
+
+- Un diagnóstico no se aprueba si lo revisa su autor o si una fuente citada dejó de estar aprobada.
+
 ## v1.10.0 — 2026-11-30 15:15 (UTC-05:00)
 
 Laboratorio ADI 8.0: pestañas y diagnóstico profesional
