@@ -93,7 +93,7 @@ class LicenseProTests(unittest.TestCase):
         with self.assertRaises(licenses.LicenseError):licenses.unseal(tampered)
         listing=self.get('/api/licenses/units?q='+SERIAL.lower())['body'];self.assertEqual(len(listing['rows']),1);self.assertNotIn(SERIAL,str(listing))
         self.assertNotIn(SERIAL,str(self.get('/api/licenses/history')['body']))
-        shown=self.post('/api/licenses/units/%d'%made['unit_id'],action='reveal')['body']['credentials']
+        shown=self.post('/api/licenses/units/%d'%made['unit_id'],action='reveal',reason='Comprobación ficticia de prueba')['body']['credentials']
         self.assertEqual(shown,[{'key':'key','label':'Clave de producto o serial','value':SERIAL}])
         shared=self.new_product(name='Antivirus multiusuario ficticio',key='SHARED-KEY-0001',shared_seats='3')
         for n in range(2):self.assertEqual(self.post('/api/licenses/units',product_id=str(shared['product_id']),key='SHARED-KEY-0001')['status'],201)

@@ -57,7 +57,7 @@ class LicenseMethodTests(unittest.TestCase):
         self.assertEqual(made['status'],201,made['body']);unit=made['body']['unit_id']
         with app.connect() as c:stored=dict(c.execute('SELECT * FROM license_files WHERE unit_id=?',(unit,)).fetchone())
         self.assertNotIn('FICT-0001',stored['sealed']);self.assertEqual((stored['name'],stored['mime'],stored['size']),('licencia ficticia.xml','application/xml',len(LIC_FILE)))
-        shown=self.post('/api/licenses/units/%d'%unit,action='reveal')['body']['credentials']
+        shown=self.post('/api/licenses/units/%d'%unit,action='reveal',reason='Comprobación ficticia de prueba')['body']['credentials']
         self.assertEqual([(x['key'],x['value']) for x in shown],[('license_code','AD-FICT-1'),('file','licencia ficticia.xml')])
         got=self.post('/api/licenses/units/%d'%unit,action='file')['body'];self.assertEqual(base64.b64decode(got['data']),LIC_FILE)
         self.assertEqual(len(self.events('archivo_descargado')),1)

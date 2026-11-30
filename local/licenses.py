@@ -1139,7 +1139,7 @@ def verify_code(c,delivery,code,now,origin=''):
     if not any(u['status']=='entregada' for u in units):return None
     c.execute("UPDATE license_deliveries SET code_hash='',code_expires_at='',reveal_count=reveal_count+1,last_revealed_at=?,updated_at=? WHERE id=?",(stamp(now),stamp(now),delivery['id']))
     event(c,'credenciales_consultadas',now,'El cliente consultó sus credenciales por el enlace privado.'+(' Origen: '+origin[:80] if origin else ''),delivery=delivery['id'],order=delivery['order_id'],client=delivery['client_id'],actor='cliente')
-    return card(c,delivery['id'],private=True)
+    return card(c,delivery['id'],private=True,now=now)
 
 
 def credentials(unit,c=None):
@@ -1150,10 +1150,45 @@ def credentials(unit,c=None):
     return items
 
 
-def admin_reveal(c,unit_id,user,now):
+# ---- License Management Pro 5.0: solicitudes sin duplicar y bóveda -------------------------------------------------------
+REVEAL_REASON=(10,300)
+REVEAL_ALERT=3
+
+
+def claim(c,data,user,action,now):
+    """Reclama una solicitud por su clave (dentro de la transacción de escritura). Devuelve la referencia ya registrada o None si es nueva.
+    La misma clave con otros datos se rechaza. Si la operación falla, el rollback libera la clave. Sin clave no cambia nada."""
+    key=data.get('request_key')
+    if key in (None,''):return None
+    if not isinstance(key,str) or not re.fullmatch(r'[A-Za-z0-9_-]{12,80}',key):raise LicenseError('El identificador de la solicitud no es válido.')
+    body=_hash(json.dumps({k:v for k,v in data.items() if k!='request_key'},sort_keys=True,ensure_ascii=False,default=str))
+    name='license-request:'+_hash('%s|%s|%s'%(user['id'],action,key))
+    if c.execute('INSERT INTO system_state(key,value) VALUES (?,?) ON CONFLICT(key) DO NOTHING',(name,json.dumps({'body':body,'ref':None,'at':stamp(now)}))).rowcount==1:return None
+    saved=json.loads(c.execute('SELECT value FROM system_state WHERE key=?',(name,)).fetchone()['value'])
+    if saved['body']!=body:raise LicenseError('Esta solicitud ya identifica otra operación. Revisa el historial antes de repetirla.',409)
+    if saved['ref'] is None:raise LicenseError('La solicitud ya se está procesando. Revisa el historial.',409)
+    return saved['ref']
+
+
+def settle(c,data,user,action,ref):
+    key=data.get('request_key')
+    if key in (None,''):return
+    name='license-request:'+_hash('%s|%s|%s'%(user['id'],action,key))
+    saved=json.loads(c.execute('SELECT value FROM system_state WHERE key=?',(name,)).fetchone()['value'])
+    c.execute('UPDATE system_state SET value=? WHERE key=?',(json.dumps(dict(saved,ref=ref)),name))
+
+
+def admin_reveal(c,unit_id,user,now,reason=''):
     if user['role']!='administrador':raise LicenseError('Acceso no permitido.',403)
+    reason=re.sub(r'\s+',' ',str(reason or '')).strip()
+    if not REVEAL_REASON[0]<=len(reason)<=REVEAL_REASON[1]:raise LicenseError('Indica el motivo de la consulta (%d a %d caracteres).'%REVEAL_REASON,fields={'reason':'Motivo obligatorio.'})
     unit=unit_row(c,unit_id)
-    event(c,'credenciales_consultadas',now,'Credencial consultada por administración.',unit_id,unit['product_id'],order=unit['order_id'],client=unit['client_id'],user=user)
+    import adi_privacy_guard
+    event(c,'credenciales_consultadas',now,'Credencial consultada por administración. Motivo: '+adi_privacy_guard.minimize_text(reason),unit_id,unit['product_id'],order=unit['order_id'],client=unit['client_id'],user=user)
+    since=stamp(now-timedelta(hours=24))
+    views=c.execute("SELECT COUNT(*) FROM license_events WHERE unit_id=? AND event='credenciales_consultadas' AND actor_id IS NOT NULL AND created_at>=?",(unit_id,since)).fetchone()[0]
+    if views>=REVEAL_ALERT:
+        adi_privacy_guard.raise_alert(c,'license_repeated_view','medium','Credencial de licencia consultada repetidamente',detail='%s consultada %d veces en 24 horas.'%(unit['code'],views),client_id=unit['client_id'],meta={'unit_id':unit_id},now=now)
     return credentials(unit,c)
 
 

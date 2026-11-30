@@ -47,3 +47,16 @@ La interfaz desactiva los botones al enviar; los defectos 1 y 2 aparecen con rei
 5. Customer License Portal 3.0, sin credenciales en listados.
 6. ADI License Intelligence 5.0 en segundo plano.
 7. Rediseño compacto, pruebas completas y documentación.
+
+## Paso 1 — Defectos 1–4: corregido en la rama
+
+- Ventas, entregas y pagos aceptan `request_key`; repetir la solicitud no duplica. Una entrega repetida responde 409 porque su enlace privado solo existe en la primera respuesta. Las solicitudes sin clave se comportan como antes.
+- Revelar credenciales exige motivo (10–300), se limita a 20 por hora y persona, y abre una alerta de Privacy Guard desde la tercera consulta de la misma licencia en 24 horas (requiere la migración 137). Los secretos escritos en el motivo se enmascaran.
+- El portal privado usa la fecha de Ecuador.
+- Sin migración. Pruebas: `test_license_management_5.py`.
+
+La descarga de archivos de licencia y el PDF privado conservan su control anterior (registro y confirmación); el motivo se añadirá en Secure License Vault 2.0.
+
+## Siguiente tarea exacta
+
+Secure License Vault 2.0 (motivo en archivo y PDF privado) y License Recovery Center 2.0 (garantías y casos, migración aditiva 139).

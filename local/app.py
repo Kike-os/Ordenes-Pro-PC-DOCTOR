@@ -6216,7 +6216,9 @@ class Handler(BaseHTTPRequestHandler):
                             audit(c,user['id'],'license_notice_resent',row['unit_id']);return self.reply(200,{'ok':result['status']=='enviado','result':result})
                         if path=='/api/licenses/sales':
                             # Venta independiente de las órdenes técnicas; con «Entregar ahora» se entrega en la misma operación (todo o nada).
-                            sale=license_sales.create(c,data,user,now);audit(c,user['id'],'license_sale_created',sale)
+                            known=licenses.claim(c,data,user,'sale',now)
+                            if known:return self.reply(200,{'ok':True,'duplicate':True,'sale':known,'code':license_sales.sale_row(c,known)['code']})
+                            sale=license_sales.create(c,data,user,now);licenses.settle(c,data,user,'sale',sale);audit(c,user['id'],'license_sale_created',sale)
                             if data.get('deliver') is True:
                                 delivery,token=license_sales.deliver(c,sale,data,user,now);audit(c,user['id'],'license_sale_delivered',sale)
                                 return self.reply(201,dict(license_delivery_reply(c,delivery,token,user,data.get('send_mail') is True,sale),sale=sale,code=license_sales.sale_row(c,sale)['code']))
@@ -6224,7 +6226,9 @@ class Handler(BaseHTTPRequestHandler):
                         sale_post=re.fullmatch(r'/api/licenses/sales/([0-9]{1,9})',path)
                         if sale_post:
                             sale=int(sale_post[1]);action=str(data.get('action',''));payment=int(data['payment_id']) if str(data.get('payment_id') or '').isdigit() else 0
-                            if action=='pay':license_sales.add_payment(c,sale,data,user,now)
+                            if action=='pay':
+                                if licenses.claim(c,data,user,'pay:%d'%sale,now):return self.reply(200,{'ok':True,'duplicate':True,'detail':license_sales.detail(c,sale,now)})
+                                licenses.settle(c,data,user,'pay:%d'%sale,license_sales.add_payment(c,sale,data,user,now))
                             elif action=='confirm_payment':license_sales.confirm_payment(c,sale,payment,user,now)
                             elif action=='void_payment':license_sales.void_payment(c,sale,payment,data.get('reason',''),user,now)
                             elif action=='cancel':license_sales.cancel(c,sale,data.get('reason',''),user,now)
@@ -6239,7 +6243,9 @@ class Handler(BaseHTTPRequestHandler):
                             else:return self.reply(400,{'error':'Acción no válida.'})
                             audit(c,user['id'],'license_sale_'+action,sale);return self.reply(200,{'ok':True,'detail':license_sales.detail(c,sale,now)})
                         if path=='/api/licenses/deliver':
-                            delivery,token=licenses.deliver(c,data,user,now);audit(c,user['id'],'license_delivered',delivery)
+                            if licenses.claim(c,data,user,'deliver',now):
+                                raise licenses.LicenseError('Esta entrega ya se registró. Ábrela en «Entregas» para generar un enlace nuevo.',409)
+                            delivery,token=licenses.deliver(c,data,user,now);licenses.settle(c,data,user,'deliver',delivery);audit(c,user['id'],'license_delivered',delivery)
                             return self.reply(200,license_delivery_reply(c,delivery,token,user,data.get('send_mail') is True))
                         unit_route=re.fullmatch(r'/api/licenses/units/([0-9]{1,9})',path)
                         if unit_route:
@@ -6253,7 +6259,9 @@ class Handler(BaseHTTPRequestHandler):
                             elif action=='renew':
                                 result=licenses.renew(c,unit,data,user,now);license_mail.cancel_for(c,unit);audit(c,user['id'],'license_renew',unit);return self.reply(200,dict(result,ok=True))
                             elif action=='reveal':
-                                values=licenses.admin_reveal(c,unit,user,now);audit(c,user['id'],'license_credentials_viewed',unit);return self.reply(200,{'ok':True,'credentials':values})
+                                if limited(c,'license-reveal:'+str(user['id']),20,3600):
+                                    c.commit();return self.reply(429,{'error':'Alcanzaste el límite de consultas de credenciales por hora.'})
+                                values=licenses.admin_reveal(c,unit,user,now,data.get('reason'));audit(c,user['id'],'license_credentials_viewed',unit);return self.reply(200,{'ok':True,'credentials':values})
                             elif action=='file':
                                 found=licenses.admin_file(c,unit,user,now);audit(c,user['id'],'license_file_downloaded',unit);return self.reply(200,dict(found,ok=True))
                             elif action=='send_info':
