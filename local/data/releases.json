@@ -1,17 +1,33 @@
 {
   "unreleased": {
-    "features": [
-      "Smart Link Center 4.0: panel compacto con cuatro acciones, QR real ampliable e historial plegado.",
-      "ADI Smart Link Intelligence 4.0: validación en segundo plano del enlace, sus rutas, el QR y la privacidad de la página pública."
-    ],
-    "improvements": [
-      "WhatsApp Business pide confirmación antes de enviar el enlace de seguimiento."
-    ],
+    "features": [],
+    "improvements": [],
     "fixes": [],
     "security": [],
     "performance": []
   },
   "releases": [
+    {
+      "version": "1.9.0",
+      "date": "2026-11-30T14:24:05-05:00",
+      "type": "minor",
+      "status": "publicada",
+      "summary": "Smart Link Center 4.0 con ADI Smart Link Intelligence 4.0",
+      "changes": {
+        "features": [
+          "Smart Link Center 4.0: panel compacto con cuatro acciones, QR real ampliable e historial plegado.",
+          "ADI Smart Link Intelligence 4.0: validación en segundo plano del enlace, sus rutas, el QR y la privacidad de la página pública."
+        ],
+        "improvements": [
+          "WhatsApp Business pide confirmación antes de enviar el enlace de seguimiento."
+        ],
+        "fixes": [],
+        "security": [],
+        "performance": []
+      },
+      "published_by": "Kike-os",
+      "authorized_by": "Administración PC-DOCTOR (autorización expresa en chat, 30/11/2026, condicionada"
+    },
     {
       "version": "1.8.1",
       "date": "2026-11-30T11:48:15-05:00",
