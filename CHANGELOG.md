@@ -4,6 +4,19 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.10.1 — 2026-11-30 18:12 (UTC-05:00)
+
+Licencias sin duplicados y bóveda con motivo obligatorio
+
+### Errores corregidos
+
+- Licencias: repetir una solicitud de venta, entrega o pago ya no la duplica.
+- Licencias: el portal privado calcula los días con la fecha de Ecuador.
+
+### Actualizaciones de seguridad
+
+- Licencias: consultar credenciales exige motivo, tiene límite por hora y alerta de consultas repetidas.
+
 ## v1.10.0 — 2026-11-30 15:15 (UTC-05:00)
 
 Laboratorio ADI 8.0: pestañas y diagnóstico profesional

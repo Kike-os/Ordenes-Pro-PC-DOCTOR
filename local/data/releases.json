@@ -8,6 +8,27 @@
   },
   "releases": [
     {
+      "version": "1.10.1",
+      "date": "2026-11-30T18:12:01-05:00",
+      "type": "patch",
+      "status": "publicada",
+      "summary": "Licencias sin duplicados y bóveda con motivo obligatorio",
+      "changes": {
+        "features": [],
+        "improvements": [],
+        "fixes": [
+          "Licencias: repetir una solicitud de venta, entrega o pago ya no la duplica.",
+          "Licencias: el portal privado calcula los días con la fecha de Ecuador."
+        ],
+        "security": [
+          "Licencias: consultar credenciales exige motivo, tiene límite por hora y alerta de consultas repetidas."
+        ],
+        "performance": []
+      },
+      "published_by": "Kike-os",
+      "authorized_by": "Administración PC-DOCTOR (autorización expresa en chat, 30/11/2026, condicionada"
+    },
+    {
       "version": "1.10.0",
       "date": "2026-11-30T15:15:00-05:00",
       "type": "minor",
