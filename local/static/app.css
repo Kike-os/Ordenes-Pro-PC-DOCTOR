@@ -14717,6 +14717,10 @@ body .adi-lab-tool .adi-lab-form :is(input:not([type=checkbox]),select){height:4
 body .adi-lab-tool .adi-lab-form>button{grid-column:1/-1;justify-self:start;margin:0;min-width:200px}
 body .adi-lab-tool .adi-lab-confirm{align-items:center}body .adi-lab-tool .adi-lab-confirm input{margin:0}
 .adi-lab-results p{font-size:13.5px;line-height:1.5;color:#c5d5ee}.adi-lab-results>button{justify-self:start}
+.adi-lab-sources{grid-column:1/-1;display:grid;gap:8px;min-width:0;margin:0;padding:10px 12px;border:1px solid #304763;border-radius:10px}
+.adi-lab-sources[hidden],.adi-lab-form label[hidden]{display:none!important}.adi-lab-sources legend{padding:0 6px;font-size:12px;font-weight:600;color:#9fb3d1}.adi-lab-sources small{color:#9fb3d1}
+.adi-lab-confidence{display:inline-block;margin-left:8px;padding:2px 9px;border:1px solid #64748b;border-radius:999px;font-size:11px;font-weight:600;color:#e8f0ff;vertical-align:middle}
+.adi-lab-confidence[data-level=alta]{border-color:#22c55e}.adi-lab-confidence[data-level=media]{border-color:#f59e0b}
 @media(max-width:860px){body .adi-lab-tabs .adi-lab-tab{gap:5px;padding-inline:8px}}
 @media(max-width:720px){
  .adi-lab-dialog[open]{height:calc(100dvh - 24px)}

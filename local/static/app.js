@@ -12073,8 +12073,8 @@ function adiLabDialog(order) {
    const wrap=el('label'),field=el(Array.isArray(options)?'select':options==='textarea'?'textarea':'input');
    if(Array.isArray(options)){for(const [value,text] of options)field.add(new Option(text,value));}
    if(options==='date')field.type='date';
-   field.maxLength=({content:6000,confirmed:1700,conclusion:1700,pending_checks:1500})[key]||400;
-   field.name=key;field.required=!['q','supersedes','pending_checks'].includes(key);
+   field.maxLength=({content:6000,confirmed:1700,conclusion:1700,pending_checks:1500,symptoms:1500,hypotheses:1700,recommended_tests:1500,expected_measurements:1200,confidence_reason:600,limitations:1000})[key]||400;
+   field.name=key;field.required=!['q','supersedes','pending_checks','expected_measurements'].includes(key);
    wrap.append(el('span',caption),field);form.append(wrap);inputs.set(key,field);
   }
   const action=el('button',label,'primary');action.type='submit';form.append(action);
@@ -12140,6 +12140,8 @@ function adiLabDialog(order) {
   chip('mediciones',total?total+(total===40?' o más':'')+(total===1?' registrada':' registradas'):'Sin registrar',total?'ok':'muted');
   if(consulted)chip('fuentes',snapshot.sources.length?snapshot.sources.length+(snapshot.sources.length===1?' aprobada':' aprobadas'):'Sin evidencia',snapshot.sources.length?'ok':'warn');
   else chip('fuentes','Sin consultar','muted');
+  for(const row of snapshot.sources)consulted.set(row.id,row);
+  if(snapshot.sources.length)paintSources();
   panes.mediciones.results.replaceChildren(el('h3','Mediciones registradas'),...(total?snapshot.measurements.map(measureRow):[para('Sin mediciones registradas.')]));
   output.replaceChildren(el('h3','Borrador de diagnóstico · '+snapshot.order.code),
    el('h4','Historial del equipo'),...(snapshot.prior_orders.length?snapshot.prior_orders.map(item=>para((item.code||'Orden anterior')+' · '+item.status)):[para('Sin órdenes anteriores registradas para este equipo.')]),
@@ -12217,17 +12219,40 @@ function adiLabDialog(order) {
    }catch{status.textContent='No se pudo leer el archivo.';}
   });
  }
- let diagnosisKey=invKey('adi-diagnosis');
- const diagnosis=controls('validacion','Proponer diagnóstico oficial',[['confirmed','Hallazgos confirmados','textarea'],['conclusion','Conclusión técnica','textarea'],
+ let diagnosisKey=invKey('adi-diagnosis'),professional=false,symptomsReady=false;
+ const DETAIL_KEYS=['symptoms','hypotheses','recommended_tests','expected_measurements','confidence','confidence_reason','limitations'],consulted=new Map();
+ const diagnosis=controls('validacion','Proponer diagnóstico oficial',[['symptoms','Síntomas registrados','textarea'],['confirmed','Hallazgos confirmados','textarea'],['hypotheses','Hipótesis de falla (sin confirmar)','textarea'],
+   ['recommended_tests','Pruebas recomendadas','textarea'],['expected_measurements','Mediciones esperadas (opcional; requieren una fuente)','textarea'],['conclusion','Conclusión técnica','textarea'],
+   ['confidence','Nivel de confianza',[['baja','Baja'],['media','Media · requiere medición o fuente'],['alta','Alta · requiere medición y fuente']]],
+   ['confidence_reason','Justificación de la confianza','textarea'],['limitations','Advertencias y limitaciones','textarea'],
    ['pending_checks','Comprobaciones pendientes (opcional)','textarea']], 'Enviar a revisión',async(data,form)=>{
+   if(professional)data.source_ids=[...form.querySelectorAll('[data-source]:checked')].map(box=>box.dataset.source).join(',');
+   else for(const key of DETAIL_KEYS)delete data[key];
    await api(endpoint,{...data,action:'diagnosis_submit',request_key:diagnosisKey});
-   diagnosisKey=invKey('adi-diagnosis');form.reset();status.textContent='Propuesta pendiente de revisión.';
-   await loadDiagnoses();
+   diagnosisKey=invKey('adi-diagnosis');form.reset();symptomsReady=false;await loadDiagnoses();
+   status.textContent='Propuesta pendiente de revisión.';
  });
  diagnosis.hidden=true;
+ // Fuentes que sustentan la propuesta: solo las aprobadas que el técnico consultó en la pestaña Diagnóstico.
+ const sourcePick=el('fieldset',undefined,'adi-lab-sources');
+ {const form=diagnosis.querySelector('form');form.insertBefore(sourcePick,form.querySelector('[name=conclusion]').closest('label'));}
+ function paintSources(){
+  const chosen=new Set([...sourcePick.querySelectorAll('[data-source]:checked')].map(box=>box.dataset.source));
+  sourcePick.replaceChildren(el('legend','Fuentes consultadas'));
+  if(!consulted.size)sourcePick.append(el('small','Consulta fuentes aprobadas en la pestaña Diagnóstico para poder citarlas aquí.'));
+  for(const row of consulted.values()){
+   const label=el('label',undefined,'adi-lab-confirm'),box=el('input');box.type='checkbox';box.dataset.source=String(row.id);box.checked=chosen.has(String(row.id));
+   label.append(el('span',row.title+' · '+row.source+' · '+row.version),box);sourcePick.append(label);
+  }
+  sourcePick.hidden=!professional;
+ }
  panes.validacion.body.append(button('Actualizar diagnósticos',loadDiagnoses,'secondary'));
  function paintDiagnoses(history){
-  diagnosis.hidden=!history.installed;
+  diagnosis.hidden=!history.installed;professional=!!history.professional;
+  for(const key of DETAIL_KEYS){const field=diagnosis.querySelector('[name='+key+']');field.disabled=!professional;field.closest('label').hidden=!professional;}
+  const symptoms=diagnosis.querySelector('[name=symptoms]');
+  if(professional&&!symptomsReady){symptomsReady=true;if(!symptoms.value)symptoms.value=history.reported_problem||'';}
+  paintSources();
   if(!history.installed){chip('diagnostico','No disponible','muted');chip('validacion','No disponible','muted');return;}
   const waiting=history.rows.filter(row=>row.status==='pendiente').length,latest=history.rows[0]?.status;
   chip('diagnostico',({pendiente:'Propuesto',aprobado:'Aprobado',devuelto:'Devuelto'})[latest]||'Sin propuesta',({pendiente:'warn',aprobado:'ok',devuelto:'danger'})[latest]||'muted');
@@ -12247,6 +12272,16 @@ function adiLabDialog(order) {
     card.append(el('h4','Propuesta '+row.id+' · '+labels[row.status]),para(row.author+' · '+formatOrderDate(row.created_at)),
      el('h5','Hallazgos confirmados'),para(row.confirmed),el('h5','Conclusión técnica'),para(row.conclusion));
     if(row.pending_checks)card.append(el('h5','Comprobaciones pendientes'),para(row.pending_checks));
+    const d=row.details;
+    if(d){
+     const level=el('span','Confianza '+d.confidence_label.toLowerCase(),'adi-lab-confidence');level.dataset.level=d.confidence;card.querySelector('h4').append(level);
+     const sheet=el('details');sheet.append(el('summary','Ficha profesional'),el('h5','Síntomas registrados'),para(d.symptoms),el('h5','Hipótesis de falla'),para(d.hypotheses),el('h5','Pruebas recomendadas'),para(d.recommended_tests));
+     if(d.expected_measurements)sheet.append(el('h5','Mediciones esperadas según las fuentes'),para(d.expected_measurements));
+     sheet.append(el('h5','Mediciones reales al proponer'),...(d.evidence.measurements.length?d.evidence.measurements.map(measureRow):[para('Sin mediciones registradas.')]),
+      el('h5','Fuentes consultadas'),...(d.evidence.sources.length?d.evidence.sources.map(x=>para(x.title+' · '+x.source+' · '+x.source_date+' · '+x.version)):[para('Sin fuentes citadas.')]),
+      el('h5','Justificación de la confianza'),para(d.confidence_reason),el('h5','Advertencias y limitaciones'),para(d.limitations));
+     card.append(sheet);
+    }
     if(row.reviewed_at)card.append(para(row.reviewer+' · '+formatOrderDate(row.reviewed_at)),para(row.review_note));
     if(row.can_review){
      const label=el('label'),note=el('textarea'),actions=el('div',undefined,'adi-lab-actions');

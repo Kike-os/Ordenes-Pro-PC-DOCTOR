@@ -5,6 +5,7 @@ import hashlib
 
 from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
+import json
 import re
 
 import adi_lab_search
@@ -260,17 +261,77 @@ def diagnoses_installed(c):
     return bool(c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='adi_lab_diagnoses'").fetchone())
 
 
+DETAIL_FIELDS = (('symptoms', 1500), ('hypotheses', 1700), ('recommended_tests', 1500), ('confidence_reason', 600), ('limitations', 1000))
+CONFIDENCE = {'baja': 'Baja', 'media': 'Media', 'alta': 'Alta'}
+
+
+def details_installed(c):
+    """Migración 138 (ficha profesional). Sin ella, la propuesta clásica sigue funcionando."""
+    return bool(c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='adi_lab_diagnosis_details'").fetchone())
+
+
+def _details(c, oid, data, user):
+    """Valida la ficha: ningún valor esperado sin fuente aprobada y ninguna confianza sin evidencia registrada."""
+    values = {key: text_field(data, key, limit) for key, limit in DETAIL_FIELDS}
+    if len(values['confidence_reason']) < 20:
+        raise LabError('Justifica el nivel de confianza (mínimo 20 caracteres).')
+    expected = data.get('expected_measurements', '')
+    if not isinstance(expected, str) or len(expected.strip()) > 1200 or '\x00' in expected:
+        raise LabError('Las mediciones esperadas admiten hasta 1200 caracteres.')
+    values['expected_measurements'] = expected.strip()
+    raw = data.get('source_ids', '')
+    if not isinstance(raw, str) or not re.fullmatch(r'(?:[0-9]{1,9}(?:,[0-9]{1,9}){0,11})?', raw):
+        raise LabError('Las fuentes seleccionadas no son válidas.')
+    ids = sorted({int(item) for item in raw.split(',') if item})
+    sources = []
+    for source_id in ids:
+        row = c.execute("SELECT id,title,source,source_date,version FROM adi_lab_knowledge WHERE id=? AND status='aprobado' "
+                        "AND (visibility='tecnico' OR ?='administrador')", (source_id, user['role'])).fetchone()
+        if not row:
+            raise LabError('Una fuente seleccionada no está aprobada o no está disponible.')
+        sources.append(dict(row))
+    if values['expected_measurements'] and not sources:
+        raise LabError('Las mediciones esperadas requieren al menos una fuente aprobada.')
+    measurements = [dict(row) for row in c.execute('SELECT id,point,value,unit,conditions,created_at FROM adi_lab_measurements '
+                                                   'WHERE order_id=? ORDER BY id DESC LIMIT 40', (oid,))]
+    confidence = data.get('confidence')
+    if confidence not in CONFIDENCE:
+        raise LabError('Selecciona el nivel de confianza.')
+    if confidence == 'alta' and not (measurements and sources):
+        raise LabError('La confianza alta requiere mediciones registradas y una fuente aprobada.')
+    if confidence == 'media' and not (measurements or sources):
+        raise LabError('La confianza media requiere una medición registrada o una fuente aprobada.')
+    values['confidence'] = confidence
+    return values, {'measurements': measurements, 'sources': sources}
+
+
+def _with_details(c, rows):
+    found = {}
+    if rows and details_installed(c):
+        ids = [row['id'] for row in rows]
+        for row in c.execute('SELECT * FROM adi_lab_diagnosis_details WHERE diagnosis_id IN (' + ','.join('?' for _ in ids) + ')', ids):
+            item = dict(row)
+            item['evidence'] = json.loads(item.pop('evidence_json'))
+            item['confidence_label'] = CONFIDENCE[item['confidence']]
+            found[item['diagnosis_id']] = item
+    for row in rows:
+        row['details'] = found.get(row['id'])
+    return rows
+
+
 def diagnosis_history(c, oid, user):
     require_staff(user)
     order_context(c, oid)
     if not diagnoses_installed(c):
-        return {'installed': False, 'rows': []}
+        return {'installed': False, 'professional': False, 'rows': []}
     rows = c.execute(
         "SELECT d.id,d.confirmed,d.conclusion,d.pending_checks,d.status,d.created_by,d.created_at,"
         "d.reviewed_at,d.review_note,a.name author,COALESCE(r.name,'') reviewer "
         "FROM adi_lab_diagnoses d JOIN users a ON a.id=d.created_by LEFT JOIN users r ON r.id=d.reviewed_by "
         "WHERE d.order_id=? ORDER BY d.id DESC LIMIT 25", (oid,))
-    return {'installed': True, 'rows': [dict(row, can_review=row['status']=='pendiente' and row['created_by']!=user['id']) for row in rows]}
+    problem = c.execute("SELECT COALESCE(problem,'') problem FROM orders WHERE id=?", (oid,)).fetchone()['problem']
+    rows = [dict(row, can_review=row['status']=='pendiente' and row['created_by']!=user['id']) for row in rows]
+    return {'installed': True, 'professional': details_installed(c), 'reported_problem': problem[:1500], 'rows': _with_details(c, rows)}
 
 
 def submit_diagnosis(c, oid, data, user, now):
@@ -286,14 +347,31 @@ def submit_diagnosis(c, oid, data, user, now):
         raise LabError('Las comprobaciones pendientes admiten hasta 1500 caracteres.')
     values += (pending.strip(),)
     key = text_field(data, 'request_key', 80)
+    details = evidence = None
+    if any(field in data for field, _ in DETAIL_FIELDS) or 'confidence' in data:
+        if not details_installed(c):
+            raise LabError('Aplica la migración 138 para registrar la ficha profesional.', 503)
+        details, evidence = _details(c, oid, data, user)
     row = c.execute('INSERT INTO adi_lab_diagnoses(order_id,confirmed,conclusion,pending_checks,previous_findings,created_by,created_at,request_key) '
                     'VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(order_id,created_by,request_key) DO NOTHING RETURNING id',
                     (oid, *values, order['findings'], user['id'], now.isoformat(timespec='seconds'), key)).fetchone()
     if row:
+        if details:
+            c.execute('INSERT INTO adi_lab_diagnosis_details(diagnosis_id,symptoms,hypotheses,recommended_tests,expected_measurements,'
+                      'evidence_json,confidence,confidence_reason,limitations,created_at) VALUES (?,?,?,?,?,?,?,?,?,?)',
+                      (row['id'], details['symptoms'], details['hypotheses'], details['recommended_tests'], details['expected_measurements'],
+                       json.dumps(evidence, ensure_ascii=False), details['confidence'], details['confidence_reason'], details['limitations'],
+                       now.isoformat(timespec='seconds')))
         return row['id'], True
     existing = c.execute('SELECT id,confirmed,conclusion,pending_checks FROM adi_lab_diagnoses WHERE order_id=? AND created_by=? AND request_key=?',
                          (oid, user['id'], key)).fetchone()
     if tuple(existing[field] for field in ('confirmed','conclusion','pending_checks')) != values:
+        raise LabError('La solicitud ya identifica otra propuesta.', 409)
+    stored = _with_details(c, [{'id': existing['id']}])[0]['details']
+    same = bool(stored) == bool(details) and (not details or (
+        all(stored[field] == value for field, value in details.items())
+        and [item['id'] for item in stored['evidence']['sources']] == [item['id'] for item in evidence['sources']]))
+    if not same:
         raise LabError('La solicitud ya identifica otra propuesta.', 409)
     return existing['id'], False
 
@@ -318,6 +396,11 @@ def review_diagnosis(c, oid, did, data, user, now):
         raise LabError('La propuesta ya fue revisada.', 409)
     if choice == 'aprobado' and row['current_findings'] != row['previous_findings']:
         raise LabError('El diagnóstico de la orden cambió. Devuelve esta propuesta y crea una actualizada.', 409)
+    details = _with_details(c, [{'id': did}])[0]['details'] if choice == 'aprobado' else None
+    if details:
+        for source in details['evidence']['sources']:
+            if not c.execute("SELECT 1 FROM adi_lab_knowledge WHERE id=? AND status='aprobado'", (source['id'],)).fetchone():
+                raise LabError('La fuente «%s» ya no está aprobada. Devuelve esta propuesta para actualizar su evidencia.' % source['title'], 409)
     c.execute('UPDATE adi_lab_diagnoses SET status=?,reviewed_by=?,reviewed_at=?,review_note=? WHERE id=?',
               (choice,user['id'],now.isoformat(timespec='seconds'),note,did))
     if choice == 'aprobado':

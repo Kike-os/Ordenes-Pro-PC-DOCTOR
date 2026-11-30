@@ -3936,6 +3936,7 @@ class Handler(BaseHTTPRequestHandler):
             if battery_post:max_body=2_400_000 if not battery_post[2] else 1_350_000
             elif re.fullmatch(r'/api/orders/[0-9]{1,9}/adi-visual',path):max_body=1015000
             if path=='/api/adi/lab/knowledge':max_body=1380000
+            elif re.fullmatch(r'/api/orders/[0-9]{1,9}/adi-lab',path):max_body=40960
             length = int(self.headers.get('Content-Length', '0'))
             if length <= 0 or length > max_body:
                 return self.reply(400, {'error':'Solicitud inválida.'})

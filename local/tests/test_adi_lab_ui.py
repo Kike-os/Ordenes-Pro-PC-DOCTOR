@@ -99,10 +99,23 @@ class AdiLabUiTests(unittest.TestCase):
                     # Una propuesta propia queda pendiente y no puede autoaprobarse.
                     if index == 0:
                         dialog.get_by_role('tab', name='Validación').click()
+                        expect(dialog.get_by_label('Síntomas registrados')).to_have_value('No enciende')  # lo reportado en la orden
+                        dialog.get_by_label('Hipótesis de falla').fill('Hipótesis ficticia')
+                        dialog.get_by_label('Pruebas recomendadas').fill('Prueba ficticia')
+                        dialog.get_by_label('Nivel de confianza').select_option('alta')
+                        dialog.get_by_label('Justificación de la confianza').fill('Justificación ficticia suficiente')
+                        dialog.get_by_label('Advertencias y limitaciones').fill('Limitación ficticia')
                         dialog.get_by_label('Hallazgos confirmados').fill('Hallazgo ficticio')
                         dialog.get_by_label('Conclusión técnica').fill('Conclusión ficticia')
                         dialog.get_by_role('button', name='Enviar a revisión').click()
+                        expect(dialog.get_by_role('status')).to_contain_text('confianza alta requiere')
+                        dialog.get_by_label('Nivel de confianza').select_option('media')
+                        dialog.get_by_role('button', name='Enviar a revisión').click()
                         expect(chips).to_contain_text('1 pendiente')
+                        dialog.get_by_text('Ficha profesional').click()
+                        expect(dialog.get_by_role('tabpanel')).to_contain_text('Limitación ficticia')
+                        if shots:
+                            page.screenshot(path=os.path.join(shots, f'ficha-{width}.png'))
                         expect(dialog.get_by_role('tabpanel')).to_contain_text('Hallazgo ficticio')
                         expect(dialog.get_by_role('button', name='Aprobar y actualizar diagnóstico')).to_have_count(0)
                     self.assertEqual(errors, [])

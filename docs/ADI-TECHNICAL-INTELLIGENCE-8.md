@@ -22,6 +22,15 @@ Evolución independiente de v1.8.x. Rama `adi-technical-intelligence-8`. Sin pub
 - Sin cambios en API, permisos, base de datos ni motores.
 - Prueba: `local/tests/test_adi_lab_ui.py` (1280, 768, 390 y 320 px).
 
+## Fase 4 — Diagnóstico profesional: terminada en la rama
+
+- Migración 138 aditiva (`adi_lab_diagnosis_details`). Sin ella, la propuesta clásica sigue funcionando.
+- La ficha exige síntomas, hipótesis, pruebas recomendadas, justificación de la confianza y limitaciones. Guarda una copia de las mediciones reales y de las fuentes citadas.
+- Confianza media: medición o fuente aprobada. Alta: ambas. Las mediciones esperadas exigen una fuente aprobada.
+- El texto de las mediciones esperadas lo escribe el técnico; el sistema comprueba que exista una fuente, no que el valor coincida con ella.
+- Otro técnico revisa siempre. No se aprueba si una fuente citada dejó de estar aprobada.
+- Pruebas: `test_adi_diagnosis_professional.py` y `test_adi_lab_ui.py`.
+
 ## Siguiente tarea exacta
 
-Fase 4 en servidor: ampliar la propuesta de diagnóstico con síntomas, hipótesis, pruebas recomendadas, fuentes, confianza justificada y limitaciones mediante una migración aditiva y tolerante a tablas ausentes.
+Fase 3: centro de proveedores en servidor (modelos autorizados, presupuesto, prevención de cobros duplicados y alternativa autorizada), sin llamadas reales en pruebas.
