@@ -28,12 +28,33 @@ def url(token):
 
 
 def active(c,oid):
+    """Enlace activo con metadatos de presentación profesional (sin secretos extra)."""
     row=c.execute("SELECT token,created_at FROM order_tracking_links WHERE order_id=? AND revoked_at='' ORDER BY id DESC LIMIT 1",(oid,)).fetchone()
     if not row:
-        return {'active':False,'url':'','created_at':''}
+        return {'active':False,'url':'','created_at':'','label':'','slug':'','action':'',
+                'masked':'','description':'','share_text':'','account_url':'','account_label':'',
+                'account_masked':'','account_action':''}
     token = row['token']
-    return {'active':True, 'url':url(token), 'qr_url':legacy_url(token), 'created_at':row['created_at'],
-            'account_url':smart_links.url('estado-de-cuenta', token)}
+    link = url(token)
+    info = smart_links.present(link) or {}
+    account = smart_links.url('estado-de-cuenta', token)
+    account_info = smart_links.present(account) or {}
+    return {
+        'active': True,
+        'url': link,
+        'qr_url': legacy_url(token),
+        'created_at': row['created_at'],
+        'account_url': account,
+        'label': info.get('label') or 'Seguimiento de Reparación',
+        'slug': info.get('slug') or 'seguimiento',
+        'action': info.get('action') or 'Ver seguimiento',
+        'masked': info.get('masked') or smart_links.mask_path(smart_links.path_for('seguimiento-reparacion', token)),
+        'description': info.get('description') or 'Consulta el avance de tu servicio técnico.',
+        'share_text': smart_links.share_text(link),
+        'account_label': account_info.get('label') or 'Estado de Cuenta',
+        'account_masked': account_info.get('masked') or smart_links.mask_path(smart_links.path_for('estado-de-cuenta', token)),
+        'account_action': account_info.get('action') or 'Ver estado de cuenta',
+    }
 
 
 def create(c,oid,actor,now):
@@ -105,7 +126,18 @@ def public_page(data,token='',notice='',tone='ok',portal=False):
 # Las etapas salen del estado real de la orden; una etapa futura nunca se marca como completada.
 STAGES=(('Recepción',('pendiente',)),('Diagnóstico y reparación',('diagnostico','reparacion','esperando_cliente','presupuesto','esperando_repuesto','revision_recurrente','pruebas')),('Listo para retiro',('listo','espera_entrega')),('Entrega',('entregado',)))
 A4_CSS='<link rel="stylesheet" href="/static/seguimiento-a4.css">'
-CARD_HEAD='<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow">%s<title>Seguimiento de Reparación %s | PC-DOCTOR S.A.</title><link rel="icon" href="/favicon.ico?v=2" sizes="48x48"><link rel="stylesheet" href="/static/ticket.css">%s<script defer src="/static/ticket.js"></script>' + public_identity.ASSETS + '</head><body class="ticket-page"><main>'
+# Cache bust compartido con la ficha verificada (Customer Repair Experience 6.0).
+ASSET_V = 'cre-6.0'
+CARD_HEAD = (
+    '<!doctype html><html lang="es"><head><meta charset="utf-8">'
+    '<meta name="viewport" content="width=device-width,initial-scale=1">'
+    '<meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow">'
+    '%s<title>Seguimiento de Reparación %s | PC-DOCTOR S.A.</title>'
+    '<link rel="icon" href="/favicon.ico?v=2" sizes="48x48">'
+    f'<link rel="stylesheet" href="/static/ticket.css?v={ASSET_V}">%s'
+    f'<script defer src="/static/ticket.js?v={ASSET_V}"></script>'
+    + public_identity.ASSETS + '</head><body class="ticket-page"><main>'
+)
 
 
 def card(data,qr_src,public):
@@ -300,16 +332,28 @@ def public_card(data,qr_src):
                  (key,' hidden' if redundant else '',_icon(ICONS[k]),e(k),e(v)) for k,v,key,redundant in facts if v)
     updates=''
     if data.get('updates'):
-        updates='<section class="tw-sec ticket-updates" aria-label="Novedades del servicio"><h2>Novedades del servicio</h2><ol>'+''.join(
-            '<li><time>%s</time><strong>%s</strong><p>%s</p></li>'%(e(u['at']),e(u['label']),e(u['message']).replace('\n','<br>')) for u in data['updates'])+'</ol></section>'
+        items=''.join(
+            '<li class="cre-timeline-item" data-index="%d">'
+            '<span class="cre-timeline-mark" aria-hidden="true"></span>'
+            '<div class="cre-timeline-body"><time>%s</time><strong>%s</strong><p>%s</p></div></li>'%(
+                index,e(u['at']),e(u['label']),e(u['message']).replace('\n','<br>'))
+            for index,u in enumerate(data['updates']))
+        updates=('<section class="tw-sec ticket-updates cre-updates" aria-label="Novedades del servicio">'
+                 '<h2>Novedades del servicio</h2>'
+                 '<ol class="cre-timeline cre-updates-list">%s</ol></section>'%items)
     main=updates+_evidence_section(data)+history_html;side=_parts_section(data)
     if not main and not side:main='<section class="tw-sec"><h2>Novedades del servicio</h2><p class="tw-empty">Aún no hay novedades publicadas. Le informaremos cada avance.</p></section>'
     detail=''
     if 'customer_device' in data:
         from customer_device import render
         main=_evidence_section(data)+history_html
-        detail='<div class="tw-device-intelligence">'+updates+'<div data-cdi-refresh="/s/%s/cuenta/ficha" data-cdi-expiry="%s" data-cdi-server="%s">%s</div><p class="cdi-checked">Información consultada el <time data-cdi-checked datetime="%s">%s</time></p><p class="cdi-sync" data-cdi-sync role="status" hidden></p></div>' % (
-                e(data['token']), e(data['customer_device_expiry']), e(data['customer_device_checked']), render(data['customer_device']), e(data['customer_device_checked']), e(_when(data['customer_device_checked'])))
+        detail=('<div class="tw-device-intelligence cre-portal" data-cre="6.0">'+updates+
+                '<div data-cdi-refresh="/s/%s/cuenta/ficha" data-cdi-expiry="%s" data-cdi-server="%s">%s</div>'
+                '<p class="cdi-checked">Información consultada el <time data-cdi-checked datetime="%s">%s</time></p>'
+                '<p class="cdi-sync" data-cdi-sync role="status" hidden></p></div>') % (
+                e(data['token']), e(data['customer_device_expiry']), e(data['customer_device_checked']),
+                render(data['customer_device']), e(data['customer_device_checked']),
+                e(_when(data['customer_device_checked'])))
     code=data['code']
     try:bars=barcode128.svg(code,color='#0b1526',background='#ffffff')
     except barcode128.BarcodeError:bars=''
@@ -345,7 +389,7 @@ def public_card(data,qr_src):
     return ('<article class="ticket tw" data-status="%s"><section class="ticket-top tw-top" aria-label="Datos de la orden">'
             '<header class="tw-head"><span class="tw-logo"><img class="ticket-logo" src="/static/logo-original.png" alt="PC-DOCTOR S.A." width="2826" height="2049"></span>'
             '<div class="tw-title"><small>Órdenes Pro</small><h1>Seguimiento de Reparación</h1></div>'
-            '<span class="cdi-tag">Customer Device Intelligence 4.0</span></header><dl class="cdi-order-band">%s</dl>%s'
+            '<span class="cdi-tag">Customer Repair Experience 6.0</span></header><dl class="cdi-order-band">%s</dl>%s'
             '%s<div class="tw-progress" data-sig="%s">%s</div><div class="cdi-context-line"><dl class="ticket-facts tw-facts">%s</dl>'
             '<div class="cdi-top-actions">%s%s<button type="button" class="tw-print" data-print>%sImprimir seguimiento A4</button></div></div></section>'
             '%s<div class="tw-body%s">%s</div><div class="ticket-cut" aria-hidden="true"></div>'
@@ -371,13 +415,20 @@ def state_section(state):
     card=('<section class="tw-state" data-tone="%s" data-kind="%s" aria-labelledby="tw-state-title"><span class="tw-state-ic">%s</span><div class="tw-state-txt">'
           '<p class="tw-state-kicker">%s</p><h2 id="tw-state-title">Estado actual: <b>%s</b></h2><p>%s</p>%s<dl class="tw-state-meta">%s</dl></div></section>')%(
           e(state['tone']),e(state['kind']),repair_stages.icon(state['icon']),e(state['kind_label']),e(state['label']),e(state['text']),action,''.join(meta))
-    entries=['<li data-tone="%s"><span class="tw-hist-ic">%s</span><span><b>%s</b><time>%s</time></span></li>'%(
-        e(h['tone']),repair_stages.icon(h['icon']),e(h['label']),e(_when(h['at']))) for h in reversed(state['history'])]
+    entries=['<li class="cre-timeline-item tw-hist-item" data-index="%d" data-tone="%s">'
+             '<span class="cre-timeline-mark tw-hist-ic" aria-hidden="true">%s</span>'
+             '<div class="cre-timeline-body"><b>%s</b><time>%s</time></div></li>'%(
+        index,e(h['tone']),repair_stages.icon(h['icon']),e(h['label']),e(_when(h['at'])))
+        for index,h in enumerate(reversed(state['history']))]
     history=''
     if entries:
-        older=('<details><summary>Ver historial completo</summary><ol start="6">'+
-               ''.join(entries[5:])+'</ol></details>') if len(entries)>5 else ''
-        history='<section class="tw-sec tw-hist" id="tw-service-history" aria-label="Historial del estado"><h2>Historial del estado</h2><ol>%s</ol>%s</section>'%(''.join(entries[:5]),older)
+        older=('<details class="cre-details"><summary>Ver historial completo</summary>'
+               '<ol class="cre-timeline tw-hist-more" start="6">'+''.join(entries[5:])+
+               '</ol></details>') if len(entries)>5 else ''
+        history=('<section class="tw-sec tw-hist cre-history-sec" id="tw-service-history" '
+                 'aria-label="Historial del estado"><h2>Historial del estado</h2>'
+                 '<ol class="cre-timeline tw-hist-list">%s</ol>%s</section>'%
+                 (''.join(entries[:5]),older))
     return card,history
 
 

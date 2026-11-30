@@ -645,3 +645,376 @@
 @media(max-width:420px){.tw-state{grid-template-columns:1fr;gap:8px;padding:12px}.tw-state-ic{width:36px;height:36px}.tw-state h2{font-size:14.5px}}
 @media(prefers-reduced-motion:no-preference){.tw-state{animation:tw-state-in .35s ease-out both}@keyframes tw-state-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}}
 @media print{.tw-state{background:#fff;color:#102744;border-color:#c9d6e8}.tw-state h2,.tw-state h2 b,.tw-state-txt>p,.tw-state-meta dd,.tw-state-action{color:#102744}.tw-hist b{color:#102744}}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   CUSTOMER REPAIR EXPERIENCE 6.0 — cierre visual del seguimiento público.
+   Distribución 74 % / 26 %, ficha del equipo, línea de tiempo, avisos e iconos,
+   móvil e impresión A4. Conserva el logotipo original y el mapa de ruta de repuestos.
+   ═══════════════════════════════════════════════════════════════════════════ */
+.ticket-public{
+ overflow-x:clip;
+ --cre-accent:#5aa9e6;
+ --cre-line:#2c5488;
+ --cre-panel:#0a1830;
+ --cre-field:#0c1f3d;
+ --cre-text:#e3eeff;
+ --cre-muted:#8fa9cc;
+ --cre-ok:#22c55e;
+ --cre-warn:#f59e0b;
+ --cre-err:#f87171;
+}
+.ticket-public .cdi-tag{
+ display:inline-flex;align-items:center;gap:6px;margin:0;padding:5px 11px;
+ border:1px solid color-mix(in srgb,var(--cre-accent) 45%,var(--cre-line));
+ border-radius:999px;background:color-mix(in srgb,var(--cre-accent) 14%,var(--cre-panel));
+ color:#cfe8ff;font-size:11.5px;font-weight:700;letter-spacing:.04em;white-space:nowrap;
+}
+.ticket-public .cdi-tag::before{
+ content:"";width:7px;height:7px;border-radius:50%;background:var(--cre-accent);
+ box-shadow:0 0 0 3px color-mix(in srgb,var(--cre-accent) 28%,transparent);
+}
+.ticket-public .tw-device-intelligence.cre-portal{
+ display:grid;gap:14px;padding:0 clamp(12px,2.4vw,20px) 12px;min-width:0;
+}
+.ticket-public .cre-portal[data-cre="6.0"]{
+ position:relative;
+}
+/* Layout 74 % / 26 % del portal verificado dentro del ticket. */
+.ticket-public .cdi-grid.cre-layout{
+ display:grid;grid-template-columns:minmax(0,1fr);grid-auto-flow:row;
+ gap:14px;align-items:start;margin:4px 0 8px;color:var(--cre-text);
+}
+.ticket-public .cre-main,
+.ticket-public .cre-side{
+ min-width:0;display:grid;gap:12px;align-content:start;
+}
+.ticket-public .cre-main > .cdi-actions{margin-top:0}
+@container tw (min-width:860px){
+ .ticket-public .cdi-grid.cre-layout:has(> .cre-main):has(> .cre-side){
+  grid-template-columns:minmax(0,74fr) minmax(220px,26fr);gap:16px;
+ }
+ .ticket-public .cre-side{position:sticky;top:12px}
+ .ticket-public .tw-body.tw-two{
+  grid-template-columns:minmax(0,74fr) minmax(240px,26fr);gap:16px;
+ }
+}
+@media(min-width:860px){
+ .ticket-public .cdi-grid.cre-layout:has(> .cre-main):has(> .cre-side){
+  grid-template-columns:minmax(0,74fr) minmax(220px,26fr);gap:16px;
+ }
+ .ticket-public .cre-side{position:sticky;top:12px}
+}
+/* Ficha del equipo (columna 26 %). */
+.ticket-public .cre-device-card{
+ position:relative;overflow:hidden;
+ border:1px solid color-mix(in srgb,var(--cre-accent) 28%,var(--cre-line));
+ border-radius:16px;
+ background:
+  radial-gradient(ellipse at 100% 0%,color-mix(in srgb,var(--cre-accent) 18%,transparent),transparent 55%),
+  linear-gradient(165deg,#12305a 0,#0c1f3d 48%,#0a1830 100%);
+ box-shadow:0 12px 28px -22px #000c,inset 0 1px 0 #ffffff0d;
+}
+.ticket-public .cre-device-card::before{
+ content:"";position:absolute;inset:0 auto 0 0;width:3px;
+ background:linear-gradient(180deg,var(--cre-accent),color-mix(in srgb,var(--cre-accent) 15%,transparent));
+ pointer-events:none;
+}
+.ticket-public .cre-device-card > h2{
+ margin:0 0 10px;padding:0 2px;color:var(--cre-muted);
+ font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;
+}
+.ticket-public .cre-device-brand{
+ margin:0 0 2px;font-size:11px;font-weight:700;letter-spacing:.1em;
+ text-transform:uppercase;color:var(--cre-muted);
+}
+.ticket-public .cre-device-card .cdi-equipment-data h3{
+ margin:0 0 4px;font-size:clamp(15px,2.1vw,18px);line-height:1.25;color:#fff;letter-spacing:-.2px;
+}
+.ticket-public .cre-device-card .cdi-device-kind{
+ margin:0 0 6px;color:#a9d6ff;font-size:12.5px;font-weight:600;
+}
+.ticket-public .cre-device-card .cdi-device{
+ display:flex;flex-direction:column;align-items:stretch;gap:12px;min-width:0;
+}
+.ticket-public .cre-device-card .cdi-icon{
+ width:28px;height:28px;padding:11px;border-radius:14px;
+ border:1px solid var(--cre-line);background:var(--cre-field);
+ color:var(--cre-accent);box-sizing:content-box;flex:none;
+ fill:none;stroke:currentColor;stroke-width:1.5;
+}
+.ticket-public .cre-device-card .cdi-photo{
+ width:100%;max-width:none;aspect-ratio:4/3;object-fit:contain;
+ border:1px solid var(--cre-line);border-radius:12px;background:#06101f;flex:none;
+}
+.ticket-public .cre-device-card .cdi-facts{
+ margin:8px 0 0;padding-top:8px;border-top:1px solid #2c548866;
+}
+.ticket-public .cre-device-card .cdi-facts dt{color:var(--cre-muted);font-size:11.5px}
+.ticket-public .cre-device-card .cdi-facts dd{color:#f2f7ff;font-size:13px;font-weight:600}
+.ticket-public .cre-diagnosis .cdi-panel-heading{margin-bottom:10px;gap:8px}
+.ticket-public .cre-diagnosis .cdi-version{
+ border:1px solid color-mix(in srgb,var(--cre-accent) 40%,var(--cre-line));
+ border-radius:999px;padding:2px 9px;color:#cfe8ff;font-size:11.5px;font-weight:700;
+ background:color-mix(in srgb,var(--cre-accent) 12%,transparent);
+}
+/* Detalles y paneles complementarios. */
+.ticket-public .cre-details{
+ margin-top:8px;padding:9px 11px;border:1px solid #2c548866;border-radius:12px;
+ background:color-mix(in srgb,var(--cre-field) 88%,transparent);
+}
+.ticket-public .cre-details > summary{
+ cursor:pointer;font-weight:600;color:#a9d6ff;font-size:13px;list-style-position:outside;
+}
+.ticket-public .cre-details > summary:focus-visible{outline:2px solid #93c5fd;outline-offset:2px;border-radius:6px}
+.ticket-public .cre-details[open]{
+ background:var(--cre-field);border-color:color-mix(in srgb,var(--cre-accent) 35%,var(--cre-line));
+}
+.ticket-public .cre-history{
+ border-color:color-mix(in srgb,var(--cre-accent) 40%,var(--cre-line));
+}
+/* Línea de tiempo profesional (novedades + historial del estado). */
+.ticket-public .cre-timeline,
+.ticket-public .cre-updates-list,
+.ticket-public .tw-hist-list,
+.ticket-public .tw-hist-more{
+ --cre-tl:color-mix(in srgb,var(--cre-accent) 50%,var(--cre-line));
+ position:relative;display:grid;gap:0;margin:8px 0 0;padding:0 0 0 2px;list-style:none;
+}
+.ticket-public .cre-timeline-item,
+.ticket-public .tw-hist-item{
+ position:relative;display:grid;grid-template-columns:18px minmax(0,1fr);
+ gap:10px;align-items:start;padding:0 0 14px;min-width:0;
+}
+.ticket-public .cre-timeline-item:last-child,
+.ticket-public .tw-hist-item:last-child{padding-bottom:2px}
+.ticket-public .cre-timeline-item:not(:last-child)::before,
+.ticket-public .tw-hist-item:not(:last-child)::before{
+ content:"";position:absolute;left:8px;top:16px;bottom:0;width:2px;
+ background:linear-gradient(180deg,var(--cre-tl),transparent);
+}
+/* Anula el conector antiguo de .tw-hist li+li::before cuando hay timeline CRE. */
+.ticket-public .tw-hist .cre-timeline-item+li::before,
+.ticket-public .tw-hist .tw-hist-item+li::before{display:none}
+.ticket-public .cre-timeline-mark{
+ display:block;width:12px;height:12px;margin-top:4px;border-radius:50%;
+ border:2px solid var(--cre-accent);background:var(--cre-panel);
+ box-shadow:0 0 0 3px color-mix(in srgb,var(--cre-accent) 18%,transparent);flex:none;
+}
+.ticket-public .cre-timeline-item[data-index="0"] .cre-timeline-mark,
+.ticket-public .tw-hist-item:first-child .cre-timeline-mark{
+ background:var(--cre-accent);
+ box-shadow:0 0 0 4px color-mix(in srgb,var(--cre-accent) 28%,transparent);
+}
+.ticket-public .tw-hist-item .cre-timeline-mark.tw-hist-ic,
+.ticket-public .tw-hist-item .tw-hist-ic{
+ display:grid;place-items:center;width:28px;height:28px;margin-top:0;
+ border-radius:50%;border:0;
+ background:color-mix(in srgb,var(--t,#60a5fa) 16%,#0a1830);color:var(--t,#60a5fa);
+ box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--t,#60a5fa) 45%,transparent);
+}
+.ticket-public .tw-hist-item .tw-hist-ic .rp-ic{width:15px;height:15px}
+.ticket-public .tw-hist-item:not(:last-child)::before{left:13px;top:28px}
+.ticket-public .cre-timeline-body{min-width:0;display:grid;gap:2px}
+.ticket-public .cre-timeline-body time{
+ display:block;color:var(--cre-muted);font-size:12px;letter-spacing:.02em;
+}
+.ticket-public .cre-timeline-body strong,
+.ticket-public .cre-timeline-body b{
+ color:#fff;font-size:14px;font-weight:700;line-height:1.3;overflow-wrap:anywhere;
+}
+.ticket-public .cre-timeline-body p{
+ margin:0;color:#d5e4f8;font-size:13.5px;line-height:1.5;overflow-wrap:anywhere;
+}
+.ticket-public .cre-updates .cre-timeline-item{
+ padding:10px 12px 10px 0;border-radius:0;background:transparent;border:0;
+}
+.ticket-public .cre-updates .cre-timeline-body{
+ padding:8px 12px;border-radius:12px;border:1px solid #2c548866;
+ background:linear-gradient(135deg,#12305acc,#0c1f3dcc);
+}
+.ticket-public .cre-updates .cre-timeline-item[data-index="0"] .cre-timeline-body{
+ border-color:color-mix(in srgb,var(--cre-accent) 45%,var(--cre-line));
+ box-shadow:0 0 0 1px color-mix(in srgb,var(--cre-accent) 12%,transparent);
+}
+/* Avisos, sincronización e iconos CRE. */
+.ticket-public .cdi-sync:not([hidden]),
+.ticket-public [data-tracking-sync]:not([hidden]){
+ display:flex;align-items:flex-start;gap:10px;margin:10px 0 0;padding:10px 12px;
+ border:1px solid color-mix(in srgb,var(--cre-warn) 40%,transparent);
+ border-left:4px solid var(--cre-warn);border-radius:12px;
+ background:linear-gradient(90deg,#2a2110,#1a1710 72%);color:#fde68a;
+ font-size:13px;line-height:1.45;
+}
+.ticket-public .cdi-sync:not([hidden])::before,
+.ticket-public [data-tracking-sync]:not([hidden])::before{
+ content:"";flex:none;width:10px;height:10px;margin-top:4px;border-radius:50%;
+ background:var(--cre-warn);box-shadow:0 0 0 4px #f59e0b33;
+}
+.ticket-public .cdi-budget-alert{
+ display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 12px;
+ margin:8px 0;padding:12px 14px;border:1px solid color-mix(in srgb,var(--cre-warn) 42%,var(--cre-line));
+ border-radius:14px;background:linear-gradient(90deg,#2a2110,#0f1a2e 70%);color:var(--cre-text);
+}
+.ticket-public .cdi-budget-alert strong{color:#fff3c4}
+.ticket-public .cdi-budget-alert p{margin:2px 0 0;color:#f3d38b;font-size:13px}
+.ticket-public .cdi-budget-alert a{
+ display:inline-flex;align-items:center;min-height:34px;padding:6px 12px;
+ border:1px solid #5083b8;border-radius:10px;background:#24558d;color:#e3eeff;
+ font:600 13px/1.2 inherit;text-decoration:none;
+}
+.ticket-public .cdi-budget-alert a:hover{background:#2b63a3}
+.ticket-public .cdi-budget-alert a:focus-visible{outline:2px solid #93c5fd;outline-offset:2px}
+.ticket-public .cdi-actions a,
+.ticket-public .cdi-history-action{
+ transition:background-color .2s ease,border-color .2s ease,color .2s ease,transform .2s ease;
+}
+.ticket-public .cdi-actions a:hover,
+.ticket-public .cdi-history-action:hover{
+ border-color:var(--cre-accent);color:#fff;
+}
+.ticket-public .cdi-checked{
+ margin:4px 0 0;color:var(--cre-muted);font-size:12px;
+}
+.ticket-public .cdi-panel{
+ border-radius:14px;border-color:#2c548888;
+ background:linear-gradient(170deg,#0f2747e6,#0b1a31f0);
+}
+.ticket-public .cdi-danger{
+ display:flex;gap:10px;align-items:flex-start;margin:8px 0;padding:11px 13px;
+ border:1px solid color-mix(in srgb,var(--cre-err) 50%,transparent);
+ border-left:4px solid var(--cre-err);border-radius:12px;
+ background:linear-gradient(90deg,#2a1014,#1a1012 70%);color:#fecaca;font-size:13.5px;
+}
+/* Animaciones CRE (respetan movimiento reducido). */
+@media(prefers-reduced-motion:no-preference){
+ .ticket-public .cre-layout,
+ .ticket-public .cre-portal{animation:cre-ticket-in .35s ease-out both}
+ .ticket-public .cre-timeline-item,
+ .ticket-public .tw-hist-item{
+  animation:cre-ticket-in .4s ease-out both;
+  animation-delay:calc(var(--cre-i,0) * .045s);
+ }
+ .ticket-public .cre-timeline-item:nth-child(1),
+ .ticket-public .tw-hist-item:nth-child(1){--cre-i:0}
+ .ticket-public .cre-timeline-item:nth-child(2),
+ .ticket-public .tw-hist-item:nth-child(2){--cre-i:1}
+ .ticket-public .cre-timeline-item:nth-child(3),
+ .ticket-public .tw-hist-item:nth-child(3){--cre-i:2}
+ .ticket-public .cre-timeline-item:nth-child(4),
+ .ticket-public .tw-hist-item:nth-child(4){--cre-i:3}
+ .ticket-public .cre-timeline-item:nth-child(5),
+ .ticket-public .tw-hist-item:nth-child(5){--cre-i:4}
+ .ticket-public .cre-timeline-item:nth-child(n+6),
+ .ticket-public .tw-hist-item:nth-child(n+6){--cre-i:5}
+ .ticket-public .cdi-tag::before{animation:cre-pulse-dot 2.2s ease-in-out infinite}
+ .ticket-public .cre-device-card{animation:cre-ticket-in .45s ease-out .05s both}
+ @keyframes cre-ticket-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+ @keyframes cre-pulse-dot{
+  0%,100%{box-shadow:0 0 0 3px color-mix(in srgb,var(--cre-accent) 22%,transparent)}
+  50%{box-shadow:0 0 0 6px color-mix(in srgb,var(--cre-accent) 8%,transparent)}
+ }
+}
+@media(prefers-reduced-motion:reduce){
+ .ticket-public .cre-layout,
+ .ticket-public .cre-portal,
+ .ticket-public .cre-timeline-item,
+ .ticket-public .tw-hist-item,
+ .ticket-public .cre-device-card,
+ .ticket-public .cdi-tag::before{animation:none!important}
+}
+/* Móvil: ficha arriba, una columna, tipografía legible, áreas táctiles. */
+@media(max-width:859px){
+ .ticket-public .cdi-grid.cre-layout:has(> .cre-main):has(> .cre-side){
+  grid-template-columns:minmax(0,1fr);
+ }
+ .ticket-public .cre-side{order:-1}
+ .ticket-public .cre-device-card .cdi-device{
+  flex-direction:row;align-items:flex-start;gap:12px;
+ }
+ .ticket-public .cre-device-card .cdi-photo{
+  width:clamp(72px,22vw,120px);flex:none;
+ }
+ .ticket-public .cre-device-card .cdi-icon{padding:9px}
+ .ticket-public .tw-body.tw-two{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:560px){
+ .ticket-public .cre-portal{padding:0 12px 10px;gap:12px}
+ .ticket-public .cre-main,
+ .ticket-public .cre-side{gap:10px}
+ .ticket-public .cre-device-card{border-radius:14px;padding:12px}
+ .ticket-public .cre-timeline-item,
+ .ticket-public .tw-hist-item{
+  grid-template-columns:16px minmax(0,1fr);gap:8px;padding-bottom:12px;
+ }
+ .ticket-public .cre-updates .cre-timeline-body{padding:8px 10px}
+ .ticket-public .cdi-tag{font-size:11px;padding:4px 9px;justify-self:start}
+ .ticket-public .cdi-actions a,
+ .ticket-public .cdi-history-action,
+ .ticket-public .cdi-budget-alert a{min-height:40px}
+}
+@media(max-width:420px){
+ .ticket-public .cdi-tag{white-space:normal;max-width:100%}
+ .ticket-public .cre-details{padding:7px 8px}
+ .ticket-public .cre-timeline-item,
+ .ticket-public .tw-hist-item{grid-template-columns:14px minmax(0,1fr);gap:8px}
+ .ticket-public .cre-timeline-mark{width:10px;height:10px}
+ .ticket-public .tw-hist-item .tw-hist-ic{width:26px;height:26px}
+ .ticket-public .cre-device-card .cdi-equipment-data h3{font-size:15px}
+}
+/* Impresión A4 / papel: tinta oscura, sin animaciones ni paneles decorativos. */
+@media print{
+ .ticket-public .cdi-tag{
+  border-color:#1c3a63;background:#fff;color:#0b1f3d;box-shadow:none;
+ }
+ .ticket-public .cdi-tag::before{background:#1c4f8f;box-shadow:none;animation:none}
+ .ticket-public .cdi-grid.cre-layout{display:block}
+ .ticket-public .cre-main,
+ .ticket-public .cre-side{display:block}
+ .ticket-public .cre-side{position:static;margin-top:12px}
+ .ticket-public .cre-device-card{
+  background:#fff;border-color:#c9d6e8;color:#102744;box-shadow:none;break-inside:avoid;
+ }
+ .ticket-public .cre-device-card::before{display:none}
+ .ticket-public .cre-device-card > h2,
+ .ticket-public .cre-device-brand,
+ .ticket-public .cre-device-card .cdi-facts dt{color:#3d5578}
+ .ticket-public .cre-device-card .cdi-equipment-data h3,
+ .ticket-public .cre-timeline-body strong,
+ .ticket-public .cre-timeline-body b,
+ .ticket-public .cre-timeline-body p{color:#0b1f3d}
+ .ticket-public .cre-timeline-body time{color:#5a6f8f}
+ .ticket-public .cre-timeline-item,
+ .ticket-public .tw-hist-item{break-inside:avoid}
+ .ticket-public .cre-timeline-mark{
+  border-color:#1c4f8f;background:#fff;box-shadow:none;
+ }
+ .ticket-public .cre-timeline-item[data-index="0"] .cre-timeline-mark{
+  background:#1c4f8f;
+ }
+ .ticket-public .cre-updates .cre-timeline-body{
+  background:#fff;border-color:#c9d6e8;box-shadow:none;
+ }
+ .ticket-public .cre-details,
+ .ticket-public .cdi-panel{
+  background:#fff;border-color:#c9d6e8;color:#102744;box-shadow:none;
+ }
+ .ticket-public .cre-details > summary,
+ .ticket-public .cre-diagnosis .cdi-version{color:#1c4f8f}
+ .ticket-public .cdi-sync,
+ .ticket-public [data-tracking-sync],
+ .ticket-public .cdi-actions,
+ .ticket-public .cdi-history-action{display:none!important}
+ .ticket-public .cdi-budget-alert{
+  background:#fff;border-color:#c9d6e8;color:#102744;
+ }
+ .ticket-public .cdi-budget-alert strong,
+ .ticket-public .cdi-budget-alert p{color:#102744}
+ .ticket-public .cdi-danger{
+  background:#fff;border-color:#b91c1c;color:#7f1d1d;
+ }
+ .ticket-public .cre-layout,
+ .ticket-public .cre-portal,
+ .ticket-public .cre-timeline-item,
+ .ticket-public .tw-hist-item,
+ .ticket-public .cre-device-card{animation:none!important}
+}

@@ -114,7 +114,9 @@ class ThermalAccessTests(unittest.TestCase):
     def test_public_tracking_link_is_random_limited_and_revocable(self):
         cookie,csrf,data,oid=self.create(request_key='thermal-tracking-request-0001',serial='SERIE-PRIVADA-1')
         order=self.request('/api/orders/'+str(oid),cookie=cookie)['body']['order'];link=order['tracking']['url']
-        self.assertRegex(link,r'^https://[^/]+/seguimiento-reparacion/[A-Za-z0-9_-]{22}$');self.assertNotIn(order['code'],link)
+        # Los enlaces largos ya entregados siguen resolviendo al mismo seguimiento.
+        legacy_token=link.rsplit('/',1)[1];self.assertEqual(app.smart_links.resolve('/seguimiento-reparacion/'+legacy_token)[:2],('seguimiento-reparacion','/s/'+legacy_token))
+        self.assertRegex(link,r'^https://[^/]+/seguimiento/[A-Za-z0-9_-]{22}$');self.assertNotIn(order['code'],link)
         path=urlsplit(link).path
         legacy=urlsplit(order['tracking']['qr_url']).path
         self.assertEqual(self.request(legacy)['status'],200)

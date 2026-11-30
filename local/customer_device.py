@@ -36,10 +36,15 @@ FINDING_STATUS = {'confirmado': 'Confirmado', 'sospechado': 'Sospechado', 'desca
                   'pendiente': 'Pendiente de comprobación', 'resuelto': 'Resuelto'}
 REPLACEMENT = {'new': 'Batería nueva instalada', 'used': 'Batería usada instalada',
                'refurbished': 'Batería reacondicionada instalada'}
-STYLE = '<link rel="stylesheet" href="/static/customer-device.css">'
-ASSETS = (STYLE + '<link rel="stylesheet" href="/static/battery-widget.css">'
-          '<script defer src="/static/battery-widget.js"></script>'
-          '<script defer src="/static/customer-device.js"></script>')
+# Edición del portal verificado (Customer Repair Experience 6.0).
+EDITION = 'CUSTOMER REPAIR EXPERIENCE 6.0'
+BATTERY_EDITION = 'Battery Health Premium 7.0'
+# Query de estáticos: fuerza recarga tras publicar sin alterar rutas históricas.
+ASSET_V = 'cre-6.0'
+STYLE = f'<link rel="stylesheet" href="/static/customer-device.css?v={ASSET_V}">'
+ASSETS = (STYLE + f'<link rel="stylesheet" href="/static/battery-widget.css?v={ASSET_V}">'
+          f'<script defer src="/static/battery-widget.js?v={ASSET_V}"></script>'
+          f'<script defer src="/static/customer-device.js?v={ASSET_V}"></script>')
 
 
 def order_settings(c, oid):
@@ -331,6 +336,55 @@ def _list(rows):
     return '<dl class="cdi-facts">' + ''.join(f'<div><dt>{e(k)}</dt><dd>{e(v)}</dd></div>' for k, v in rows) + '</dl>' if rows else ''
 
 
+def _timeline(entries, *, label='Historial'):
+    """Línea de tiempo profesional (fecha + detalle) para historial autorizado."""
+    if not entries:
+        return ''
+    e = html.escape
+    items = []
+    for index, (when, detail) in enumerate(entries):
+        stamp = e(str(when))
+        body = e(str(detail))
+        items.append(
+            f'<li class="cre-timeline-item" data-index="{index}">'
+            f'<span class="cre-timeline-mark" aria-hidden="true"></span>'
+            f'<div class="cre-timeline-body"><time>{stamp}</time><p>{body}</p></div></li>'
+        )
+    return f'<ol class="cre-timeline" aria-label="{e(label)}">' + ''.join(items) + '</ol>'
+
+
+def _device_panel(info, device, *, printing=False):
+    e = html.escape
+    photo = info.get('photo')
+    icons = {'impresora': 'M6 8V3h12v5 M6 17H3V8h18v9h-3 M6 14h12v7H6z M17 11h1',
+             'consola': 'M7 8h10c3 0 5 9 2 9l-4-3H9l-4 3c-3 0-1-9 2-9z M7 12h4m-2-2v4 M16 11h1 M18 13h1'}
+    icon_path = ('M4 4h16v12H4z M2 20h20' if info['kind'] in order_battery.TYPES else
+                 icons.get(info['kind'], 'M3 4h18v13H3z M8 21h8m-4-4v4'))
+    image = (f'<img class="cdi-photo" src="{e(photo)}" alt="Fotografía autorizada del equipo" width="64" height="64" loading="lazy">'
+             if photo and not printing else
+             f'<svg class="cdi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="{icon_path}"/></svg>')
+    values = dict(device)
+    model = ' '.join(values[k] for k in ('Marca', 'Modelo') if values.get(k))
+    kind = values.get('Tipo', '')
+    brand = values.get('Marca', '')
+    heading = '<h3>' + e(model) + '</h3>' if model else ''
+    category = '<p class="cdi-device-kind">' + e(kind) + '</p>' if kind else ''
+    brand_line = '<p class="cre-device-brand">' + e(brand) + '</p>' if brand and brand not in model else ''
+    specs = [(k, v) for k, v in device if k not in ('Tipo', 'Marca', 'Modelo')]
+    details = (_list(specs) if printing else '<details><summary>Ver detalles</summary>' + _list(specs) + '</details>') if specs else ''
+    markers = ''
+    if not printing:
+        markers = ' id="cdi-device"'
+        if model or kind:
+            markers += ' data-cdi-equipment'
+        if values.get('Recepción'):
+            markers += ' data-cdi-reception'
+    return ('<section class="cdi-panel cre-device-card"' + markers +
+            '><h2>Ficha del equipo</h2><div class="cdi-device">' +
+            image + '<div class="cdi-equipment-data">' + brand_line + heading + category + details +
+            '</div></div></section>')
+
+
 def render(info, *, printing=False):
     e = html.escape
     device, battery = info.get('device', []), info.get('battery', {})
@@ -338,47 +392,34 @@ def render(info, *, printing=False):
     if not (device or battery or report or (not printing and info.get('quote'))):
         return ''
     css = 'cdi-print' if printing else 'cdi-screen'
-    panels = []
-    if device:
-        photo = info.get('photo')
-        icons = {'impresora': 'M6 8V3h12v5 M6 17H3V8h18v9h-3 M6 14h12v7H6z M17 11h1',
-                 'consola': 'M7 8h10c3 0 5 9 2 9l-4-3H9l-4 3c-3 0-1-9 2-9z M7 12h4m-2-2v4 M16 11h1 M18 13h1'}
-        icon_path = ('M4 4h16v12H4z M2 20h20' if info['kind'] in order_battery.TYPES else
-                     icons.get(info['kind'], 'M3 4h18v13H3z M8 21h8m-4-4v4'))
-        image = (f'<img class="cdi-photo" src="{e(photo)}" alt="Fotografía autorizada del equipo" width="64" height="64" loading="lazy">'
-                 if photo and not printing else
-                 f'<svg class="cdi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="{icon_path}"/></svg>')
-        values = dict(device)
-        model = ' '.join(values[k] for k in ('Marca', 'Modelo') if values.get(k))
-        kind = values.get('Tipo', '')
-        heading = '<h3>' + e(model) + '</h3>' if model else ''
-        category = '<p class="cdi-device-kind">' + e(kind) + '</p>' if kind else ''
-        specs = [(k, v) for k, v in device if k not in ('Tipo', 'Marca', 'Modelo')]
-        details = (_list(specs) if printing else '<details><summary>Ver detalles</summary>' + _list(specs) + '</details>') if specs else ''
-        markers = ''
-        if not printing:
-            markers = ' id="cdi-device"'
-            if model or kind:
-                markers += ' data-cdi-equipment'
-            if values.get('Recepción'):
-                markers += ' data-cdi-reception'
-        panels.append('<section class="cdi-panel"' + markers +
-                      '><h2>Ficha técnica del equipo</h2><div class="cdi-device">' +
-                      image + '<div class="cdi-equipment-data">' + heading + category + details + '</div></div></section>')
+    device_html = _device_panel(info, device, printing=printing) if device else ''
+    main_panels = []
     supplemental = ''
     if battery:
         content = _battery_content(battery, printing)
         for child in battery['auxiliary']:
             content += '<section class="cdi-pack"><h3>' + e(child['label']) + '</h3>' + _battery_content(child, printing) + '</section>'
-        panels.append('<section class="cdi-panel"' + ('' if printing else ' id="cdi-diagnosis"') +
-                      '><header class="cdi-panel-heading"><h2>Diagnóstico de batería</h2>' +
-                      ('' if printing else '<span class="cdi-version">Battery Health Premium 6.5.1</span>') +
-                      '</header>' + content + '</section>')
+        main_panels.append(
+            '<section class="cdi-panel cre-diagnosis"' + ('' if printing else ' id="cdi-diagnosis"') +
+            '><header class="cdi-panel-heading"><h2>Diagnóstico de batería</h2>' +
+            ('' if printing else f'<span class="cdi-version">{e(BATTERY_EDITION)}</span>') +
+            '</header>' + content + '</section>')
         supplemental = _replacement(battery, printing) if printing else _advisor(battery) + _replacement(battery, printing)
     report_html = report_section(report, info.get('base', ''), printing=printing) if report else ''
     action_bar = '' if printing else actions(info)
-    grid = f'<div class="cdi-grid {css}">' + ''.join(panels) + '</div>' if panels else ''
-    return action_bar + grid + supplemental + report_html
+    if printing:
+        panels = ([device_html] if device_html else []) + main_panels
+        grid = f'<div class="cdi-grid {css}">' + ''.join(panels) + '</div>' if panels else ''
+        return action_bar + grid + supplemental + report_html
+    # CUSTOMER REPAIR EXPERIENCE 6.0: columna principal 74 % + ficha del equipo 26 %.
+    main = action_bar + ''.join(main_panels) + supplemental + report_html
+    side = device_html
+    if not main and not side:
+        return ''
+    if side and main:
+        return (f'<div class="cdi-grid cre-layout {css}" data-cre="6.0">'
+                f'<div class="cre-main">{main}</div><aside class="cre-side">{side}</aside></div>')
+    return f'<div class="cdi-grid cre-layout {css}" data-cre="6.0">' + (main or side) + '</div>'
 
 
 def _battery_content(battery, printing):
@@ -397,12 +438,15 @@ def _battery_content(battery, printing):
         content += '<div class="cdi-battery-overview">' + widget + '<div>' + evaluation + _list(summary) + '</div></div>'
     rows = _list(details)
     if rows:
-        content += rows if printing else '<details><summary>Mediciones autorizadas</summary>' + rows + '</details>'
+        content += rows if printing else '<details class="cre-details"><summary>Mediciones autorizadas</summary>' + rows + '</details>'
     if not printing:
         if battery.get('history'):
-            content += '<details><summary>Historial de batería</summary>' + _list(battery['history']) + '</details>'
+            content += ('<details class="cre-details cre-history" open>'
+                        '<summary>Historial de batería</summary>' +
+                        _timeline(battery['history'], label='Historial de batería') + '</details>')
         if battery['recommendation']:
-            content += '<details><summary>Recomendación técnica</summary><p>' + e(battery['recommendation']) + '</p></details>'
+            content += ('<details class="cre-details"><summary>Recomendación técnica</summary>'
+                        '<p>' + e(battery['recommendation']) + '</p></details>')
     return content
 
 

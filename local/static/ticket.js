@@ -59,15 +59,20 @@ document.addEventListener('click',event=>{if(event.target.closest('[data-print]'
  addEventListener('beforeprint',()=>{const t=fmt();if(t)doc.querySelectorAll('[data-printed]').forEach(n=>{n.textContent=t;});if(ready)return;ready=true;
   const code=(doc.dataset.code||'').replace(/[^A-Za-z0-9-]/g,''),sheet=[...document.styleSheets].find(s=>(s.href||'').includes('/static/seguimiento-a4.css'));
   if(code&&sheet){try{sheet.insertRule('@page{@bottom-right{content:"Orden '+code+'\\A Página " counter(page) " de " counter(pages)}}',sheet.cssRules.length);}catch{}}});})();
-// Actualización automática del seguimiento (1.5.252): cada 30 s, con la pestaña visible, se pide solo una huella opaca del estado; si cambió
-// (el técnico avanzó la orden, se aprobó un presupuesto o llegó un repuesto), la página se recarga. No recarga mientras el cliente escribe o
-// tiene una ventana abierta (lo hace al terminar). Sin JavaScript, la página se recarga sola cada 3 minutos.
-(()=>{const box=document.querySelector('.tw-progress[data-sig]'),m=location.pathname.match(/^\/(?:s|seguimiento-reparacion|seguimiento-repuestos|ticket-digital)\/([A-Za-z0-9_-]{1,64})(?:\/cuenta\/seguimiento)?$/);if(!box||!m)return;
+// Actualización automática del seguimiento (CRE 6.0 / 1.5.252): cada 30 s, con la pestaña visible, se pide solo una huella opaca del estado;
+// si cambió (el técnico avanzó la orden, se aprobó un presupuesto o llegó un repuesto), la página se recarga. No recarga mientras el cliente
+// escribe o tiene una ventana abierta (lo hace al terminar). Sin JavaScript, la página se recarga sola cada 3 minutos.
+// Slugs cortos canónicos (seguimiento, ticket, repuestos) y rutas largas legadas; el endpoint de huella sigue en /s/<token>/estado.
+(()=>{const box=document.querySelector('.tw-progress[data-sig]');
+ const m=location.pathname.match(/^\/(?:s|seguimiento|seguimiento-reparacion|ticket|ticket-digital|repuestos|seguimiento-repuestos)\/([A-Za-z0-9_-]{1,64})(?:\/cuenta\/seguimiento)?$/);
+ if(!box||!m)return;
+ const token=m[1];
+ if(!/^[A-Za-z0-9_-]{8,64}$/.test(token))return;
  const sig=box.dataset.sig, status=document.querySelector('[data-tracking-sync]');let busy=false,pending=false,wait=30000,timer=0;
  const quiet=()=>!!(document.querySelector('dialog[open],.ticket-viewer')||document.activeElement?.closest('form,details[open]'));
  const reload=()=>{if(quiet()){pending=true;return;}location.reload();};
  function connectivity(stale){if(status){status.hidden=!stale;status.textContent=stale?'Seguimiento sin actualizar. Se muestra el último estado disponible.':'';}}
- async function check(){if(document.hidden||busy)return;busy=true;try{const r=await fetch('/s/'+m[1]+'/estado',{credentials:'omit',cache:'no-store'});
+ async function check(){if(document.hidden||busy)return;busy=true;try{const r=await fetch('/s/'+encodeURIComponent(token)+'/estado',{credentials:'omit',cache:'no-store'});
    if(r.ok){const d=await r.json();if(!d.v)throw new Error('Estado de seguimiento no disponible');wait=30000;connectivity(false);if(d.v!==sig)reload();}
    else{connectivity(true);if(r.status===429||r.status>=500)wait=Math.min(wait*2,300000);}}catch{connectivity(true);wait=Math.min(wait*2,300000);}finally{busy=false;schedule();}}
  function schedule(){clearTimeout(timer);timer=setTimeout(check,wait);}

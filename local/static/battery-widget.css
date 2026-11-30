@@ -1,4 +1,4 @@
-/* Battery Health Premium 6.6.1 — motor visual compartido (admin, portal, A4). */
+/* Battery Health Premium 7.0 — Dynamic Energy Edition (admin, portal, A4). */
 .equip-battery-widget {
  color-scheme:dark;
  --battery-ink:light-dark(#4c607b,#aab9ce);
@@ -6,10 +6,18 @@
  --battery-edge:var(--op-line,light-dark(#d9e1ec,#2f4a73));
  --battery-text:var(--op-text,light-dark(#0f1b2d,#e7efff));
  --battery-muted:var(--op-muted,light-dark(#55657c,#93a4bd));
- --battery-case:#06141f;
- --battery-rim:#2c5166;
- --battery-slot:#152c3c;
- --battery-slot-edge:#0a1824;
+ --battery-case-top:#1a3348;
+ --battery-case-mid:#0b1c2b;
+ --battery-case-bot:#040d16;
+ --battery-rim:#4d7a96;
+ --battery-rim-soft:#27485c;
+ --battery-slot:#0a1824;
+ --battery-slot-edge:#163044;
+ --battery-metal:#9eb6c9;
+ --battery-glass:rgba(190,220,240,.14);
+ --battery-fill-top:color-mix(in srgb,var(--battery-ink) 88%,#fff);
+ --battery-fill-mid:var(--battery-ink);
+ --battery-fill-bot:color-mix(in srgb,var(--battery-ink) 72%,#041018);
  display:flex;gap:10px;align-items:center;box-sizing:border-box;
  width:236px;max-width:100%;min-height:84px;height:84px;padding:9px 10px;border:1px solid var(--battery-edge);border-radius:10px;
  background:
@@ -20,53 +28,162 @@
 }
 :root[data-theme=light] .equip-battery-widget{
  color-scheme:light;
- --battery-case:#071825;
- --battery-rim:#3a6078;
- --battery-slot:#1a3448;
- --battery-slot-edge:#0c1c28;
+ --battery-case-top:#214058;
+ --battery-case-mid:#102536;
+ --battery-case-bot:#071521;
+ --battery-rim:#5a88a4;
+ --battery-rim-soft:#2f5670;
+ --battery-slot:#0d1f2d;
+ --battery-slot-edge:#1a3a50;
+ --battery-metal:#7f98ad;
+ --battery-glass:rgba(255,255,255,.18);
 }
-.equip-battery-widget[data-tone=esmeralda]{--battery-ink:light-dark(#087551,#51e8ad)}
-.equip-battery-widget[data-tone=verde]{--battery-ink:light-dark(#076d56,#12ebba)}
-.equip-battery-widget[data-tone=amarillo]{--battery-ink:light-dark(#795600,#ffd766)}
-.equip-battery-widget[data-tone=naranja]{--battery-ink:light-dark(#a3410b,#ffa367)}
-.equip-battery-widget[data-tone=rojo]{--battery-ink:light-dark(#b32640,#ff8190)}
-.equip-battery-icon{display:block;width:100%;height:auto;color:var(--battery-ink)}
-.equip-battery-case {
- fill:var(--battery-case);stroke:currentColor;stroke-width:10;
+.equip-battery-widget[data-tone=esmeralda]{
+ --battery-ink:light-dark(#087551,#51e8ad);
+ --battery-fill-top:#8dffd4;--battery-fill-mid:#2fe3a4;--battery-fill-bot:#0a7a58;
 }
-.equip-battery-rim{fill:none;stroke:var(--battery-rim);stroke-width:2.5}
-/* Pistas internas con borde propio: los 5 segmentos se leen aunque el relleno sea parcial. */
+.equip-battery-widget[data-tone=verde]{
+ --battery-ink:light-dark(#076d56,#12ebba);
+ --battery-fill-top:#7dffe0;--battery-fill-mid:#12ebba;--battery-fill-bot:#087a66;
+}
+.equip-battery-widget[data-tone=amarillo]{
+ --battery-ink:light-dark(#795600,#ffd766);
+ --battery-fill-top:#ffe9a8;--battery-fill-mid:#ffd766;--battery-fill-bot:#9a6d00;
+}
+.equip-battery-widget[data-tone=naranja]{
+ --battery-ink:light-dark(#a3410b,#ffa367);
+ --battery-fill-top:#ffc49a;--battery-fill-mid:#ffa367;--battery-fill-bot:#a3410b;
+}
+.equip-battery-widget[data-tone=rojo]{
+ --battery-ink:light-dark(#b32640,#ff8190);
+ --battery-fill-top:#ffb3bc;--battery-fill-mid:#ff8190;--battery-fill-bot:#9d1f36;
+}
+.equip-battery-widget[data-tone=pendiente]{
+ --battery-ink:light-dark(#4c607b,#aab9ce);
+ --battery-fill-top:transparent;--battery-fill-mid:transparent;--battery-fill-bot:transparent;
+}
+
+/* Icono HTML 3D — sin SVG de segmentos para evitar colisiones de defs. */
+.equip-battery-icon{
+ display:block;position:relative;width:100%;max-width:118px;height:36px;max-height:36px;
+ color:var(--battery-ink);flex:0 0 auto;
+}
+.equip-battery-shell{
+ position:absolute;inset:0 10px 0 0;border-radius:9px;
+ box-shadow:
+  0 1px 0 rgba(255,255,255,.16),
+  0 8px 14px rgba(0,0,0,.28),
+  inset 0 1px 0 rgba(255,255,255,.12);
+}
+.equip-battery-case{
+ position:absolute;inset:0;border-radius:9px;
+ background:
+  linear-gradient(180deg,var(--battery-case-top) 0%,var(--battery-case-mid) 46%,var(--battery-case-bot) 100%);
+ border:1.5px solid color-mix(in srgb,var(--battery-ink) 55%,var(--battery-rim));
+ box-shadow:
+  inset 0 1px 0 rgba(255,255,255,.18),
+  inset 0 -2px 4px rgba(0,0,0,.35);
+}
+.equip-battery-rim{
+ position:absolute;inset:4px;border-radius:6px;
+ background:
+  linear-gradient(180deg,color-mix(in srgb,var(--battery-rim) 35%,#0a1622),var(--battery-rim-soft));
+ border:1px solid color-mix(in srgb,var(--battery-rim) 70%,#08131d);
+ box-shadow:
+  inset 0 1px 0 rgba(255,255,255,.12),
+  inset 0 -1px 2px rgba(0,0,0,.35);
+ overflow:hidden;
+}
+.equip-battery-chamber{
+ position:absolute;inset:3px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;
+}
+.equip-battery-segment{
+ position:relative;min-width:0;border-radius:3px;overflow:hidden;
+}
 .equip-battery-slot{
- fill:var(--battery-slot);
- stroke:var(--battery-slot-edge);
- stroke-width:2;
+ position:absolute;inset:0;border-radius:3px;
+ background:
+  linear-gradient(180deg,color-mix(in srgb,var(--battery-slot-edge) 70%,#122433),var(--battery-slot));
+ box-shadow:
+  inset 0 0 0 1px color-mix(in srgb,var(--battery-slot-edge) 80%,transparent),
+  inset 0 2px 3px rgba(0,0,0,.45);
 }
-.equip-battery-slot-shine{fill:#c5dceb;opacity:.14}
-.equip-battery-terminal,.equip-battery-level,.equip-battery-fill{fill:currentColor}
-/* Relleno permanente y capa de luz: misma escala de capacidad, capas hermanas. */
+.equip-battery-slot-shine{
+ position:absolute;top:5px;right:7px;width:10px;height:5px;border-radius:999px;
+ background:linear-gradient(90deg,transparent,rgba(220,236,248,.35),transparent);
+ opacity:.55;pointer-events:none;z-index:3;
+}
 .equip-battery-level,.equip-battery-light{
- transform-box:view-box;
- transform-origin:var(--battery-segment-start) center;
+ position:absolute;inset:0;border-radius:3px;overflow:hidden;
+ transform-origin:left center;
  transform:scaleX(var(--battery-fill,0));
  transition:transform 600ms cubic-bezier(.2,.75,.3,1);
+ pointer-events:none;
 }
-.equip-battery-level,.equip-battery-fill,.equip-battery-sheen{opacity:1}
-/* El relleno base gana un poco de presencia sin alterar la geometría ni la proporción. */
+.equip-battery-fill{
+ position:absolute;inset:0;border-radius:3px;
+ background:
+  linear-gradient(180deg,
+   var(--battery-fill-top) 0%,
+   var(--battery-fill-mid) 42%,
+   var(--battery-fill-bot) 100%);
+ box-shadow:
+  inset 0 1px 0 rgba(255,255,255,.42),
+  inset 0 -2px 3px rgba(0,0,0,.28),
+  0 0 8px color-mix(in srgb,var(--battery-ink) 35%,transparent);
+ opacity:1;
+}
 .equip-battery-level[data-battery-filled] .equip-battery-fill{
  filter:saturate(1.12) brightness(1.06);
 }
-.equip-battery-light,.equip-battery-sheen,.equip-battery-glow{pointer-events:none}
-/* Solo el reflejo anima opacidad/desplazamiento; nunca el relleno base. */
-.equip-battery-glow{opacity:0;transform-box:fill-box;transform-origin:center}
+.equip-battery-sheen{
+ position:absolute;inset:0;border-radius:3px;pointer-events:none;
+ background:
+  linear-gradient(180deg,rgba(255,255,255,.34) 0%,rgba(255,255,255,.08) 28%,transparent 58%),
+  linear-gradient(90deg,transparent 0%,rgba(255,255,255,.12) 50%,transparent 100%);
+ opacity:.9;
+}
+.equip-battery-glow{
+ position:absolute;inset:-10% -40%;border-radius:inherit;pointer-events:none;
+ background:linear-gradient(90deg,
+  transparent 0%,
+  rgba(255,255,255,0) 18%,
+  rgba(255,255,255,.95) 50%,
+  rgba(255,255,255,0) 82%,
+  transparent 100%);
+ opacity:0;filter:blur(.2px);
+ transform-origin:center;
+}
+.equip-battery-glass{
+ position:absolute;inset:1px;border-radius:8px;pointer-events:none;z-index:4;
+ background:
+  linear-gradient(145deg,rgba(255,255,255,.22) 0%,transparent 34%,transparent 62%,rgba(0,0,0,.18) 100%),
+  linear-gradient(180deg,var(--battery-glass),transparent 46%);
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.2);
+ mix-blend-mode:screen;opacity:.85;
+}
+.equip-battery-terminal{
+ position:absolute;top:9px;right:0;width:9px;height:18px;border-radius:0 4px 4px 0;
+ background:
+  linear-gradient(180deg,
+   color-mix(in srgb,var(--battery-metal) 88%,#fff) 0%,
+   var(--battery-metal) 45%,
+   color-mix(in srgb,var(--battery-metal) 55%,#1a2a38) 100%);
+ box-shadow:
+  inset 0 1px 0 rgba(255,255,255,.45),
+  inset -1px 0 0 rgba(0,0,0,.25),
+  1px 2px 4px rgba(0,0,0,.28);
+}
+
 /* Perfiles de animación por tono: ciclo unificado y retardo escalonado estable. */
-.equip-battery-widget[data-tone=esmeralda]{--battery-cycle:3.6s;--battery-wave:equip-battery-wave;--battery-light:.3;--battery-delay:.12s}
-.equip-battery-widget[data-tone=verde]{--battery-cycle:3.6s;--battery-wave:equip-battery-wave;--battery-light:.24;--battery-delay:.12s}
-.equip-battery-widget[data-tone=amarillo]{--battery-cycle:3.6s;--battery-wave:equip-battery-inner-pulse;--battery-light:.18;--battery-delay:.12s}
-.equip-battery-widget[data-tone=naranja]{--battery-cycle:3.6s;--battery-wave:equip-battery-wave;--battery-light:.16;--battery-delay:.12s}
+.equip-battery-widget[data-tone=esmeralda]{--battery-cycle:3.6s;--battery-wave:equip-battery-wave;--battery-light:.34;--battery-delay:.12s}
+.equip-battery-widget[data-tone=verde]{--battery-cycle:3.6s;--battery-wave:equip-battery-wave;--battery-light:.28;--battery-delay:.12s}
+.equip-battery-widget[data-tone=amarillo]{--battery-cycle:3.6s;--battery-wave:equip-battery-inner-pulse;--battery-light:.2;--battery-delay:.12s}
+.equip-battery-widget[data-tone=naranja]{--battery-cycle:3.6s;--battery-wave:equip-battery-wave;--battery-light:.18;--battery-delay:.12s}
 /* Salud crítica = degradación de capacidad: pulso interior suave, sin alerta de peligro físico. */
-.equip-battery-widget[data-tone=rojo]{--battery-cycle:3.6s;--battery-wave:equip-battery-inner-pulse;--battery-light:.22;--battery-delay:.12s}
+.equip-battery-widget[data-tone=rojo]{--battery-cycle:3.6s;--battery-wave:equip-battery-inner-pulse;--battery-light:.24;--battery-delay:.12s}
 /* Riesgo físico de seguridad: iluminación interior reforzada + contorno de alerta suave. */
-.equip-battery-widget[data-battery-safety]{--battery-light:.3}
+.equip-battery-widget[data-battery-safety]{--battery-light:.34}
 .equip-battery-widget .equip-battery-level[data-battery-filled] + .equip-battery-light .equip-battery-glow,
 .equip-battery-widget .equip-battery-light[data-battery-filled] .equip-battery-glow{
  animation:var(--battery-wave,none) var(--battery-cycle,0s) ease-in-out infinite;
@@ -76,7 +193,6 @@
 .equip-battery-widget[data-battery-safety] .equip-battery-case{
  animation:equip-battery-outline-pulse 3.6s ease-in-out infinite;
 }
-.equip-battery-case,.equip-battery-rim{filter:none}
 .equip-battery-widget:not([data-battery-visible]) *,
 :root[data-battery-page-hidden] .equip-battery-widget *{animation-play-state:paused!important}
 :root[data-battery-motion-disabled] .equip-battery-widget *{animation:none!important;transition:none!important}
@@ -96,16 +212,15 @@
  0%,65%,100%{opacity:0;transform:scaleX(.72)}
  32%{opacity:var(--battery-light);transform:scaleX(1)}
 }
-/* Pulso de alerta suave: evita parpadeos fuertes. */
+/* Pulso de alerta suave: solo opacidad (el border-color rojo lo fija la regla estática). */
 @keyframes equip-battery-outline-pulse{
- 0%,100%{stroke-opacity:1}
- 50%{stroke-opacity:.74}
+ 0%,100%{opacity:1}
+ 50%{opacity:.86}
 }
 .equip-battery-visual{
  flex:1 1 0;display:grid;grid-template:36px auto / minmax(0,1fr);
  place-items:center;align-content:center;gap:2px;min-width:0;min-height:52px;
 }
-.equip-battery-icon{max-width:118px;max-height:36px}
 .equip-battery-condition{
  width:max-content;max-width:calc(100% + 12px);color:var(--battery-ink);
  font-size:10.5px;font-weight:650;line-height:1.2;letter-spacing:.02em;
@@ -135,5 +250,19 @@
 @media(prefers-reduced-motion:reduce){.equip-battery-widget *{animation:none!important;transition:none!important}}
 /* Advertencia en título, contorno y terminal; el relleno sigue el color de salud. */
 .equip-battery-widget[data-battery-safety] .equip-battery-title{color:light-dark(#b32640,#ff8190);letter-spacing:.06em}
-.equip-battery-widget[data-battery-safety] .equip-battery-case{stroke:light-dark(#b32640,#ff8190)}
-.equip-battery-widget[data-battery-safety] .equip-battery-terminal{fill:light-dark(#b32640,#ff8190)}
+.equip-battery-widget[data-battery-safety] .equip-battery-case{
+ border-color:light-dark(#b32640,#ff8190);
+}
+.equip-battery-widget[data-battery-safety] .equip-battery-terminal{
+ background:
+  linear-gradient(180deg,
+   color-mix(in srgb,light-dark(#b32640,#ff8190) 55%,#fff) 0%,
+   light-dark(#b32640,#ff8190) 48%,
+   color-mix(in srgb,light-dark(#b32640,#ff8190) 70%,#1a1014) 100%);
+}
+
+/* Impresión / A4: sin animación, contraste estable. */
+@media print{
+ .equip-battery-widget *{animation:none!important;transition:none!important}
+ .equip-battery-glass{opacity:.35;mix-blend-mode:normal}
+}

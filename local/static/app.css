@@ -3236,6 +3236,70 @@ button.live-appointment .agenda-badge{font-size:10.5px}
 .tracking-link-qr[data-state=error]{color:#f0a3ab}
 @media(max-width:1180px){.tracking-link-grid{grid-template-columns:1fr}.tracking-link-qr{justify-self:start}}
 @media(prefers-reduced-motion:reduce){.tracking-link-qr,.tracking-link-qr img{animation:none;transition:none}}
+
+
+/* Smart Link Center · WhatsApp Business (FASE 4A). Reutiliza .pf-wa-* del envío de proformas. */
+.order-tracking-link .slc-wa-share{border-color:#3a4f70!important;color:#c5d4ea!important}
+.order-tracking-link .slc-wa-share:hover{background:#102033!important}
+.slc-wa-body .slc-wa-card{border-color:#1f6b4f}
+.slc-wa-body .pf-wa-title{color:#9eecc8}
+
+/* ADI Smart Link Center 3.0 — Enterprise Compact (ficha de orden). */
+.order-tracking-link{position:relative}
+.order-tracking-link .tracking-link-head{gap:14px;margin-bottom:14px}
+.order-tracking-link .slc-mark{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;border:1px solid #2f5d8f;background:linear-gradient(165deg,#143a66 0%,#0c1f3a 55%,#0a1830 100%);color:#8bb8ff;box-shadow:0 10px 24px -16px #000a,inset 0 1px 0 #ffffff14}
+.order-tracking-link .slc-mark .system-icon{width:18px;height:18px}
+.order-tracking-link .slc-version{margin-left:auto;align-self:flex-start;padding:3px 9px;border-radius:999px;border:1px solid #2f5d8f;background:#102744;color:#8bb8ff;font-size:11px;font-weight:700;letter-spacing:.04em;line-height:1.2}
+.order-tracking-link .order-tracking-state{padding:6px 10px;border-radius:999px;border:1px solid #2a4063;background:#0b1626;width:fit-content}
+.order-tracking-link .order-tracking-state[data-active=true]{border-color:#1f6b4f;background:#0f2a22;color:#b7f0d4}
+.order-tracking-link .order-tracking-state[data-active=true]::before{background:#34d399;box-shadow:0 0 0 4px #34d39922}
+.order-tracking-link .order-tracking-state[data-active=false]{border-color:#5a3a44;background:#2a151b;color:#f0c2c8}
+.order-tracking-link .order-tracking-state[data-active=false]::before{background:#f87171}
+.order-tracking-link .slc-service{display:grid;gap:8px;padding:12px 14px;border:1px solid #2a4063;border-radius:14px;background:linear-gradient(180deg,#0f1d33 0%,#0b1626 100%);box-shadow:inset 0 1px 0 #ffffff0d}
+.order-tracking-link .slc-chip{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.order-tracking-link .slc-chip strong{font-size:14px;font-weight:700;color:#e7efff;letter-spacing:-.2px}
+.order-tracking-link .slc-slug{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;border:1px solid #2f4a73;background:#081424;color:#8bb8ff;font-size:11px;font-weight:650;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.order-tracking-link .slc-desc{margin:0;font-size:12.5px;line-height:1.45;color:#a3b6d3}
+.order-tracking-link .tracking-link-facts{padding:10px 12px;border:1px solid #243a5c;border-radius:12px;background:#081424a6}
+.order-tracking-link .tracking-link-facts div{display:grid;grid-template-columns:minmax(110px,.42fr) minmax(0,1fr);gap:6px 12px;align-items:start}
+.order-tracking-link .tracking-link-facts dt{font-size:11px;color:#8fa5c4}
+.order-tracking-link .tracking-link-facts dd{margin:0;font-size:12.5px;color:#e3edff;overflow-wrap:anywhere}
+.order-tracking-link .slc-btn{border-radius:10px!important;font-weight:650}
+.order-tracking-link .slc-btn.primary{box-shadow:0 8px 18px -14px #3b82f6aa}
+.order-tracking-link .slc-wa{border-color:#1f6b4f!important;color:#9eecc8!important}
+.order-tracking-link .slc-wa:hover{background:#0f2a22!important}
+.order-tracking-link .slc-mail{border-color:#2f5d8f!important;color:#b7d4ff!important}
+.order-tracking-link .slc-mail:hover{background:#102744!important}
+.order-tracking-link .slc-history{margin-top:14px;padding:10px 12px;border:1px solid #2a4063;border-radius:12px;background:#0b1626}
+.order-tracking-link .slc-history>summary{cursor:pointer;list-style:none;font-size:13px;font-weight:650;color:#d7e6ff}
+.order-tracking-link .slc-history>summary::-webkit-details-marker{display:none}
+.order-tracking-link .slc-history>summary::before{content:"";display:inline-block;width:7px;height:7px;margin-right:8px;border-right:2px solid #8bb8ff;border-bottom:2px solid #8bb8ff;transform:rotate(-45deg);transition:transform .18s ease;vertical-align:2px}
+.order-tracking-link .slc-history[open]>summary::before{transform:rotate(45deg)}
+.order-tracking-link .slc-link-list{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px}
+.order-tracking-link .slc-link-item{display:grid;gap:4px;padding:10px 12px;border:1px solid #243a5c;border-radius:12px;background:linear-gradient(180deg,#0f1d33,#0b1626)}
+.order-tracking-link .slc-link-top{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.order-tracking-link .slc-link-top strong{font-size:12.5px;color:#e7efff}
+.order-tracking-link .slc-status{margin-left:auto;padding:2px 8px;border-radius:999px;border:1px solid #3a4f70;background:#102033;color:#c5d4ea;font-size:10.5px;font-weight:700;letter-spacing:.02em;text-transform:capitalize}
+.order-tracking-link .slc-status[data-status="activo"]{border-color:#1f6b4f;background:#0f2a22;color:#86efac}
+.order-tracking-link .slc-status[data-status="caducado"],.order-tracking-link .slc-status[data-status="vencido"]{border-color:#7a5b1f;background:#2a210f;color:#fbbf24}
+.order-tracking-link .slc-status[data-status="revocado"],.order-tracking-link .slc-status[data-status="desactivado"]{border-color:#6d3a44;background:#2a151b;color:#f0a3ab}
+.order-tracking-link .slc-link-meta{font-size:11.5px;color:#9bb0cf}
+.order-tracking-link .slc-link-item small{margin:0;font-size:11px;color:#8fa5c4}
+@media(max-width:720px){
+  .order-tracking-link .tracking-link-head{align-items:flex-start}
+  .order-tracking-link .slc-version{margin-left:0}
+  .order-tracking-link .tracking-link-facts div{grid-template-columns:1fr}
+  .order-tracking-link .order-tracking-actions{display:grid;grid-template-columns:1fr 1fr}
+  .order-tracking-link .order-tracking-actions .slc-btn{justify-content:center;min-height:40px}
+  .order-tracking-link .slc-link-top .slc-status{margin-left:0}
+}
+@media(max-width:420px){
+  .order-tracking-link .order-tracking-actions{grid-template-columns:1fr}
+}
+@media(prefers-reduced-motion:reduce){
+  .order-tracking-link .slc-history>summary::before,
+  .order-tracking-link .slc-btn{transition:none}
+}
 /* Citas de Hoy: estado vacío compacto (una fila) y lista limitada a tres citas */
 .appointments-panel .live-empty{display:flex;align-items:center;gap:10px;padding:4px 2px}
 .appointments-panel .live-empty-icon{display:grid;place-items:center;flex:none;width:32px;height:32px;border-radius:10px;border:1px solid #2f7a63;background:linear-gradient(180deg,#143a33,#0f2a26);color:#63CFAC}
@@ -14373,6 +14437,18 @@ body:has(.ax) #adi-widget{display:none}
 .privacy-kpi span{font-size:12px;color:#9fb4d4}
 .privacy-center-block{display:grid;gap:8px;padding:14px;border:1px solid #23395c;border-radius:14px;background:#0d1b31}
 .privacy-center-block h3{margin:0;font-size:14px;color:#e8f0ff}
+/* ADI Privacy Guard 2.0 · historial, enlace de consentimiento y alertas (acotado al módulo). */
+.privacy-history-list>li{display:grid;gap:3px}
+.privacy-history-list>li>strong{font-size:12.5px;color:#e8f0ff}
+.privacy-history-list>li>small{font-size:11.5px;color:#9fb3d1;overflow-wrap:anywhere}
+.privacy-consent{display:grid;gap:10px;min-width:0;max-width:560px}
+.privacy-consent>.primary{justify-self:start}
+.privacy-alert-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.privacy-alert-list>li{display:grid;gap:4px;padding:10px 12px;border:1px solid #223450;border-left:4px solid #64748b;border-radius:12px;background:#0c182b;min-width:0}
+.privacy-alert-list>li[data-tone=danger]{border-left-color:#ef4444}.privacy-alert-list>li[data-tone=warn]{border-left-color:#f59e0b}
+.privacy-alert-list>li[data-tone=info]{border-left-color:#3b82f6}
+.privacy-alert-list>li>strong{font-size:13px;color:#e8f0ff}
+.privacy-alert-list>li>small{font-size:11.5px;color:#9fb3d1;overflow-wrap:anywhere}
 @media(max-width:720px){
  .privacy-scope-list>li{grid-template-columns:minmax(0,1fr); }
  .privacy-scope-list>li>b{justify-self:start}

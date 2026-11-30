@@ -1,4 +1,4 @@
-"""ADI Privacy Guard 1.0 — Data Protection & Confidentiality (PC-DOCTOR S.A.).
+"""ADI Privacy Guard 2.0 — Data Protection & Confidentiality (PC-DOCTOR S.A.).
 
 Módulo centralizado de protección de información personal y confidencial.
 - Políticas versionadas PCD-POL-ST-001 (inmutables una vez publicadas).
@@ -7,6 +7,8 @@ Módulo centralizado de protección de información personal y confidencial.
 - Auditoría de privacidad sin contraseñas ni contenido sensible.
 - Derechos ARCO+/portabilidad, incidentes, retención y bóveda de credenciales temporales.
 - Minimización para IA y exclusión de secretos en documentos públicos.
+- 2.0: historial de autorizaciones, alertas de seguridad y enlaces seguros de consentimiento
+  (migración 137, tablas opcionales: si faltan, 1.0 sigue funcionando).
 
 No declara certificaciones de cumplimiento inexistentes. Conserva aceptaciones históricas.
 """
@@ -26,7 +28,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 POLICY_PATH = ROOT / 'data' / 'pcd-pol-st-001.json'
 POLICY_CODE = 'PCD-POL-ST-001'
-MODULE = 'ADI Privacy Guard 1.0'
+MODULE = 'ADI Privacy Guard 2.0'
 DOC_VERSION = '1.1'
 
 # Alcances independientes; todos inician desactivados / pendientes.
@@ -420,6 +422,12 @@ def sync_from_legacy(c, order, decisions, *, user=None, now=None, source='client
                 ),
             )
             changed.append(scope)
+            record_history(
+                c, order['id'], row['id'], scope, row['status'], value,
+                source=source, actor=user, purpose=row.get('purpose') or '',
+                evidence_hash=digest(blob), policy_version=evidence['policy_version'],
+                detail='Firma del cliente: ' + legacy_key, now=now,
+            )
             log_event(
                 c, 'authorization_' + value,
                 order_id=order['id'], client_id=order.get('client_id'),
@@ -483,6 +491,11 @@ def set_authorization(c, order, scope_key, status, *, user, purpose='', notes=''
             user['id'] if status == 'revoked' else row.get('revoked_by'),
             user['id'], source, when, row['id'],
         ),
+    )
+    record_history(
+        c, order['id'], row['id'], scope_key, row['status'], status,
+        source=source, actor=user, purpose=purpose, evidence_hash=digest(blob),
+        policy_version=evidence['policy_version'], detail=notes, now=now,
     )
     log_event(
         c, 'authorization_' + status,
@@ -737,6 +750,13 @@ def create_incident(c, data, user, now):
         c, 'incident_opened', order_id=data.get('order_id'), client_id=data.get('client_id'),
         actor_id=user['id'], detail=code + ' · ' + severity, now=now,
     )
+    if severity in ('high', 'critical'):
+        raise_alert(
+            c, 'incident_' + severity, severity, 'Incidencia de privacidad ' + code,
+            detail=INCIDENT_CATEGORIES[category] + ' · ' + title,
+            order_id=data.get('order_id'), client_id=data.get('client_id'),
+            meta={'incident': code}, now=now,
+        )
     return get_incident(c, iid)
 
 
@@ -894,6 +914,7 @@ def reveal_credential(c, vault_id, user, now):
         c, 'credential_viewed', order_id=row['order_id'], actor_id=user['id'],
         detail='id:' + str(vault_id), now=now,
     )
+    _check_repeated_views(c, row, now)
     # Solo se devuelve una vez por petición; no se registra el valor en logs.
     meta = credential_meta(c, vault_id)
     meta['secret'] = plain
@@ -987,8 +1008,10 @@ def dashboard(c, now=None):
     active_creds = c.execute(
         "SELECT COUNT(*) FROM privacy_credential_vault WHERE status IN ('active','viewed')",
     ).fetchone()[0]
+    v2 = v2_dashboard(c, now or datetime.now())
     return {
         'module': MODULE,
+        'v2': v2,
         'policy': {
             'code': POLICY_CODE,
             'version': policy['version'] if policy else DOC_VERSION,
@@ -1002,6 +1025,8 @@ def dashboard(c, now=None):
             'open_incidents': open_incidents,
             'open_rights_requests': open_rights,
             'active_credentials': active_creds,
+            'open_alerts': v2['open_alerts'],
+            'active_consent_links': v2['active_links'],
         },
         'indicators': INDICATORS,
         'scopes': [{'key': k, 'label': l, 'purpose': p} for k, l, p in SCOPES],
@@ -1032,3 +1057,496 @@ def exclude_secrets_from_public(document: dict):
         'credentials', 'vault', 'access_password', 'wifi_password',
     }
     return {k: v for k, v in document.items() if str(k).lower() not in blocked and 'password' not in str(k).lower()}
+
+
+# --- ADI Privacy Guard 2.0 (migración 137) ------------------------------------------------------------
+# Historial de autorizaciones, alertas de seguridad y enlaces seguros de consentimiento.
+# Las tablas son aditivas: si una instalación aún no aplicó la migración 137, 2.0 se omite sin romper 1.0.
+
+CONSENT_TTL_HOURS = 72
+CONSENT_MAX_HOURS = 168
+CONSENT_MAX_FAILURES = 5
+# El enlace por identificación (últimos 4 dígitos) no basta para autorizar operaciones irreversibles:
+# esas solo se pueden rechazar o revocar aquí; autorizarlas exige la autorización con código (/autorizar) o el taller.
+CONSENT_DESTRUCTIVE = ('format_reinstall', 'authorized_deletion')
+CONSENT_METHOD = 'Enlace seguro de un solo uso y últimos cuatro dígitos de la identificación registrada'
+HISTORY_SOURCES = ('staff', 'client_link', 'system', 'import', 'client_portal')
+LINK_STATUS = {'active': 'Activo', 'used': 'Utilizado', 'expired': 'Caducado', 'revoked': 'Revocado'}
+ALERT_SEVERITY = {'info': 'Informativa', 'low': 'Baja', 'medium': 'Media', 'high': 'Alta', 'critical': 'Crítica'}
+ALERT_STATUS = {'open': 'Abierta', 'acknowledged': 'En revisión', 'resolved': 'Resuelta', 'dismissed': 'Descartada'}
+ALERT_TYPES = {
+    'consent_link_locked': 'Enlace de consentimiento bloqueado por intentos fallidos',
+    'consent_revoked_by_client': 'El cliente revocó una autorización',
+    'credential_repeated_view': 'Credencial temporal consultada repetidamente',
+    'credential_expired_not_deleted': 'Credencial caducada sin eliminar',
+    'incident_high': 'Incidencia de privacidad alta',
+    'incident_critical': 'Incidencia de privacidad crítica',
+    'manual': 'Alerta registrada por administración',
+}
+REPEATED_VIEW_LIMIT = 3
+
+
+def v2_ready(c, table='privacy_auth_history'):
+    try:
+        return bool(c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)).fetchone())
+    except Exception:
+        return False
+
+
+def record_history(c, order_id, authorization_id, scope_key, previous, new, *, source='staff', actor=None,
+                   purpose='', evidence_hash='', policy_version='', detail='', now=None):
+    """Asienta cada cambio de estado; nunca reescribe filas previas. Sin contraseñas ni datos sensibles."""
+    if previous == new and source == 'staff' and not detail:
+        return None
+    if not v2_ready(c):
+        return None
+    actor = as_user(actor)
+    label = clean(actor.get('name') or actor.get('username') or '', 80) if actor else ''
+    if not label:
+        label = {'client_link': 'Cliente (enlace seguro)', 'system': 'Sistema'}.get(source, '')
+    c.execute(
+        'INSERT INTO privacy_auth_history(order_id,authorization_id,scope_key,previous_status,new_status,source,'
+        'actor_id,actor_label,purpose,evidence_hash,policy_version,detail,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
+        (order_id, authorization_id, scope_key, previous or '', new,
+         source if source in HISTORY_SOURCES else 'system', actor.get('id') if actor else None, label,
+         clean(purpose, 500), evidence_hash or '', policy_version or '', minimize_text(clean(detail, 500)),
+         stamp(now or datetime.now())),
+    )
+    return c.execute('SELECT last_insert_rowid()').fetchone()[0]
+
+
+def list_history(c, order_id, limit=200):
+    if not v2_ready(c):
+        return []
+    rows = c.execute(
+        'SELECT id,order_id,scope_key,previous_status,new_status,source,actor_label,purpose,evidence_hash,'
+        'policy_version,detail,created_at FROM privacy_auth_history WHERE order_id=? ORDER BY id DESC LIMIT ?',
+        (order_id, max(1, min(int(limit or 200), 500))),
+    ).fetchall()
+    out = []
+    for r in rows:
+        item = dict(r)
+        item['scope_label'] = 'Enlace de consentimiento' if item['scope_key'] == '*' else SCOPE_LABELS.get(item['scope_key'], item['scope_key'])
+        labels = LINK_STATUS if item['scope_key'] == '*' else STATUS_LABELS
+        item['previous_label'] = labels.get(item['previous_status'], item['previous_status'] or '—')
+        item['new_label'] = labels.get(item['new_status'], item['new_status'])
+        out.append(item)
+    return out
+
+
+# Alertas de seguridad ---------------------------------------------------------------------------------
+
+def raise_alert(c, alert_type, severity, title, *, detail='', order_id=None, client_id=None, meta=None, now=None, once=False):
+    """Abre una alerta; si ya hay una abierta del mismo tipo para la orden, no la duplica."""
+    if not v2_ready(c, 'privacy_security_alerts'):
+        return None
+    severity = severity if severity in ALERT_SEVERITY else 'medium'
+    dup = c.execute(
+        "SELECT id FROM privacy_security_alerts WHERE alert_type=? AND COALESCE(order_id,0)=COALESCE(?,0) "
+        "AND COALESCE(meta_json,'')=? " + ('' if once else "AND status IN ('open','acknowledged') ") + 'LIMIT 1',
+        (alert_type, order_id, json.dumps(meta or {}, sort_keys=True)),
+    ).fetchone()
+    if dup:
+        return dup[0]
+    when = stamp(now or datetime.now())
+    c.execute(
+        'INSERT INTO privacy_security_alerts(order_id,client_id,alert_type,severity,status,title,detail,meta_json,'
+        'created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)',
+        (order_id, client_id, clean(alert_type, 60), severity, 'open', clean(title, 160),
+         minimize_text(clean(detail, 500)), json.dumps(meta or {}, sort_keys=True), when, when),
+    )
+    aid = c.execute('SELECT last_insert_rowid()').fetchone()[0]
+    log_event(c, 'security_alert_opened', order_id=order_id, client_id=client_id,
+              detail=alert_type + ' · ' + severity, now=now)
+    return aid
+
+
+def _check_repeated_views(c, vault_row, now):
+    since = stamp(now - timedelta(hours=24))
+    views = c.execute(
+        "SELECT COUNT(*) FROM privacy_audit_events WHERE event_type='credential_viewed' AND order_id=? "
+        "AND detail=? AND created_at>=?",
+        (vault_row['order_id'], 'id:' + str(vault_row['id']), since),
+    ).fetchone()[0]
+    if views >= REPEATED_VIEW_LIMIT:
+        raise_alert(c, 'credential_repeated_view', 'medium', ALERT_TYPES['credential_repeated_view'],
+                    detail='Credencial id:%d consultada %d veces en 24 horas.' % (vault_row['id'], views),
+                    order_id=vault_row['order_id'], meta={'vault_id': vault_row['id']}, now=now)
+
+
+def scan_alerts(c, now):
+    """Revisión periódica (al abrir el centro): credenciales caducadas que siguen sin eliminarse."""
+    if not v2_ready(c, 'privacy_security_alerts'):
+        return 0
+    rows = c.execute(
+        "SELECT id,order_id FROM privacy_credential_vault WHERE status IN ('active','viewed','expired') "
+        "AND expires_at!='' AND expires_at<?",
+        (stamp(now),),
+    ).fetchall()
+    for row in rows:
+        raise_alert(c, 'credential_expired_not_deleted', 'medium', ALERT_TYPES['credential_expired_not_deleted'],
+                    detail='Credencial id:%d caducada. Elimínela con evidencia de borrado.' % row['id'],
+                    order_id=row['order_id'], meta={'vault_id': row['id']}, now=now, once=True)
+    return len(rows)
+
+
+def _alert_view(row):
+    data = dict(row)
+    data.pop('meta_json', None)
+    data['type_label'] = ALERT_TYPES.get(data['alert_type'], data['alert_type'])
+    data['severity_label'] = ALERT_SEVERITY.get(data['severity'], data['severity'])
+    data['status_label'] = ALERT_STATUS.get(data['status'], data['status'])
+    return data
+
+
+def list_alerts(c, *, status='active', order_id=None, limit=100):
+    if not v2_ready(c, 'privacy_security_alerts'):
+        return []
+    sql, args = 'SELECT a.*, o.code order_code FROM privacy_security_alerts a LEFT JOIN orders o ON o.id=a.order_id WHERE 1=1', []
+    if status == 'active':
+        sql += " AND a.status IN ('open','acknowledged')"
+    elif status in ALERT_STATUS:
+        sql += ' AND a.status=?'
+        args.append(status)
+    if order_id:
+        sql += ' AND a.order_id=?'
+        args.append(order_id)
+    sql += " ORDER BY CASE a.severity WHEN 'critical' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 WHEN 'low' THEN 3 ELSE 4 END, a.id DESC LIMIT ?"
+    args.append(max(1, min(int(limit or 100), 500)))
+    return [_alert_view(r) for r in c.execute(sql, args).fetchall()]
+
+
+def create_alert(c, data, user, now):
+    """Alta manual de una alerta (administración)."""
+    user = as_user(user)
+    if not user or user.get('role') != 'administrador':
+        raise PrivacyError('Solo administración registra alertas de seguridad.', status=403)
+    if not v2_ready(c, 'privacy_security_alerts'):
+        raise PrivacyError('Aplique la migración 137 para usar las alertas de seguridad.', status=503)
+    title = clean(data.get('title'), 160)
+    severity = data.get('severity') or 'medium'
+    if len(title) < 8:
+        raise PrivacyError('Indique un título descriptivo de la alerta.')
+    if severity not in ALERT_SEVERITY:
+        raise PrivacyError('Severidad no válida.')
+    order_id = int(data.get('order_id') or 0) or None
+    if order_id and not c.execute('SELECT 1 FROM orders WHERE id=?', (order_id,)).fetchone():
+        raise PrivacyError('Orden no disponible.', status=404)
+    aid = raise_alert(c, 'manual', severity, minimize_text(title), detail=data.get('detail') or '', order_id=order_id,
+                      meta={'by': user['id'], 'ref': secrets.token_hex(6)}, now=now)
+    return _alert_view(c.execute('SELECT a.*, o.code order_code FROM privacy_security_alerts a '
+                                 'LEFT JOIN orders o ON o.id=a.order_id WHERE a.id=?', (aid,)).fetchone())
+
+
+def update_alert(c, alert_id, data, user, now):
+    user = as_user(user)
+    if not user or user.get('role') != 'administrador':
+        raise PrivacyError('Solo administración gestiona las alertas de seguridad.', status=403)
+    if not v2_ready(c, 'privacy_security_alerts'):
+        raise PrivacyError('Aplique la migración 137 para usar las alertas de seguridad.', status=503)
+    status = data.get('status')
+    if status not in ('acknowledged', 'resolved', 'dismissed'):
+        raise PrivacyError('Estado de alerta no válido.')
+    row = c.execute('SELECT * FROM privacy_security_alerts WHERE id=?', (alert_id,)).fetchone()
+    if not row:
+        raise PrivacyError('Alerta no encontrada.', status=404)
+    when = stamp(now)
+    closing = status in ('resolved', 'dismissed')
+    c.execute(
+        'UPDATE privacy_security_alerts SET status=?,updated_at=?,resolved_at=?,resolved_by=? WHERE id=?',
+        (status, when, when if closing else '', user['id'] if closing else None, alert_id),
+    )
+    log_event(c, 'security_alert_' + status, order_id=row['order_id'], actor_id=user['id'],
+              detail=row['alert_type'] + ' · ' + clean(data.get('note'), 200), now=now)
+    return _alert_view(c.execute('SELECT a.*, o.code order_code FROM privacy_security_alerts a '
+                                 'LEFT JOIN orders o ON o.id=a.order_id WHERE a.id=?', (alert_id,)).fetchone())
+
+
+# Enlaces seguros de consentimiento ---------------------------------------------------------------------
+
+def _mask_name(name):
+    parts = [p for p in str(name or '').split() if p]
+    return ' '.join(p[:1] + '***' for p in parts[:2]) if parts else ''
+
+
+def _link_history(c, link, previous, new, detail, now, *, actor=None, source='system'):
+    """Ciclo de vida del enlace en el historial: alcance «*», nunca una autorización."""
+    return record_history(c, link['order_id'], None, '*', previous, new, source=source, actor=actor,
+                          policy_version=link['policy_version'], detail='Enlace #%d: %s' % (link['id'], detail), now=now)
+
+
+def _link_view(row):
+    data = dict(row)
+    data.pop('token_hash', None)
+    data['status_label'] = LINK_STATUS.get(data['status'], data['status'])
+    return data
+
+
+def consent_lookup(c, token, now):
+    """Fila del enlace (sin token). Caduca al vuelo; None si no existe."""
+    if not v2_ready(c, 'privacy_consent_links') or not re.fullmatch(r'[A-Za-z0-9_-]{20,80}', str(token or '')):
+        return None
+    row = c.execute('SELECT * FROM privacy_consent_links WHERE token_hash=?', (digest(token),)).fetchone()
+    if not row:
+        return None
+    row = dict(row)
+    expires = datetime.fromisoformat(row['expires_at'])
+    if expires.tzinfo is None and now.tzinfo is not None:
+        expires = expires.replace(tzinfo=now.tzinfo)
+    elif expires.tzinfo is not None and now.tzinfo is None:
+        expires = expires.replace(tzinfo=None)
+    if row['status'] == 'active' and expires < now:
+        c.execute("UPDATE privacy_consent_links SET status='expired' WHERE id=? AND status='active'", (row['id'],))
+        row['status'] = 'expired'
+        log_event(c, 'consent_link_expired', order_id=row['order_id'], client_id=row['client_id'], detail='Enlace id:%d' % row['id'], now=now)
+        _link_history(c, row, 'active', 'expired', 'caducado', now)
+    return row
+
+
+def create_consent_link(c, order, user, now, ttl_hours=CONSENT_TTL_HOURS):
+    """Crea un enlace de un solo uso y deja sin efecto los activos anteriores. El token solo existe en la respuesta."""
+    user = as_user(user)
+    if not isinstance(order, dict):
+        order = dict(order)
+    if not user or user.get('role') not in ('administrador', 'tecnico'):
+        raise PrivacyError('No tiene permiso para generar enlaces de consentimiento.', status=403)
+    if not v2_ready(c, 'privacy_consent_links'):
+        raise PrivacyError('Aplique la migración 137 para usar los enlaces de consentimiento.', status=503)
+    if len(re.sub(r'\D', '', str(order.get('identification') or ''))) < 4:
+        raise PrivacyError('El cliente no tiene una identificación registrada con la que comprobar su identidad.')
+    bootstrap_order(c, order, user=user, now=now)
+    when = stamp(now)
+    for old in c.execute("SELECT * FROM privacy_consent_links WHERE order_id=? AND status='active'", (order['id'],)).fetchall():
+        _link_history(c, old, 'active', 'revoked', 'reemplazado por uno nuevo', now, actor=user, source='staff')
+    c.execute("UPDATE privacy_consent_links SET status='revoked',revoked_at=?,revoked_by=? WHERE order_id=? AND status='active'",
+              (when, user['id'], order['id']))
+    token = secrets.token_urlsafe(32)
+    hours = max(1, min(int(ttl_hours or CONSENT_TTL_HOURS), CONSENT_MAX_HOURS))
+    policy = current_policy(c, now=now)
+    c.execute(
+        'INSERT INTO privacy_consent_links(order_id,client_id,token_hash,status,expires_at,created_by,created_at,'
+        'client_name_masked,policy_version) VALUES (?,?,?,?,?,?,?,?,?)',
+        (order['id'], order.get('client_id'), digest(token), 'active',
+         stamp(now + timedelta(hours=hours)), user['id'], when, _mask_name(order.get('client') or order.get('client_name')),
+         policy['version'] if policy else DOC_VERSION),
+    )
+    lid = c.execute('SELECT last_insert_rowid()').fetchone()[0]
+    log_event(c, 'consent_link_created', order_id=order['id'], client_id=order.get('client_id'),
+              actor_id=user['id'], detail='Enlace id:%d · %d h' % (lid, hours), now=now)
+    made = c.execute('SELECT * FROM privacy_consent_links WHERE id=?', (lid,)).fetchone()
+    _link_history(c, made, '', 'active', 'emitido', now, actor=user, source='staff')
+    return token, _link_view(made)
+
+
+def revoke_consent_link(c, link_id, order_id, user, now):
+    user = as_user(user)
+    if not user or user.get('role') not in ('administrador', 'tecnico'):
+        raise PrivacyError('No tiene permiso para revocar enlaces de consentimiento.', status=403)
+    if not v2_ready(c, 'privacy_consent_links'):
+        raise PrivacyError('Aplique la migración 137 para usar los enlaces de consentimiento.', status=503)
+    row = c.execute('SELECT * FROM privacy_consent_links WHERE id=? AND order_id=?', (link_id, order_id)).fetchone()
+    if not row:
+        raise PrivacyError('Enlace no encontrado.', status=404)
+    if row['status'] == 'active':
+        c.execute("UPDATE privacy_consent_links SET status='revoked',revoked_at=?,revoked_by=? WHERE id=?",
+                  (stamp(now), user['id'], link_id))
+        log_event(c, 'consent_link_revoked', order_id=order_id, actor_id=user['id'], detail='Enlace id:%d' % link_id, now=now)
+        _link_history(c, row, 'active', 'revoked', 'revocado por el personal', now, actor=user, source='staff')
+    return _link_view(c.execute('SELECT * FROM privacy_consent_links WHERE id=?', (link_id,)).fetchone())
+
+
+def expire_links(c, order_id, now):
+    """Marca como caducados los enlaces vencidos de la orden, aunque nadie los haya vuelto a abrir."""
+    if not v2_ready(c, 'privacy_consent_links'):
+        return
+    for row in c.execute("SELECT * FROM privacy_consent_links WHERE order_id=? AND status='active' AND expires_at<?", (order_id, stamp(now))).fetchall():
+        c.execute("UPDATE privacy_consent_links SET status='expired' WHERE id=? AND status='active'", (row['id'],))
+        log_event(c, 'consent_link_expired', order_id=order_id, client_id=row['client_id'], detail='Enlace id:%d' % row['id'], now=now)
+        _link_history(c, row, 'active', 'expired', 'caducado', now)
+
+
+def list_consent_links(c, order_id, limit=20):
+    if not v2_ready(c, 'privacy_consent_links'):
+        return []
+    rows = c.execute('SELECT * FROM privacy_consent_links WHERE order_id=? ORDER BY id DESC LIMIT ?', (order_id, limit)).fetchall()
+    return [_link_view(r) for r in rows]
+
+
+def _attempt(c, link, kind, success, ip, now, detail=''):
+    c.execute(
+        'INSERT INTO privacy_consent_attempts(link_id,order_id,attempt_type,success,ip_hash,detail,created_at) VALUES (?,?,?,?,?,?,?)',
+        (link['id'], link['order_id'], kind, 1 if success else 0, ip_hash(ip), clean(detail, 300), stamp(now)),
+    )
+
+
+def consent_access(c, link, ip, now):
+    """Cuenta una apertura del enlace (sin datos personales)."""
+    c.execute('UPDATE privacy_consent_links SET access_count=access_count+1,last_access_at=? WHERE id=?', (stamp(now), link['id']))
+    _attempt(c, link, 'access', True, ip, now)
+
+
+def consent_failures(c, link):
+    return c.execute("SELECT COUNT(*) FROM privacy_consent_attempts WHERE link_id=? AND attempt_type='identity' AND success=0",
+                     (link['id'],)).fetchone()[0]
+
+
+def consent_items(c, order_id):
+    """Alcances que se muestran al cliente con su estado actual y si puede autorizarlos desde el enlace."""
+    by_key = {r['scope_key']: r for r in _rows_for_order(c, order_id)}
+    out = []
+    for key, label, purpose in SCOPES:
+        row = by_key.get(key) or {}
+        status = row.get('status') or 'pending'
+        if status == 'not_required':
+            continue
+        out.append({'key': key, 'label': label, 'purpose': row.get('purpose') or purpose, 'status': status,
+                    'status_label': STATUS_LABELS.get(status, status), 'can_authorize': key not in CONSENT_DESTRUCTIVE})
+    return out
+
+
+def consent_submit(c, link, order, form, ip, now):
+    """Procesa el formulario público. Devuelve (estado, mensaje, cambios).
+
+    estado: 'identity' (no coincide), 'locked', 'empty', 'ok'. Nada se autoriza por omisión."""
+    import public_identity
+    if not isinstance(order, dict):
+        order = dict(order)
+    if link['status'] != 'active':
+        return 'locked', 'Este enlace ya no está disponible.', []
+    matched = public_identity.matches(form.get('last4'), order.get('identification') or '')
+    public_identity.record(c, 'privacy_consent', matched, link['order_id'])
+    if not matched:
+        _attempt(c, link, 'identity', False, ip, now)
+        if consent_failures(c, link) >= CONSENT_MAX_FAILURES:
+            c.execute("UPDATE privacy_consent_links SET status='revoked',revoked_at=?,notes=? WHERE id=?",
+                      (stamp(now), 'Bloqueado por intentos fallidos de verificación', link['id']))
+            raise_alert(c, 'consent_link_locked', 'high', ALERT_TYPES['consent_link_locked'],
+                        detail='%d intentos fallidos de verificación de identidad.' % CONSENT_MAX_FAILURES,
+                        order_id=link['order_id'], client_id=link.get('client_id'), meta={'link_id': link['id']}, now=now)
+            log_event(c, 'consent_link_locked', order_id=link['order_id'], client_id=link.get('client_id'),
+                      detail='Enlace id:%d' % link['id'], ip=ip, now=now)
+            _link_history(c, link, 'active', 'revoked', 'bloqueado por intentos fallidos', now)
+            return 'locked', 'El enlace se bloqueó por intentos fallidos. Solicite uno nuevo al taller.', []
+        return 'identity', public_identity.MISMATCH + '.', []
+    _attempt(c, link, 'identity', True, ip, now)
+    current = {item['key']: item for item in consent_items(c, link['order_id'])}
+    wanted = {}
+    for key in current:
+        value = str(form.get('scope_' + key) or '')
+        if value in ('authorized', 'denied', 'revoked'):
+            wanted[key] = value
+    if form.get('confirm') != '1' or not wanted:
+        return 'empty', 'Seleccione al menos una decisión y marque la confirmación para registrarla.', []
+    errors = []
+    for key, value in wanted.items():
+        item = current[key]
+        if value == 'authorized' and not item['can_authorize']:
+            errors.append(item['label'])
+        if value == 'revoked' and item['status'] != 'authorized':
+            errors.append(item['label'])
+    if errors:
+        return 'empty', 'Revise estas decisiones: ' + ', '.join(errors) + '.', []
+    policy = current_policy(c, now=now)
+    when = stamp(now)
+    # Un solo uso: se reclama el enlace antes de aplicar; un segundo envío simultáneo no encuentra la fila activa.
+    if c.execute("UPDATE privacy_consent_links SET status='used',verified_at=? WHERE id=? AND status='active'", (when, link['id'])).rowcount != 1:
+        return 'locked', 'Este enlace ya no está disponible.', []
+    _link_history(c, link, 'active', 'used', 'decisiones registradas', now, source='client_link')
+    changed = []
+    for key, value in wanted.items():
+        if current[key]['status'] == value:
+            continue
+        row = dict(c.execute('SELECT * FROM order_privacy_authorizations WHERE order_id=? AND scope_key=? ORDER BY id DESC LIMIT 1',
+                             (link['order_id'], key)).fetchone())
+        evidence = {
+            'scope': key, 'status': value, 'previous_status': row['status'], 'at': when, 'source': 'client_link',
+            'method': CONSENT_METHOD, 'link_id': link['id'], 'ip_hash': ip_hash(ip),
+            'policy_code': POLICY_CODE, 'policy_version': policy['version'] if policy else DOC_VERSION,
+        }
+        blob = json.dumps(evidence, ensure_ascii=False, sort_keys=True, separators=(',', ':'))
+        c.execute(
+            'UPDATE order_privacy_authorizations SET status=?,evidence=?,evidence_hash=?,policy_version=?,policy_hash=?,'
+            'granted_at=?,revoked_at=?,source=?,updated_at=? WHERE id=?',
+            (value, blob, digest(blob), evidence['policy_version'], policy['content_hash'] if policy else '',
+             when if value == 'authorized' else row.get('granted_at') or '',
+             when if value == 'revoked' else row.get('revoked_at') or '', 'client_link', when, row['id']),
+        )
+        record_history(c, link['order_id'], row['id'], key, row['status'], value, source='client_link',
+                       purpose=row.get('purpose') or '', evidence_hash=digest(blob),
+                       policy_version=evidence['policy_version'], detail=CONSENT_METHOD, now=now)
+        log_event(c, 'authorization_' + value, order_id=link['order_id'], client_id=link.get('client_id'),
+                  detail=SCOPE_LABELS[key] + ' · enlace seguro', ip=ip, now=now)
+        if value == 'revoked' or (value == 'denied' and row['status'] == 'authorized'):
+            raise_alert(c, 'consent_revoked_by_client', 'low', ALERT_TYPES['consent_revoked_by_client'],
+                        detail=SCOPE_LABELS[key] + '. Detenga cualquier operación de ese alcance.',
+                        order_id=link['order_id'], client_id=link.get('client_id'), meta={'scope': key}, now=now)
+        changed.append((key, value))
+    _attempt(c, link, 'decision', True, ip, now, ', '.join(k + '=' + v for k, v in changed))
+    return 'ok', 'Sus decisiones quedaron registradas.', changed
+
+
+def consent_page(token, order, items, *, notice='', tone='', done=False):
+    """Página pública: sin nombres completos, identificaciones, contactos ni datos de la orden más allá del código.
+    Reutiliza el marcado y las clases del enlace de autorización (tracking.css: auth-card, auth-item, auth-options…)."""
+    import html as _html
+    import public_identity
+    from corporate import settings
+    from order_tracking import HEAD
+    e = _html.escape
+    company = settings()
+    device = ' '.join(p for p in (order.get('brand') or '', order.get('model') or '') if p) or 'Equipo registrado'
+    head = HEAD % ('Consentimiento de privacidad', e(company['specialty']))
+    if notice and tone == 'ok':
+        alert = '<p class="auth-hint" role="status"><strong>%s</strong></p>' % e(notice)
+    else:
+        alert = '<p class="auth-alert" role="alert">%s</p>' % e(notice) if notice else ''
+    block = ('<small>CONSENTIMIENTO DE PRIVACIDAD</small><h1>Orden %s</h1><dl><div><dt>Equipo</dt><dd>%s</dd></div></dl>'
+             % (e(order.get('code') or ''), e(device)))
+    css = {'authorized': 'auth-authorized', 'denied': 'auth-denied', 'revoked': 'auth-denied'}
+    if done or not token:
+        rows = ''.join('<div><dt>%s</dt><dd class="%s">%s</dd></div>' % (e(i['label']), css.get(i['status'], 'auth-na'), e(i['status_label'].upper()))
+                       for i in items)
+        body = '<section class="tracking-card auth-card">' + block + alert + ('<dl>%s</dl>' % rows if rows else '') + '</section>'
+    else:
+        options = []
+        for i in items:
+            key = e(i['key'])
+            radio = '<label><input type="radio" name="scope_%s" value="%s"%s><span>%s</span></label>'
+            choices = [radio % (key, '', ' checked', 'Sin cambios')]
+            if i['can_authorize']:
+                choices.append(radio % (key, 'authorized', '', 'Autorizo'))
+            choices.append(radio % (key, 'denied', '', 'No autorizo'))
+            if i['status'] == 'authorized':
+                choices.append(radio % (key, 'revoked', '', 'Revoco mi autorización'))
+            note = '' if i['can_authorize'] else '<p class="auth-hint">Por ser irreversible, solo puede autorizarse con el código de verificación o en el taller. Aquí puede rechazarla.</p>'
+            options.append('<fieldset class="auth-item"><legend>%s</legend><p>%s</p><p class="auth-hint">Estado actual: %s</p>%s<div class="auth-options">%s</div></fieldset>'
+                           % (e(i['label']), e(i['purpose']), e(i['status_label']), note, ''.join(choices)))
+        kind = public_identity.kind(order.get('identification'), order.get('document_type'))
+        body = ('<section class="tracking-card auth-card">' + block + alert +
+                '<form method="post" action="/consentimiento/%s" class="auth-form">%s%s'
+                '<label class="auth-check"><input type="checkbox" name="confirm" value="1" required><span>Confirmo que soy el titular de la orden y que estas decisiones son expresas y mías.</span></label>'
+                '<button type="submit">Registrar mis decisiones</button>'
+                '<p class="auth-hint">Nada se autoriza por omisión. El enlace es de un solo uso y caduca automáticamente.</p></form></section>'
+                ) % (e(token, quote=True), public_identity.fields(kind, total=1), ''.join(options))
+    return head + body + ('<footer><p>WhatsApp: %s</p><p class="tracking-note">%s. No es una firma electrónica certificada; '
+                          'sus decisiones quedan registradas con fecha, hora y el método de verificación utilizado.</p></footer></main></body></html>'
+                          % (e(company['whatsapp']), e(CONSENT_METHOD)))
+
+
+def missing_consent_page():
+    from corporate import settings
+    from order_tracking import HEAD
+    import html as _html
+    return (HEAD % ('Enlace no disponible', _html.escape(settings()['specialty'])) +
+            '<section class="tracking-card"><h1>Enlace no disponible</h1><p>Este enlace de consentimiento no existe, caducó, ya se utilizó o fue revocado. '
+            'Comuníquese con el taller para recibir uno nuevo.</p></section></main></body></html>')
+
+
+def v2_dashboard(c, now):
+    """Bloque 2.0 del centro: alertas activas y enlaces vigentes."""
+    if not v2_ready(c, 'privacy_security_alerts'):
+        return {'ready': False, 'alerts': [], 'open_alerts': 0, 'active_links': 0}
+    scan_alerts(c, now)
+    alerts = list_alerts(c, limit=50)
+    links = c.execute("SELECT COUNT(*) FROM privacy_consent_links WHERE status='active' AND expires_at>=?", (stamp(now),)).fetchone()[0]
+    return {'ready': True, 'alerts': alerts, 'open_alerts': len(alerts), 'active_links': links}

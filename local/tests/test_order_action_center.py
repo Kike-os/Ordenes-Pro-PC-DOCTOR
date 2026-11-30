@@ -63,10 +63,10 @@ class OrderActionCenterTests(unittest.TestCase):
                     node.querySelector('.equip-battery-glow').getAnimations()
                       .some(a=>a.playState==='running'&&a.currentTime>0))"""
             page.wait_for_function(running)
-            page.evaluate("window.originalBatteries=[...document.querySelectorAll('.equip-battery-trigger svg')]")
+            self.assertEqual(page.evaluate("(window.originalBatteries=[...document.querySelectorAll('.equip-battery-trigger .equip-battery-icon')]).length"), 2)
             page.evaluate('(id)=>showOrderDetail(id)', ids[0])
             page.wait_for_function(running)
-            self.assertTrue(page.evaluate("originalBatteries.every((node,i)=>node===document.querySelectorAll('.equip-battery-trigger svg')[i])"))
+            self.assertTrue(page.evaluate("originalBatteries.every((node,i)=>node===document.querySelectorAll('.equip-battery-trigger .equip-battery-icon')[i])"))
             widgets.first.click()
             dialog = page.get_by_role('dialog', name='Gestión de batería')
             expect(dialog).to_be_visible()

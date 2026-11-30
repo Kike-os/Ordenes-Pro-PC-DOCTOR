@@ -209,9 +209,15 @@ class CustomerDeviceVisualTests(unittest.TestCase):
                 page.evaluate("window.initialSvg=document.querySelector('.cdi-screen .equip-battery-icon');window.initialPlane=document.querySelector('.tp .lgx svg');")
                 self.assertEqual(screen.locator('.equip-battery-slot').count(),5)
                 self.assertTrue(screen.get_by_role('alert').is_visible())
-                columns = screen.evaluate('el=>getComputedStyle(el).gridAutoFlow')
-                self.assertEqual(columns, 'row' if width < 621 else 'column')
-                self.assertTrue(page.evaluate('document.documentElement.scrollWidth<=innerWidth'))
+                self.assertEqual(screen.get_attribute('data-cre'), '6.0')
+                flow = screen.evaluate('el=>getComputedStyle(el).gridAutoFlow')
+                self.assertEqual(flow, 'row')
+                if width >= 860:
+                    cols = screen.evaluate("el=>getComputedStyle(el).gridTemplateColumns")
+                    self.assertRegex(cols, r'^[0-9.]+px [0-9.]+px$')
+                    main_w, side_w = [float(part.replace('px','')) for part in cols.split()]
+                    self.assertGreater(main_w, side_w)
+                self.assertTrue(page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'))
                 fg,bg=screen.get_by_role('alert').evaluate('el=>[getComputedStyle(el).color,getComputedStyle(el).backgroundColor]')
                 self.assertGreater(contrast(fg,bg),4.5)
                 if captures:

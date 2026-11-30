@@ -8,6 +8,31 @@
   },
   "releases": [
     {
+      "version": "1.8.0",
+      "date": "2026-11-30T11:11:33-05:00",
+      "type": "minor",
+      "status": "publicada",
+      "summary": "Customer Repair Experience 6.0, Battery Health Premium 7.0, Smart Link Center 3.0 y ADI Privacy Guard 2.0",
+      "changes": {
+        "features": [
+          "Customer Repair Experience 6.0: seguimiento con distribución 74/26, ficha del equipo, línea de tiempo y enlaces cortos compatibles con los anteriores.",
+          "Battery Health Premium 7.0: motor HTML/CSS con cinco segmentos y salud, desgaste, estado crítico y riesgo físico diferenciados.",
+          "ADI Smart Link Center 3.0 en la ficha de orden y envío del enlace de seguimiento por WhatsApp Business.",
+          "ADI Privacy Guard 2.0: historial de autorizaciones, enlaces seguros de consentimiento y alertas de seguridad (migración 137)."
+        ],
+        "improvements": [
+          "Nueva cita: la cédula o el RUC de un cliente registrado carga sus datos; si no existe, se escriben a mano."
+        ],
+        "fixes": [],
+        "security": [
+          "El enlace de consentimiento es de un solo uso, caduca, se bloquea tras cinco intentos y no permite autorizar operaciones irreversibles."
+        ],
+        "performance": []
+      },
+      "published_by": "Kike-os",
+      "authorized_by": "Administración PC-DOCTOR (autorización expresa en chat, 30/11/2026, con excepció"
+    },
+    {
       "version": "1.7.2",
       "date": "2026-11-29T18:29:38-05:00",
       "type": "patch",

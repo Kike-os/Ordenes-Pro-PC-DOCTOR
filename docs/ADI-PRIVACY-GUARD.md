@@ -1,4 +1,4 @@
-# ADI Privacy Guard 1.0 · Protección de datos y confidencialidad
+# ADI Privacy Guard 2.0 · Protección de datos y confidencialidad
 
 Módulo de Órdenes Pro (PC-DOCTOR S.A.) para autorizaciones granulares por orden, auditoría de privacidad, bóveda de credenciales temporales, derechos ARCO+/portabilidad, incidentes y minimización hacia IA y documentos públicos.
 
@@ -76,6 +76,18 @@ PYTHONPATH=local python -m unittest local.tests.test_adi_privacy_guard -v
 node --check local/static/app.js
 python -m py_compile local/adi_privacy_guard.py local/app.py
 ```
+
+## Versión 2.0 (migración 137)
+
+Tablas aditivas. Si la migración no está aplicada, la versión 1.0 sigue funcionando y las funciones 2.0 se muestran como no disponibles.
+
+- **Historial:** cada cambio de alcance y el ciclo de vida del enlace (alcance `*`). `GET /api/orders/{id}/privacy/history`.
+- **Enlace de consentimiento:** `/consentimiento/{token}`, de un solo uso, 72 h, solo se guarda la huella del token. Cinco fallos de identidad lo bloquean. `GET .../privacy/links`, `POST .../privacy/link` con `op=create|revoke`.
+- El enlace comprueba solo los últimos cuatro dígitos. Por eso no permite autorizar formateo ni eliminación; sí rechazarlos o revocarlos. Autorizarlos exige `/autorizar` (con código) o registro del personal.
+- **Alertas:** enlace bloqueado, retiro de una autorización, credencial consultada repetidamente o caducada sin eliminar, incidencias altas o críticas y alertas manuales. `GET /api/privacy/alerts`, `POST /api/privacy/alert[/{id}]` (solo administración).
+- El sistema no envía el enlace: el personal lo copia.
+
+Pruebas: `local/tests/test_adi_privacy_guard_2.py`.
 
 ## Publicación
 

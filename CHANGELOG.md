@@ -4,6 +4,25 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.8.0 — 2026-11-30 11:11 (UTC-05:00)
+
+Customer Repair Experience 6.0, Battery Health Premium 7.0, Smart Link Center 3.0 y ADI Privacy Guard 2.0
+
+### Nuevas funcionalidades
+
+- Customer Repair Experience 6.0: seguimiento con distribución 74/26, ficha del equipo, línea de tiempo y enlaces cortos compatibles con los anteriores.
+- Battery Health Premium 7.0: motor HTML/CSS con cinco segmentos y salud, desgaste, estado crítico y riesgo físico diferenciados.
+- ADI Smart Link Center 3.0 en la ficha de orden y envío del enlace de seguimiento por WhatsApp Business.
+- ADI Privacy Guard 2.0: historial de autorizaciones, enlaces seguros de consentimiento y alertas de seguridad (migración 137).
+
+### Mejoras realizadas
+
+- Nueva cita: la cédula o el RUC de un cliente registrado carga sus datos; si no existe, se escriben a mano.
+
+### Actualizaciones de seguridad
+
+- El enlace de consentimiento es de un solo uso, caduca, se bloquea tras cinco intentos y no permite autorizar operaciones irreversibles.
+
 ## v1.7.2 — 2026-11-29 18:29 (UTC-05:00)
 
 Battery Health Premium 6.6.1 con segmentos legibles y distinción salud crítica / riesgo físico

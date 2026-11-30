@@ -74,9 +74,12 @@ class SmartLinkTests(unittest.TestCase):
                  before, after, before))
         response = self.request(f"/api/orders/{order['id']}", cookie=cookie)
         records = response['body']['order']['smart_links']
-        authorization = next(record for record in records if record['service'] == 'Autorización de Servicio')
-        self.assertEqual(authorization, {'service': 'Autorización de Servicio', 'document': '', 'status': 'Activo',
-                                         'created_at': before, 'expires_at': after, 'accessed': before})
+        authorization = next(record for record in records if record['service'] == 'Autorización de Servicio Técnico')
+        self.assertEqual(authorization, {
+            'service': 'Autorización de Servicio Técnico', 'document': '', 'status': 'Activo',
+            'created_at': before, 'expires_at': after, 'accessed': before,
+            'slug': 'autorizacion', 'action': 'Revisar autorización',
+        })
         self.assertTrue(any(record['service'] == 'Presupuesto de Servicio Técnico' for record in records))
         self.assertNotIn('huella-ficticia', str(records))
         self.assertNotIn('example.invalid', str(records))
@@ -84,16 +87,17 @@ class SmartLinkTests(unittest.TestCase):
     def test_preview_images_and_mail_fallback(self):
         for service in smart_links.SERVICES:
             with self.subTest(service=service):
-                response = self.call_wsgi('/' + service)
-                self.assertTrue(response['status'].startswith('200'))
-                self.assertIn(b'og:description', response['body'])
+                for slug in {service, smart_links.SHORT[service]}:
+                    response = self.call_wsgi('/' + slug)
+                    self.assertTrue(response['status'].startswith('200'))
+                    self.assertIn(b'og:description', response['body'])
                 image = self.call_wsgi(f'/static/link-previews/{service}.png')
                 self.assertEqual(image['headers']['Content-Type'], 'image/png')
                 self.assertEqual(struct.unpack('>II', image['body'][16:24]), (1200, 630))
         link = smart_links.url('presupuesto', 'x' * 43)
         markup = mailing.html(link, 'Presupuesto ficticio')
         self.assertIn(f'href="{link}"', markup)
-        self.assertIn('>Revisar mi presupuesto</a>', markup)
+        self.assertIn('>Revisar presupuesto</a>', markup)
         self.assertIn(f'>{link}</p>', markup)
         self.assertFalse(smart_links.action_label(link.replace('https://', 'http://')))
         self.assertFalse(smart_links.action_label('https://externo.invalid/presupuesto/' + 'x' * 43))

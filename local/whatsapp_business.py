@@ -32,6 +32,9 @@ STATES = ('pendiente', 'enviando', 'enviado', 'entregado', 'leido', 'fallido', '
 STATE_LABELS = {'pendiente': 'Pendiente', 'enviando': 'Enviando', 'enviado': 'Enviado', 'entregado': 'Entregado', 'leido': 'Leído', 'fallido': 'Fallido', 'omitido': 'Omitido'}
 DONE = ('enviado', 'entregado', 'leido')
 PROFORMA_EVENT = 'proforma_enlace'
+SEGUIMIENTO_EVENT = 'seguimiento_enlace'
+# Envíos inmediatos con botón URL (proforma / seguimiento): fuera de la cola automática y sin reintento no autorizado.
+LINK_EVENTS = (PROFORMA_EVENT, SEGUIMIENTO_EVENT)
 MAX_AUTO = 5                      # intentos automáticos (solo errores temporales)
 MAX_TOTAL = 10                    # tope absoluto, contando los reintentos manuales
 BACKOFF = (2, 10, 30, 120)        # minutos entre intentos automáticos
@@ -724,6 +727,31 @@ def reserve_proforma(c, key, phone, proforma, template, params, preview, user, n
 
 
 def send_proforma(c, row, token, now, env=None):
+    return _send_link_message(c, row, token, now, env)
+
+
+def reserve_seguimiento(c, key, phone, order, template, params, preview, user, now, existing):
+    """Reclama el envío del Smart Link de seguimiento sin guardar el token del enlace."""
+    if not existing:
+        c.execute("INSERT INTO whatsapp_outbox(dedupe_key,event,source,order_id,client_id,recipient,status,created_by,created_at,updated_at) "
+                  "VALUES (?,?,'seguimiento',?,?,?,'pendiente',?,?,?)",
+                  (key, SEGUIMIENTO_EVENT, order['id'], order['client_id'], phone, user['id'], stamp(now), stamp(now)))
+    row = c.execute('SELECT id FROM whatsapp_outbox WHERE dedupe_key=?', (key,)).fetchone()
+    _claim(c, row['id'], now)
+    c.execute("UPDATE whatsapp_outbox SET template=?,template_lang=?,params=?,preview=?,detail='',reason_kind='',error_code='',"
+              "attempts=attempts+1,created_by=? WHERE id=?",
+              (template['name'], template['language'], json.dumps(params, ensure_ascii=False),
+               '\n'.join(preview.values()), user['id'], row['id']))
+    return dict(c.execute('SELECT * FROM whatsapp_outbox WHERE id=?', (row['id'],)).fetchone())
+
+
+def send_seguimiento(c, row, token, now, env=None):
+    """Envía la plantilla de seguimiento con el token solo en el botón URL (nunca en outbox)."""
+    return _send_link_message(c, row, token, now, env)
+
+
+def _send_link_message(c, row, token, now, env=None):
+    """Envío inmediato de plantilla UTILITY con botón URL dinámico (proforma o seguimiento)."""
     payload = _payload(row)
     payload['biz_opaque_callback_data'] = row['dedupe_key']
     payload['template']['components'].append({'type': 'button', 'sub_type': 'url', 'index': '0',
@@ -860,8 +888,11 @@ def due_ids(c, now, limit=10):
     c.execute("UPDATE whatsapp_outbox SET status='fallido',permanent=1,reason_kind='incierto',locked_until='',next_attempt_at='',updated_at=?,"
               "detail='El envío se interrumpió y no se confirmó si WhatsApp lo aceptó. Revisa con el cliente antes de reintentar.' "
               "WHERE status='enviando' AND locked_until<?", (n, n))
-    return [r[0] for r in c.execute("SELECT id FROM whatsapp_outbox WHERE ((status='pendiente' AND next_attempt_at<=?) OR (status='fallido' AND permanent=0 AND next_attempt_at!='' "
-                                    "AND next_attempt_at<=?)) AND attempts<? ORDER BY id LIMIT ?", (n, n, MAX_TOTAL, limit))]
+    # Proforma y seguimiento se envían al instante: no entran en la cola automática ni en reintentos no autorizados.
+    return [r[0] for r in c.execute(
+        "SELECT id FROM whatsapp_outbox WHERE event NOT IN (?,?) AND ((status='pendiente' AND next_attempt_at<=?) OR "
+        "(status='fallido' AND permanent=0 AND next_attempt_at!='' AND next_attempt_at<=?)) AND attempts<? ORDER BY id LIMIT ?",
+        (PROFORMA_EVENT, SEGUIMIENTO_EVENT, n, n, MAX_TOTAL, limit))]
 
 
 def process(c, now, ids=None, limit=10, env=None):
@@ -895,7 +926,7 @@ def tick(c, now, force=False, env=None):
 def can_retry(c, row, env=None):
     """¿Procede el botón «Reintentar envío»? Nunca para números sin WhatsApp, avisos repetidos o ya enviados."""
     row = dict(row)
-    if row['attempts'] >= MAX_TOTAL or not ready(env) or row['source'] == 'prueba' or row['event'] == PROFORMA_EVENT:
+    if row['attempts'] >= MAX_TOTAL or not ready(env) or row['source'] == 'prueba' or row['event'] in LINK_EVENTS:
         return False
     if row['status'] == 'fallido':
         return not row['permanent'] or row['reason_kind'] in RETRIABLE_BY_HAND
@@ -1057,10 +1088,11 @@ def webhook(c, raw, signature, now, env=None):
                 provider = str(st.get('id') or '')
                 row = c.execute('SELECT id,status FROM whatsapp_outbox WHERE provider_id=?', (provider,)).fetchone() if new and provider else None
                 callback = st.get('biz_opaque_callback_data') or ''
-                if not row and new and provider and re.fullmatch(r'proforma:[0-9]+:[0-9]+', callback):
+                if not row and new and provider and re.fullmatch(r'(?:proforma|seguimiento):[0-9]+:[0-9]+', callback):
+                    link_event = PROFORMA_EVENT if callback.startswith('proforma:') else SEGUIMIENTO_EVENT
                     matched = c.execute("SELECT id FROM whatsapp_outbox WHERE dedupe_key=? AND event=? AND recipient=? AND provider_id='' "
                                         "AND (status='enviando' OR reason_kind='incierto')",
-                                        (callback, PROFORMA_EVENT, str(st.get('recipient_id') or ''))).fetchone()
+                                        (callback, link_event, str(st.get('recipient_id') or ''))).fetchone()
                     if matched:
                         c.execute("UPDATE whatsapp_outbox SET status='enviado',provider_id=?,sent_at=?,updated_at=?,locked_until='',"
                                   "reason_kind='',permanent=0,detail=? WHERE id=?",
@@ -1239,6 +1271,8 @@ def diagnose(row):
 def event_label(event):
     if event == PROFORMA_EVENT:
         return 'Enlace de proforma'
+    if event == SEGUIMIENTO_EVENT:
+        return 'Seguimiento de reparación'
     if event in EVENTS:
         return EVENTS[event][0]
     if event == 'prueba':
@@ -1293,7 +1327,7 @@ def history(c, filters, env=None):
         where.append('status=?')
         args.append(status)
     event = str(filters.get('event', '') or '')
-    if event in EVENTS or event == 'prueba':
+    if event in EVENTS or event in LINK_EVENTS or event == 'prueba':
         where.append('event=?')
         args.append(event)
     try:

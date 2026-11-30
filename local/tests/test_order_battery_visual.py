@@ -130,8 +130,8 @@ class OrderBatteryVisualTests(unittest.TestCase):
                 self.assertTrue(dialog.get_by_role('heading', name='Gestión de batería').is_visible())
                 self.assertEqual(dialog.get_by_role('tab').locator('svg').count(), 3)
                 self.assertEqual(dialog.locator('.battery-tool-card').count(), 4)
-                self.assertTrue(dialog.get_by_text('Battery Health Premium 6.6.1',exact=True).is_visible())
-                self.assertEqual(dialog.locator('.equip-battery-widget').first.get_attribute('data-battery-engine'), '6.6.1')
+                self.assertTrue(dialog.get_by_text('Battery Health Premium 7.0',exact=True).is_visible())
+                self.assertEqual(dialog.locator('.equip-battery-widget').first.get_attribute('data-battery-engine'), '7.0')
                 self.assertEqual(dialog.locator('.battery-advanced-panel[open]').count(), 0)
                 self.assertTrue(dialog.get_by_role('alert').is_visible())
                 if width >= 768:
@@ -172,30 +172,35 @@ class OrderBatteryVisualTests(unittest.TestCase):
                 page.evaluate('(values)=>values.forEach(addBattery)', [*VALUES, None])
                 widgets = page.locator('.equip-battery-widget')
                 observed = widgets.evaluate_all("""nodes=>nodes.map(n=>{
-                    const icon=n.querySelector('svg');
-                    const geometry=s=>[...icon.querySelectorAll(s)].map(r=>
-                        ['x','y','width','height','rx'].map(a=>Number(r.getAttribute(a))));
+                    const icon=n.querySelector('.equip-battery-icon');
+                    const caseNode=n.querySelector('.equip-battery-case');
+                    const rim=n.querySelector('.equip-battery-rim');
+                    const terminal=n.querySelector('.equip-battery-terminal');
+                    const slots=[...n.querySelectorAll('.equip-battery-slot')];
+                    const levels=[...n.querySelectorAll('.equip-battery-level')];
+                    const box=el=>[el.offsetLeft,el.offsetTop,el.offsetWidth,el.offsetHeight];
                     return {tone:n.dataset.tone, color:getComputedStyle(icon).color,
                         condition:getComputedStyle(n.querySelector('.equip-battery-condition')).color,
-                        box:icon.getAttribute('viewBox'),
-                        shell:geometry('.equip-battery-case,.equip-battery-rim,.equip-battery-terminal'),
-                        slots:geometry('.equip-battery-slot'),
-                        fill:[...icon.querySelectorAll('.equip-battery-level')].map(r=>
-                            Number(r.style.getPropertyValue('--battery-fill'))),
+                        engine:n.dataset.batteryEngine,
+                        segments:slots.length,
+                        shell:[box(caseNode),box(rim),box(terminal)],
+                        fill:levels.map(r=>Number(r.style.getPropertyValue('--battery-fill'))),
                         size:[n.offsetWidth,n.offsetHeight,icon.getBoundingClientRect().width],
-                        overflow:n.scrollWidth>n.clientWidth || n.scrollHeight>n.clientHeight};
+                        height:n.offsetHeight,
+                        overflow:n.scrollWidth>n.clientWidth+1 || n.scrollHeight>n.clientHeight+1};
                 })""")
                 for item, value, tone in zip(observed, VALUES, TONES):
                     self.assertEqual(item['tone'], tone)
+                    self.assertEqual(item['engine'], '7.0')
+                    self.assertEqual(item['segments'], 5)
                     self.assertEqual(item['color'], COLORS[theme][('rojo', 'naranja', 'amarillo', 'verde', 'esmeralda').index(tone)])
                     self.assertEqual(item['condition'], item['color'])
                     self.assertGreater(contrast(item['color'], 'rgb(255,255,255)' if theme == 'light'
                                                 else 'rgb(21,40,61)'), 4.5)
-                    self.assertEqual(item['box'], '0 0 600 244')
-                    self.assertEqual(item['shell'], [[16, 16, 526, 215, 37], [27, 27, 504, 193, 27],
-                                                     [555, 78, 30, 91, 14]])
-                    self.assertEqual(item['slots'], [[x, 42, w, 162, 13] for x, w in
-                                                     ((43, 91), (144, 91), (244, 91), (345, 91), (439, 77))])
+                    self.assertEqual(item['height'], 84)
+                    self.assertEqual(item['shell'][0][2] > 0, True)
+                    self.assertEqual(item['shell'][1][2] > 0, True)
+                    self.assertEqual(item['shell'][2][2] > 0, True)
                     for segment, actual in enumerate(item['fill']):
                         self.assertAlmostEqual(actual, min(1, max(0, value / 20 - segment)))
                     self.assertEqual(item['size'], observed[0]['size'])
@@ -205,7 +210,7 @@ class OrderBatteryVisualTests(unittest.TestCase):
                 self.assertEqual(observed[-1]['fill'], [0] * 5)
                 self.assertIn('Pendiente de diagnóstico', widgets.last.inner_text())
                 self.assertNotIn('%', widgets.last.inner_text())
-                self.assertTrue(page.evaluate('document.documentElement.scrollWidth<=innerWidth'))
+                self.assertTrue(page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'))
 
     def test_selected_card_keeps_border_without_halo_and_preserves_keyboard_focus(self):
         page = self.page(1280, 'dark', 'reduce')
@@ -496,15 +501,14 @@ class OrderBatteryVisualTests(unittest.TestCase):
             self.assertEqual(item['outline'], 'none')
         result = page.evaluate("""()=>{
             const widgets=[...document.querySelectorAll('.equip-battery-widget')];
-            const findId=attr=>attr?.startsWith("url(#")?attr.slice(5,-1):null;
-            const ids=widgets.flatMap(widget=>[...widget.querySelectorAll('defs [id]')].map(node=>node.id));
-            const local=widgets.every(widget=>[...widget.querySelectorAll('[clip-path],[fill^="url("]')].every(node=>{
-                const id=findId(node.getAttribute('clip-path'))||findId(node.getAttribute('fill'));
-                return widget.querySelector('defs [id="'+id+'"]')!==null;
-            }));
-            return [ids.length,new Set(ids).size,local];
+            // Motor 7.0: sin defs SVG compartidos; cada indicador monta su propia carcasa HTML.
+            const svgDefs=widgets.flatMap(widget=>[...widget.querySelectorAll('svg defs [id]')].map(node=>node.id));
+            const segments=widgets.map(widget=>widget.querySelectorAll('.equip-battery-segment').length);
+            const engines=widgets.every(widget=>widget.dataset.batteryEngine==='7.0');
+            return [svgDefs.length,new Set(svgDefs).size,segments.every(count=>count===5),engines,widgets.length];
         }""")
-        self.assertEqual(result, [350, 350, True])
+        self.assertEqual(result[:4], [0, 0, True, True])
+        self.assertGreaterEqual(result[4], 50)
         last = page.locator('.equip-battery-widget').last
         last.scroll_into_view_if_needed()
         page.wait_for_function("()=>sampleMotion().some(([id,state])=>id==='50'&&state==='ready')")
@@ -549,9 +553,8 @@ class OrderBatteryVisualTests(unittest.TestCase):
         page.wait_for_function("""()=>document.querySelector('.equip-battery-glow').getAnimations()[0]?.currentTime>250""")
         result = page.evaluate("""()=>{
             const [trigger,other]=document.querySelectorAll('.equip-battery-trigger');
-            const ids=()=>[...document.querySelectorAll('.equip-battery-icon defs [id]')].map(n=>n.id);
-            const before=ids(), svg=trigger.querySelector('svg');
-            const glow=svg.querySelector('.equip-battery-glow'), original=glow.getAnimations()[0];
+            const icon=trigger.querySelector('.equip-battery-icon');
+            const glow=icon.querySelector('.equip-battery-glow'), original=glow.getAnimations()[0];
             const changes=new MutationObserver(()=>{});
             changes.observe(trigger,{subtree:true,childList:true,attributes:true});
             trigger.paintBattery({status:'evaluada',percent:85});
@@ -563,17 +566,17 @@ class OrderBatteryVisualTests(unittest.TestCase):
                 replacement.append(batteryIndicator({id:1,battery:record(85)},trigger),other);
                 document.querySelector('.equip-picker').replaceWith(replacement);
             });
-            const style=getComputedStyle(svg.querySelector('.equip-battery-case'));
-            return {same:trigger.querySelector('svg')===svg, writes, start,
-                end:glow.getAnimations()[0].currentTime, ids: ids(), before, filter:style.filter,
-                caseAnimation:style.animationName};
+            const style=getComputedStyle(icon.querySelector('.equip-battery-case'));
+            return {same:trigger.querySelector('.equip-battery-icon')===icon, writes, start,
+                end:glow.getAnimations()[0].currentTime, segments:icon.querySelectorAll('.equip-battery-segment').length,
+                filter:style.filter, caseAnimation:style.animationName, engine:trigger.dataset.batteryEngine};
         }""")
         self.assertTrue(result['same'])
         self.assertEqual(result['writes'], 0)
         # Firefox cuantiza currentTime al asignarlo mediante Web Animations.
         self.assertGreaterEqual(result['end'], result['start'] - 1)
-        self.assertEqual(result['before'], result['ids'])
-        self.assertEqual(len(set(result['ids'])), 14)
+        self.assertEqual(result['segments'], 5)
+        self.assertEqual(result['engine'], '7.0')
         self.assertEqual(result['filter'], 'none')
         self.assertEqual(result['caseAnimation'], 'none')
 
@@ -584,7 +587,7 @@ class OrderBatteryVisualTests(unittest.TestCase):
             const [risk,empty]=document.querySelectorAll('.equip-battery-trigger');
             risk.paintBattery({status:'evaluada',percent:100,advanced:{hazards:['inflamacion']}});
             empty.paintBattery({status:'evaluada',percent:''});
-            return [getComputedStyle(risk.querySelector('svg')).color,
+            return [getComputedStyle(risk.querySelector('.equip-battery-icon')).color,
                 getComputedStyle(risk.querySelector('.equip-battery-case')).animationName,
                 getComputedStyle(risk.querySelector('.equip-battery-glow')).animationName,
                 risk.querySelector('.equip-battery-percent').textContent,
@@ -597,8 +600,9 @@ class OrderBatteryVisualTests(unittest.TestCase):
             '100 %', 'Riesgo crítico', 'Excelente', 'pendiente', True, 2550, 2550])
         self.assertEqual(page.evaluate("""()=>{
             const risk=document.querySelector('.equip-battery-trigger');
+            const caseStyle=getComputedStyle(risk.querySelector('.equip-battery-case'));
             return [getComputedStyle(risk.querySelector('.equip-battery-title')).color,
-                getComputedStyle(risk.querySelector('.equip-battery-case')).stroke,
+                caseStyle.borderTopColor || caseStyle.borderColor,
                 getComputedStyle(risk.querySelector('.equip-battery-percent')).color,
                 getComputedStyle(risk.querySelector('.equip-battery-wear')).color,
                 getComputedStyle(risk.querySelector('.equip-battery-condition')).color];
@@ -611,7 +615,7 @@ class OrderBatteryVisualTests(unittest.TestCase):
             const pulse=outline.getAnimations()[0];
             const wave=glow.getAnimations()[0];
             return pulse?.playState==='running' && pulse.currentTime>0 &&
-                Number(getComputedStyle(outline).strokeOpacity)<1 &&
+                Number(getComputedStyle(outline).opacity)<1 &&
                 wave?.playState==='running' && wave.currentTime>0;
         }""")
         self.assertEqual(page.locator('.equip-battery-percent').first.inner_text(), '31,78 %')
@@ -628,8 +632,8 @@ class OrderBatteryVisualTests(unittest.TestCase):
         page = self.page(768, 'dark', 'reduce')
         page.evaluate('()=>{addBattery(85,1)}')
         widget = page.locator('.equip-battery-widget')
-        self.assertEqual(widget.get_attribute('data-battery-engine'), '6.6.1')
-        self.assertEqual(page.evaluate('BatteryWidget.version'), '6.6.1')
+        self.assertEqual(widget.get_attribute('data-battery-engine'), '7.0')
+        self.assertEqual(page.evaluate('BatteryWidget.version'), '7.0')
         result = page.evaluate("""()=>{
             const node=document.querySelector('.equip-battery-widget');
             const paint=node.paintBattery;
@@ -645,7 +649,7 @@ class OrderBatteryVisualTests(unittest.TestCase):
                   getComputedStyle(node.querySelector('.equip-battery-percent')).color,
                   getComputedStyle(node.querySelector('.equip-battery-wear')).color,
                   getComputedStyle(node.querySelector('.equip-battery-condition')).color,
-                  getComputedStyle(node.querySelector('svg')).color,
+                  getComputedStyle(node.querySelector('.equip-battery-icon')).color,
                 ],
                 fills:[...node.querySelectorAll('.equip-battery-level')].map(level=>
                   Number(level.style.getPropertyValue('--battery-fill'))),

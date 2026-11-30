@@ -52,7 +52,7 @@ class ClientPortalTests(unittest.TestCase):
         cookie, csrf, post, order, token, pid = self.setup_portal()
         base = '/s/%s/cuenta' % token
         page = self.get('/s/' + token)
-        self.assertIn('/estado-de-cuenta/' + token, page['body'])                                               # el seguimiento enlaza al portal
+        self.assertIn('/cuenta/' + token, page['body'])                                                         # slug corto CRE 6.0
         form = self.get(base)
         self.assertEqual(form['status'], 200);self.assertIn('Ingresa los últimos 4 dígitos de tu cédula registrada', form['body'])
         self.assertNotIn('$35,00', form['body'])                                       # sin verificar no hay datos

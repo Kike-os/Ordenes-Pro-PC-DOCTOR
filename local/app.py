@@ -1250,10 +1250,12 @@ class Handler(BaseHTTPRequestHandler):
         if redirect:
             self.smart_link_location = path
             return self.reply(303, b'', 'text/plain; charset=utf-8')
-        slug = path.removeprefix('/')
-        if slug in smart_links.SERVICES:
-            self.smart_link_service = slug
-            return self.reply(200, smart_links.service_page(slug), 'text/html; charset=utf-8')
+        # Vista previa pública genérica (OG) para slugs canónicos cortos y largos, sin token.
+        bare = path.removeprefix('/').rstrip('/')
+        service_key = smart_links.service_for_slug(bare)
+        if service_key and '/' not in bare:
+            self.smart_link_service = service_key
+            return self.reply(200, smart_links.service_page(service_key), 'text/html; charset=utf-8')
         image = re.fullmatch(r'/static/link-previews/([a-z-]+)\.png', path)
         if image and image[1] in smart_links.SERVICES:
             preview = ROOT / 'static' / 'link-previews' / (image[1] + '.png')
@@ -1641,6 +1643,17 @@ class Handler(BaseHTTPRequestHandler):
                     if found['status'] not in ('signed','rejected'):return self.reply(404,client_authorization.missing_page(),'text/html; charset=utf-8')
                     return self.reply(200,client_authorization.render_pdf(found),'application/pdf',filename=document['code']+'-AUTORIZACION.pdf')
                 return self.reply(200,client_authorization.start_page(c,authorize_page[1],found,document),'text/html; charset=utf-8')
+            # ADI Privacy Guard 2.0 · enlace seguro de consentimiento (respuesta idéntica si no existe, caducó o se usó).
+            consent_page=re.fullmatch(r'/consentimiento/([A-Za-z0-9_-]{20,80})',path)
+            if consent_page:
+                if limited(c,'pconsent-ip:'+digest(self.client_address[0]),60,300):return self.reply(429,{'error':'Demasiadas consultas. Intenta más tarde.'})
+                now=reception_now();found=adi_privacy_guard.consent_lookup(c,consent_page[1],now)
+                if not found or found['status']!='active':
+                    c.commit();return self.reply(404,adi_privacy_guard.missing_consent_page(),'text/html; charset=utf-8')
+                document=order_document(c,found['order_id'])
+                forwarded=(self.headers.get('X-Forwarded-For') or '').split(',')[0].strip()
+                adi_privacy_guard.consent_access(c,found,(forwarded or self.client_address[0])[:60],now);c.commit()
+                return self.reply(200,adi_privacy_guard.consent_page(consent_page[1],document,adi_privacy_guard.consent_items(c,found['order_id'])),'text/html; charset=utf-8')
             # Seguimiento público por enlace aleatorio: respuesta idéntica para enlaces inexistentes o revocados.
             if path=='/api/public/whatsapp/webhook':
                 import whatsapp_business
@@ -1905,9 +1918,9 @@ class Handler(BaseHTTPRequestHandler):
                         return self.reply(400,{'error':'Página de historial inválida.'})
                     return self.reply(200,order_battery.read(c,oid,int(before) if before else None))
                 except order_battery.BatteryError as error:return self.reply(error.status,{'error':str(error)})
-            # ADI Privacy Guard 1.0 · consultas de política, centro y ficha por orden.
-            privacy_order_get=re.fullmatch(r'/api/orders/([0-9]{1,9})/privacy(?:/(audit|credentials|incidents|rights))?',path)
-            if path in ('/api/privacy','/api/privacy/policy','/api/privacy/dashboard') or privacy_order_get:
+            # ADI Privacy Guard 2.0 · consultas de política, centro, alertas y ficha por orden.
+            privacy_order_get=re.fullmatch(r'/api/orders/([0-9]{1,9})/privacy(?:/(audit|credentials|incidents|rights|history|links|alerts))?',path)
+            if path in ('/api/privacy','/api/privacy/policy','/api/privacy/dashboard','/api/privacy/alerts') or privacy_order_get:
                 if user['role'] not in ('administrador','tecnico'):
                     return self.reply(403,{'error':'Acceso no permitido.'})
                 now=reception_now()
@@ -1917,7 +1930,15 @@ class Handler(BaseHTTPRequestHandler):
                     if path in ('/api/privacy','/api/privacy/dashboard'):
                         if user['role']!='administrador':
                             return self.reply(403,{'error':'Solo administración consulta el centro de privacidad.'})
-                        return self.reply(200,adi_privacy_guard.dashboard(c,now=now))
+                        data=adi_privacy_guard.dashboard(c,now=now);c.commit()
+                        return self.reply(200,data)
+                    if path=='/api/privacy/alerts':
+                        if user['role']!='administrador':
+                            return self.reply(403,{'error':'Solo administración consulta las alertas de seguridad.'})
+                        state=parse_qs(urlsplit(self.path).query).get('status',['active'])[0]
+                        if state not in ('active','open','acknowledged','resolved','dismissed','all'):
+                            return self.reply(400,{'error':'Filtro de alertas inválido.'})
+                        return self.reply(200,{'alerts':adi_privacy_guard.list_alerts(c,status=state,limit=200)})
                     oid=int(privacy_order_get[1])
                     order=c.execute('SELECT o.*,d.client_id FROM orders o JOIN devices d ON d.id=o.device_id WHERE o.id=?',(oid,)).fetchone()
                     if not order:return self.reply(404,{'error':'Orden no disponible.'})
@@ -1934,6 +1955,13 @@ class Handler(BaseHTTPRequestHandler):
                     if section=='rights':
                         rows=[r for r in adi_privacy_guard.list_rights_requests(c,limit=200) if r.get('order_id')==oid]
                         return self.reply(200,{'requests':rows})
+                    if section=='history':
+                        return self.reply(200,{'history':adi_privacy_guard.list_history(c,oid)})
+                    if section=='links':
+                        adi_privacy_guard.expire_links(c,oid,now);c.commit()
+                        return self.reply(200,{'links':adi_privacy_guard.list_consent_links(c,oid),'ready':adi_privacy_guard.v2_ready(c,'privacy_consent_links')})
+                    if section=='alerts':
+                        return self.reply(200,{'alerts':adi_privacy_guard.list_alerts(c,status='all',order_id=oid,limit=100)})
                     adi_privacy_guard.attach(c,order,user=user,now=now)
                     return self.reply(200,{
                         'privacy_guard':order.get('privacy_guard'),
@@ -3814,6 +3842,32 @@ class Handler(BaseHTTPRequestHandler):
                 c.commit()
                 if new:part_notify(c,int(part_cancel[2]),['cancelacion_solicitada','cancelacion_solicitada:%d'%cid],now)
                 return page('Recibimos su solicitud de cancelación. Nuestro departamento administrativo la revisará y le informaremos el resultado. El pedido no cambia hasta esa revisión.')
+        consent_post=re.fullmatch(r'/consentimiento/([A-Za-z0-9_-]{20,80})',urlsplit(self.path).path)
+        if consent_post:
+            # ADI Privacy Guard 2.0: formulario público del enlace de consentimiento (un solo uso, sin datos personales).
+            try:length=int(self.headers.get('Content-Length','0') or 0)
+            except ValueError:length=0
+            if length<=0 or length>20000:return self.reply(400,{'error':'Solicitud inválida.'})
+            form={key:values[0] for key,values in parse_qs(self.rfile.read(length).decode('utf-8','replace'),keep_blank_values=True).items()}
+            token=consent_post[1]
+            with connect() as c:
+                if limited(c,'pconsent-post:'+digest(token),20,900) or limited(c,'pconsent-ip:'+digest(self.client_address[0]),60,300):return self.reply(429,{'error':'Demasiados intentos. Intenta más tarde.'})
+                now=reception_now();found=adi_privacy_guard.consent_lookup(c,token,now)
+                if not found or found['status']!='active':
+                    c.commit();return self.reply(404,adi_privacy_guard.missing_consent_page(),'text/html; charset=utf-8')
+                document=order_document(c,found['order_id'])
+                forwarded=(self.headers.get('X-Forwarded-For') or '').split(',')[0].strip()
+                state,message,changed=adi_privacy_guard.consent_submit(c,found,document,form,(forwarded or self.client_address[0])[:60],now)
+                if changed:
+                    order_workspace.event(c,found['order_id'],None,now,'follow_up','Consentimiento de privacidad registrado por el cliente mediante enlace seguro: '+', '.join(adi_privacy_guard.SCOPE_LABELS[k]+' → '+adi_privacy_guard.STATUS_LABELS[v] for k,v in changed)+'.')
+                    audit(c,None,'privacy_consent_client_decision',found['order_id'])
+                c.commit()
+                items=adi_privacy_guard.consent_items(c,found['order_id'])
+                if state=='ok':
+                    return self.reply(200,adi_privacy_guard.consent_page('',document,items,notice=message,tone='ok',done=True),'text/html; charset=utf-8')
+                if state=='locked':
+                    return self.reply(403,adi_privacy_guard.consent_page('',document,[],notice=message,done=True),'text/html; charset=utf-8')
+                return self.reply(400,adi_privacy_guard.consent_page(token,document,items,notice=message),'text/html; charset=utf-8')
         authorize_post=re.fullmatch(r'/autorizar/([A-Za-z0-9_-]{20,80})',urlsplit(self.path).path)
         if authorize_post:
             import client_authorization
@@ -3888,7 +3942,7 @@ class Handler(BaseHTTPRequestHandler):
             data = json.loads(self.rfile.read(length))
             appointment_config_post=path=='/api/appointments/config'
             # ADI Privacy Guard: ids numéricos y ttl_hours en bóveda / derechos / incidencias.
-            privacy_json=bool(path in ('/api/privacy/incident','/api/privacy/right') or re.fullmatch(r'/api/privacy/(incident|right)/[0-9]{1,9}',path) or re.fullmatch(r'/api/orders/[0-9]{1,9}/privacy(?:/(authorize|credential|incident|right))?',path))
+            privacy_json=bool(path in ('/api/privacy/incident','/api/privacy/right','/api/privacy/alert') or re.fullmatch(r'/api/privacy/(incident|right|alert)/[0-9]{1,9}',path) or re.fullmatch(r'/api/orders/[0-9]{1,9}/privacy(?:/(authorize|credential|incident|right|link))?',path))
             if not isinstance(data, dict) or any(not isinstance(v,(str,bool)) and not (battery_post and not battery_post[2] and k in ('advanced','report') and isinstance(v,dict)) and not (quote_json and k=='items' and isinstance(v,list)) and not (workspace_post and ((k=='lines' and isinstance(v,list)) or (k=='revision' and type(v) is int))) and not (appointment_config_post and ((k in ('hours','services','staff_hours') and isinstance(v,list)) or (k in ('holiday','new_service') and isinstance(v,dict)))) and not (path=='/api/business-hours' and k in ('hours','closures','request_limits') and isinstance(v,list)) and not (path=='/api/licenses/sales' and ((k=='items' and isinstance(v,list)) or (k=='payment' and isinstance(v,dict)))) and not (path=='/api/licenses/products/adjust' and k=='unit_ids' and isinstance(v,list) and len(v)<=500) and not (path in ('/api/licenses/new','/api/licenses/units/bulk','/api/licenses/check') and k=='rows' and isinstance(v,list) and len(v)<=licenses.MAX_BULK) and not (path=='/api/whatsapp/settings' and ((k=='events' and isinstance(v,dict) and len(v)<=60) or (k=='reminder_days' and isinstance(v,list) and len(v)<=3))) and not (privacy_json and k in ('id','ttl_hours','order_id','client_id','assigned_to') and type(v) is int) for k,v in data.items()):
                 return self.reply(400, {'error':'Datos inválidos.'})
             path = urlsplit(self.path).path
@@ -6815,6 +6869,25 @@ class Handler(BaseHTTPRequestHandler):
                     import order_tracking
                     oid=int(tracking_route[1]);action=str(data.get('action',''))
                     if user['role'] not in ('administrador','tecnico'):return self.reply(403,{'error':'Acceso no permitido.'})
+                    if action in ('whatsapp_preview','whatsapp_send','whatsapp_consent','whatsapp_status'):
+                        # Smart Link Center · WhatsApp Business: vista previa, consentimiento, envío e estado del enlace de seguimiento.
+                        import smart_link_whatsapp
+                        now=reception_now()
+                        if not c.execute('SELECT 1 FROM orders WHERE id=?',(oid,)).fetchone():return self.reply(404,{'error':'Orden no disponible.'})
+                        try:
+                            if action=='whatsapp_preview':
+                                return self.reply(200,smart_link_whatsapp.prepare(c,oid,now,public_base_url()))
+                            if action=='whatsapp_status':
+                                return self.reply(200,{'delivery':smart_link_whatsapp.delivery_status(c,oid)})
+                            if action=='whatsapp_consent':
+                                result=smart_link_whatsapp.register_consent(c,oid,data,user,now)
+                                audit(c,user['id'],'whatsapp_seguimiento_consent_'+result['consent']['state'],oid)
+                                return self.reply(200,result)
+                            delivery=smart_link_whatsapp.send(c,oid,data,user,now,public_base_url())
+                            audit(c,user['id'],'whatsapp_seguimiento_send_'+(delivery or {}).get('status','error'),oid)
+                            return self.reply(200,{'delivery':delivery})
+                        except smart_link_whatsapp.SmartLinkWhatsAppError as error:
+                            return self.reply(error.status,{'error':str(error)})
                     if action not in ('create','revoke'):return self.reply(400,{'error':'Acción inválida.'})
                     if not c.execute('SELECT 1 FROM orders WHERE id=?',(oid,)).fetchone():return self.reply(404,{'error':'Orden no disponible.'})
                     if action=='create':order_tracking.create(c,oid,user['id'],reception_now());audit(c,user['id'],'order_tracking_link_created',oid)
@@ -6918,15 +6991,19 @@ class Handler(BaseHTTPRequestHandler):
                     if status==200:audit(c,user['id'],'client_authorization_sent',int(client_route[1]))
                     return self.reply(status,payload)
                 # ADI Privacy Guard 1.0 · mutaciones (autorizaciones, bóveda, derechos, incidencias).
-                privacy_post=re.fullmatch(r'/api/orders/([0-9]{1,9})/privacy(?:/(authorize|credential|incident|right))?',path)
-                privacy_admin=re.fullmatch(r'/api/privacy/(incident|right)/([0-9]{1,9})',path)
-                if privacy_post or privacy_admin or path in ('/api/privacy/incident','/api/privacy/right'):
+                privacy_post=re.fullmatch(r'/api/orders/([0-9]{1,9})/privacy(?:/(authorize|credential|incident|right|link))?',path)
+                privacy_admin=re.fullmatch(r'/api/privacy/(incident|right|alert)/([0-9]{1,9})',path)
+                if privacy_post or privacy_admin or path in ('/api/privacy/incident','/api/privacy/right','/api/privacy/alert'):
                     if user['role'] not in ('administrador','tecnico'):
                         return self.reply(403,{'error':'Acceso no permitido.'})
                     now=reception_now()
                     forwarded=(self.headers.get('X-Forwarded-For') or '').split(',')[0].strip()
                     ip=forwarded or self.client_address[0]
                     try:
+                        if privacy_admin and privacy_admin[1]=='alert':
+                            row=adi_privacy_guard.update_alert(c,int(privacy_admin[2]),data,user,now)
+                            audit(c,user['id'],'privacy_alert_updated',int(privacy_admin[2]));c.commit()
+                            return self.reply(200,{'ok':True,'alert':row})
                         if privacy_admin:
                             kind, rid = privacy_admin[1], int(privacy_admin[2])
                             if kind=='incident':
@@ -6938,6 +7015,10 @@ class Handler(BaseHTTPRequestHandler):
                             audit(c,user['id'],'privacy_'+kind+'_updated',rid);c.commit()
                             key='request' if kind=='right' else kind
                             return self.reply(200,{'ok':True,key:row})
+                        if path=='/api/privacy/alert':
+                            row=adi_privacy_guard.create_alert(c,data,user,now)
+                            audit(c,user['id'],'privacy_alert_created',row['id']);c.commit()
+                            return self.reply(200,{'ok':True,'alert':row})
                         if path=='/api/privacy/incident':
                             row=adi_privacy_guard.create_incident(c,data,user,now)
                             audit(c,user['id'],'privacy_incident_created');c.commit()
@@ -6993,6 +7074,19 @@ class Handler(BaseHTTPRequestHandler):
                             row=adi_privacy_guard.create_rights_request(c,payload,user,now)
                             audit(c,user['id'],'privacy_right_created',oid);c.commit()
                             return self.reply(200,{'ok':True,'request':row})
+                        if action=='link' or privacy_post[2]=='link':
+                            # 2.0: enlace seguro de consentimiento. El token solo viaja en esta respuesta; no se envía nada.
+                            op=str(data.get('op') or 'create')
+                            if op=='create':
+                                document=order_document(c,oid)
+                                token,meta=adi_privacy_guard.create_consent_link(c,document,user,now,int(data.get('ttl_hours') or adi_privacy_guard.CONSENT_TTL_HOURS))
+                                audit(c,user['id'],'privacy_consent_link_created',oid);c.commit()
+                                return self.reply(200,{'ok':True,'link':meta,'url':smart_links.url('consentimiento-privacidad',token)})
+                            if op=='revoke':
+                                meta=adi_privacy_guard.revoke_consent_link(c,int(data.get('id') or 0),oid,user,now)
+                                audit(c,user['id'],'privacy_consent_link_revoked',oid);c.commit()
+                                return self.reply(200,{'ok':True,'link':meta})
+                            return self.reply(400,{'error':'Operación de enlace no válida.'})
                         return self.reply(400,{'error':'Acción de privacidad no válida.'})
                     except adi_privacy_guard.PrivacyError as error:
                         return self.reply(error.status,{'error':str(error),'fields':error.fields})

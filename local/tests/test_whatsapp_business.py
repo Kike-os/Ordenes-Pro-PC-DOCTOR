@@ -52,14 +52,15 @@ class WhatsAppBusinessTests(unittest.TestCase):
     request, login, order_data = Base.request, Base.login, Base.order_data
 
     def setUp(self):
-        self.Base.setUp(self)
+        # Referencia explícita al padre: evita recursión si una subclase redefine Base.
+        parts.PartRequestTests.setUp(self)
         self.meta = Meta()
         self.transport = patch.object(wa, 'TRANSPORT', self.meta)
         self.transport.start()
 
     def tearDown(self):
         self.transport.stop()
-        self.Base.tearDown(self)
+        parts.PartRequestTests.tearDown(self)
 
     # ---- ayudantes ----
     def session(self):

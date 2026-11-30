@@ -97,3 +97,173 @@
 .cdi-budget-alert a:focus-visible{outline:2px solid var(--op-focus);outline-offset:2px}
 
 .cdi-budget-alert a[hidden]{display:none}
+
+/* Customer Repair Experience 6.0 — layout 74 % / 26 %, ficha y línea de tiempo. */
+.cdi-grid.cre-layout{
+ display:grid;width:100%;max-width:100%;min-width:0;overflow-x:clip;
+ grid-template-columns:minmax(0,1fr);
+ grid-auto-flow:row;
+ gap:12px;
+ align-items:start;
+ margin:10px 0;
+}
+.cre-main,.cre-side{min-width:0;display:grid;gap:12px;align-content:start}
+.cre-main > .cdi-actions{margin-top:0}
+.cre-device-card{
+ position:relative;
+ overflow:hidden;
+ background:
+  radial-gradient(ellipse at 100% 0%,color-mix(in srgb,var(--op-accent) 16%,transparent),transparent 55%),
+  var(--op-panel);
+}
+.cre-device-card::before{
+ content:"";
+ position:absolute;inset:0 auto 0 0;width:3px;
+ background:linear-gradient(180deg,var(--op-accent),color-mix(in srgb,var(--op-accent) 20%,transparent));
+ pointer-events:none;
+}
+.cre-device-brand{
+ margin:0 0 2px;
+ font-size:.72rem;
+ font-weight:700;
+ letter-spacing:.08em;
+ text-transform:uppercase;
+ color:var(--op-muted);
+}
+.cre-device-card .cdi-equipment-data h3{
+ font-size:clamp(1rem,2.2vw,1.15rem);
+ line-height:1.25;
+ color:var(--op-text);
+}
+.cre-device-card .cdi-device{
+ flex-direction:column;
+ align-items:stretch;
+ gap:12px;
+}
+.cre-device-card .cdi-icon{
+ width:28px;height:28px;
+ padding:10px;
+ border-radius:12px;
+ border:1px solid var(--op-line);
+ background:var(--op-field);
+ box-sizing:content-box;
+}
+.cre-device-card .cdi-photo{
+ width:100%;
+ max-width:none;
+ aspect-ratio:4/3;
+ border:1px solid var(--op-line);
+}
+.cre-diagnosis .cdi-panel-heading{margin-bottom:10px}
+.cre-details{
+ margin-top:8px;
+ padding:8px 10px;
+ border:1px solid var(--op-line);
+ border-radius:var(--op-field-radius);
+ background:color-mix(in srgb,var(--op-field) 88%,transparent);
+}
+.cre-details > summary{
+ cursor:pointer;
+ font-weight:600;
+ color:var(--op-accent);
+ list-style-position:outside;
+}
+.cre-details > summary:focus-visible{outline:2px solid var(--op-focus);outline-offset:2px}
+.cre-details[open]{background:var(--op-field)}
+.cre-history{border-color:color-mix(in srgb,var(--op-accent) 35%,var(--op-line))}
+
+/* Línea de tiempo profesional (historial autorizado). */
+.cre-timeline{
+ --cre-line:color-mix(in srgb,var(--op-accent) 45%,var(--op-line));
+ position:relative;
+ display:grid;
+ gap:0;
+ margin:10px 0 0;
+ padding:0 0 0 2px;
+ list-style:none;
+}
+.cre-timeline-item{
+ position:relative;
+ display:grid;
+ grid-template-columns:18px minmax(0,1fr);
+ gap:10px;
+ align-items:start;
+ padding:0 0 14px;
+}
+.cre-timeline-item:last-child{padding-bottom:2px}
+.cre-timeline-item:not(:last-child)::before{
+ content:"";
+ position:absolute;
+ left:8px;top:16px;bottom:0;
+ width:2px;
+ background:linear-gradient(180deg,var(--cre-line),transparent);
+}
+.cre-timeline-mark{
+ display:block;
+ width:12px;height:12px;
+ margin-top:4px;
+ border-radius:50%;
+ border:2px solid var(--op-accent);
+ background:var(--op-panel);
+ box-shadow:0 0 0 3px color-mix(in srgb,var(--op-accent) 18%,transparent);
+}
+.cre-timeline-item[data-index="0"] .cre-timeline-mark{
+ background:var(--op-accent);
+ box-shadow:0 0 0 4px color-mix(in srgb,var(--op-accent) 28%,transparent);
+}
+.cre-timeline-body{min-width:0}
+.cre-timeline-body time{
+ display:block;
+ color:var(--op-muted);
+ font-size:.75rem;
+ letter-spacing:.02em;
+}
+.cre-timeline-body p{
+ margin:2px 0 0;
+ color:var(--op-text);
+ font-size:.9rem;
+ font-weight:600;
+ line-height:1.4;
+ overflow-wrap:anywhere;
+}
+@media(prefers-reduced-motion:no-preference){
+ .cre-layout{animation:cre-in .35s ease-out both}
+ .cre-timeline-item{animation:cre-in .4s ease-out both;animation-delay:calc(var(--cre-i,0)*.04s)}
+ .cre-timeline-item:nth-child(1){--cre-i:0}.cre-timeline-item:nth-child(2){--cre-i:1}
+ .cre-timeline-item:nth-child(3){--cre-i:2}.cre-timeline-item:nth-child(4){--cre-i:3}
+ .cre-timeline-item:nth-child(5){--cre-i:4}.cre-timeline-item:nth-child(n+6){--cre-i:5}
+ @keyframes cre-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+}
+@media(min-width:860px){
+ .cdi-grid.cre-layout:has(> .cre-main):has(> .cre-side){
+  grid-template-columns:minmax(0,74fr) minmax(220px,26fr);
+  gap:14px;
+ }
+ .cre-side{position:sticky;top:12px}
+ .cre-device-card .cdi-device{gap:10px}
+}
+@media(max-width:859px){
+ .cdi-grid.cre-layout:has(> .cre-main):has(> .cre-side){
+  grid-template-columns:minmax(0,1fr);
+ }
+ .cre-side{order:-1}
+ .cre-device-card .cdi-device{
+  flex-direction:row;
+  align-items:flex-start;
+ }
+ .cre-device-card .cdi-photo{
+  width:clamp(72px,22vw,120px);
+  flex:none;
+ }
+}
+@media(max-width:420px){
+ .cre-main,.cre-side{gap:10px}
+ .cre-details{padding:7px 8px}
+ .cre-timeline-item{grid-template-columns:14px minmax(0,1fr);gap:8px}
+}
+@media print{
+ .cdi-grid.cre-layout{display:block}
+ .cre-device-card::before{display:none}
+ .cre-timeline-item{break-inside:avoid}
+ .cre-timeline-mark{box-shadow:none}
+}
