@@ -8,6 +8,26 @@
   },
   "releases": [
     {
+      "version": "1.7.2",
+      "date": "2026-11-29T18:29:38-05:00",
+      "type": "patch",
+      "status": "publicada",
+      "summary": "Battery Health Premium 6.6.1 con segmentos legibles y distinción salud crítica / riesgo físico",
+      "changes": {
+        "features": [],
+        "improvements": [
+          "Battery Health Premium 6.6.1: segmentos legibles, contraste de carcasa y ranuras, y distinción entre salud crítica y riesgo físico."
+        ],
+        "fixes": [
+          "Regresión Playwright con validación contextual de animaciones: 0 % vacío sin relleno, segmentos activos, seguridad y preferencias de movimiento."
+        ],
+        "security": [],
+        "performance": []
+      },
+      "published_by": "Kike-os",
+      "authorized_by": "Administración PC-DOCTOR (autorización expresa FASE 4 en chat)"
+    },
+    {
       "version": "1.7.1",
       "date": "2026-11-29T15:28:20-05:00",
       "type": "patch",

@@ -4,6 +4,18 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.7.2 — 2026-11-29 18:29 (UTC-05:00)
+
+Battery Health Premium 6.6.1 con segmentos legibles y distinción salud crítica / riesgo físico
+
+### Mejoras realizadas
+
+- Battery Health Premium 6.6.1: segmentos legibles, contraste de carcasa y ranuras, y distinción entre salud crítica y riesgo físico.
+
+### Errores corregidos
+
+- Regresión Playwright con validación contextual de animaciones: 0 % vacío sin relleno, segmentos activos, seguridad y preferencias de movimiento.
+
 ## v1.7.1 — 2026-11-29 15:28 (UTC-05:00)
 
 Battery Health Premium 6.6.0 con tipografía compacta y altura uniforme

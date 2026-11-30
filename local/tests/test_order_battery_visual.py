@@ -130,8 +130,8 @@ class OrderBatteryVisualTests(unittest.TestCase):
                 self.assertTrue(dialog.get_by_role('heading', name='Gestión de batería').is_visible())
                 self.assertEqual(dialog.get_by_role('tab').locator('svg').count(), 3)
                 self.assertEqual(dialog.locator('.battery-tool-card').count(), 4)
-                self.assertTrue(dialog.get_by_text('Battery Health Premium 6.6.0',exact=True).is_visible())
-                self.assertEqual(dialog.locator('.equip-battery-widget').first.get_attribute('data-battery-engine'), '6.6.0')
+                self.assertTrue(dialog.get_by_text('Battery Health Premium 6.6.1',exact=True).is_visible())
+                self.assertEqual(dialog.locator('.equip-battery-widget').first.get_attribute('data-battery-engine'), '6.6.1')
                 self.assertEqual(dialog.locator('.battery-advanced-panel[open]').count(), 0)
                 self.assertTrue(dialog.get_by_role('alert').is_visible())
                 if width >= 768:
@@ -286,8 +286,9 @@ class OrderBatteryVisualTests(unittest.TestCase):
         profiles = widgets.evaluate_all("""nodes=>nodes.map(n=>['.equip-battery-case','.equip-battery-terminal',
             '.equip-battery-glow'].map(s=>{const c=getComputedStyle(n.querySelector(s));
                 return [c.animationName,c.animationDuration];}))""")
+        # Salud crítica (rojo) anima solo el relleno interior; el contorno queda para riesgo físico.
         self.assertEqual(profiles[0], [
-            ['equip-battery-outline-pulse', '3.6s'], ['none', '0s'], ['equip-battery-inner-pulse', '3.6s'],
+            ['none', '0s'], ['none', '0s'], ['equip-battery-inner-pulse', '3.6s'],
         ])
         self.assertEqual(profiles[1][2], ['equip-battery-wave', '3.6s'])
         self.assertEqual(profiles[3][2], ['equip-battery-inner-pulse', '3.6s'])
@@ -403,27 +404,96 @@ class OrderBatteryVisualTests(unittest.TestCase):
     def test_many_order_widgets_run_and_recover_without_svg_collisions(self):
         page = self.page(1280, 'dark')
         page.add_style_tag(content='.equip-picker{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;max-height:470px;overflow:auto}')
+        # Validación contextual: 0 % vacío sin relleno; segmentos activos con onda/pulso;
+        # riesgo físico con contorno; crítico sin riesgo sin alerta perimetral.
         page.evaluate("""()=>{
             window.appendOrders=count=>{
-                const values=[0,.1,15,36,45,65,85,89,99.9,100];
+                const values=[0,1,5,10,20,50,85,99,100,.1];
                 for(let i=document.querySelectorAll('.equip-battery-widget').length;i<count;i++){
                     addBattery(values[i%values.length],i+1);
                 }
             };
             window.sampleMotion=()=>[...document.querySelectorAll('.equip-battery-widget[data-battery-visible]')].map(node=>{
-                const target=node.querySelector(node.dataset.tone==='rojo'?'.equip-battery-case':'.equip-battery-glow');
-                const animation=target.getAnimations()[0];
-                return [node.dataset.orderId,animation?.playState,animation?.currentTime];
+                const id=node.dataset.orderId;
+                const tone=node.dataset.tone||'';
+                const safety=node.hasAttribute('data-battery-safety');
+                const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
+                    || document.documentElement.hasAttribute('data-battery-motion-disabled');
+                const fills=[...node.querySelectorAll('.equip-battery-level')]
+                    .map(level=>Number(level.style.getPropertyValue('--battery-fill')||0));
+                const hasFill=fills.some(value=>value>0);
+                const visible=node.getClientRects().length>0;
+                const caseAnim=node.querySelector('.equip-battery-case')?.getAnimations()[0];
+                const glowRunning=[...node.querySelectorAll('.equip-battery-glow')]
+                    .map(glow=>glow.getAnimations()[0])
+                    .filter(animation=>animation&&animation.playState==='running'&&animation.currentTime>0);
+                const outlineOn=!!(caseAnim&&caseAnim.playState==='running'&&caseAnim.currentTime>0);
+                const glowOn=glowRunning.length>0;
+                const glowTime=glowOn?Math.max(...glowRunning.map(animation=>animation.currentTime)):0;
+                const caseTime=outlineOn?caseAnim.currentTime:0;
+                let kind='unknown', ok=false, clock=0;
+                if(reduced){
+                    kind='reduced';
+                    ok=visible&&!glowOn&&!outlineOn;
+                }else if(tone==='pendiente'){
+                    kind='pending';
+                    ok=visible&&!hasFill&&!glowOn&&!outlineOn
+                        &&node.getAnimations({subtree:true}).every(animation=>animation.playState!=='running');
+                }else if(!hasFill){
+                    // 0 %: indicador visible, vacío y sin animaciones de relleno.
+                    kind='empty';
+                    if(safety){
+                        ok=visible&&!glowOn&&outlineOn&&fills.every(value=>value===0);
+                        clock=caseTime;
+                    }else{
+                        ok=visible&&tone==='rojo'&&!glowOn&&!outlineOn&&fills.every(value=>value===0);
+                    }
+                }else if(safety){
+                    kind='safety';
+                    ok=visible&&glowOn&&outlineOn;
+                    clock=Math.min(glowTime,caseTime);
+                }else{
+                    // Segmentos activos: animación interior; crítico sin riesgo sin contorno.
+                    kind='filled';
+                    ok=visible&&glowOn&&!outlineOn;
+                    clock=glowTime;
+                }
+                return [id, ok?'ready':'wait', clock, kind];
             });
+            window.motionReady=total=>sampleMotion().filter(([,state])=>state==='ready').length>=total;
+            window.motionAdvanced=early=>{
+                const now=Object.fromEntries(sampleMotion().map(([id,state,time,kind])=>[id,{state,time,kind}]));
+                return Object.entries(early).every(([key,before])=>{
+                    const current=now[key];
+                    if(!current||current.state!=='ready')return false;
+                    if(current.kind==='empty'||current.kind==='pending'||current.kind==='reduced')return true;
+                    return current.time>before;
+                });
+            };
         }""")
         for total in (1, 5, 10, 25, 50):
             with self.subTest(total=total):
                 page.evaluate('appendOrders', total)
                 expected = min(total, 25)
-                page.wait_for_function("total=>sampleMotion().filter(([,state,time])=>state==='running'&&time>0).length>=total", arg=expected)
-                early = dict((key, time) for key, _, time in page.evaluate('sampleMotion()')[:expected])
-                page.wait_for_function('early=>Object.entries(early).every(([key,before])=>sampleMotion()'
-                                       ".some(([id,state,time])=>id===key&&state==='running'&&time>before))", arg=early)
+                page.wait_for_function('total=>motionReady(total)', arg=expected)
+                early = {key: time for key, state, time, kind in page.evaluate('sampleMotion()')[:expected]}
+                page.wait_for_function('early=>motionAdvanced(early)', arg=early)
+        # 0 % del lote: vacío, tono crítico y sin animación de relleno ni contorno.
+        zero = page.evaluate("""()=>sampleMotion().filter(([,state,,kind])=>kind==='empty').map(([id,state,time,kind])=>{
+            const node=document.querySelector('.equip-battery-widget[data-order-id="'+id+'"]');
+            const fills=[...node.querySelectorAll('.equip-battery-level')]
+                .map(level=>Number(level.style.getPropertyValue('--battery-fill')||0));
+            return {id,state,kind,tone:node.dataset.tone,fills,
+                glow:[...node.querySelectorAll('.equip-battery-glow')].map(g=>getComputedStyle(g).animationName),
+                outline:getComputedStyle(node.querySelector('.equip-battery-case')).animationName};
+        })""")
+        self.assertTrue(zero)
+        for item in zero:
+            self.assertEqual(item['state'], 'ready')
+            self.assertEqual(item['tone'], 'rojo')
+            self.assertEqual(item['fills'], [0, 0, 0, 0, 0])
+            self.assertEqual(item['glow'], ['none'] * 5)
+            self.assertEqual(item['outline'], 'none')
         result = page.evaluate("""()=>{
             const widgets=[...document.querySelectorAll('.equip-battery-widget')];
             const findId=attr=>attr?.startsWith("url(#")?attr.slice(5,-1):null;
@@ -437,9 +507,9 @@ class OrderBatteryVisualTests(unittest.TestCase):
         self.assertEqual(result, [350, 350, True])
         last = page.locator('.equip-battery-widget').last
         last.scroll_into_view_if_needed()
-        page.wait_for_function("()=>sampleMotion().some(([id,state,time])=>id==='50'&&state==='running'&&time>0)")
+        page.wait_for_function("()=>sampleMotion().some(([id,state])=>id==='50'&&state==='ready')")
         page.locator('.equip-picker').evaluate('node=>node.scrollTop=0')
-        page.wait_for_function("()=>sampleMotion().some(([id,state,time])=>id==='1'&&state==='running'&&time>0)")
+        page.wait_for_function("()=>sampleMotion().some(([id,state])=>id==='1'&&state==='ready')")
         first = page.locator('.equip-battery-widget').first
         first.evaluate("node=>node.paintBattery({status:'pendiente',percent:null,condition:'absent'})")
         self.assertIn('Batería no instalada', first.inner_text())
@@ -558,8 +628,8 @@ class OrderBatteryVisualTests(unittest.TestCase):
         page = self.page(768, 'dark', 'reduce')
         page.evaluate('()=>{addBattery(85,1)}')
         widget = page.locator('.equip-battery-widget')
-        self.assertEqual(widget.get_attribute('data-battery-engine'), '6.6.0')
-        self.assertEqual(page.evaluate('BatteryWidget.version'), '6.6.0')
+        self.assertEqual(widget.get_attribute('data-battery-engine'), '6.6.1')
+        self.assertEqual(page.evaluate('BatteryWidget.version'), '6.6.1')
         result = page.evaluate("""()=>{
             const node=document.querySelector('.equip-battery-widget');
             const paint=node.paintBattery;

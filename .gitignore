@@ -29,3 +29,6 @@ media/
 output/
 tmp/
 local/tests/_find_battery_offset.py
+local/tmp_*.py
+local/run_battery_*.py
+local/tmp_find_*.py

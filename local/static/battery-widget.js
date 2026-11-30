@@ -1,6 +1,6 @@
 'use strict';
 const BatteryWidget=(()=>{
-const VERSION='6.6.0';
+const VERSION='6.6.1';
 const el=(tag,text,cls)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(cls)node.className=cls;return node;};
 const BATTERY_STATES={pendiente:'Pendiente de diagnóstico',evaluada:'Evaluada',no_evaluada:'No se pudo evaluar'};
 const batteryNumber=new Intl.NumberFormat('es-EC',{maximumFractionDigits:2});
