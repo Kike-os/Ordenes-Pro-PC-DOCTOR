@@ -106,15 +106,21 @@ EVENTS = {
     'cita_confirmada': ('Cita confirmada', 'cita', 'su cita {ref} quedó confirmada para el {cuando}', 'Cuando la cita queda confirmada.', True),
     'cita_reprogramada': ('Cita reprogramada', 'cita', 'su cita {ref} fue reprogramada para el {cuando}', 'Cuando la cita cambia de fecha u hora.', True),
     'cita_cancelada': ('Cita cancelada', 'cita', 'su cita {ref} del {cuando} fue cancelada', 'Cuando la cita se cancela.', True),
+    # WhatsApp Business Center 4.1 · Avisos que solo envía una persona, con la plantilla que administración asigne al aviso (sin plantilla, no se envían).
+    'anticipo_solicitado': ('Solicitud de anticipo o depósito', 'pago', 'el saldo pendiente de su orden {ref} es {importe}', 'Lo envía el personal desde la orden, con saldo pendiente.', False),
+    'pago_recordatorio': ('Recordatorio de pago', 'pago', 'su orden {ref} tiene un saldo pendiente de {importe}', 'Lo envía el personal desde la orden, con saldo pendiente.', False),
+    'pago_confirmado': ('Confirmación de pago', 'pago', 'registramos su pago de {importe} en la orden {ref}', 'Lo envía el personal tras confirmar un pago.', False),
+    'licencia_entregada': ('Entrega de licencias', 'licencia', 'su licencia {licencia} de la orden {ref} fue entregada', 'Lo envía el personal tras entregar una licencia.', False),
+    'licencia_renovacion': ('Renovación de licencias', 'licencia', 'su licencia {licencia} de la orden {ref} está próxima a vencer', 'Lo envía el personal cuando una licencia vence en 30 días o menos.', False),
     # 1.5.278 · PQRS: solo si el cliente marcó la autorización de WhatsApp en el formulario.
     'pqrs_recibida': ('PQRS recibida', 'pqrs', 'registramos su {tipo} con el número {ref}; le responderemos por correo y por este medio', 'Cuando el cliente envía una PQRS.', True),
     'pqrs_actualizada': ('Actualización de la PQRS', 'pqrs', 'su solicitud {ref} está ahora «{estado}»', 'Cuando cambia el estado de la PQRS (incluido el cierre).', True),
     'pqrs_respondida': ('Respuesta a la PQRS', 'pqrs', 'respondimos su solicitud {ref}; puede leer la respuesta en su correo o en el enlace de seguimiento', 'Cuando el personal responde al cliente.', True),
 }
-GROUPS = {'orden': 'Órdenes de reparación', 'repuesto': 'Repuestos', 'cita': 'Citas', 'pqrs': 'PQRS'}
+GROUPS = {'orden': 'Órdenes de reparación', 'repuesto': 'Repuestos', 'cita': 'Citas', 'pago': 'Pagos', 'licencia': 'Licencias', 'pqrs': 'PQRS'}
 # Datos que recibe la plantilla propia de cada evento ({{1}}, {{2}}, {{3}}).
 PARAMS = {'orden': ('Nombre del cliente', 'Número de orden', 'Equipo'), 'repuesto': ('Nombre del cliente', 'Número de orden', 'Repuesto'),
-          'cita': ('Nombre del cliente', 'Código de la cita', 'Fecha y hora'), 'pqrs': ('Nombre del cliente', 'Código PQRS', 'Estado')}
+          'cita': ('Nombre del cliente', 'Código de la cita', 'Fecha y hora'), 'pago': ('Nombre del cliente', 'Número de orden', 'Importe'), 'licencia': ('Nombre del cliente', 'Número de orden', 'Licencia'), 'pqrs': ('Nombre del cliente', 'Código PQRS', 'Estado')}
 GENERAL_PARAMS = ('Nombre del cliente', 'Número de orden o de cita', 'Texto del aviso')
 # Estado de la orden → evento de WhatsApp.
 STATUS_EVENTS = {'diagnostico': 'diagnostico', 'presupuesto': 'presupuesto_pendiente', 'esperando_cliente': 'esperando_cliente', 'esperando_repuesto': 'esperando_repuesto',
@@ -470,6 +476,12 @@ def subject(c, event, order_id=None, part_request_id=None, appointment_id=None, 
         if not ext:
             return None
         out['cuando'] = datetime.fromisoformat(ext['new_due']).strftime('%d/%m/%Y')
+    group = EVENTS[event][1] if event in EVENTS else ''
+    if group in ('pago', 'licencia'):
+        fact = money_fact(c, event, o['id']) if group == 'pago' else license_fact(c, event, o['id'])
+        if not fact:
+            return None
+        out['importe' if group == 'pago' else 'licencia'] = fact
     if part_request_id:
         import order_part_requests as parts
         row = c.execute('SELECT * FROM order_part_requests WHERE id=?', (part_request_id,)).fetchone()
@@ -477,18 +489,66 @@ def subject(c, event, order_id=None, part_request_id=None, appointment_id=None, 
     return out
 
 
+def money_fact(c, event, oid):
+    """Importe real del aviso de pago, o '' si no corresponde (sin saldo o sin un pago confirmado)."""
+    import equipment
+    if event in ('anticipo_solicitado', 'pago_recordatorio'):
+        balance = equipment.money(c, oid)['balance_cents']
+        return equipment.usd(balance) if balance > 0 else ''
+    row = c.execute("SELECT p.amount_cents FROM order_payments p WHERE p.order_id=? AND p.scope='equipo' AND p.kind='pago' AND p.voided_at IS NULL "
+                    "AND NOT EXISTS(SELECT 1 FROM bank_transfers t WHERE t.payment_id=p.id AND t.status IN ('pendiente','rechazado')) ORDER BY p.id DESC LIMIT 1", (oid,)).fetchone()
+    return equipment.usd(row['amount_cents']) if row else ''
+
+
+def license_fact(c, event, oid, today=None):
+    """Nombre de la licencia entregada (o por vencer en 30 días) de la orden. Nunca claves ni credenciales."""
+    from reception import reception_now
+    today = today or reception_now().date()
+    for row in c.execute("SELECT i.name,u.expires_at FROM license_units u JOIN catalog_items i ON i.id=u.product_id WHERE u.order_id=? AND u.status='entregada' ORDER BY u.id DESC", (oid,)):
+        if event == 'licencia_entregada':
+            return row['name'][:120]
+        try:
+            days = (datetime.fromisoformat(row['expires_at'][:10]).date() - today).days
+        except ValueError:
+            continue
+        if 0 <= days <= 30:
+            return row['name'][:120]
+    return ''
+
+
+def template_catalog(env=None):
+    """Plantillas que Meta tiene registradas ahora: (estado, lista, detalle). Única consulta del sistema; no guarda ni expone credenciales."""
+    cfg = config(env)
+    if not (ready(env) and cfg['waba']):
+        return 'sin_configuracion', [], 'Falta configurar la cuenta de WhatsApp Business en el servidor.'
+    query, out, cursors = {'fields': 'name,status,language,category,components,parameter_format', 'limit': 100}, [], set()
+    while True:
+        code, result = call('GET', cfg['waba'] + '/message_templates', env, query=query)
+        if code != 200 or not isinstance(result, dict) or not isinstance(result.get('data'), list):
+            return 'sin_verificar', [], 'No se pudo consultar la aprobación de la plantilla en Meta.'
+        out += result['data']
+        paging = result.get('paging') or {}
+        cursor = (paging.get('cursors') or {}).get('after')
+        if not paging.get('next'):
+            return 'verificado', out, 'Plantillas consultadas en Meta.'
+        if not cursor or cursor in cursors:
+            return 'sin_verificar', [], 'Meta no devolvió el catálogo completo de plantillas.'
+        cursors.add(cursor)
+        query['after'] = cursor
+
+
 def compose(event, info, cfg):
     """Plantilla, idioma, variables y texto legible. Usa la plantilla propia del evento o, si no hay, la plantilla general."""
     label, group = EVENTS[event][0], EVENTS[event][1]
     ev = cfg['events'][event]
     phrase = EVENTS[event][2].format(equipo=info.get('equipo', ''), repuesto='«%s»' % info.get('repuesto', ''), ref=info.get('ref', ''), cuando=info.get('cuando', ''),
-                                     tipo=info.get('tipo', ''), estado=info.get('estado', ''))
+                                     tipo=info.get('tipo', ''), estado=info.get('estado', ''), importe=info.get('importe', ''), licencia=info.get('licencia', ''))
     preview = '%s: %s.' % (_first(info['name']), phrase[0].upper() + phrase[1:])
     if ev['template']:
-        third = info.get('cuando', '') if event == 'prorroga_retiro' else {'orden': info.get('equipo', ''), 'repuesto': info.get('repuesto', ''), 'cita': info.get('cuando', ''), 'pqrs': info.get('estado', '')}[group]
+        third = info.get('cuando', '') if event == 'prorroga_retiro' else {'orden': info.get('equipo', ''), 'repuesto': info.get('repuesto', ''), 'cita': info.get('cuando', ''), 'pago': info.get('importe', ''), 'licencia': info.get('licencia', ''), 'pqrs': info.get('estado', '')}[group]
         return {'template': ev['template'], 'lang': ev['lang'] or cfg['general_lang'] or 'es', 'params': [_first(info['name']), info.get('ref', ''), third],
                 'preview': preview, 'label': label}
-    if cfg['general_template']:
+    if cfg['general_template'] and group not in ('pago', 'licencia'):  # estos avisos exigen su propia plantilla
         return {'template': cfg['general_template'], 'lang': cfg['general_lang'] or 'es', 'params': [_first(info['name']), info.get('ref', ''), phrase],
                 'preview': preview, 'label': label}
     return {'template': '', 'lang': '', 'params': [], 'preview': preview, 'label': label}

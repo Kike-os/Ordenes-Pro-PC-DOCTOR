@@ -48,32 +48,22 @@ def compatible(template, base):
             and buttons[0].get('url') == base.rstrip('/') + '/proforma/{{1}}')
 
 
-def audit_template(base, env=None, submit=False, *, typed=False):
+def audit_template(base, env=None, submit=False, *, typed=False, found=None):
     env = os.environ if env is None else env
     cfg = wa.config(env)
     if not (wa.ready(env) and cfg['waba']):
         return 'sin_configuracion', None, 'Falta configurar la cuenta de WhatsApp Business en el servidor.'
     preferred = env.get('WHATSAPP_PROFORMA_TEMPLATE', '').strip() or IDENTITY_NAME
     path = cfg['waba'] + '/message_templates'
-    query = {'fields': 'name,status,language,category,components,parameter_format', 'limit': 100}
-    matches, cursors = [], set()
-    while True:
-        code, result = wa.call('GET', path, env, query=query)
-        if code != 200 or not isinstance(result.get('data'), list):
-            return 'sin_verificar', None, 'No se pudo consultar la aprobación de la plantilla en Meta.'
-        for template in result['data']:
-            text = ' '.join(p.get('text', '') for p in template.get('components') or [])
-            name = template.get('name', '')
-            if name in (NAME, IDENTITY_NAME, preferred) or 'proforma' in (name + ' ' + text).lower():
-                matches.append(template)
-        paging = result.get('paging') or {}
-        if not paging.get('next'):
-            break
-        cursor = (paging.get('cursors') or {}).get('after')
-        if not cursor or cursor in cursors:
-            return 'sin_verificar', None, 'Meta no devolvió el catálogo completo de plantillas.'
-        cursors.add(cursor)
-        query['after'] = cursor
+    state, data, problem = found or wa.template_catalog(env)
+    if state != 'verificado':
+        return state, None, problem
+    matches = []
+    for template in data:
+        text = ' '.join(p.get('text', '') for p in template.get('components') or [])
+        name = template.get('name', '')
+        if name in (NAME, IDENTITY_NAME, preferred) or 'proforma' in (name + ' ' + text).lower():
+            matches.append(template)
     if typed:
         matches = [t for t in matches if t.get('name') == IDENTITY_NAME]
     approved = [t for t in matches if t.get('status') == 'APPROVED' and compatible(t, base)]
@@ -169,10 +159,10 @@ def register_consent(c, pid, token, data, user, now):
         raise proformas.ProformaError(str(error), error.status) from error
 
 
-def prepare(c, pid, token, now, base, env=None):
+def prepare(c, pid, token, now, base, env=None, found=None):
     row, link = _link(c, pid, token, now)
     phone, reason = _recipient(c, row)
-    state, template, template_detail = audit_template(base, env)
+    state, template, template_detail = audit_template(base, env, found=found)
     delivery = _delivery(c.execute('SELECT * FROM whatsapp_outbox WHERE dedupe_key=?', (_key(pid, link['id']),)).fetchone())
     valid_phone, contact_error = _verified_phone(c, row)
     consent = None
@@ -184,8 +174,8 @@ def prepare(c, pid, token, now, base, env=None):
             'preview': _preview(row, template or template_definition(base))[1], 'delivery': delivery, 'consent': consent}
 
 
-def send(c, pid, token, data, user, now, base, env=None):
-    state, template, detail = audit_template(base, env)
+def send(c, pid, token, data, user, now, base, env=None, found=None):
+    state, template, detail = audit_template(base, env, found=found)
     c.commit()
     c.execute('BEGIN IMMEDIATE')
     row, link = _link(c, pid, token, now)

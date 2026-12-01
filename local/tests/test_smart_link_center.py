@@ -186,33 +186,37 @@ class SmartLinkCenterUiTests(Base):
             # WhatsApp Business con respuesta simulada: nada sale sin confirmar y el segundo envío queda bloqueado.
             with app.connect() as c:
                 order_tracking.create(c, self.oid, self.uid, app.reception_now())
-            sent, info = [], {'recipient': '+593990000000', 'reason': '', 'template_state': 'aprobada', 'template_detail': 'Plantilla aprobada por Meta.', 'template': 'ficticia', 'language': 'es',
-                              'preview': {'header': 'SEGUIMIENTO', 'body': 'Hola Cliente ficticio', 'button': 'Ver seguimiento'}, 'delivery': None, 'consent': {'state': 'aceptado', 'sources': {}}, 'link': {'active': True}}
+            sent = []
+            info = {'module': 'orden', 'module_label': 'Orden de reparación', 'title': 'OR-1', 'client': 'Cliente ficticio', 'recipient': '+593990000000', 'reason': '', 'template_state': 'verificado', 'template_detail': '',
+                    'consent': {'state': 'autorizado', 'label': 'Autorizado', 'text': 'Registrada', 'ok': True}, 'register': None, 'recommended': 'seguimiento', 'history': [],
+                    'kinds': [{'kind': 'seguimiento', 'label': 'Seguimiento de reparación', 'applies': True, 'blocked': '', 'available': True, 'can_send': True, 'mark': 'marca', 'delivery': None,
+                               'preview': {'header': 'SEGUIMIENTO', 'body': 'Hola Cliente ficticio', 'footer': '', 'buttons': ['Ver seguimiento']}}]}
 
             def meta(route):
                 body = route.request.post_data_json
-                if body['action'] == 'whatsapp_send':
+                if body['action'] == 'send':
                     sent.append(body)
-                    route.fulfill(json={'delivery': {'status': 'enviado', 'label': 'Enviado', 'detail': 'Simulado', 'retry': False}})
+                    info['kinds'][0].update(can_send=False, blocked='Este enlace ya se envió.')
+                    route.fulfill(json={'ok': True, 'delivery': {'status': 'enviado', 'label': 'Enviado', 'detail': 'Simulado', 'retry': False}})
                 else:
-                    route.fulfill(json=info if body['action'] == 'whatsapp_preview' else {'delivery': None})
-            page.route('**/api/orders/*/tracking', meta)
+                    route.fulfill(json=info if body['action'] == 'preview' else {'history': []})
+            page.route('**/api/whatsapp/center', meta)
             page.reload()
             card = page.locator('.ex-card[data-key=tracking]')
             card.locator('.ex-head').click()
             pages = len(context.pages)
             card.get_by_role('button', name='WhatsApp Business').click()
-            dialog = page.locator('dialog:has(.slc-wa-body)')
+            dialog = page.locator('dialog.wac-dialog')
             expect(dialog).to_contain_text('Hola Cliente ficticio')
-            send = dialog.get_by_role('button', name='Enviar seguimiento por WhatsApp')
+            send = dialog.get_by_role('button', name='Enviar por WhatsApp')
             send.click()
             page.get_by_role('button', name='Cancelar').last.click()
             self.assertEqual(sent, [])
             send.click()
             page.get_by_role('button', name='Enviar mensaje').click()
-            expect(dialog.get_by_role('status')).to_contain_text('Enviado')
+            expect(dialog.locator('.wac-status')).to_contain_text('Enviado')
             expect(send).to_be_disabled()
-            self.assertEqual([(item['recipient'], item['template']) for item in sent], [('+593990000000', 'ficticia')])
+            self.assertEqual([(item['recipient'], item['kind'], item['mark']) for item in sent], [('+593990000000', 'seguimiento', 'marca')])
             self.assertEqual(len(context.pages), pages)  # sin ventanas externas
             browser.close()
 

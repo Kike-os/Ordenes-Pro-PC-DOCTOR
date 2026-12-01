@@ -8,6 +8,29 @@
   },
   "releases": [
     {
+      "version": "1.14.0",
+      "date": "2026-12-01T02:40:50-05:00",
+      "type": "minor",
+      "status": "publicada",
+      "summary": "WhatsApp Business Center 4.1",
+      "changes": {
+        "features": [
+          "WhatsApp Business Center 4.1: una sola ventana para citas, órdenes y proformas; el sistema elige la plantilla aprobada según el tipo de mensaje",
+          "WhatsApp: avisos manuales de anticipo, pagos y licencias con su propia plantilla asignada"
+        ],
+        "improvements": [
+          "WhatsApp: estado de autorización visible, vista previa inmediata e historial plegable con detalles técnicos solo para administración"
+        ],
+        "fixes": [],
+        "security": [
+          "WhatsApp: el servidor vuelve a resolver plantilla, variables y autorización antes de cada envío"
+        ],
+        "performance": []
+      },
+      "published_by": "Kike-os",
+      "authorized_by": "Administración PC-DOCTOR (encargo en chat, 01/12/2026: publicar tras superar las"
+    },
+    {
       "version": "1.13.0",
       "date": "2026-12-01T01:29:45-05:00",
       "type": "minor",

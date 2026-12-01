@@ -4426,7 +4426,7 @@ function orderTrackingSection(order,onState=()=>{}){
    },'slc4-btn'),ICO.copy);
    copy.replaceChildren(systemIcon(ICO.copy),el('span','Copiar enlace'));copy.lastChild.setAttribute('aria-live','polite');
    actions.append(open('Ver seguimiento',ICO.view,'is-primary',tracking.url),copy);
-   if(staff){const wa=icon(button('WhatsApp Business',()=>smartLinkWhatsAppDialog(order,refresh),'slc4-btn is-whatsapp'),ICO.wa);wa.title='Enviar con la plantilla oficial de Meta';actions.append(wa);}
+   if(staff){const wa=icon(button('WhatsApp Business',()=>waCenter('orden',order.id,{preferred:'seguimiento',changed:refresh}),'slc4-btn is-whatsapp'),ICO.wa);wa.title='Enviar con la plantilla oficial de Meta';actions.append(wa);}
    if(tracking.account_url)actions.append(open('Estado de cuenta',ICO.account,'',tracking.account_url));
   }else{fact('Estado','Sin enlace público activo');fact('QR del ticket','Uso interno, requiere sesión');}
   info.append(title,box,guard);actions.hidden=!actions.children.length;paintQr();paintGuard();paintHistory();
@@ -4459,79 +4459,6 @@ function orderTrackingSection(order,onState=()=>{}){
  }
  paint();refresh();
  return section;
-}
-// Smart Link Center · WhatsApp Business (plantilla UTILITY con botón URL del enlace activo).
-// Misma tarjeta que proformas: vista previa Meta, consentimiento, envío inmediato e historial de entrega.
-// El token del enlace NUNCA viaja en la respuesta de la API ni en el outbox; solo en el parámetro del botón hacia Meta.
-function smartLinkWhatsAppDialog(order,onChange=()=>{}){
- const dialog=invDialog('WhatsApp Business · seguimiento '+order.code),body=el('div',undefined,'inv-body pf-wa slc-wa-body');dialog.append(body);
- body.append(el('p','Envía el enlace de seguimiento con la plantilla oficial de Meta. El cliente abre el botón y ve solo el avance autorizado de su orden.','inv-form-note'));
- const card=el('section',undefined,'pf-wa-card slc-wa-card'),title=el('h4',undefined,'pf-wa-title');
- title.append(invIcon('send'),el('span','WhatsApp Business · Smart Link'));
- const recipient=el('p'),template=el('p'),preview=el('div',undefined,'pf-wa-preview');preview.hidden=true;
- const status=el('p',undefined,'pf-wa-status');status.setAttribute('role','status');
- const actions=el('div',undefined,'dialog-actions');
- const send=invBtn('Enviar seguimiento por WhatsApp','send',deliver,'primary');
- const consent=invBtn('Registrar autorización de WhatsApp','shield-check',()=>{
-  if(!info?.consent||!info.recipient||busy)return;
-  waConsentDialog(order.code,{number:info.recipient,consent_sources:info.consent.sources},path,load,info.recipient.slice(1),'whatsapp_consent');
- });
- const refresh=invBtn('Consultar estado','refresh-cw',load);
- card.append(title,recipient,template,preview,status,actions);actions.append(send,consent,refresh);body.append(card);
- const links=el('div',undefined,'dialog-actions');
- links.append(button('Cerrar',()=>dialog.close(),'secondary'));body.append(links);
- const path='/api/orders/'+order.id+'/tracking';
- let info=null,busy=false,polling=false;
- const check=setInterval(async()=>{
-  if(polling||busy||!['enviando','enviado','entregado'].includes(info?.delivery?.status))return;
-  polling=true;const current=info;
-  try{
-   const {delivery}=await api(path,{action:'whatsapp_status'});
-   if(!busy&&info===current&&delivery){info.delivery=delivery;feedback(delivery.label+' · '+delivery.detail,delivery.status);paint();}
-  }catch{}finally{polling=false;}
- },5000);
- dialog.addEventListener('close',()=>{clearInterval(check);onChange();},{once:true});
- function paint(){
-  const delivery=info?.delivery;
-  recipient.textContent='Destinatario · '+(info?.recipient||'Sin celular verificado');
-  template.textContent=info?.template
-   ? info.template+' · '+info.language+' · '+info.template_detail
-   : info?.template_detail||'Consultando la plantilla de Meta…';
-  consent.hidden=!info?.consent||info.consent.state==='aceptado';
-  consent.disabled=busy;
-  preview.hidden=!info?.preview;
-  if(info?.preview)preview.replaceChildren(el('strong',info.preview.header),el('p',info.preview.body),el('span',info.preview.button,'pf-wa-cta'));
-  refresh.disabled=busy;
-  const blocked=busy||!info?.recipient||!!info?.reason||info?.template_state!=='aprobada'||!(info?.link&&info.link.active)||!!(delivery&&!delivery.retry);
-  send.disabled=blocked;
-  send.lastChild.textContent=delivery?.retry?'Reintentar envío':'Enviar seguimiento por WhatsApp';
- }
- function feedback(text,state=''){
-  status.textContent=text;status.dataset.state=state;
-  card.classList.toggle('is-sending',state==='sending');
- }
- async function load(){
-  if(busy)return;
-  busy=true;paint();feedback('Consultando disponibilidad…');
-  try{
-   info=await api(path,{action:'whatsapp_preview'});
-   feedback(info.delivery?info.delivery.label+' · '+info.delivery.detail:(info.reason||'Listo para enviar'),info.delivery?.status||'');
-  }catch(error){info=null;template.textContent='Plantilla sin verificar';feedback(error.message,'fallido');}
-  finally{busy=false;paint();if(!info)template.textContent='Plantilla sin verificar';}
- }
- async function deliver(){
-  if(busy||send.disabled)return;
-  if(!await askConfirm('¿Enviar el enlace por WhatsApp Business?','Se enviará el mensaje de la vista previa a '+info.recipient+' con la plantilla oficial de Meta.','Enviar mensaje'))return;
-  if(busy||send.disabled)return;
-  busy=true;paint();feedback('Enviando a Meta…','sending');
-  try{
-   const {delivery}=await api(path,{action:'whatsapp_send',recipient:info.recipient,template:info.template,language:info.language});
-   info.delivery=delivery;
-   feedback(delivery.label+' · '+delivery.detail,delivery.status);
-  }catch(error){info=null;feedback(error.message+' Consulta el estado antes de volver a enviar.','fallido');}
-  finally{busy=false;paint();if(!info)template.textContent='Plantilla sin verificar';}
- }
- load();
 }
 // Historial de la Orden: filas compactas con la misma fuente, iconos y colores que el Seguimiento de Órdenes del inicio.
 // Muestra los últimos eventos, permite ver todos, filtrar y contraer; se actualiza solo sin recargar la página.
@@ -8456,7 +8383,7 @@ async function openAgendaAppointment(id,done){
    fact('person','Técnico asignado',a.technician||'Sin asignar');fact('phone','Contacto',[a.phone,a.email].filter(Boolean).join(' · '));
    if(a.order)fact('order','Orden vinculada',a.order.code);
    // ADI: recomendaciones a partir de hechos registrados. Nunca envía por sí sola.
-   const adi=el('section',undefined,'apx-adi');if(a.insights?.length){adi.setAttribute('aria-label','ADI Smart Appointment Intelligence');for(const x of a.insights){const row=el('div');row.dataset.level=x.level;const copy=el('p');copy.append(el('strong',x.title+': '),document.createTextNode(x.text));row.append(systemIcon(apxIcons.spark),copy);if(x.kind&&admin())row.append(button('Preparar mensaje',()=>appointmentWhatsApp(a,refresh,x.kind),'apx-link'));adi.append(row);}}
+   const adi=el('section',undefined,'apx-adi');if(a.insights?.length){adi.setAttribute('aria-label','ADI Smart Appointment Intelligence');for(const x of a.insights){const row=el('div');row.dataset.level=x.level;const copy=el('p');copy.append(el('strong',x.title+': '),document.createTextNode(x.text));row.append(systemIcon(apxIcons.spark),copy);if(x.kind&&admin())row.append(button('Preparar mensaje',()=>waCenter('cita',a.id,{preferred:x.kind,changed:refresh}),'apx-link'));adi.append(row);}}
    // Acciones: primero lo que corresponde al estado; lo destructivo, en el menú secundario.
    const bar=el('div',undefined,'apx-actions'),menuItems=[],act=(label,icon,action,kind,ask)=>bar.append(apxButton(label,icon,async event=>{const b=event.currentTarget;if(ask&&await confirmClose({title:ask[0],text:ask[1],keep:'Volver',discard:label})!=='discard')return;b.disabled=true;try{await api('/api/appointments/'+id,{action});notify('Cita actualizada.',true);await again();}catch(error){notify(error.message);b.disabled=false;}},kind));
    if(a.status==='solicitada'){if(a.authorization)act('Confirmar cita',apxIcons.check,'confirmada','primary');else bar.append(apxButton('Confirmar cita',apxIcons.check,()=>authorizeAppointment(a,again),'primary'));}
@@ -8464,7 +8391,7 @@ async function openAgendaAppointment(id,done){
    if((closed||a.status==='presente')&&admin()&&!a.order)bar.append(apxButton(a.status==='presente'?'Volver a cita agendada':'Reactivar cita',apxIcons.back,()=>reactivateAppointment(a,again),closed?'primary':'secondary'));
    if(!closed||a.status==='no_asistio')bar.append(apxButton('Reprogramar',agendaActionIcons.move,()=>rescheduleAppointment(a,again)));
    if(admin()&&a.status==='no_asistio')bar.append(apxButton(rl&&!rl.used_at&&!rl.revoked_at?'Reenviar enlace por correo':'Enviar enlace de reagendamiento',apxIcons.link,async event=>{const b=event.currentTarget;b.disabled=true;try{const result=await api('/api/appointments/'+id,{action:'send_reschedule'});toast(result.ok?'Enlace de reagendamiento enviado al cliente.':'El enlace se creó, pero no se envió por correo: '+(result.link?.mail_detail||result.state),result.ok?'success':'warning');await refresh();}catch(error){toast(error.message,'error');b.disabled=false;}}));
-   if(admin())bar.append(apxButton('WhatsApp Business',apxIcons.chat,()=>appointmentWhatsApp(a,refresh),'secondary apx-wa'));
+   if(admin())bar.append(apxButton('WhatsApp Business',apxIcons.chat,()=>waCenter('cita',a.id,{changed:refresh}),'secondary apx-wa'));
    bar.append(apxButton('Editar cita',agendaActionIcons.edit,()=>editAppointment(a,again)));
    if(a.client_id)bar.append(apxButton('Ver cliente',apxIcons.person,()=>{dialog.close();showClientDetail(a.client_id);}));
    if(a.order)bar.append(apxButton('Ver orden',apxIcons.order,()=>{dialog.close();go('orders',new URLSearchParams({id:a.order.id}));}));else if(!['cancelada','no_asistio'].includes(a.status)&&a.client_id)bar.append(apxButton('Crear orden desde la cita',apxIcons.order,()=>{dialog.close();convertAppointment(a);}));
@@ -8491,38 +8418,43 @@ async function openAgendaAppointment(id,done){
   catch(error){if(dialog.isConnected)box.replaceChildren(el('p',error.message,'empty-module'));}};
  await loadReceptionOptions().catch(()=>null);await refresh();
 }
-// Envío directo por WhatsApp Business (Meta Cloud API): plantilla aprobada, vista previa, autorización y confirmación. Sin wa.me ni apps externas.
-async function appointmentWhatsApp(a,changed,preferred){
- const dialog=smallDialog('WhatsApp Business · '+a.public_code);dialog.classList.add('agenda-dialog','apx-dialog','apx-wa-dialog');
- const box=el('div',undefined,'apx apx-wa-box'),form=el('div',undefined,'apx-wa-grid'),kindPick=el('select'),tplPick=el('select'),to=el('p',undefined,'apx-wa-to'),note=el('p',undefined,'apx-wa-note'),shown=el('div',undefined,'apx-wa-preview'),status=el('p',undefined,'apx-wa-status'),bar=el('div',undefined,'apx-actions'),log=el('section',undefined,'apx-section');
- status.setAttribute('role','status');note.setAttribute('role','note');
- const wrap=(label,node)=>{const l=el('label');l.append(el('span',label),node);return l;};form.append(wrap('Tipo de mensaje',kindPick),wrap('Plantilla aprobada',tplPick));
- const sendBtn=apxButton('Enviar por WhatsApp',apxIcons.chat,deliver,'primary'),reload=apxButton('Actualizar',apxIcons.back,()=>load());bar.append(sendBtn,reload,apxButton('Cerrar','M18 6 6 18 M6 6l12 12',()=>dialog.close()));
- box.append(to,form,note,shown,status,bar,log);dialog.append(box);let info=null,busy=false,poll=0,shut=false;
- const kind=()=>info?.kinds.find(k=>k.kind===kindPick.value),template=()=>kind()?.templates[tplPick.selectedIndex]||null;
- function paintTemplate(){const k=kind(),t=template();shown.replaceChildren();shown.hidden=!t;
-  if(t){if(t.preview.header)shown.append(el('strong',t.preview.header));shown.append(el('p',t.preview.body));if(t.preview.footer)shown.append(el('small',t.preview.footer));for(const label of t.preview.buttons)shown.append(el('span',label,'apx-wa-cta'));}
-  const reason=info?(info.reason||k?.blocked||''):'';note.textContent=reason||(t?.general?'Se usará la plantilla general aprobada.':'');note.hidden=!note.textContent;note.dataset.tone=reason?'warn':'info';
-  sendBtn.disabled=busy||!info||!!reason||!t;sendBtn.lastChild.textContent=k?.delivery?.retry?'Reintentar envío':'Enviar por WhatsApp';}
- function paintKind(){const k=kind();tplPick.replaceChildren(...(k?.templates||[]).map(t=>new Option(t.name+' · '+t.language,t.name)));if(!k?.templates.length)tplPick.add(new Option('Sin plantilla aprobada',''));tplPick.disabled=!k||k.templates.length<2;paintTemplate();}
- function paintLog(rows){log.replaceChildren();const head=el('header');head.append(systemIcon(apxIcons.history),el('h3','Historial de WhatsApp'),el('b',String(rows.length)));log.append(head);if(rows.length)log.append(waNoticeList(rows,{prefix:'w'+a.id,limit:3,label:'WhatsApp de la cita'}));else log.append(el('p','Todavía no se envió ningún mensaje.','agenda-hint'));}
- async function load(keep){if(busy)return;busy=true;sendBtn.disabled=reload.disabled=true;box.setAttribute('aria-busy','true');if(!keep)status.textContent='Consultando plantillas en Meta…';
-  try{info=await api('/api/appointments/'+a.id,{action:'wa_preview'});if(shut)return;to.replaceChildren(systemIcon(apxIcons.phone),el('strong',info.recipient||'Sin celular válido'),el('span',info.reason?'':info.consent.whatsapp==='aceptado'?'Autorizó WhatsApp':'Autorizó comunicaciones de la cita'));
-   const before=kindPick.value||preferred||info.recommended;kindPick.replaceChildren();for(const k of info.kinds){const o=new Option(k.label+(k.applies?'':' · no corresponde'),k.kind);o.disabled=!k.applies;kindPick.add(o);}
-   const wanted=info.kinds.find(k=>k.kind===before&&k.applies)||info.kinds.find(k=>k.applies);if(wanted)kindPick.value=wanted.kind;if(!keep)status.textContent=info.template_state==='verificado'?'':info.template_detail;paintLog(info.history);}
+// WhatsApp Business Center 4.1 (docs/WHATSAPP-BUSINESS-CENTER-41.md): ventana única para citas, órdenes y proformas. La persona elige el tipo de
+// mensaje; el servidor (whatsapp_center) decide la plantilla aprobada, completa las variables y vuelve a validar todo antes de enviar.
+const WAC_CONSENT={autorizado:'M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z M9 12l2 2 4-4',otro:'M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z M12 8v4 M12 16h.01'};
+const WAC_STATE={pendiente:'Pendiente',enviando:'Pendiente',enviado:'Enviado',entregado:'Entregado',leido:'Leído',omitido:'Omitido',fallido:'Fallido'};
+function waCenter(module,id,{token,preferred,changed}={}){
+ const dialog=smallDialog('WhatsApp Business');dialog.classList.add('wac-dialog');
+ const box=el('div',undefined,'wac'),top=el('section',undefined,'wac-top'),grid=el('div',undefined,'wac-grid'),left=el('div',undefined,'wac-left'),right=el('section',undefined,'wac-right'),consent=el('section',undefined,'wac-consent'),pick=el('select'),hint=el('p','El sistema seleccionará automáticamente la plantilla aprobada según el tipo de mensaje.','wac-hint'),warn=el('p',undefined,'wac-warn'),bubble=el('div',undefined,'wac-bubble'),status=el('p',undefined,'wac-status'),foot=el('footer',undefined,'wac-foot'),fold=el('details',undefined,'wac-fold'),foldHead=el('summary'),log=el('div');
+ const label=el('label',undefined,'wac-field');label.append(el('span','Tipo de mensaje'),pick);hint.prepend(systemIcon(apxIcons.spark));status.setAttribute('role','status');warn.setAttribute('role','alert');
+ right.setAttribute('aria-label','Vista previa del mensaje');right.append(el('h3','Vista previa'),bubble);left.append(consent,label,hint,warn);grid.append(left,right);
+ const sendBtn=apxButton('Enviar por WhatsApp',apxIcons.chat,deliver,'primary'),reload=apxButton('Actualizar',apxIcons.back,()=>load()),closeBtn=apxButton('Cerrar','M18 6 6 18 M6 6l12 12',()=>dialog.close());foot.append(sendBtn,reload,closeBtn);
+ foldHead.append(systemIcon(apxIcons.history),el('span','Historial de WhatsApp'),el('b','0'));fold.append(foldHead,log);box.append(top,grid,status,fold);dialog.append(box,foot);
+ let info=null,busy=false,shut=false,poll=0;const call=(action,extra={})=>api('/api/whatsapp/center',{action,module,id:String(id),...(token?{token}:{}),...extra}),kind=()=>info?.kinds.find(k=>k.kind===pick.value);
+ function paintTop(){top.replaceChildren();if(!info)return;const who=el('div');who.append(el('strong',info.client||'Cliente'),el('span',info.module_label+' · '+info.title));const phone=el('div',undefined,'wac-phone');phone.append(systemIcon(apxIcons.phone),el('span',info.recipient||'Sin celular válido'));top.append(who,phone);
+  const k=info.consent;consent.dataset.state=k.state;consent.replaceChildren(systemIcon(k.state==='autorizado'?WAC_CONSENT.autorizado:WAC_CONSENT.otro));const text=el('div');text.append(el('small','Autorización del cliente'),el('strong',k.label),el('span',k.text));consent.append(text);
+  if(!k.ok&&info.register){const b=apxButton('Registrar respuesta',apxIcons.shield,()=>waConsentDialog(info.title,{number:'+'+info.register.phone,consent_sources:info.register.sources},info.register.path,load,info.register.phone,info.register.action,info.register.token?token:undefined));consent.append(b);}}
+ function paintKind(){const k=kind(),unauthorized=info&&(!info.consent.ok||info.reason);bubble.replaceChildren();
+  if(k?.preview){const p=k.preview;if(p.header)bubble.append(el('strong',p.header));bubble.append(el('p',p.body));if(p.footer)bubble.append(el('small',p.footer));for(const b of p.buttons)bubble.append(el('span',b,'wac-cta'));}
+  bubble.dataset.empty=String(!k?.preview);if(!k?.preview)bubble.append(el('p',k?.blocked||'Elige un tipo de mensaje.'));
+  const text=unauthorized?(info.reason||info.consent.text)+' Puedes consultar la vista previa, pero no enviar.':k?.blocked||'';warn.textContent=text;warn.hidden=!text;sendBtn.disabled=busy||!k?.can_send;sendBtn.lastChild.textContent=k?.delivery?.retry?'Reintentar envío':'Enviar por WhatsApp';}
+ function paintLog(rows){foldHead.lastChild.textContent=String(rows.length);log.replaceChildren();if(!rows.length){log.append(el('p','Todavía no hay mensajes registrados.','wac-empty'));return;}
+  const ul=el('ul',undefined,'wac-log');for(const r of rows.slice(0,30)){const li=el('li'),main=el('div'),side=el('div',undefined,'wac-side');li.dataset.status=r.status;main.append(el('strong',r.label),el('small',formatOrderDate(r.sent_at||r.created_at)+' · '+r.actor+' · '+r.recipient));if(r.detail&&['fallido','omitido'].includes(r.status))main.append(el('small',r.detail,'wac-reason'));side.append(el('b',r.status_label||WAC_STATE[r.status],'wac-pill'));li.append(main,side);
+   if(r.technical){const d=el('details',undefined,'wac-tech'),dl=el('dl'),t=r.technical;d.append(el('summary','Detalles técnicos'));for(const[a,b]of [['Plantilla',t.template],['Idioma',t.language],['Datos',(t.params||[]).join(' · ')],['ID de Meta',t.message_id],['Entregado',r.delivered_at&&formatOrderDate(r.delivered_at)],['Leído',r.read_at&&formatOrderDate(r.read_at)],['Intentos',String(r.attempts)],['Código de error',t.error_code],['Resultado',r.detail]])if(b){const x=el('div');x.append(el('dt',a),el('dd',b));dl.append(x);}d.append(dl);li.append(d);}
+   ul.append(li);}log.append(ul);}
+ async function load(keep){if(busy)return;busy=true;sendBtn.disabled=reload.disabled=true;box.setAttribute('aria-busy','true');if(!keep){status.textContent='Consultando plantillas aprobadas en Meta…';delete status.dataset.state;}
+  try{info=await call('preview');if(shut)return;const before=pick.value||preferred||info.recommended;pick.replaceChildren();for(const k of info.kinds){const o=new Option(k.label,k.kind);o.disabled=!k.applies;if(!k.applies)o.title=k.blocked;pick.add(o);}const ok=info.kinds.find(k=>k.kind===before&&k.applies)||info.kinds.find(k=>k.applies);if(ok)pick.value=ok.kind;else{pick.prepend(new Option('Ningún mensaje corresponde ahora',''));pick.value='';}
+   if(!keep)status.textContent=info.template_detail;paintTop();paintLog(info.history);}
   catch(error){info=null;status.textContent=error.message;status.dataset.state='fallido';}
   finally{busy=false;reload.disabled=false;box.removeAttribute('aria-busy');if(!shut)paintKind();}}
- async function deliver(){const t=template(),k=kind();if(busy||!t||!k)return;if(!await askConfirm('¿Enviar este mensaje por WhatsApp Business?',k.label+' para '+info.recipient+', con la plantilla «'+t.name+'» aprobada por Meta.','Enviar mensaje'))return;if(busy)return;
-  busy=true;paintTemplate();status.textContent='Enviando a Meta…';status.dataset.state='enviando';
-  try{const{delivery:d}=await api('/api/appointments/'+a.id,{action:'wa_send',kind:k.kind,recipient:info.recipient,template:t.name,language:t.language});status.textContent=(d.duplicate?'Ya se había enviado. ':'')+d.label+(d.detail?' · '+d.detail:'');status.dataset.state=d.status;}
+ async function deliver(){const k=kind();if(busy||!k?.can_send)return;if(!await askConfirm('¿Enviar «'+k.label+'» por WhatsApp Business?','Se enviará a '+info.recipient+' el mensaje de la vista previa, con la plantilla aprobada por Meta.','Enviar mensaje'))return;if(busy)return;
+  busy=true;paintKind();status.textContent='Enviando a Meta…';status.dataset.state='enviando';
+  try{const{delivery:d}=await call('send',{kind:k.kind,recipient:info.recipient,mark:k.mark});status.textContent=(d.duplicate?'Ya se había enviado. ':'')+d.label+(d.detail?' · '+d.detail:'');status.dataset.state=d.status;}
   catch(error){status.textContent=error.message;status.dataset.state='fallido';}
   finally{busy=false;}
   await load(true);changed&&changed();}
- kindPick.addEventListener('change',paintKind);tplPick.addEventListener('change',paintTemplate);
- // Estado real por webhook mientras la ventana está abierta.
- poll=setInterval(async()=>{if(busy||!info?.history.some(m=>['enviando','enviado','entregado'].includes(m.status)))return;try{const r=await api('/api/appointments/'+a.id,{action:'wa_status'});if(!shut&&!busy&&JSON.stringify(r.history)!==JSON.stringify(info.history)){info.history=r.history;paintLog(r.history);}}catch{}},8000);
- dialog.addEventListener('close',()=>{shut=true;clearInterval(poll);},{once:true});
- await load();
+ pick.addEventListener('change',()=>{status.textContent='';paintKind();});
+ poll=setInterval(async()=>{if(busy||document.hidden||!info?.history.some(m=>['enviando','enviado','entregado'].includes(m.status)))return;try{const r=await call('status');if(!shut&&!busy&&info&&JSON.stringify(r.history)!==JSON.stringify(info.history)){info.history=r.history;paintLog(r.history);}}catch{}},8000);
+ dialog.addEventListener('close',()=>{shut=true;clearInterval(poll);},{once:true});load();return dialog;
 }
 // Próximos Mantenimientos: previsiones creadas automáticamente al entregar una orden (seis meses calendario después).
 // Son una previsión pendiente de confirmar con el cliente, no una cita: «Agendar cita» reserva un horario real y la vincula.
@@ -11331,9 +11263,9 @@ async function proformaDetail(id,done){const dialog=invDialog('Proforma',true),b
  if(d.versions.length>1)body.append(el('h4','Versiones','cj-sub'),cjTable(['Número','Versión','Estado','Total'],d.versions.map(v=>cjRow([['Número',v.code],['Versión',String(v.version)],['Estado',v.status_label],['Total',quoteMoney(v.total_cents)]]))));
  if(d.whatsapp_history?.length){
   const states={pendiente:'Pendiente',enviando:'Enviando',enviado:'Enviado',entregado:'Entregado',leido:'Leído',fallido:'Fallido',omitido:'Omitido'};
-  body.append(el('h4','Historial de WhatsApp','cj-sub'),cjTable(['Fecha','Destinatario','Usuario','Plantilla','Estado','ID de Meta'],d.whatsapp_history.map(w=>cjRow([
-   ['Fecha',formatOrderDate(w.sent_at||w.created_at)],['Destinatario','+'+w.recipient],['Usuario',w.actor||'—'],['Plantilla',w.template],
-   ['Estado',(states[w.status]||w.status)+(w.detail?' · '+w.detail:'')],['ID de Meta',w.provider_id||'—']
+  body.append(el('h4','Historial de WhatsApp','cj-sub'),cjTable(['Fecha','Destinatario','Usuario',...(admin()?['Plantilla']:[]),'Estado',...(admin()?['ID de Meta']:[])],d.whatsapp_history.map(w=>cjRow([
+   ['Fecha',formatOrderDate(w.sent_at||w.created_at)],['Destinatario','+'+w.recipient],['Usuario',w.actor||'—'],...(admin()?[['Plantilla',w.template]]:[]),
+   ['Estado',(states[w.status]||w.status)+(w.detail?' · '+w.detail:'')],...(admin()?[['ID de Meta',w.provider_id||'—']]:[])
   ]))));
  }
  if(d.mail_history?.length){
@@ -11346,73 +11278,12 @@ async function proformaDetail(id,done){const dialog=invDialog('Proforma',true),b
  }
  if(d.events.length){const ul=el('ul',undefined,'fx-list fx-timeline');for(const e of d.events){const li=el('li'),r=el('div',undefined,'fx-row');r.append(el('strong',e.event),el('span',e.detail,'fx-row-sub'),el('small',formatOrderDate(e.created_at)+' · '+e.actor));li.append(r);ul.append(li);}body.append(el('h4','Historial','cj-sub'),ul);}}
 function proformaLinkDialog(link,p,token){
- const dialog=invDialog('Enlace para el cliente'),body=el('div',undefined,'inv-body pf-wa');dialog.append(body);
+ const dialog=invDialog('Enlace para el cliente'),body=el('div',undefined,'inv-body');dialog.append(body);
  const box=el('input');box.value=link;box.readOnly=true;box.setAttribute('aria-label','Enlace privado de la proforma');
  body.append(el('p','Para revisar y aprobar la proforma, el cliente debe introducir los últimos cuatro dígitos de su identificación.','inv-form-note'),box);
- const card=el('section',undefined,'pf-wa-card'),title=el('h4',undefined,'pf-wa-title');
- title.append(invIcon('send'),el('span','WhatsApp Business'));
- const recipient=el('p'),template=el('p'),preview=el('div',undefined,'pf-wa-preview');preview.hidden=true;
- const status=el('p',undefined,'pf-wa-status');status.setAttribute('role','status');
- const actions=el('div',undefined,'dialog-actions');
- const send=invBtn('Enviar proforma por WhatsApp','send',deliver,'primary');
- const consent=invBtn('Registrar autorización de WhatsApp','shield-check',()=>{
-  if(!info?.consent||!info.recipient||busy)return;
-  waConsentDialog(p.code,{number:info.recipient,consent_sources:info.consent.sources},path,load,info.recipient.slice(1),'whatsapp_consent',token);
- });
- const refresh=invBtn('Consultar estado','refresh-cw',load);
- card.append(title,recipient,template,preview,status,actions);actions.append(send,consent,refresh);body.append(card);
- const links=el('div',undefined,'dialog-actions');links.append(invBtn('Copiar enlace','clipboard-list',()=>copyPlain(link,'Enlace copiado.')));
+ const links=el('div',undefined,'dialog-actions');links.append(invBtn('WhatsApp Business','send',()=>waCenter('proforma',p.id,{token}),'primary'),invBtn('Copiar enlace','clipboard-list',()=>copyPlain(link,'Enlace copiado.')));
  if(currentUser?.mail)links.append(invBtn('Enviar por correo','send',()=>proformaMailDialog(p,token)));
  links.append(button('Cerrar',()=>dialog.close(),'secondary'));body.append(links);
- const path='/api/proformas/'+p.id;
- let info=null,busy=false,polling=false;
- const check=setInterval(async()=>{
-  if(polling||busy||!['enviando','enviado','entregado'].includes(info?.delivery?.status))return;
-  polling=true;const current=info;
-  try{
-   const {delivery}=await api(path,{action:'whatsapp_status',link_token:token});
-   if(!busy&&info===current&&delivery){info.delivery=delivery;feedback(delivery.label+' · '+delivery.detail,delivery.status);paint();}
-  }catch{}finally{polling=false;}
- },5000);
- dialog.addEventListener('close',()=>clearInterval(check),{once:true});
- function paint(){
-  const delivery=info?.delivery;
-  recipient.textContent='Destinatario · '+(info?.recipient||'Sin celular verificado');
-  template.textContent=info?.template
-   ? info.template+' · '+info.language+' · '+info.template_detail
-   : info?.template_detail||'Consultando la plantilla de Meta…';
-  consent.hidden=!info?.consent||info.consent.state==='aceptado';
-  consent.disabled=busy;
-  preview.hidden=!info?.preview;
-  if(info?.preview)preview.replaceChildren(el('strong',info.preview.header),el('p',info.preview.body),el('span',info.preview.button,'pf-wa-cta'));
-  refresh.disabled=busy;
-  send.disabled=busy||!info?.recipient||!!info?.reason||info?.template_state!=='aprobada'||!!(delivery&&!delivery.retry);
-  send.lastChild.textContent=delivery?.retry?'Reintentar envío':'Enviar proforma por WhatsApp';
- }
- function feedback(text,state=''){
-  status.textContent=text;status.dataset.state=state;
-  card.classList.toggle('is-sending',state==='sending');
- }
- async function load(){
-  if(busy)return;
-  busy=true;paint();feedback('Consultando disponibilidad…');
-  try{
-   info=await api(path,{action:'whatsapp_preview',link_token:token});
-   feedback(info.delivery?info.delivery.label+' · '+info.delivery.detail:info.reason,info.delivery?.status||'');
-  }catch(error){info=null;template.textContent='Plantilla sin verificar';feedback(error.message,'fallido');}
-  finally{busy=false;paint();if(!info)template.textContent='Plantilla sin verificar';}
- }
- async function deliver(){
-  if(busy||send.disabled)return;
-  busy=true;paint();feedback('Enviando a Meta…','sending');
-  try{
-   const {delivery}=await api(path,{action:'whatsapp_send',link_token:token,recipient:info.recipient,template:info.template,language:info.language});
-   info.delivery=delivery;
-   feedback(delivery.label+' · '+delivery.detail,delivery.status);
-  }catch(error){info=null;feedback(error.message+' Consulta el estado antes de volver a enviar.','fallido');}
-  finally{busy=false;paint();if(!info)template.textContent='Plantilla sin verificar';}
- }
- load();
 }
 async function proformaMailDialog(proforma,token){
  const dialog=invDialog('Enviar proforma · '+proforma.code);
@@ -11723,12 +11594,8 @@ function orderClientNoticesCard(order){
   cons.append(wanIcon(c.state==='aceptado'?'M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z M9 12l2 2 4-4':'M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z'),ctext);
   if(d.valid_number){const rec=button(c.state==='sin_registro'?'Registrar respuesta':'Actualizar respuesta',()=>waConsentDialog(displayCode(order),d,'/api/orders/'+order.id+'/whatsapp/consent',load),'secondary wan-btn');cons.append(rec);}
   body.append(cons);
-  // Envío manual (p. ej., «Diagnóstico terminado»)
-  if(d.ready&&c.state==='aceptado'&&d.valid_number){const row=el('div',undefined,'wan-manual'),lab=el('label'),sel=el('select');lab.append(el('span','Enviar un aviso por WhatsApp'),sel);
-   for(const ev of d.manual_events)sel.add(new Option(ev.label,ev.code));sel.value='diagnostico_terminado';
-   const send=button('',async()=>{const label=sel.options[sel.selectedIndex].text;if(!await askConfirm('¿Enviar «'+label+'»?','Se enviará la plantilla aprobada de WhatsApp a '+d.number+'. Un mismo aviso se envía una sola vez por día.','Enviar'))return;send.disabled=true;
-    try{const out=await api('/api/orders/'+order.id+'/whatsapp/send',{event:sel.value});const last=out.items.find(i=>i.event===sel.value);toast(last&&['enviado','entregado','leido'].includes(last.status)?'WhatsApp aceptó el aviso.':'El aviso quedó «'+(WAN_LABELS[last?.status]||'registrado')+'»: '+(last?.detail||''),last&&['enviado','entregado','leido'].includes(last.status)?'success':'error');await load();}
-    catch(error){toast(error.message,'error');}finally{send.disabled=false;}},'primary wan-btn');send.append(wanIcon(WAN_CHANNEL.whatsapp),el('span','Enviar'));row.append(lab,send);body.append(row);}
+  // Envío manual: ventana única de WhatsApp Business (elige el tipo; el sistema resuelve la plantilla).
+  {const open=button('',()=>waCenter('orden',order.id,{changed:load}),'primary wan-btn');open.append(wanIcon(WAN_CHANNEL.whatsapp),el('span','Enviar por WhatsApp Business'));body.append(open);}
   if(d.items.length)body.append(waNoticeList(d.items,{prefix:'o'+order.id,orderId:order.id,onChange:load,label:'Avisos de WhatsApp de la orden'}));
   else body.append(el('p',d.ready?'Todavía no hay avisos por WhatsApp para esta orden.':'Sin avisos por WhatsApp registrados.','wan-soft'));};
  load();return card;}

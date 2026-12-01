@@ -85,6 +85,24 @@ class ProformaWhatsAppTests(unittest.TestCase):
             row = c.execute('SELECT * FROM whatsapp_outbox WHERE event=?', (pf.EVENT,)).fetchone()
             self.assertNotIn(self.token, str(dict(row)))
 
+    def test_center_resolves_the_template_and_sends_once(self):
+        center = lambda action, **extra: self.post('/api/whatsapp/center', **{'action': action, 'module': 'proforma', 'id': self.path.rsplit('/', 1)[1], 'token': self.token, **extra})
+        info = center('preview')['body']
+        self.assertEqual((info['consent']['state'], info['kinds'][0]['can_send']), ('sin_autorizacion', False))
+        self.assertIn(CLIENT['client_name'], info['kinds'][0]['preview']['body'])
+        self.consent()
+        info = center('preview')['body']
+        self.assertNotIn(self.token, json.dumps(info))
+        data = {'kind': 'proforma', 'recipient': info['recipient'], 'mark': info['kinds'][0]['mark']}
+        self.assertEqual(center('send', **dict(data, mark='x'))['status'], 409)
+        self.assertEqual(center('send', **data)['body']['delivery']['status'], 'enviado')
+        self.assertEqual(center('send', **data)['status'], 409)
+        self.assertEqual(len(self.sent), 1)
+        self.assertEqual(center('status')['body']['history'][0]['status_label'], 'Enviado')
+        self.template['status'] = 'REJECTED'
+        self.assertEqual(center('preview')['body']['kinds'][0]['blocked'], 'No existe una plantilla aprobada disponible para este tipo de mensaje.')
+        self.assertIn(center('preview', token='x' * 40)['status'], (404, 409))
+
     def test_register_from_link_and_track_in_client_history_with_or_without_order(self):
         self.template = dict(pf.template_definition(BASE, typed=True), status='APPROVED')
         for linked in (False, True):

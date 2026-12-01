@@ -245,9 +245,10 @@ class DirectWhatsAppTests(Base):
             cfg = wa.settings(c)
         cfg = dict(cfg, general_template='aviso_general')
         with patch.object(wa, 'settings', return_value=cfg):
-            k = self.kind(aid, 'recordatorio')
+            k = self.kind(aid, 'confirmacion')
             self.assertTrue(k['templates'][0]['general'])
-            self.assertIn('le recordamos su cita', k['templates'][0]['preview']['body'])
+            self.assertIn('está confirmada', k['templates'][0]['preview']['body'])
+            self.assertEqual(self.kind(aid, 'recordatorio')['templates'], [])   # 4.1: sin su plantilla propia no se usa la general
             self.assertEqual(self.kind(aid, 'enlace')['templates'], [])
 
 

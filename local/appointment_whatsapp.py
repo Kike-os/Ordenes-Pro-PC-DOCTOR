@@ -90,31 +90,15 @@ def compatible(template, kind, base):
 
 
 def catalog(env=None):
-    """Plantillas que Meta tiene registradas ahora: (estado, lista, detalle). No guarda ni expone credenciales."""
-    cfg = wa.config(env)
-    if not (wa.ready(env) and cfg['waba']):
-        return 'sin_configuracion', [], 'Falta configurar la cuenta de WhatsApp Business en el servidor.'
-    query, out, cursors = {'fields': 'name,status,language,category,components,parameter_format', 'limit': 100}, [], set()
-    while True:
-        code, result = wa.call('GET', cfg['waba'] + '/message_templates', env, query=query)
-        if code != 200 or not isinstance(result, dict) or not isinstance(result.get('data'), list):
-            return 'sin_verificar', [], 'No se pudo consultar las plantillas en Meta. Inténtalo más tarde.'
-        out += result['data']
-        paging = result.get('paging') or {}
-        cursor = (paging.get('cursors') or {}).get('after')
-        if not paging.get('next'):
-            return 'verificado', out, 'Plantillas consultadas en Meta.'
-        if not cursor or cursor in cursors:
-            return 'sin_verificar', [], 'Meta no devolvió el catálogo completo de plantillas.'
-        cursors.add(cursor)
-        query['after'] = cursor
+    """Plantillas registradas en Meta (consulta única del sistema)."""
+    return wa.template_catalog(env)
 
 
 def options(kind, templates, cfg, base):
     """Plantillas aprobadas que sirven para este tipo: la propia, la asignada al aviso equivalente y la general (en ese orden)."""
     auto = KINDS[kind][2]
     wanted = [name_of(kind)] + ([cfg['events'][auto]['template']] if auto and cfg['events'][auto]['template'] else [])
-    general = '' if kind == 'enlace' else cfg['general_template']
+    general = cfg['general_template'] if auto and not cfg['events'][auto]['template'] else ''   # solo donde la general es la asignada a ese aviso
     out = []
     for name in dict.fromkeys(wanted + ([general] if general else [])):
         found = [t for t in templates if t.get('name') == name and t.get('status') == 'APPROVED' and compatible(t, kind, base)]
@@ -240,9 +224,9 @@ def recommended(c, row, now):
     return ''
 
 
-def prepare(c, aid, now, base, env=None):
+def prepare(c, aid, now, base, env=None, found=None):
     row = get(c, aid)
-    state, templates, detail = catalog(env)
+    state, templates, detail = found or catalog(env)
     cfg = wa.settings(c)
     phone, reason = recipient(c, row)
     kinds = []
@@ -258,14 +242,14 @@ def prepare(c, aid, now, base, env=None):
             'template_state': state, 'template_detail': detail, 'recommended': recommended(c, row, now), 'kinds': kinds, 'history': communications(c, row, 'whatsapp')}
 
 
-def send(c, aid, data, user, now, base, env=None):
+def send(c, aid, data, user, now, base, env=None, found=None):
     """Envío confirmado por administración. Revalida todo en el servidor y reclama el envío antes de llamar a Meta."""
     if user['role'] != 'administrador':
         raise AppointmentWhatsAppError('Solo administración envía mensajes de WhatsApp desde la cita.', 403)
     kind = str(data.get('kind', ''))
     if kind not in KINDS:
         raise AppointmentWhatsAppError('Tipo de mensaje no válido.')
-    state, templates, detail = catalog(env)
+    state, templates, detail = found or catalog(env)
     c.commit()
     c.execute('BEGIN IMMEDIATE')
     row = get(c, aid)

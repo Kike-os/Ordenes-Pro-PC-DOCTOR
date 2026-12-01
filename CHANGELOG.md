@@ -4,6 +4,23 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.14.0 — 2026-12-01 02:40 (UTC-05:00)
+
+WhatsApp Business Center 4.1
+
+### Nuevas funcionalidades
+
+- WhatsApp Business Center 4.1: una sola ventana para citas, órdenes y proformas; el sistema elige la plantilla aprobada según el tipo de mensaje
+- WhatsApp: avisos manuales de anticipo, pagos y licencias con su propia plantilla asignada
+
+### Mejoras realizadas
+
+- WhatsApp: estado de autorización visible, vista previa inmediata e historial plegable con detalles técnicos solo para administración
+
+### Actualizaciones de seguridad
+
+- WhatsApp: el servidor vuelve a resolver plantilla, variables y autorización antes de cada envío
+
 ## v1.13.0 — 2026-12-01 01:29 (UTC-05:00)
 
 ADI Notification Intelligence 3.0

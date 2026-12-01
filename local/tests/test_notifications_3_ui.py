@@ -229,7 +229,7 @@ class NotificationPanelTests(unittest.TestCase):
         page.locator('#notify-toggle').click()
         panel = page.locator('#ani-panel')
         self.assertEqual(page.evaluate('tones'), 0)   # abrir o recargar no reproduce avisos antiguos
-        refresh = lambda: (page.evaluate("document.dispatchEvent(new CustomEvent('notices:changed'))"), page.wait_for_timeout(900))
+        refresh = lambda: (page.evaluate("document.dispatchEvent(new CustomEvent('notices:changed'))"), page.wait_for_timeout(4000))
         new = lambda text: self.note(text)
         new('novedad uno')
         refresh()

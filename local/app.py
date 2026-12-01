@@ -6004,6 +6004,22 @@ class Handler(BaseHTTPRequestHandler):
                     import whatsapp_business
                     now=reception_now()
                     try:
+                        if path=='/api/whatsapp/center':
+                            # WhatsApp Business Center 4.1: una sola entrada para citas, órdenes y proformas. El motor elige la plantilla.
+                            import whatsapp_center
+                            module=str(data.get('module',''));ref=str(data.get('id',''));action=str(data.get('action',''));token=data.get('token') or None
+                            if not re.fullmatch(r'[0-9]{1,9}',ref):return self.reply(400,{'error':'Origen del mensaje no válido.'})
+                            try:
+                                if action=='preview':
+                                    c.commit();return self.reply(200,whatsapp_center.prepare(c,module,ref,now,public_base_url(),user,token))
+                                if action=='status':return self.reply(200,{'history':whatsapp_center.status(c,module,ref,now,user,token)})
+                                if action!='send':return self.reply(400,{'error':'Acción no válida.'})
+                                if limited(c,'whatsapp-center:%d'%user['id'],limit=40,window=3600):return self.reply(429,{'error':'Alcanzaste el límite de envíos por hora.'})
+                                result=whatsapp_center.send(c,module,ref,data,user,now,public_base_url())
+                                if not result.get('duplicate'):audit(c,user['id'],'whatsapp_center_'+module+'_'+result['status'],int(ref))
+                                c.commit();return self.reply(200,{'ok':True,'delivery':result})
+                            except whatsapp_center.CenterError as error:
+                                c.rollback();return self.reply(error.status,{'error':str(error)})
                         if path=='/api/whatsapp/settings':
                             result=whatsapp_business.save_settings(c,data,user);audit(c,user['id'],'whatsapp_settings');c.commit()
                             return self.reply(200,{'settings':result})

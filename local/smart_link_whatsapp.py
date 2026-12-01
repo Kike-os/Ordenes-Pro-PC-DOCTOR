@@ -69,32 +69,22 @@ def compatible(template, base):
             and (buttons[0].get('text') or '').strip())
 
 
-def audit_template(base, env=None, submit=False):
+def audit_template(base, env=None, submit=False, found=None):
     env = os.environ if env is None else env
     cfg = wa.config(env)
     if not (wa.ready(env) and cfg['waba']):
         return 'sin_configuracion', None, 'Falta configurar la cuenta de WhatsApp Business en el servidor.'
     preferred = env.get('WHATSAPP_SEGUIMIENTO_TEMPLATE', '').strip() or NAME
     path = cfg['waba'] + '/message_templates'
-    query = {'fields': 'name,status,language,category,components,parameter_format', 'limit': 100}
-    matches, cursors = [], set()
-    while True:
-        code, result = wa.call('GET', path, env, query=query)
-        if code != 200 or not isinstance(result.get('data'), list):
-            return 'sin_verificar', None, 'No se pudo consultar la aprobación de la plantilla en Meta.'
-        for template in result['data']:
-            text = ' '.join(p.get('text', '') for p in template.get('components') or [])
-            name = template.get('name', '')
-            if name in (NAME, preferred) or 'seguimiento' in (name + ' ' + text).lower():
-                matches.append(template)
-        paging = result.get('paging') or {}
-        if not paging.get('next'):
-            break
-        cursor = (paging.get('cursors') or {}).get('after')
-        if not cursor or cursor in cursors:
-            return 'sin_verificar', None, 'Meta no devolvió el catálogo completo de plantillas.'
-        cursors.add(cursor)
-        query['after'] = cursor
+    state, data, problem = found or wa.template_catalog(env)
+    if state != 'verificado':
+        return state, None, problem
+    matches = []
+    for template in data:
+        text = ' '.join(p.get('text', '') for p in template.get('components') or [])
+        name = template.get('name', '')
+        if name in (NAME, preferred) or 'seguimiento' in (name + ' ' + text).lower():
+            matches.append(template)
     approved = [t for t in matches if t.get('status') == 'APPROVED' and compatible(t, base)]
     if approved:
         approved.sort(key=lambda t: (t['name'] != preferred, t['name'], t['language'] != 'es', t['language']))
@@ -210,7 +200,7 @@ def register_consent(c, oid, data, user, now):
         raise SmartLinkWhatsAppError(str(error), error.status) from error
 
 
-def prepare(c, oid, now, base, env=None):
+def prepare(c, oid, now, base, env=None, found=None):
     order = _order(c, oid)
     link = _active_link(c, oid)
     phone, reason = _recipient(c, order) if link else ('', 'La orden no tiene un enlace de seguimiento activo.')
@@ -220,7 +210,7 @@ def prepare(c, oid, now, base, env=None):
         phone, contact_error = _verified_phone(c, order)
         if contact_error and not reason:
             reason = contact_error
-    state, template, template_detail = audit_template(base, env)
+    state, template, template_detail = audit_template(base, env, found=found)
     delivery = None
     if link:
         delivery = _delivery(c.execute(
@@ -256,8 +246,8 @@ def prepare(c, oid, now, base, env=None):
     }
 
 
-def send(c, oid, data, user, now, base, env=None):
-    state, template, detail = audit_template(base, env)
+def send(c, oid, data, user, now, base, env=None, found=None):
+    state, template, detail = audit_template(base, env, found=found)
     c.commit()
     c.execute('BEGIN IMMEDIATE')
     order = _order(c, oid)
