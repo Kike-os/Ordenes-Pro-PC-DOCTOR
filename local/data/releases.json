@@ -8,6 +8,29 @@
   },
   "releases": [
     {
+      "version": "1.15.0",
+      "date": "2026-12-01T10:43:32-05:00",
+      "type": "minor",
+      "status": "publicada",
+      "summary": "Smart Payment Delivery 4.0",
+      "changes": {
+        "features": [
+          "Presupuestos con anticipo, porcentaje, importe fijo o pago total, cuentas autorizadas y vista previa del mensaje",
+          "Portal del cliente con cuentas, copia de datos, comprobante de pago y estado",
+          "Verificación de comprobantes con pago único, excepción auditada y aviso al cliente",
+          "Cuentas elegidas en proformas y panel ADI Payment Intelligence"
+        ],
+        "improvements": [],
+        "fixes": [],
+        "security": [
+          "El comprobante recibido no acredita dinero; identidad obligatoria y archivos revisados por su contenido"
+        ],
+        "performance": []
+      },
+      "published_by": "Kike-os",
+      "authorized_by": "Kike-os"
+    },
+    {
       "version": "1.14.1",
       "date": "2026-12-01T08:55:53-05:00",
       "type": "patch",

@@ -4,6 +4,21 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.15.0 — 2026-12-01 10:43 (UTC-05:00)
+
+Smart Payment Delivery 4.0
+
+### Nuevas funcionalidades
+
+- Presupuestos con anticipo, porcentaje, importe fijo o pago total, cuentas autorizadas y vista previa del mensaje
+- Portal del cliente con cuentas, copia de datos, comprobante de pago y estado
+- Verificación de comprobantes con pago único, excepción auditada y aviso al cliente
+- Cuentas elegidas en proformas y panel ADI Payment Intelligence
+
+### Actualizaciones de seguridad
+
+- El comprobante recibido no acredita dinero; identidad obligatoria y archivos revisados por su contenido
+
 ## v1.14.1 — 2026-12-01 08:55 (UTC-05:00)
 
 Centro de Respaldos: correcciones de fiabilidad

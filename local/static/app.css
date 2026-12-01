@@ -15049,7 +15049,7 @@ body[data-page=dashboard] .maintenance-dialog.wac-dialog h2{margin:0;font-size:1
 /* Smart Payment Delivery 4.0 · condiciones de pago del presupuesto (solo .pay4) */
 .pay4{display:grid;gap:12px;min-width:0;padding:14px;border:1px solid #1e3354;border-radius:10px;background:#0b1628}
 .pay4[aria-busy=true]{opacity:.75}
-.pay4-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}.pay4-head h3{margin:0;flex:1;min-width:0;font-size:15px}.pay4-head svg{width:18px;height:18px;flex:none;color:#60a5fa}
+.pay4-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}.pay4-head h3{margin:0;flex:1 1 150px;min-width:0;font-size:15px}.pay4-head svg{width:18px;height:18px;flex:none;color:#60a5fa}
 .pay4-pill{padding:3px 10px;border:1px solid #2a4570;border-radius:999px;font-size:12px;font-weight:650;color:#bcd0ee;white-space:nowrap}
 .pay4-pill:is([data-state=anticipo_confirmado],[data-state=total_confirmado],[data-state=confirmado]){color:#bff5dd;border-color:#1f7a57;background:#0d2a20}
 .pay4-pill:is([data-state=pendiente],[data-state=parcial],[data-state=recibido],[data-state=validacion],[data-state=comprobante_recibido],[data-state=en_validacion]){color:#fde6a8;border-color:#7a5c1c;background:#2a210c}
