@@ -57,6 +57,19 @@ La interfaz desactiva los botones al enviar; los defectos 1 y 2 aparecen con rei
 
 La descarga de archivos de licencia y el PDF privado conservan su control anterior (registro y confirmación); el motivo se añadirá en Secure License Vault 2.0.
 
+## Paso 2 — Secure License Vault 2.0: en la rama
+
+Motivo obligatorio y límite también en la descarga de archivos y en el PDF privado.
+
+## Paso 3 — License Recovery Center 2.0: en la rama
+
+- Decisión de administración (30/11/2026): garantía de **12 meses** para el cliente. La cobertura es una propuesta (`license_warranty.DRAFT`) que solo rige cuando administración la publica.
+- Migración 139 aditiva. Políticas y garantías no se modifican ni se eliminan; un caso se decide una sola vez.
+- Corre desde la entrega, sin efecto retroactivo, y nunca supera el vencimiento de la licencia. El reemplazo hereda las fechas.
+- Aprobar un caso reemplaza en la misma operación, sin venta, pago, entrega nueva ni movimiento de caja. Sin existencias no cambia nada.
+- Pendiente: avisar al cliente del reemplazo y renovar su enlace privado.
+- Corregido: desborde del expediente a 320 y 390 px, y la prueba intermitente del ticket térmico.
+
 ## Siguiente tarea exacta
 
-Secure License Vault 2.0 (motivo en archivo y PDF privado) y License Recovery Center 2.0 (garantías y casos, migración aditiva 139).
+Secure License Delivery 3.0: aviso al cliente tras una sustitución y correo corporativo con enlace seguro (sin credenciales).
