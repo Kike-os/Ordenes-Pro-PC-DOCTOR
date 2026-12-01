@@ -4,6 +4,22 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.11.0 — 2026-11-30 20:06 (UTC-05:00)
+
+Garantía de licencias y bóveda 2.0
+
+### Nuevas funcionalidades
+
+- Licencias: garantía de 1 año igual a la duración de la licencia, con casos y reemplazo sin venta ni cobro (migración 139).
+
+### Errores corregidos
+
+- Licencias: el expediente ya no desborda en celulares.
+
+### Actualizaciones de seguridad
+
+- Licencias: descargar archivos y generar el documento privado exige motivo.
+
 ## v1.10.1 — 2026-11-30 18:12 (UTC-05:00)
 
 Licencias sin duplicados y bóveda con motivo obligatorio

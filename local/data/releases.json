@@ -8,6 +8,28 @@
   },
   "releases": [
     {
+      "version": "1.11.0",
+      "date": "2026-11-30T20:06:12-05:00",
+      "type": "minor",
+      "status": "publicada",
+      "summary": "Garantía de licencias y bóveda 2.0",
+      "changes": {
+        "features": [
+          "Licencias: garantía de 1 año igual a la duración de la licencia, con casos y reemplazo sin venta ni cobro (migración 139)."
+        ],
+        "improvements": [],
+        "fixes": [
+          "Licencias: el expediente ya no desborda en celulares."
+        ],
+        "security": [
+          "Licencias: descargar archivos y generar el documento privado exige motivo."
+        ],
+        "performance": []
+      },
+      "published_by": "Kike-os",
+      "authorized_by": "Administración PC-DOCTOR (autorización expresa en chat, 30/11/2026, condicionada"
+    },
+    {
       "version": "1.10.1",
       "date": "2026-11-30T18:12:01-05:00",
       "type": "patch",
