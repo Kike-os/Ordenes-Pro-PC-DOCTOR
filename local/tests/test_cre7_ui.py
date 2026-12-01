@@ -42,6 +42,9 @@ class Cre7UiTests(Fixture, unittest.TestCase):
                             self.assertEqual(page.locator('.c7-body').evaluate('n=>getComputedStyle(n).flexDirection'), 'column')
                         overlap = min(main['x'] + main['width'], side['x'] + side['width']) - max(main['x'], side['x']) > 1 and min(main['y'] + main['height'], side['y'] + side['height']) - max(main['y'], side['y']) > 1
                         self.assertFalse(overlap, 'los avisos no cubren contenido')
+                        if width < 960:
+                            widths = {round(box.bounding_box()['width']) for box in page.locator('.c7-body .portal-callout,.c7-body .c7-progress').all()}
+                            self.assertEqual(len(widths), 1, 'tarjetas del mismo ancho')
                         cut = page.evaluate("()=>[...document.querySelectorAll('.c7 :is(b,dd,dt,p,h2,h3,small,em,summary,a)')].filter(n=>n.checkVisibility({contentVisibilityAuto:true})&&!n.closest('.sr-only')&&n.scrollWidth>n.clientWidth+1&&getComputedStyle(n).display!=='inline').map(n=>n.tagName+':'+n.textContent.slice(0,40))")
                         self.assertEqual(cut, [])
                 logo = page.locator('.c7-head .ticket-logo')
