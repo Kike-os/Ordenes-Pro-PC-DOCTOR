@@ -1069,6 +1069,8 @@ def deliver(c,data,user,now):
         event(c,'entregada',now,'Entrega confirmada manualmente por administración%s.%s'%(' con saldo pendiente de '+equipment.usd(balance)+' aceptado' if balance>0 else '',' '+notes if notes else ''),unit['id'],unit['product_id'],delivery,order_id,client,user)
     event(c,'entrega_autorizada',now,'Entrega de %d %s al cliente. Enlace privado válido %d horas.%s'%(len(units),'licencia' if len(units)==1 else 'licencias',LINK_HOURS,
           (' Precio %s, descuento %s, total %s; pago: %s (informativo).'%(usd(price),usd(discount),usd(price-discount),payment or 'sin indicar')) if price is not None else ''),delivery=delivery,order=order_id,client=client,user=user)
+    import license_warranty
+    for unit in units:license_warranty.grant(c,unit['id'],now)
     if activation:
         for unit in units:confirm_activation(c,unit['id'],activation,user,now)
     if order_id:
@@ -1178,13 +1180,19 @@ def settle(c,data,user,action,ref):
     c.execute('UPDATE system_state SET value=? WHERE key=?',(json.dumps(dict(saved,ref=ref)),name))
 
 
+def vault_reason(value):
+    """Motivo obligatorio de toda consulta de credenciales, sin secretos."""
+    import adi_privacy_guard
+    reason=re.sub(r'\s+',' ',str(value or '')).strip()
+    if not REVEAL_REASON[0]<=len(reason)<=REVEAL_REASON[1]:raise LicenseError('Indica el motivo de la consulta (%d a %d caracteres).'%REVEAL_REASON,fields={'reason':'Motivo obligatorio.'})
+    return adi_privacy_guard.minimize_text(reason)
+
+
 def admin_reveal(c,unit_id,user,now,reason=''):
     if user['role']!='administrador':raise LicenseError('Acceso no permitido.',403)
-    reason=re.sub(r'\s+',' ',str(reason or '')).strip()
-    if not REVEAL_REASON[0]<=len(reason)<=REVEAL_REASON[1]:raise LicenseError('Indica el motivo de la consulta (%d a %d caracteres).'%REVEAL_REASON,fields={'reason':'Motivo obligatorio.'})
-    unit=unit_row(c,unit_id)
+    reason=vault_reason(reason);unit=unit_row(c,unit_id)
     import adi_privacy_guard
-    event(c,'credenciales_consultadas',now,'Credencial consultada por administración. Motivo: '+adi_privacy_guard.minimize_text(reason),unit_id,unit['product_id'],order=unit['order_id'],client=unit['client_id'],user=user)
+    event(c,'credenciales_consultadas',now,'Credencial consultada por administración. Motivo: '+reason,unit_id,unit['product_id'],order=unit['order_id'],client=unit['client_id'],user=user)
     since=stamp(now-timedelta(hours=24))
     views=c.execute("SELECT COUNT(*) FROM license_events WHERE unit_id=? AND event='credenciales_consultadas' AND actor_id IS NOT NULL AND created_at>=?",(unit_id,since)).fetchone()[0]
     if views>=REVEAL_ALERT:
@@ -1192,12 +1200,12 @@ def admin_reveal(c,unit_id,user,now,reason=''):
     return credentials(unit,c)
 
 
-def admin_file(c,unit_id,user,now):
+def admin_file(c,unit_id,user,now,reason=''):
     """Descarga del archivo de licencia por administración; queda en el historial como cualquier consulta de credenciales."""
     if user['role']!='administrador':raise LicenseError('Acceso no permitido.',403)
-    unit=unit_row(c,unit_id);found=file_of(c,unit_id)
+    reason=vault_reason(reason);unit=unit_row(c,unit_id);found=file_of(c,unit_id)
     if not found:raise LicenseError('Esta licencia no tiene archivo.',404)
-    event(c,'archivo_descargado',now,'Archivo de licencia descargado por administración.',unit_id,unit['product_id'],order=unit['order_id'],client=unit['client_id'],user=user)
+    event(c,'archivo_descargado',now,'Archivo de licencia descargado por administración. Motivo: '+reason,unit_id,unit['product_id'],order=unit['order_id'],client=unit['client_id'],user=user)
     return found
 
 

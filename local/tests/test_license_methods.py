@@ -59,7 +59,7 @@ class LicenseMethodTests(unittest.TestCase):
         self.assertNotIn('FICT-0001',stored['sealed']);self.assertEqual((stored['name'],stored['mime'],stored['size']),('licencia ficticia.xml','application/xml',len(LIC_FILE)))
         shown=self.post('/api/licenses/units/%d'%unit,action='reveal',reason='Comprobación ficticia de prueba')['body']['credentials']
         self.assertEqual([(x['key'],x['value']) for x in shown],[('license_code','AD-FICT-1'),('file','licencia ficticia.xml')])
-        got=self.post('/api/licenses/units/%d'%unit,action='file')['body'];self.assertEqual(base64.b64decode(got['data']),LIC_FILE)
+        got=self.post('/api/licenses/units/%d'%unit,action='file',reason='Comprobación ficticia de prueba')['body'];self.assertEqual(base64.b64decode(got['data']),LIC_FILE)
         self.assertEqual(len(self.events('archivo_descargado')),1)
         # El mismo archivo otra vez: es la misma licencia (rojo).
         again=self.post('/api/licenses/units',product_id=str(made['body']['product_id']),file=b64(LIC_FILE),file_name='copia.xml')

@@ -4,6 +4,7 @@ import unittest
 from unittest.mock import patch
 
 import app
+import license_warranty
 import licenses
 import test_license_sales
 
@@ -91,6 +92,107 @@ class LicenseManagement5Tests(unittest.TestCase):
             with patch.object(licenses, 'card', return_value={'ok': True}) as card:
                 self.assertEqual(licenses.verify_code(c, delivery, '123456', now), {'ok': True})
         self.assertEqual(card.call_args.kwargs['now'], now)
+
+
+class LicenseWarrantyTests(LicenseManagement5Tests):
+    """License Recovery Center 2.0. No crea ventas ni cobros."""
+    for _name in [n for n in vars(LicenseManagement5Tests) if n.startswith('test_')]:
+        locals()[_name] = None
+    del _name
+
+    POLICY = dict(license_warranty.DRAFT, confirm=True)
+
+    def publish(self, **changes):
+        return self.post('/api/licenses/warranty-policy', **{**self.POLICY, 'months': '12', **changes})
+
+    def delivered(self, product, client, key):
+        self.assertEqual(self.post('/api/licenses/deliver', client_id=str(client), product_id=str(product), assign=True, request_key=key)['status'], 200)
+        return self.one("SELECT MAX(id) FROM license_units WHERE status='entregada'")
+
+    def warranty(self, unit):
+        return self.get('/api/licenses/units/%d/dossier' % unit)['body']['warranty']
+
+    def counts(self):
+        return [self.one('SELECT COUNT(*) FROM ' + t) for t in ('license_sales', 'license_sale_payments', 'license_deliveries', 'cash_movements')]
+
+    def test_policy_needs_express_admin_confirmation_and_is_not_retroactive(self):
+        av, ms, client = self.catalog()
+        old = self.delivered(av, client, self.KEY)
+        self.assertEqual(self.publish(confirm=False)['status'], 400)
+        self.assertEqual(self.publish(months='0')['status'], 400)
+        self.assertEqual(self.publish(coverage='corto')['status'], 400)
+        self.assertEqual(self.publish()['status'], 200)
+        self.assertTrue(self.publish()['body']['policy']['duplicate'])
+        self.assertIsNone(self.warranty(old)['warranty'])
+        self.assertEqual(self.post('/api/licenses/units/%d' % old, action='warranty_open', kind='activacion', detail='No activa la licencia')['status'], 409)
+        with app.connect() as c, self.assertRaises(Exception):
+            c.execute('UPDATE license_warranty_policies SET months=1')
+
+    def test_twelve_months_from_delivery_limited_by_the_license(self):
+        av, _, client = self.catalog()
+        self.publish()
+        unit = self.delivered(av, client, self.KEY)
+        w = self.warranty(unit)['warranty']
+        today = app.reception_now().date()
+        self.assertEqual((w['starts_on'], w['ends_on'], w['active']), (today.isoformat(), licenses.add_months(today, 12).isoformat(), True))
+        with app.connect() as c:
+            c.execute('UPDATE license_units SET expires_at=? WHERE id=?', (licenses.add_months(today, 1).isoformat(), unit))
+        self.assertEqual(self.warranty(unit)['warranty']['effective_end'], licenses.add_months(today, 1).isoformat())
+
+    def test_approved_case_replaces_once_without_sale_and_keeps_dates(self):
+        av, _, client = self.catalog()
+        self.publish()
+        unit = self.delivered(av, client, self.KEY)
+        url, before = '/api/licenses/units/%d' % unit, self.counts()
+        case = dict(action='warranty_open', kind='clave_invalida', detail='El fabricante rechaza; clave: Secreta-123')
+        first, again = self.post(url, **case), self.post(url, **case)
+        self.assertEqual((first['status'], again['body'].get('duplicate')), (200, True))
+        self.assertRegex(first['body']['code'], r'^GAR-\d{4}-0001$')
+        self.assertEqual(self.post(url, **{**case, 'kind': 'otro'})['status'], 409)
+        data = self.warranty(unit)
+        self.assertNotIn('Secreta-123', str(data))
+        decide = dict(action='warranty_decide', case=str(data['cases'][0]['id']), decision='aprobado', note='Comprobado con el fabricante')
+        self.assertEqual(self.post(url, **{**decide, 'note': ''})['status'], 400)
+        done, twice = self.post(url, **decide), self.post(url, **decide)
+        self.assertEqual((done['status'], twice['status'], twice['body'].get('duplicate')), (200, 200, True), (done, twice))
+        self.assertEqual(self.post(url, **{**decide, 'decision': 'rechazado'})['status'], 409)
+        self.assertEqual(self.counts(), before)
+        self.assertEqual(self.one('SELECT status FROM license_units WHERE id=?', unit), 'anulada')
+        self.assertEqual(self.one("SELECT COUNT(*) FROM license_units WHERE status='entregada' AND client_id=?", client), 1)
+        new = self.warranty(done['body']['new_unit_id'])['warranty']
+        self.assertEqual((new['ends_on'], new['origin_unit_id'], new['active']), (data['warranty']['ends_on'], unit, True))
+        self.assertFalse(self.warranty(unit)['warranty']['active'])
+
+    def test_approval_without_stock_changes_nothing_and_expired_is_refused(self):
+        _, ms, client = self.catalog()
+        self.publish()
+        unit = self.delivered(ms, client, self.KEY)
+        self.delivered(ms, client, self.KEY + 'b')  # sin existencias restantes
+        url = '/api/licenses/units/%d' % unit
+        self.post(url, action='warranty_open', kind='activacion', detail='No activa la licencia')
+        case = str(self.warranty(unit)['cases'][0]['id'])
+        self.assertEqual(self.post(url, action='warranty_decide', case=case, decision='aprobado', note='Comprobado con el fabricante')['status'], 409)
+        self.assertEqual((self.warranty(unit)['cases'][0]['status'], self.one('SELECT status FROM license_units WHERE id=?', unit)), ('abierto', 'entregada'))
+        self.assertEqual(self.post(url, action='warranty_decide', case=case, decision='rechazado', note='Uso fuera de las condiciones')['status'], 200)
+        with app.connect() as c:
+            c.execute("UPDATE license_units SET expires_at='2020-01-01' WHERE id=?", (unit,))
+        self.assertEqual(self.post(url, action='warranty_open', kind='activacion', detail='No activa la licencia')['status'], 409)
+
+    def test_missing_migration_keeps_deliveries_working(self):
+        av, _, client = self.catalog()
+        with app.connect() as c:
+            for table in ('license_warranty_cases', 'license_warranties', 'license_warranty_policies'):
+                c.execute('DROP TABLE ' + table)
+        unit = self.delivered(av, client, self.KEY)
+        self.assertFalse(self.warranty(unit)['ready'])
+        self.assertEqual(self.publish()['status'], 503)
+        self.assertEqual(self.post('/api/licenses/units/%d' % unit, action='warranty_open', kind='activacion', detail='No activa la licencia')['status'], 503)
+
+    def test_technician_cannot_manage_warranties(self):
+        av, _, client = self.catalog()
+        with app.connect() as c:
+            c.execute("UPDATE users SET role='tecnico' WHERE id=?", (self.uid,))
+        self.assertEqual(self.publish()['status'], 403)
 
 
 if __name__ == '__main__':

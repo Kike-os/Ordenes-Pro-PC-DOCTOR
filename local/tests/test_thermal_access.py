@@ -38,7 +38,8 @@ class ThermalAccessTests(unittest.TestCase):
         cookie,csrf,_,oid=self.create()
         for copy,pages in (('cliente',1),('taller',1),('ambas',2)):
             pdf=self.request('/api/orders/%d/thermal.pdf?copy=%s'%(oid,copy),cookie=cookie)['body'];self.assertEqual(len(re.findall(rb'/Type /Page\b',pdf)),pages,copy)
-            streams=[zlib.decompress(m) for m in re.findall(rb'stream\r?\n(.*?)\r?\nendstream',pdf,re.S) if m[:1]==b'x']
+            # decompressobj admite el salto previo a «endstream»: recortar un \r podía quitar el último byte de los datos comprimidos.
+            streams=[zlib.decompressobj().decompress(m) for m in re.findall(rb'stream\r?\n(.*?)\nendstream',pdf,re.S) if m[:1]==b'x']
             pages_ops=[text for text in streams if b'/F2 ' in text and b' Tf' in text];self.assertEqual(len(pages_ops),pages)
             for text in pages_ops:
                 # Título azul oscuro y copia en rosado; ningún rectángulo relleno ocupa el ancho útil con más de 2 pt de alto (la antigua franja negra).

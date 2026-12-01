@@ -6163,6 +6163,11 @@ class Handler(BaseHTTPRequestHandler):
                         licenses.expire(c,now)
                         if path=='/api/licenses/new':
                             made=licenses.register_new(c,data,user,now);audit(c,user['id'],'license_registered',made['unit_id']);return self.reply(201,dict(made,ok=True))
+                        if path=='/api/licenses/warranty-policy':
+                            import license_warranty
+                            result=license_warranty.publish(c,data,user,now)
+                            if not result.get('duplicate'):audit(c,user['id'],'license_warranty_policy_published',result['id'])
+                            return self.reply(200,{'ok':True,'policy':result})
                         if path=='/api/licenses/products':
                             item=licenses.save_product(c,data,user,now);audit(c,user['id'],'license_product_saved',item);return self.reply(200,{'ok':True,'id':item})
                         if path=='/api/licenses/products/duplicate':
@@ -6263,7 +6268,9 @@ class Handler(BaseHTTPRequestHandler):
                                     c.commit();return self.reply(429,{'error':'Alcanzaste el límite de consultas de credenciales por hora.'})
                                 values=licenses.admin_reveal(c,unit,user,now,data.get('reason'));audit(c,user['id'],'license_credentials_viewed',unit);return self.reply(200,{'ok':True,'credentials':values})
                             elif action=='file':
-                                found=licenses.admin_file(c,unit,user,now);audit(c,user['id'],'license_file_downloaded',unit);return self.reply(200,dict(found,ok=True))
+                                if limited(c,'license-reveal:'+str(user['id']),20,3600):
+                                    c.commit();return self.reply(429,{'error':'Alcanzaste el límite de consultas de credenciales por hora.'})
+                                found=licenses.admin_file(c,unit,user,now,data.get('reason'));audit(c,user['id'],'license_file_downloaded',unit);return self.reply(200,dict(found,ok=True))
                             elif action=='send_info':
                                 if not mail_pro.configured():return self.reply(409,{'error':'El correo del sistema no está configurado.'})
                                 data_=license_mail.context(c,unit)
@@ -6271,6 +6278,11 @@ class Handler(BaseHTTPRequestHandler):
                                 result=send_license_mail(c,'license_info',data_,user['id'])
                                 licenses.event(c,'informacion_enviada',now,'Información de la licencia enviada al cliente por correo (sin credenciales): %s.'%result['label'],unit,data_['product_id'],client=data_['client_id'],user=user)
                                 audit(c,user['id'],'license_info_sent',unit);return self.reply(200,{'ok':result['status']=='enviado','result':result})
+                            elif action in ('warranty_open','warranty_decide'):
+                                import license_warranty
+                                result={'warranty_open':license_warranty.open_case,'warranty_decide':license_warranty.decide}[action](c,unit,data,user,now)
+                                if not result.get('duplicate'):audit(c,user['id'],'license_'+action,unit)
+                                return self.reply(200,result)
                             elif action in ('followup','device_add','device_remove','incident_open','incident_resolve','replace'):
                                 # 1.5.290 · Seguimiento comercial de la renovación y equipos registrados; 1.5.291 · incidencias y reemplazo atómico.
                                 import license_control
@@ -6284,9 +6296,12 @@ class Handler(BaseHTTPRequestHandler):
                         if private_pdf:
                             # Documento privado con credenciales: solo administración, con confirmación expresa; cada licencia registra la consulta.
                             if data.get('confirm') is not True:return self.reply(400,{'error':'Confirma que estás autorizado a generar el documento con credenciales.'})
+                            reason=licenses.vault_reason(data.get('reason'))
+                            if limited(c,'license-reveal:'+str(user['id']),20,3600):
+                                c.commit();return self.reply(429,{'error':'Alcanzaste el límite de consultas de credenciales por hora.'})
                             delivery=int(private_pdf[1]);found=licenses.card(c,delivery,private=True,now=now)
                             if not found['items']:return self.reply(409,{'error':'Esta entrega no tiene licencias vigentes con credenciales.'})
-                            for item in found['items']:licenses.event(c,'credenciales_consultadas',now,'Documento privado con credenciales generado por administración.',item['unit_id'],item['product_id'],delivery=delivery,user=user)
+                            for item in found['items']:licenses.event(c,'credenciales_consultadas',now,'Documento privado con credenciales generado por administración. Motivo: '+reason,item['unit_id'],item['product_id'],delivery=delivery,user=user)
                             audit(c,user['id'],'license_private_document',delivery);import license_card_pdf
                             return self.reply(200,{'ok':True,'name':'TARJETA-LICENCIAS-PRIVADA-'+re.sub(r'[^A-Za-z0-9-]+','-',found['client'] or 'CLIENTE')[:40]+'.pdf','pdf':base64.b64encode(license_card_pdf.render(found,private=True)).decode()})
                         delivery_route=re.fullmatch(r'/api/licenses/deliveries/([0-9]{1,9})',path)

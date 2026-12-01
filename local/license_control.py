@@ -306,7 +306,7 @@ def dossier(c, unit_id, now):
     return {'unit': row, 'cycle': cycle(c, row) if row['status'] == 'entregada' and row['expires_at'] else None, 'followups': followups(c, unit_id),
             'devices': devs, 'devices_active': sum(1 for d in devs if not d['removed_at']), 'renewals': licenses.renewals(c, unit_id),
             'history': licenses.history(c, 60, unit_id), 'contact': contact, 'statuses': FOLLOW, 'channels': CHANNELS, 'stages': STAGES,
-            'incidents': incidents(c, unit_id), 'incident_kinds': INCIDENT_KINDS,
+            'incidents': incidents(c, unit_id), 'incident_kinds': INCIDENT_KINDS, 'warranty': __import__('license_warranty').dossier(c, row, now),
             'can_replace': row['status'] in ('entregada', 'reservada') and not row.get('renewed_to') and c.execute(
                 "SELECT 1 FROM license_units WHERE product_id=? AND status='disponible' AND id!=? AND (expires_at='' OR expires_at>=?) LIMIT 1", (row['product_id'], unit_id, now.date().isoformat())).fetchone() is not None,
             'ready': {'followups': _has(c, 'license_followups'), 'devices': _has(c, 'license_devices'), 'incidents': _has(c, 'license_incidents')}}
@@ -601,6 +601,8 @@ def replace_unit(c, unit_id, data, user, now):
         raise LicenseError('No hay otra licencia disponible de este producto. Registra una nueva en el inventario y vuelve a intentarlo.', 409)
     if c.execute("UPDATE license_units SET status='anulada',updated_at=? WHERE id=? AND status=?", (stamp(now), unit_id, old['status'])).rowcount != 1:
         raise LicenseError('Otra persona cambió esta licencia mientras tanto. Vuelve a abrirla.', 409)
+    import license_warranty
+    license_warranty.inherit(c, unit_id, candidate['id'], now)
     text = 'Reemplazada por %s. Motivo: %s' % (candidate['code'], reason[:300])
     licenses.event(c, 'reemplazada', now, text, unit_id, old['product_id'], order=old['order_id'], client=old['client_id'], user=user)
     licenses.event(c, 'reemplazo', now, 'Reemplaza a %s para el mismo cliente. Motivo: %s' % (old['code'], reason[:300]), candidate['id'], old['product_id'], order=old['order_id'], client=old['client_id'], user=user)

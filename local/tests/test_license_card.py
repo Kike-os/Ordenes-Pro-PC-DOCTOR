@@ -69,7 +69,8 @@ class LicenseCardTests(unittest.TestCase):
         path='/api/licenses/deliveries/%d/private-pdf'%mine
         self.assertEqual(self.post(path)['status'],400)
         with app.connect() as c:before=c.execute("SELECT COUNT(*) FROM license_events WHERE event='credenciales_consultadas'").fetchone()[0]
-        made=self.post(path,confirm=True);self.assertEqual(made['status'],200,made['body'])
+        self.assertEqual(self.post(path,confirm=True)['status'],400)  # motivo obligatorio
+        made=self.post(path,confirm=True,reason='Comprobación ficticia de prueba');self.assertEqual(made['status'],200,made['body'])
         content=pdf_text(base64.b64decode(made['body']['pdf']))
         self.assertIn('VERSI',content);self.assertIn('BITD-FICT-0001',content);self.assertIn('Clave-Ficticia-123',content)
         with app.connect() as c:

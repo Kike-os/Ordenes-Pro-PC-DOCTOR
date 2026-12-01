@@ -135,5 +135,6 @@
  "135_battery_diagnostics.sql": "a7f4f12db5021b3f5e11c6fc1a7242298902b1579f08c7596efe4715521ad4ba",
  "136_adi_privacy_guard.sql": "d573963b530d5a8c59a9b6ab34f866d6a22e9c46869988cb0720a4164c8ae1b4",
  "137_adi_privacy_guard_2.sql": "797ad9f17de47b0cf212b08f2424c2f7d2adf6409da08845525c203b54737544",
- "138_adi_diagnosis_professional.sql": "f09cefdf8b4c5b0caa71caf9b1b7bf18e4c057b5cb7e9f9a2275e265380cf914"
+ "138_adi_diagnosis_professional.sql": "f09cefdf8b4c5b0caa71caf9b1b7bf18e4c057b5cb7e9f9a2275e265380cf914",
+ "139_license_warranty.sql": "4a31a3b04bf283875d7337d18363cb6406a570f171c62c02f6edd29f486becdd"
 }

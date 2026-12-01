@@ -217,6 +217,8 @@ def deliver(c,sale_id,data,user,now):
                          (moment,delivery,sale['order_id'],moment,unit['id'],sale_id)).rowcount:
             raise LicenseError('Una licencia cambió de estado mientras se entregaba. Vuelve a intentarlo.',409)
         licenses.event(c,'entregada',now,'Entregada en la venta %s%s.'%(sale['code'],' con saldo pendiente de %s aceptado'%usd(balance) if balance>0 else ''),unit['id'],unit['product_id'],delivery,sale['order_id'],sale['client_id'],user)
+    import license_warranty
+    for unit in units:license_warranty.grant(c,unit['id'],now)
     if activation:
         for unit in units:licenses.confirm_activation(c,unit['id'],activation,user,now)
     c.execute("UPDATE license_sales SET delivery_status='entregado',delivered_at=?,delivered_by=?,delivery_id=?,updated_at=? WHERE id=?",(moment,user['id'],delivery,moment,sale_id))
