@@ -133,8 +133,8 @@ class OrderBatteryVisualTests(unittest.TestCase):
                 self.assertTrue(dialog.get_by_role('heading', name='Gestión de batería').is_visible())
                 self.assertEqual(dialog.get_by_role('tab').locator('svg').count(), 3)
                 self.assertEqual(dialog.locator('.battery-tool-card').count(), 4)
-                self.assertTrue(dialog.get_by_text('Battery Health Premium 7.0',exact=True).is_visible())
-                self.assertEqual(dialog.locator('.equip-battery-widget').first.get_attribute('data-battery-engine'), '7.0')
+                self.assertTrue(dialog.get_by_text('Battery Health Premium 7.1',exact=True).is_visible())
+                self.assertEqual(dialog.locator('.equip-battery-widget').first.get_attribute('data-battery-engine'), '7.1')
                 self.assertEqual(dialog.locator('.battery-advanced-panel[open]').count(), 0)
                 self.assertTrue(dialog.get_by_role('alert').is_visible())
                 if width >= 768:
@@ -199,7 +199,7 @@ class OrderBatteryVisualTests(unittest.TestCase):
                 })""")
                 for item, value, tone in zip(observed, VALUES, TONES):
                     self.assertEqual(item['tone'], tone)
-                    self.assertEqual(item['engine'], '7.0')
+                    self.assertEqual(item['engine'], '7.1')
                     self.assertEqual(item['segments'], 5)
                     self.assertEqual(item['color'], COLORS[theme][('rojo', 'naranja', 'amarillo', 'verde', 'esmeralda').index(tone)])
                     self.assertEqual(item['condition'], item['color'])
@@ -306,7 +306,7 @@ class OrderBatteryVisualTests(unittest.TestCase):
             ['none', '0s'], ['none', '0s'], ['equip-battery-inner-pulse', '3.6s'],
         ])
         self.assertEqual(profiles[1][2], ['equip-battery-wave', '3.6s'])
-        self.assertEqual(profiles[3][2], ['equip-battery-inner-pulse', '3.6s'])
+        self.assertEqual(profiles[3][2], ['equip-battery-wave', '3.6s'])
         self.assertEqual(profiles[5][2], ['equip-battery-wave', '3.6s'])
         self.assertEqual(profiles[7][2], ['equip-battery-wave', '3.6s'])
         self.assertEqual(profiles[8], [['none', '0s']] * 3)
@@ -343,7 +343,7 @@ class OrderBatteryVisualTests(unittest.TestCase):
         for tab, selector, expected in (
             ('Diagnóstico', '.battery-overview', ['equip-battery-wave']),
             ('Reemplazo', '#battery-panel-1', ['equip-battery-wave', 'equip-battery-wave']),
-            ('Historial', '#battery-panel-2 .battery-history', ['equip-battery-inner-pulse']),
+            ('Historial', '#battery-panel-2 .battery-history', ['equip-battery-wave']),
         ):
             dialog.get_by_role('tab', name=tab).click()
             widgets = dialog.locator(selector).locator('.equip-battery-widget')
@@ -514,7 +514,7 @@ class OrderBatteryVisualTests(unittest.TestCase):
             // Motor 7.0: sin defs SVG compartidos; cada indicador monta su propia carcasa HTML.
             const svgDefs=widgets.flatMap(widget=>[...widget.querySelectorAll('svg defs [id]')].map(node=>node.id));
             const segments=widgets.map(widget=>widget.querySelectorAll('.equip-battery-segment').length);
-            const engines=widgets.every(widget=>widget.dataset.batteryEngine==='7.0');
+            const engines=widgets.every(widget=>widget.dataset.batteryEngine==='7.1');
             return [svgDefs.length,new Set(svgDefs).size,segments.every(count=>count===5),engines,widgets.length];
         }""")
         self.assertEqual(result[:4], [0, 0, True, True])
@@ -586,7 +586,7 @@ class OrderBatteryVisualTests(unittest.TestCase):
         # Firefox cuantiza currentTime al asignarlo mediante Web Animations.
         self.assertGreaterEqual(result['end'], result['start'] - 1)
         self.assertEqual(result['segments'], 5)
-        self.assertEqual(result['engine'], '7.0')
+        self.assertEqual(result['engine'], '7.1')
         self.assertEqual(result['filter'], 'none')
         self.assertEqual(result['caseAnimation'], 'none')
 
@@ -638,12 +638,116 @@ class OrderBatteryVisualTests(unittest.TestCase):
         self.assertEqual(page.locator('.equip-battery-glow').first.evaluate(
             'node=>getComputedStyle(node).animationName'), 'none')
 
+    # Diferencia real entre fotogramas capturados: (píxeles que cambian de forma perceptible, cambio máximo).
+    DIFF = """async shots=>{
+        const frames=[];
+        for(const shot of shots){
+            const image=new Image();image.src='data:image/png;base64,'+shot;await image.decode();
+            const canvas=document.createElement('canvas');canvas.width=image.width;canvas.height=image.height;
+            const context=canvas.getContext('2d',{willReadFrequently:true});context.drawImage(image,0,0);
+            frames.push(context.getImageData(0,0,image.width,image.height).data);
+        }
+        let changed=0,peak=0;
+        for(let i=0;i<frames[0].length;i+=4){
+            const lights=frames.map(f=>.3*f[i]+.59*f[i+1]+.11*f[i+2]),delta=Math.max(...lights)-Math.min(...lights);
+            if(delta>=12)changed++;
+            peak=Math.max(peak,delta);
+        }
+        return [changed,peak];
+    }"""
+
+    def frames(self, page, locator, count=12, gap=220):
+        import base64
+        shots = []
+        for _ in range(count):
+            shots.append(base64.b64encode(locator.screenshot(animations='allow')).decode())
+            page.wait_for_timeout(gap)
+        return page.evaluate(self.DIFF, shots)
+
+    def test_rendered_frames_really_change_at_every_health_level(self):
+        """7.1: no basta con que exista una animación CSS; los píxeles deben cambiar de forma perceptible."""
+        for theme in ('dark', 'light'):
+            page = self.page(390, theme)
+            # El relleno se asienta sin transición para medir solo la luz.
+            page.add_style_tag(content='.equip-battery-level,.equip-battery-light{transition:none!important}')
+            # Mínimo de píxeles según los segmentos activos: 57 era el valor defectuoso con 62,1 %.
+            for percent, minimum in ((100, 250), (90, 250), (85, 200), (75, 200), (62.1, 150), (50, 100), (40, 90), (25, 35), (10, 12), (0, 0)):
+                with self.subTest(theme=theme, percent=percent):
+                    page.evaluate("value=>{document.querySelector('.equip-picker').replaceChildren();addBattery(value,1);}", percent)
+                    icon = page.locator('.equip-battery-icon')
+                    page.wait_for_function("document.querySelector('.equip-battery-widget').hasAttribute('data-battery-visible')")
+                    page.wait_for_timeout(700)
+                    changed, peak = self.frames(page, icon)
+                    if percent == 0:
+                        self.assertEqual((changed, peak), (0, 0))
+                        self.assertEqual(page.locator('[data-battery-filled]').count(), 0)
+                    else:
+                        self.assertGreaterEqual(changed, minimum)
+                        self.assertGreaterEqual(peak, 25)
+                        self.assertEqual(page.locator('.equip-battery-level[data-battery-filled]').count(),
+                                         -(-int(percent * 100) // 2000))
+
+    def test_pending_battery_never_paints_motion(self):
+        page = self.page(390, 'dark')
+        page.evaluate('()=>addBattery(null,1)')
+        page.wait_for_timeout(500)
+        self.assertEqual(self.frames(page, page.locator('.equip-battery-icon'), 5), [0, 0])
+        self.assertTrue(page.locator('.equip-battery-percent').is_hidden())
+
+    def test_amber_motion_survives_every_lifecycle_change(self):
+        """Caso informado (62,1 % amarillo): abrir, cambiar de orden, actualizar, cerrar y reabrir, sin animaciones duplicadas."""
+        page = self.page(1280, 'dark')
+        page.evaluate("()=>{const host=document.createElement('dialog');host.id='sheet';document.body.append(host);addBattery(62.1,1);}")
+        moving = """async()=>{
+            const node=document.querySelector('.equip-battery-widget');
+            const live=()=>node.getAnimations({subtree:true}).filter(a=>a.effect.target.classList.contains('equip-battery-glow'));
+            const deadline=performance.now()+4000;
+            for(;;){
+                const before=live().map(a=>a.currentTime);
+                await new Promise(resolve=>setTimeout(resolve,300));
+                const after=live();
+                if(after.length===4&&after.every((a,i)=>a.currentTime>before[i]))return after.length;
+                if(performance.now()>deadline)return -after.length;
+            }
+        }"""
+        steps = (
+            ('abrir', '()=>{}'),
+            ('actualizar ficha', "()=>{const t=document.querySelector('.equip-battery-trigger');BatteryWidget.preserveMotion([t],()=>{const r=el('div',undefined,'equip-cards equip-picker');r.append(batteryIndicator({id:1,battery:record(62.1)},t));document.querySelector('.equip-picker').replaceWith(r);});}"),
+            ('cambiar porcentaje', "()=>document.querySelector('.equip-battery-trigger').paintBattery(record(75))"),
+            ('pendiente y evaluada', "()=>{const t=document.querySelector('.equip-battery-trigger');t.paintBattery(record(null));t.paintBattery(record(62.1));}"),
+            ('vaciar y volver', "()=>{const t=document.querySelector('.equip-battery-trigger');t.paintBattery(record(0));t.paintBattery(record(62.1));}"),
+            ('cambiar de orden', "()=>{document.querySelector('.equip-picker').replaceChildren();addBattery(62.1,2);}"),
+            ('mover a un diálogo', "()=>{const s=document.querySelector('#sheet');s.append(document.querySelector('.equip-picker'));s.showModal();}"),
+            ('cerrar', "()=>document.querySelector('#sheet').close()"),
+            ('reabrir', "()=>document.querySelector('#sheet').showModal()"),
+            ('volver a la ventana sin visibilitychange', "()=>{Object.defineProperty(document,'hidden',{configurable:true,value:true});document.dispatchEvent(new Event('visibilitychange'));delete document.hidden;window.dispatchEvent(new Event('focus'));}"),
+        )
+        for label, action in steps:
+            with self.subTest(step=label):
+                page.evaluate(action)
+                if label != 'cerrar':
+                    self.assertEqual(page.evaluate(moving), 4)
+        changed, peak = self.frames(page, page.locator('.equip-battery-icon'))
+        self.assertGreaterEqual(changed, 150)
+
+    def test_many_batteries_of_every_tone_paint_at_once(self):
+        page = self.page(1280, 'dark')
+        page.evaluate('()=>[100,85,62.1,50,25,62.1,75,90,40,10].forEach((value,i)=>addBattery(value,i))')
+        page.wait_for_timeout(900)
+        icons = page.locator('.equip-battery-icon')
+        for index in range(icons.count()):
+            with self.subTest(index=index):
+                icons.nth(index).scroll_into_view_if_needed()
+                changed, peak = self.frames(page, icons.nth(index), 8, 260)
+                self.assertGreaterEqual(changed, 12)
+                self.assertGreaterEqual(peak, 25)
+
     def test_health_wear_percent_and_tone_stay_synchronized(self):
         page = self.page(768, 'dark', 'reduce')
         page.evaluate('()=>{addBattery(85,1)}')
         widget = page.locator('.equip-battery-widget')
-        self.assertEqual(widget.get_attribute('data-battery-engine'), '7.0')
-        self.assertEqual(page.evaluate('BatteryWidget.version'), '7.0')
+        self.assertEqual(widget.get_attribute('data-battery-engine'), '7.1')
+        self.assertEqual(page.evaluate('BatteryWidget.version'), '7.1')
         result = page.evaluate("""()=>{
             const node=document.querySelector('.equip-battery-widget');
             const paint=node.paintBattery;

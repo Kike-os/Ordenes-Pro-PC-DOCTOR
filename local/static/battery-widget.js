@@ -1,6 +1,6 @@
 'use strict';
 const BatteryWidget=(()=>{
-const VERSION='7.0';
+const VERSION='7.1';
 const el=(tag,text,cls)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(cls)node.className=cls;return node;};
 const BATTERY_STATES={pendiente:'Pendiente de diagnóstico',evaluada:'Evaluada',no_evaluada:'No se pudo evaluar'};
 const batteryNumber=new Intl.NumberFormat('es-EC',{maximumFractionDigits:2});
@@ -40,7 +40,9 @@ function initBatteryMotion(){
  if(motionInitialized)return;
  motionInitialized=true;
  document.addEventListener('visibilitychange',syncPageMotion);
- window.addEventListener('pageshow',event=>{if(event.persisted)syncPageMotion();});
+ // Algunos navegadores restauran la ventana sin emitir visibilitychange: el foco y pageshow vuelven a sincronizar.
+ window.addEventListener('pageshow',syncPageMotion);
+ window.addEventListener('focus',syncPageMotion);
  window.addEventListener('storage',event=>{
   if(event.key===null||event.key===batteryMotionKey)readMotionPreference();
  });
@@ -80,7 +82,7 @@ function batteryToneMeta(points,status,absent){
  };
 }
 function buildBatteryIcon(){
- // Motor 7.0: carcasa HTML/CSS con profundidad 3D. Sin defs SVG compartidos.
+ // Motor 7.x: carcasa HTML/CSS con profundidad 3D. Sin defs SVG compartidos.
  const icon=el('span',undefined,'equip-battery-icon');
  icon.setAttribute('aria-hidden','true');
  icon.setAttribute('focusable','false');

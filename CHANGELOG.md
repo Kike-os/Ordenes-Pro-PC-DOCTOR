@@ -4,6 +4,18 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.11.1 — 2026-11-30 21:28 (UTC-05:00)
+
+Battery Health Premium 7.1: estabilidad de la animación
+
+### Mejoras realizadas
+
+- La luz recorre los segmentos de la batería de forma continua y se recupera al volver a la ventana
+
+### Errores corregidos
+
+- Battery Health Premium 7.1: la animación de las baterías amarillas, naranjas y rojas se distingue en todos los segmentos activos, en Órdenes y en el portal
+
 ## v1.11.0 — 2026-11-30 20:06 (UTC-05:00)
 
 Garantía de licencias y bóveda 2.0
