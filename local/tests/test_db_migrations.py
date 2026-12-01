@@ -53,6 +53,48 @@ class DbMigrationsTests(unittest.TestCase):
             path.write_text("-- comentario; con punto y coma\nCREATE TABLE IF NOT EXISTS t(a TEXT DEFAULT ';');\nCREATE INDEX IF NOT EXISTS t_a ON t(a);")
             self.assertTrue(db_migrations.check(path)[0])
 
+    def test_only_blocking_triggers_on_their_own_tables_are_accepted(self):
+        table = 'CREATE TABLE IF NOT EXISTS t(a TEXT);'
+        ok = ("CREATE TRIGGER IF NOT EXISTS g BEFORE DELETE ON t BEGIN SELECT RAISE(ABORT,'No; se elimina'); END;",
+              "CREATE TRIGGER IF NOT EXISTS g BEFORE UPDATE OF a ON t BEGIN SELECT RAISE(ABORT,'x'); END;",
+              "CREATE TRIGGER IF NOT EXISTS g BEFORE UPDATE ON t WHEN OLD.a IN ('select','b') BEGIN SELECT RAISE(ABORT,'x'); END;")
+        bad = ("CREATE TRIGGER g BEFORE DELETE ON t BEGIN SELECT RAISE(ABORT,'x'); END;",
+               "CREATE TRIGGER IF NOT EXISTS g BEFORE DELETE ON orders BEGIN SELECT RAISE(ABORT,'x'); END;",
+               "CREATE TRIGGER IF NOT EXISTS g AFTER DELETE ON t BEGIN SELECT RAISE(ABORT,'x'); END;",
+               "CREATE TRIGGER IF NOT EXISTS g BEFORE INSERT ON t BEGIN SELECT RAISE(ABORT,'x'); END;",
+               "CREATE TRIGGER IF NOT EXISTS g BEFORE DELETE ON t BEGIN DELETE FROM clients; END;",
+               "CREATE TRIGGER IF NOT EXISTS g BEFORE DELETE ON t BEGIN SELECT RAISE(ABORT,'x'); DELETE FROM clients; END;",
+               "CREATE TRIGGER IF NOT EXISTS g BEFORE DELETE ON t BEGIN SELECT RAISE(IGNORE); END;",
+               "CREATE TRIGGER IF NOT EXISTS g BEFORE DELETE ON t WHEN (SELECT 1 FROM users) BEGIN SELECT RAISE(ABORT,'x'); END;",
+               "CREATE TRIGGER IF NOT EXISTS g BEFORE DELETE ON t BEGIN SELECT RAISE(ABORT,'x');")
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / '999_prueba.sql'
+            for sql in ok:
+                path.write_text(table + sql)
+                self.assertTrue(db_migrations.check(path)[0], sql)
+            for sql in bad:
+                path.write_text(table + sql)
+                self.assertFalse(db_migrations.check(path)[0], sql)
+            path.write_text(ok[0] + table)   # la protección no puede preceder a su tabla
+            self.assertFalse(db_migrations.check(path)[0])
+
+    def test_license_warranty_migration_applies_with_its_protections(self):
+        name = '139_license_warranty.sql'
+        with app.connect() as c:
+            for table in ('license_warranty_cases', 'license_warranties', 'license_warranty_policies'):
+                c.execute('DROP TABLE IF EXISTS ' + table)
+            c.execute('DELETE FROM migrations WHERE name=?', (name,))
+            c.commit()
+        self.verified_backup()
+        cookie, csrf = self.session()
+        state = self.request('/api/system/migrations', cookie=cookie)['body']
+        self.assertEqual((state['applicable'], state['ready']), ([name], True))
+        done = self.request('/api/system/migrations/apply', {'confirm': 'APLICAR'}, cookie=cookie, csrf=csrf)
+        self.assertEqual((done['status'], done['body'].get('applied')), (200, [name]), done['body'])
+        self.assertEqual(done['body']['status']['pending'], [])
+        with app.connect() as c:
+            self.assertEqual(c.execute("SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' AND tbl_name LIKE 'license_warrant%'").fetchone()[0], 7)
+
     def test_requires_recent_verified_backup_and_confirmation(self):
         self.unapply_115()
         cookie, csrf = self.session()

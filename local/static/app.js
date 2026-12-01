@@ -1522,7 +1522,7 @@ function systemMigrationsCard(){
     go.disabled=true;go.setAttribute('aria-busy','true');try{const r=await api('/api/system/migrations/apply',{confirm:String(typed)});toast(r.applied.length?'Migraciones aplicadas: '+r.applied.join(', ')+(r.lost.length?'. Revisa: '+r.lost.join(', ')+' tiene(n) menos filas.':'. Ninguna tabla perdió datos.'):'No se aplicó ninguna migración.',r.lost.length?'warning':'success');paint(r.status);}
     catch(error){toast(error.message,'error');try{paint(await api('/api/system/migrations'));}catch{go.disabled=false;go.removeAttribute('aria-busy');}}},'primary');
    go.disabled=!d.ready;if(!d.ready)go.title=d.backup_problem||'No hay migraciones aplicables desde aquí.';body.append(go);}
-  body.append(el('p','Solo se aplican desde aquí las migraciones que crean tablas o índices nuevos. Las demás requieren un procedimiento manual con respaldo.','sysmig-note'));};
+  body.append(el('p','Solo se aplican desde aquí las migraciones que crean tablas, índices o protecciones nuevas. Las demás requieren un procedimiento manual con respaldo.','sysmig-note'));};
  api('/api/system/migrations').then(paint).catch(error=>body.replaceChildren(el('p',error.message,'sysmig-note')));
  return card;}
 

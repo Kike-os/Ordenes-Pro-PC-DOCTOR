@@ -1,7 +1,8 @@
 """Migraciones pendientes de la base central, aplicadas por administración desde Sistema (1.5.317).
 
 En producción Vercel no ejecuta `migrate()`. Este módulo permite aplicar desde el propio servidor (que ya tiene las credenciales de la
-base) SOLO migraciones aditivas: cada sentencia debe ser `CREATE TABLE IF NOT EXISTS` o `CREATE [UNIQUE] INDEX IF NOT EXISTS`. Cualquier
+base) SOLO migraciones aditivas: cada sentencia debe ser `CREATE TABLE IF NOT EXISTS` o `CREATE [UNIQUE] INDEX IF NOT EXISTS`, o un
+trigger que únicamente BLOQUEA cambios (`SELECT RAISE(ABORT,…)`) en una tabla creada por la misma migración. Cualquier
 otra (ALTER, UPDATE, DELETE, DROP, INSERT…) se rechaza y debe aplicarse a mano con respaldo. Antes de aplicar se exige un respaldo
 correcto y verificado de las últimas 24 horas; se cuentan las filas de todas las tablas antes y después, y ninguna puede perder filas.
 Cada migración va en su propia transacción con su registro en `migrations`: si falla, no queda a medias. Todo queda en la auditoría."""
@@ -12,6 +13,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 BACKUP_HOURS = 24
 ALLOWED = re.compile(r'^CREATE\s+(?:TABLE|(?:UNIQUE\s+)?INDEX)\s+IF\s+NOT\s+EXISTS\s+[A-Za-z_][A-Za-z0-9_]*\b', re.I | re.S)
+TABLE = re.compile(r'^CREATE\s+TABLE\s+IF\s+NOT\s+EXISTS\s+([A-Za-z_][A-Za-z0-9_]*)\b', re.I)
+# Protección: antes de modificar o borrar, abortar con un texto fijo. Sin otras sentencias, subconsultas ni funciones: no puede escribir datos.
+GUARD = re.compile(r"^CREATE\s+TRIGGER\s+IF\s+NOT\s+EXISTS\s+[A-Za-z_][A-Za-z0-9_]*\s+BEFORE\s+(?:DELETE|UPDATE(?:\s+OF\s+[A-Za-z0-9_, ]+?)?)\s+ON\s+([A-Za-z_][A-Za-z0-9_]*)"
+                   r"(?:\s+WHEN\s+((?:'[^']*'|[A-Za-z0-9_.,()<>=! ])+?))?\s+BEGIN\s+SELECT\s+RAISE\s*\(\s*ABORT\s*,\s*'[^']*'\s*\)$", re.I)
 NAME = re.compile(r'^\d{3}_[a-z0-9_]+\.sql$')
 # Tablas que el propio sistema vacía mientras funciona (caducidades): pueden perder filas sin que la migración tenga que ver.
 VOLATILE = {'sessions', 'attempts', 'login_attempt_events', 'order_checks', 'reset_tokens', 'wa_identity_state', 'trusted_devices', 'second_step_challenges'}
@@ -68,10 +73,21 @@ def check(path):
     parts = _statements(path.read_text(encoding='utf-8'))
     if not parts:
         return False, 'No se pudo leer la migración de forma segura.' if parts is None else 'La migración está vacía.'
-    for stmt in parts:
+    created, guards, i = set(), 0, 0
+    while i < len(parts):
+        stmt = parts[i]
+        i += 1
+        guard = GUARD.match(' '.join(stmt.split()))
+        if guard and i < len(parts) and parts[i].upper() == 'END' and guard[1].lower() in created and not re.search(r'\bSELECT\b', re.sub(r"'[^']*'", '', guard[2] or ''), re.I):
+            guards += 1
+            i += 1
+            continue
+        table = TABLE.match(stmt)
+        if table:
+            created.add(table[1].lower())
         if not ALLOWED.match(stmt):
             return False, 'Contiene «' + ' '.join(stmt.split()[:3]) + '…»: no es solo creación de tablas o índices nuevos. Debe aplicarse a mano con respaldo.'
-    return True, '%d sentencia(s): solo crea tablas o índices nuevos.' % len(parts)
+    return True, '%d sentencia(s): solo crea tablas o índices nuevos%s.' % (len(parts) - guards, (' y %d protección(es) contra cambios' % guards) if guards else '')
 
 
 def pending(c):

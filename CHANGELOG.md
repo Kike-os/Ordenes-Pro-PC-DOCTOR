@@ -4,6 +4,14 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.11.2 — 2026-11-30 22:27 (UTC-05:00)
+
+Migraciones con protecciones aplicables desde Sistema
+
+### Errores corregidos
+
+- Sistema: la migración de garantía de licencias (139) ya se puede aplicar; se admiten protecciones que solo bloquean cambios en tablas creadas por la misma migración
+
 ## v1.11.1 — 2026-11-30 21:28 (UTC-05:00)
 
 Battery Health Premium 7.1: estabilidad de la animación
