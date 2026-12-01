@@ -25,7 +25,7 @@
  paint();
 })();
 // Copiar los datos bancarios del presupuesto (para pegarlos en la app del banco, WhatsApp o un correo).
-(()=>{const button=document.querySelector('[data-copy-bank]');if(!button)return;const status=document.querySelector('[data-copy-status]');
+for(const button of document.querySelectorAll('[data-copy-bank]')){const status=button.parentElement.querySelector('[data-copy-status]')||document.querySelector('[data-copy-status]');
  button.addEventListener('click',async()=>{const text=button.dataset.copyBank||'';try{await navigator.clipboard.writeText(text);if(status)status.textContent='Datos bancarios copiados.';}
   catch{const area=document.createElement('textarea');area.value=text;area.setAttribute('readonly','');area.style.position='fixed';area.style.opacity='0';document.body.append(area);area.select();
-   try{document.execCommand('copy');if(status)status.textContent='Datos bancarios copiados.';}catch{if(status)status.textContent='No se pudo copiar: selecciona los datos y cópialos.';}area.remove();}});})();
+   try{document.execCommand('copy');if(status)status.textContent='Datos bancarios copiados.';}catch{if(status)status.textContent='No se pudo copiar: selecciona los datos y cópialos.';}area.remove();}});}

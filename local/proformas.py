@@ -325,7 +325,7 @@ def detail(c, pid, now):
     events = [dict(r) for r in c.execute('SELECT event,detail,actor,created_at FROM proforma_events WHERE proforma_id=? ORDER BY id DESC', (row['id'],))]
     return {'proforma': p, 'items': items, 'totals': totals(items, row['tax_rate_bp']), 'approved_totals': approved, 'advances': advances, 'paid_cents': paid,
             'balance_cents': max(0, (approved['total_cents'] if row['status'] in ('aprobada', 'parcial', 'convertida') else row['total_cents']) - paid),
-            'bank_account': banking.public(account), 'versions': versions, 'acceptance': dict(acceptance) if acceptance else None,
+            'bank_account': banking.public(account), 'payment_accounts': __import__('payment_delivery').accounts(c, 'proforma', row['id']), 'payment_ready': __import__('payment_delivery').installed(c), 'versions': versions, 'acceptance': dict(acceptance) if acceptance else None,
             'invoice': dict(invoice, number=invoicing.number(invoice)) if invoice else None, 'events': events,
             'whatsapp_history': proforma_whatsapp.history(c, row['id']), 'statuses': STATUS, 'payment_methods': PAYMENT,
             'overlaps': overlaps(c, row), 'can_link': row['status'] in LINKABLE, 'can_unlink': bool(row['order_id']) and row['origin'] != 'orden',
@@ -826,8 +826,7 @@ def pdf(c, pid, now, staff_url='', *, public=False):
     if f:
         info.append(('Financiamiento', '%s %s · %d %s · %d cuotas de %s (total %s). El interés lo cobra el banco emisor.' % (
             f['brand'], f['bank'], f['months'], 'mes' if f['months'] == 1 else 'meses', f['months'], usd(f['installment_cents']), usd(f['total_cents']))))
-    account = d['bank_account']
-    if account:
+    for account in d.get('payment_accounts') or ([d['bank_account']] if d['bank_account'] else []):
         info.append(('Depósito', '%s · %s %s · %s' % (account['bank'], account['type_label'], account['number'], account['holder'])))
     info.append(('Garantía', '; '.join(warranty) if warranty else 'Según las políticas comerciales vigentes de PC-DOCTOR.'))
     if p['notes']:
@@ -994,7 +993,9 @@ def decision_page(c, token, key, row, errors=None, form=None):
                    '<div><dt>Total a pagar</dt><dd>%s</dd></div><div><dt>%d letras de</dt><dd>%s</dd></div></dl><p class="quote-bank-note">El interés del diferido lo cobra el banco emisor.</p></section>'
                    ) % (e(f['bank']), e(f['brand']), e(PAYMENT.get(f['method'], '')), e(usd(f['base_cents'])), e(usd(f['surcharge_cents'])), e(usd(f['interest_cents'])), e(usd(f['total_cents'])), f['months'], e(usd(f['installment_cents'])))
     account = c.execute('SELECT * FROM bank_accounts WHERE id=? AND active=1 AND verified=1', (row['bank_account_id'],)).fetchone() if row['bank_account_id'] else None
-    bank = quotes.bank_html(banking.public(account)) if account and not invoicing.TEST_MODE else ''
+    import payment_delivery
+    chosen = payment_delivery.accounts(c, 'proforma', row['id'])
+    bank = '' if invoicing.TEST_MODE else ''.join(quotes.bank_html(a) for a in chosen) if chosen else quotes.bank_html(banking.public(account)) if account else ''
     conditions = ''.join('<li>%s%s</li>' % ('<strong>%s.</strong> ' % e(title.rstrip('.')) if title else '', e(body)) for title, body in quotes.clauses(row['conditions']))
     body = ('<section class="tracking-card quote-card"><small>PROFORMA</small><h1>%s</h1><p class="quote-device">%s · válida hasta el %s</p>'
             '<form class="auth-form quote-form" method="post" action="/proforma/%s" autocomplete="off"><input type="hidden" name="passkey" value="%s">'

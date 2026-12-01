@@ -4532,6 +4532,13 @@ class Handler(BaseHTTPRequestHandler):
                         if found:
                             pid=int(found[1]);action=str(data.get('action',''))
                             if action=='save':proformas.save(c,data,user,now,pid)
+                            elif action=='payment_accounts':
+                                # Smart Payment Delivery: cuentas que verá el cliente en esta proforma; no cambia anticipos ni importes.
+                                import payment_delivery
+                                try:payment_delivery.save_terms(c,'proforma',pid,{'accounts':data.get('accounts',''),'main':data.get('main','')},user,now)
+                                except payment_delivery.PaymentError as error:
+                                    c.rollback();return self.reply(error.status,{'error':str(error),'fields':error.fields})
+                                audit(c,user['id'],'proforma_payment_accounts',pid)
                             elif action=='send':
                                 c.commit();c.execute('BEGIN IMMEDIATE')
                                 token=proformas.send(c,pid,user,now,str(data.get('recipient','') or ''));link=smart_links.url('proforma', token)
