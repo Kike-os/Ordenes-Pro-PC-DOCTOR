@@ -1464,7 +1464,7 @@ function autocareIncidentDialog(item,status,text,needNote,box){
  form.onsubmit=async event=>{event.preventDefault();if(needNote&&note.value.trim().length<5){msg.textContent='Indica cómo se resolvió la incidencia.';note.focus();return;}save.disabled=true;
   try{await api('/api/autocare/incident',{code:item.code,status,note:note.value.trim()});dialog.close();toast('Incidencia '+item.code+' actualizada. Queda registrado quién y cuándo.','success');renderAutoCare(box);}catch(error){msg.textContent=error.message;save.disabled=false;}};}
 // Migraciones de la base central (1.5.317, solo administración). Vercel no aplica migraciones al desplegar: desde aquí el servidor aplica
-// solo las aditivas (crear tablas o índices nuevos), con un respaldo verificado de las últimas 24 h y escribiendo APLICAR. El servidor
+// solo las aditivas (crear tablas, índices o protecciones nuevas), con un respaldo verificado de las últimas 24 h y escribiendo APLICAR. El servidor
 // vuelve a comprobar el rol, el respaldo y cada sentencia, y registra la acción en la auditoría.
 // PC-DOCTOR — Database Guardian Pro 1.0 (solo administración). Estado real de la base de datos: verde operativo, amarillo advertencia,
 // rojo incidencia crítica, azul recuperación en curso y gris sin verificar. La gravedad POTENCIAL del componente se muestra aparte de su
