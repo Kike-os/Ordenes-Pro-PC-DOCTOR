@@ -53,7 +53,7 @@ class TrackingPrintTests(unittest.TestCase):
         # Cabecera de pantalla: presupuesto sin importes y botón de impresión A4.
         self.assertIn('Imprimir seguimiento A4', page)
         self.assertRegex(page, r'class="tw-budget" data-budget="aprobado"><small>Presupuesto:</small> Aprobado')
-        self.assertNotRegex(re.search(r'<header class="tw-head">.*?</header>', page, re.S).group(0), r'\$|USD|105')
+        self.assertNotRegex(re.search(r'<header class="tw-head c7-head">.*?</header>', page, re.S).group(0), r'\$|USD|105')
         self.assertEqual(self.snapshot(order['id']), before)  # ver o imprimir no cambia nada
 
     def test_staff_print_requires_session_and_role_and_shows_internal_data(self):

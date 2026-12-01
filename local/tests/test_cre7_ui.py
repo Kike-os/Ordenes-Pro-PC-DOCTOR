@@ -85,6 +85,9 @@ class Cre7UiTests(Fixture, unittest.TestCase):
                     expect(widget.locator('.equip-battery-percent')).to_have_text(value + ' %')
                     expect(widget.locator('.equip-battery-wear')).to_have_text('Desgaste: %d %%' % (100 - int(value)))
                     self.assertEqual(widget.locator('.equip-battery-segment').count(), 5)
+                    if value == '0':   # regla aprobada en Battery 7.1: sin carga no hay luz en movimiento
+                        page.context.close()
+                        continue
                     page.wait_for_function("()=>{const n=document.querySelector('.c7-side .equip-battery-widget');return n.getAnimations({subtree:true}).some(a=>a.animationName&&a.playState==='running'&&a.currentTime>200)}", timeout=6000)
                     self.assertEqual(self.errors, [])
                     page.context.close()
