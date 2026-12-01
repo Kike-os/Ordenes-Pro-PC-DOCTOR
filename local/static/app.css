@@ -15045,3 +15045,29 @@ body[data-page=dashboard] .maintenance-dialog.wac-dialog h2{margin:0;font-size:1
 .wac-dialog .apx-btn{display:inline-flex;align-items:center;gap:6px;width:auto;min-height:36px;height:auto;margin:0;padding:6px 12px;border-radius:9px;font-size:12.5px;line-height:1.2;font-weight:600}.wac-dialog .apx-btn svg{width:15px;height:15px;flex:none}.wac-dialog .apx-btn.secondary{border:1px solid #2f4a73;background:#10223d;color:#e3edff}.wac-dialog .apx-btn.secondary:hover{background:#173054}.wac-dialog :is(.apx-btn,summary):focus-visible{outline:2px solid #8bb8ff;outline-offset:2px}
 @media(max-width:700px){.wac-grid{grid-template-columns:minmax(0,1fr)}.wac-bubble{min-height:0}}
 @media(max-width:420px){.wac-foot{display:grid;grid-template-columns:1fr 1fr}.wac-foot .apx-btn{justify-content:center}.wac-foot .apx-btn.primary{grid-column:1/-1;margin:0}.wac-tech dl div{grid-template-columns:minmax(0,1fr);gap:0}}
+
+/* Smart Payment Delivery 4.0 · condiciones de pago del presupuesto (solo .pay4) */
+.pay4{display:grid;gap:12px;min-width:0;padding:14px;border:1px solid #1e3354;border-radius:10px;background:#0b1628}
+.pay4[aria-busy=true]{opacity:.75}
+.pay4-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}.pay4-head h3{margin:0;flex:1;min-width:0;font-size:15px}.pay4-head svg{width:18px;height:18px;flex:none;color:#60a5fa}
+.pay4-pill{padding:3px 10px;border:1px solid #2a4570;border-radius:999px;font-size:12px;font-weight:650;color:#bcd0ee;white-space:nowrap}
+.pay4-pill:is([data-state=anticipo_confirmado],[data-state=total_confirmado],[data-state=confirmado]){color:#bff5dd;border-color:#1f7a57;background:#0d2a20}
+.pay4-pill:is([data-state=pendiente],[data-state=parcial],[data-state=recibido],[data-state=validacion],[data-state=comprobante_recibido],[data-state=en_validacion]){color:#fde6a8;border-color:#7a5c1c;background:#2a210c}
+.pay4-pill:is([data-state=rechazado],[data-state=comprobante_rechazado]){color:#ffd0d5;border-color:#7f2f3a;background:#2a1318}
+.pay4-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,128px),1fr));gap:8px;margin:0}
+.pay4-facts div{display:grid;gap:2px;padding:8px 10px;border:1px solid #1e3354;border-radius:8px;min-width:0}.pay4-facts dt{font-size:12px;color:#9fb3d1}.pay4-facts dd{margin:0;font-weight:700;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.pay4-form,.pay4-proofs{display:grid;gap:10px;min-width:0}.pay4-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:10px}
+.pay4-field{display:grid;gap:4px;min-width:0;font-size:13px}.pay4-field[hidden]{display:none}.quote-pro .pay4-field :is(select,input){width:100%;height:38px;min-height:38px;margin:0;padding:0 10px;border-radius:8px}
+.pay4 [aria-invalid=true]{border-color:#f87171}
+.pay4-accounts{display:grid;gap:6px;min-width:0;margin:0;padding:10px;border:1px solid #1e3354;border-radius:8px}.pay4-accounts legend{padding:0 6px;font-size:13px;color:#9fb3d1}
+.pay4-account{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px;padding:7px 9px;border:1px solid #1e3354;border-radius:8px}
+.pay4-account label{display:flex;align-items:center;gap:8px;min-width:0}.pay4-account label>span:last-child{display:grid;min-width:0}.pay4-account small{color:#9fb3d1;overflow-wrap:anywhere}.pay4-account input{width:18px;height:18px;min-height:0;margin:0;flex:none}
+.pay4-account .bank-logo{display:grid;place-items:center;width:44px;height:34px;flex:none;padding:3px;border-radius:8px;background:#fff;color:#0b1628;font-size:12px;font-weight:700;overflow:hidden}.pay4-account .bank-logo img{display:block;max-width:100%;max-height:100%;object-fit:contain}
+.pay4-main{font-size:13px}.pay4-empty{margin:0;font-size:13px;color:#9fb3d1}
+.pay4-actions{display:flex;flex-wrap:wrap;gap:8px}.pay4 .pay4-btn{display:inline-flex;align-items:center;justify-content:center;width:auto;min-height:36px;padding:6px 13px;border-radius:8px;font-size:13px}
+.pay4-note{margin:0;font-size:13px;color:#bcd0ee;overflow-wrap:anywhere}.pay4-warn{padding:7px 10px;border:1px solid #7a5c1c;border-radius:8px;color:#fde6a8;background:#2a210c}
+.pay4-fold{border:1px solid #1e3354;border-radius:8px}.pay4-fold summary{display:flex;justify-content:space-between;gap:8px;min-height:36px;padding:8px 11px;cursor:pointer;font-size:13px;font-weight:650}
+.pay4-letter{display:grid;gap:8px;padding:0 11px 11px}.pay4-letter p{margin:0;font-size:13px;line-height:1.5}
+.pay4-log{display:grid;gap:6px;margin:0;padding:0 11px 11px;list-style:none}.pay4-log li{display:grid;font-size:13px}.pay4-log small{color:#9fb3d1}
+.pay4-proofs h4{margin:0;font-size:14px}.pay4-proof{display:grid;gap:6px;padding:10px;border:1px solid #1e3354;border-radius:8px;min-width:0}.pay4-proof header{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px}.pay4-proof small{color:#9fb3d1;overflow-wrap:anywhere}
+.pay4-status{margin:0;min-height:1em;font-size:13px;color:#bff5dd}.pay4-status[data-state=error]{color:#ffd0d5}

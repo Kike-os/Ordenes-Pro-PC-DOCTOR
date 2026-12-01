@@ -279,3 +279,18 @@ body.qp-has-dock{padding-bottom:76px}
  .qp-vig-bar,.qp-progress progress{display:none}
  a[href]{color:#111;text-decoration:none}
 }
+
+/* Smart Payment Delivery 4.0 · condiciones, cuentas y comprobante del cliente */
+.qp-pay{display:grid;gap:12px;min-width:0;padding:16px;border:1px solid var(--line);border-radius:var(--r);background:linear-gradient(180deg,var(--panel),var(--panel2))}
+.qp-pay .qp-btn,.qp-pay-form .qp-btn{min-height:38px;border-radius:10px}.qp-pay-state{justify-self:start;width:fit-content;margin:0;padding:4px 12px;border:1px solid var(--line2);border-radius:99px;font-size:13px;font-weight:650;color:var(--warn)}
+.qp-pay-state:is([data-tone=anticipo_confirmado],[data-tone=total_confirmado]){color:var(--ok);border-color:#1f7a57}.qp-pay-state[data-tone=comprobante_rechazado]{color:var(--bad)}.qp-pay-state[data-tone=sin_anticipo]{color:var(--soft)}
+.qp-pay-text{display:grid;gap:8px}.qp-pay-text p{margin:0;font-size:14px;line-height:1.55}
+.qp-banks{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:10px}
+.qp-bank{display:grid;gap:8px;align-content:start;min-width:0;padding:12px;border:1px solid var(--line);border-radius:10px;background:#0a1527}.qp-bank header{display:flex;align-items:center;gap:9px;min-width:0}.qp-bank header strong{flex:1;min-width:0}.qp-bank em{padding:2px 8px;border:1px solid #1f7a57;border-radius:99px;font-size:11.5px;font-style:normal;color:#bff5dd}
+.qp-bank-logo{display:grid;place-items:center;width:34px;height:34px;flex:none;border-radius:8px;background:#fff;object-fit:contain;color:#0b1628;font-size:12px;font-weight:700}
+.qp-bank dl{display:grid;gap:4px;margin:0}.qp-bank dl div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 10px;font-size:13.5px}.qp-bank dt{color:var(--mute)}.qp-bank dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+.qp-pay-grid,.qp-pay-grid>div{display:grid;gap:10px;min-width:0;align-content:start}
+.qp-pay-panel,.qp-pay-form{display:grid;gap:12px}.qp-pay-form .qp-field select{width:100%;min-height:46px;padding:10px 12px;border:1px solid var(--line2);border-radius:var(--r-s);background:#081424;color:#fff;font:inherit}
+.qp-proofs li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 12px}.qp-proofs small{display:block;color:var(--mute)}.qp-proofs em{font-style:normal;font-weight:650}.qp-proofs em[data-tone=confirmado]{color:var(--ok)}.qp-proofs em[data-tone=rechazado]{color:var(--bad)}.qp-proofs em:is([data-tone=recibido],[data-tone=validacion]){color:var(--warn)}
+@media print{.qp-pay,.qp-bank{background:none!important;border-color:#bbb!important}.qp-pay-state,.qp-bank em,.qp-bank-logo{color:#000!important}}
+.qp-panel>.qp-help+.qp-pay-form{margin-top:10px}.qp-bank-logo{width:44px;padding:3px}

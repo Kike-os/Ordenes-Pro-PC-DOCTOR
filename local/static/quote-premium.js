@@ -11,7 +11,7 @@
  for(const button of document.querySelectorAll('[data-qp-copy]')){button.hidden=false;const status=document.querySelector('[data-qp-copy-status]'),label=button.querySelector('span');
   button.addEventListener('click',async()=>{const ok=await copy(button.dataset.qpCopy);if(label){button.dataset.copied=String(ok);label.textContent=ok?'Copiado':'No se pudo copiar';setTimeout(()=>{label.textContent='Copiar';delete button.dataset.copied;},1800);}if(status)status.textContent=ok?'Número de presupuesto copiado.':'No se pudo copiar: selecciónalo y cópialo.';});}
  // Datos bancarios (bloque común)
- for(const button of document.querySelectorAll('[data-copy-bank]')){const status=document.querySelector('[data-copy-status]');
+ for(const button of document.querySelectorAll('[data-copy-bank]')){button.hidden=false;const status=document.querySelector('[data-copy-status]');
   button.addEventListener('click',async()=>{const ok=await copy(button.dataset.copyBank||'');if(status)status.textContent=ok?'Datos bancarios copiados.':'No se pudo copiar: selecciona los datos y cópialos.';});}
  // Imprimir (A4)
  for(const button of document.querySelectorAll('[data-qp-print]')){button.hidden=false;button.addEventListener('click',()=>window.print());}
