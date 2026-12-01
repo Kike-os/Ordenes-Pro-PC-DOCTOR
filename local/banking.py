@@ -261,6 +261,10 @@ def transfer_action(c, transfer_id, action, note, user, now):
     else:
         c.execute('UPDATE bank_transfers SET status=?,verified_by=?,verified_at=?,status_note=? WHERE id=?', (target, user['id'], stamp, note, row['id']))
     _payment_event(c, 'transferencia', row['id'], target, '%s %s%s.' % (row['code'], TRANSFER_STATUS[target].lower(), (': ' + note) if note else ''), user, now)
+    if target == 'confirmado' and row['payment_id']:
+        import payment_delivery
+        for paid in c.execute('SELECT order_id FROM order_payments WHERE id=? UNION SELECT order_id FROM order_payment_allocations WHERE payment_id=?', (row['payment_id'], row['payment_id'])).fetchall():
+            payment_delivery.after_payment(c, paid[0], now, user)  # un anticipo ya verificado habilita continuar
 
 
 def transfers(c, f):

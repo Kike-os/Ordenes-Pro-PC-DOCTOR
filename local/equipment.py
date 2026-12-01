@@ -173,7 +173,7 @@ def _lines(c,data,refund=False):
     return lines,errors
 
 
-def add_payment(c,order_id,data,user,now):
+def add_payment(c,order_id,data,user,now,proof_file=None):
     """Registra un pago, un abono o un pago mixto (o una devolución) de un equipo o general de la orden. Se llama dentro de una
     transacción de escritura, así el saldo que se valida es el mismo que queda guardado aunque lleguen dos solicitudes a la vez.
     Cada pago queda en la caja abierta (si la hay); una transferencia o un depósito queda además pendiente de verificación."""
@@ -236,7 +236,7 @@ def add_payment(c,order_id,data,user,now):
     operation='OP-'+secrets.token_hex(6).upper() if mixed else ''
     # Comprobante bancario opcional (JPG, PNG o PDF): queda en el archivo central de comprobantes y se enlaza a la transferencia
     # o el depósito que se registra para conciliar. No sustituye la verificación: el dinero se confirma al conciliar.
-    proof=None;upload=str(data.get('proof_upload_id','') or '')
+    proof=proof_file;upload=str(data.get('proof_upload_id','') or '')
     if upload:
         if kind!='pago' or not any(l['code'] in ('transferencia','deposito') for l in lines):return 400,{'error':'El comprobante se adjunta a pagos por transferencia o depósito.','fields':{'proof':'Solo para transferencia o depósito.'}}
         try:proof=cash_sessions.store_file(c,user,upload,str(data.get('proof_name','') or 'comprobante'),'transferencia',now)
@@ -262,6 +262,8 @@ def add_payment(c,order_id,data,user,now):
             client=c.execute('SELECT d.client_id FROM orders o JOIN devices d ON d.id=o.device_id WHERE o.id=?',(order_id,)).fetchone()
             banking.register_transfer(c,{'method':line['code'],'bank_account_id':line['account']['id'],'reference':line['reference'],'amount_cents':line['cents'],'paid_at':paid_at,
                                          'source_kind':'orden','source_id':order_id,'client_id':client['client_id'] if client else ''},user,now,payment_id=pid,file_id=proof)
+    import payment_delivery
+    payment_delivery.after_payment(c,order_id,now,user)  # si el pago cubre el anticipo exigido, habilita continuar
     # El resumen de la orden va primero: su recargo total (surcharge_cents) no debe pisar el recargo de este pago.
     return 201,{**money(c,order_id),'ok':True,'id':ids[0],'ids':ids,'operation_id':operation,'amount_cents':cents+extras,'surcharge_cents':extras,'order_surcharge_cents':money(c,order_id)['surcharge_cents'],
                 'kind':kind,'scope':scope,'cash_session_id':session}

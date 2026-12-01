@@ -117,6 +117,11 @@ def check(c, oid, old, new, reason=''):
         return 'Selecciona un estado válido.'
     if new == 'esperando_repuesto' and old != new and not waiting_parts(c, oid) and len(reason) < 10:
         return 'La orden no tiene un pedido de repuesto activo. Regístralo en «Pedidos de repuestos» o indica el motivo (al menos 10 caracteres).'
+    if new in ('reparacion', 'pruebas') and old != new and old not in ('reparacion', 'pruebas', 'revision_recurrente'):
+        import payment_delivery
+        waiting = payment_delivery.block_message(c, oid)
+        if waiting:
+            return waiting
     if new == 'pruebas' and old == 'pendiente' and len(reason) < 10:
         return 'La orden aún no tiene diagnóstico ni reparación. Indica el motivo para pasarla a pruebas (al menos 10 caracteres).'
     return ''
@@ -179,6 +184,10 @@ def auto(c, oid, event, now, actor=None, detail=''):
     rule = RULES.get(event)
     if not rule or status not in rule[0]:
         return None
+    if rule[1] in ('reparacion', 'pruebas') and status not in ('reparacion', 'pruebas', 'revision_recurrente'):
+        import payment_delivery
+        if payment_delivery.held(c, oid):
+            return None   # anticipo exigido sin confirmar: un evento técnico no inicia la reparación por sí solo
     return change(c, oid, rule[1], now, actor, '', event, detail or rule[2])
 
 

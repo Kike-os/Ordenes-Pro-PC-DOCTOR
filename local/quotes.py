@@ -543,6 +543,12 @@ def sync_order(c, quote, status, now):
         return False
     who = 'por el cliente' if not str(c.execute('SELECT decided_by FROM quotes WHERE id=?', (quote['id'],)).fetchone()[0]).startswith('personal') else '(decisión registrada por el personal)'
     if status in ('aprobado', 'parcial'):
+        import payment_delivery
+        waiting = payment_delivery.block_message(c, quote['order_id'])
+        if waiting:
+            # Smart Payment Delivery: aprobado, pero el anticipo exigido aún no está confirmado. La orden sigue en espera.
+            order_workspace.event(c, quote['order_id'], None, now, 'follow_up', 'Presupuesto ' + quote['code'] + ' aprobado ' + who + '. La continuación espera la confirmación del pago requerido.')
+            return False
         repair_status.auto(c, quote['order_id'], 'quote_approved', now, None, 'Presupuesto ' + quote['code'] + ' ' + ('aprobado' if status == 'aprobado' else 'aprobado parcialmente') +
                            ' ' + who + ': el proceso puede continuar; la reparación se marca cuando comience. Solo se ejecutan los servicios aprobados.')
         return True
@@ -590,6 +596,9 @@ def create(c, order_id, user, now, copy_from=None, pending_only=False, base=None
         for item in items_of(c, source):
             if item['status'] != 'cancelado' and (not pending_only or item['status'] == 'pendiente'):
                 c.execute("INSERT INTO quote_items(quote_id,position,catalog_id,description,category,quantity,unit_cents,taxed,priority) VALUES (?,?,?,?,?,?,?,?,?)", (quote_id, item['position'], item['catalog_id'], item['description'], item['category'], item['quantity'], item['unit_cents'], item['taxed'], item['priority']))
+    if source:
+        import payment_delivery
+        payment_delivery.copy_terms(c, source, quote_id, user, now)
     event(c, quote_id, 'creado', 'Presupuesto %s-P%d creado%s.' % (code, version, ' con las partidas que el cliente dejó pendientes; lo ya autorizado se conserva' if pending_only else ' a partir de la versión anterior' if source
           else ' como presupuesto independiente: no reemplaza a los demás de la orden ni cambia sus aprobaciones o pagos' if independent else ''), now, user)
     return quote_id
@@ -856,6 +865,8 @@ def decide(c, quote, decisions, now, user=None, actor='', note=''):
     c.execute('UPDATE quotes SET status=?,decided_at=?,decided_by=?,updated_at=? WHERE id=?', (status, stamp, 'cliente' if not user else 'personal:%d' % user['id'], stamp, quote['id']))
     c.execute("UPDATE quote_links SET revoked_at=? WHERE quote_id=? AND revoked_at=''", (stamp, quote['id']))
     sync_budget(c, quote)
+    import payment_delivery
+    payment_delivery.on_decision(c, quote['id'], status, now)
     sync_order(c, quote, status, now)
     try:  # 1.5.275: aviso por WhatsApp Business de la decisión (cola propia; nunca impide registrarla)
         import whatsapp_business
@@ -1019,6 +1030,10 @@ def accept(c, quote, link, form, order, now, origin):
     evidence = {'identity_document_sha256': document_hash, 'quote': quote['code'], 'order': order['code'], 'signer': name, 'method': METHOD, 'accepted_at': now.isoformat(timespec='seconds'), 'conditions': quote['conditions'] or CONDITIONS, 'comment': comment,
                 'tax_rate_bp': quote['tax_rate_bp'], 'items': [{'description': item['description'], 'quantity': item['quantity'], 'unit_cents': item['unit_cents'], 'taxed': bool(item['taxed']), 'decision': item['status']} for item in final],
                 'discount_bp': quote['discount_bp'], 'totals': {key: value for key, value in totals(final, quote['tax_rate_bp'], quote['discount_bp']).items() if key != 'count'}, 'signature_points': sum(len(line) for line in signature), 'ip': origin.get('ip', ''), 'agent': origin.get('agent', '')}
+    import payment_delivery
+    agreed = payment_delivery.summary(c, get(c, quote['id']))
+    if agreed['configured']:  # condiciones de pago que el cliente tenía a la vista al decidir
+        evidence['payment_terms'] = {key: agreed[key] for key in ('mode', 'total_cents', 'required_cents', 'confirmed_cents')}
     payload = json.dumps(evidence, ensure_ascii=False, sort_keys=True)
     c.execute('INSERT INTO quote_acceptances(quote_id,signer_name,method,signature,evidence,evidence_hash,created_at) VALUES (?,?,?,?,?,?,?)', (quote['id'], name, METHOD, json.dumps(signature), payload, digest(payload + json.dumps(signature)), now.isoformat(timespec='seconds')))
     return status
