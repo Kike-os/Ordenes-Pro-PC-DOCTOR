@@ -16,6 +16,7 @@ Claves en el servidor (variables de entorno, nunca en el navegador):
 import base64
 import hashlib
 import hmac
+import http.client
 import json
 import os
 import re
@@ -30,10 +31,12 @@ from pathlib import Path
 
 import backups as bk
 
+HTTPException = http.client.HTTPException   # «http» es también la función de abajo
 SCOPE = 'https://www.googleapis.com/auth/drive.file'
 FOLDER = 'PC-DOCTOR S.A./Órdenes Pro/Respaldos Base de Datos'
 FOLDER_MIME = 'application/vnd.google-apps.folder'
 CHUNK = 256 * 1024 * 32                  # 8 MiB: múltiplo de 256 KiB, como exige la subida reanudable de Google
+RESTORE_BUDGET = 90                      # segundos: si el respaldo tardó más, la restauración semanal espera al reintento (plazo de 300 s)
 RETRY_HOURS = (4, 7)                     # reintentos diarios si el respaldo de las 02:00 no quedó verificado
 STATUS = {'en_curso': 'En ejecución', 'correcto': 'Correcto', 'error': 'Error', 'pendiente': 'Pendiente'}
 
@@ -234,7 +237,7 @@ def http(method, url, data=None, headers=None, token=None, timeout=60, attempts=
                 last = error
                 continue
             raise GoogleError(error.code, body) from None
-        except (urllib.error.URLError, TimeoutError, ConnectionError, OSError) as error:
+        except (urllib.error.URLError, TimeoutError, ConnectionError, OSError, HTTPException) as error:
             last = error
             if attempt < attempts - 1:
                 time.sleep(2 ** attempt)
@@ -384,12 +387,19 @@ def upload(token, folder_id, name, payload, sha256):
         raise BackupError('Google no abrió la sesión de subida.', 502)
     total = len(payload)
     item = None
-    for start in range(0, total, CHUNK):
+    start = 0
+    for _attempt in range(total // CHUNK + 12):    # partes necesarias y margen para las que Google reciba a medias
+        if start >= total:
+            break
         part = payload[start:start + CHUNK]
-        status, _, body = http('PUT', location, part, {'Content-Length': str(len(part)), 'Content-Range': 'bytes %d-%d/%d' % (start, start + len(part) - 1, total)},
+        status, answer, body = http('PUT', location, part, {'Content-Length': str(len(part)), 'Content-Range': 'bytes %d-%d/%d' % (start, start + len(part) - 1, total)},
                                token=token, timeout=180, expect=(200, 201, 308))
         if status in (200, 201):
             item = json.loads(body)
+            break
+        # 308: Google dice hasta qué byte recibió; se sigue exactamente desde ahí.
+        received = re.fullmatch(r'bytes=0-(\d+)', next((v for k, v in answer.items() if k.lower() == 'range'), '').strip())
+        start = int(received[1]) + 1 if received else start + len(part)
     if not item or int(item.get('size', -1)) != total:
         raise BackupError('Google Drive no confirmó la subida completa del respaldo.', 502)
     return item
@@ -478,9 +488,11 @@ def scheduled(c, attempt=1, moment=None):
     Sin Google Drive listo NO registra un respaldo en la nube: anota por qué no se hizo. Una vez por semana, restauración de prueba."""
     moment = moment or bk.now()
     outcome = {'at': bk.stamp(), 'attempt': attempt}
+    began, restore = time.monotonic(), False
     problem = not_ready(c)
     if attempt > 1 and verified_today(c, moment):
         outcome.update(status='innecesario', detail='El respaldo de hoy ya está verificado.')
+        restore = not problem
     elif problem:
         outcome.update(status='omitido', detail=problem)
     else:
@@ -490,13 +502,16 @@ def scheduled(c, attempt=1, moment=None):
             outcome.update(status=run['status'], detail=run.get('file', ''), run=run['id'])
         except Exception as error:
             outcome.update(status='error', detail=(str(error) or type(error).__name__)[:200])
-        if outcome['status'] == 'correcto':
-            try:
-                backup_runner.weekly_restore_test()
-            except Exception:
-                pass
+        restore = outcome['status'] == 'correcto' and time.monotonic() - began < RESTORE_BUDGET
+    # El resultado se anota ANTES de la restauración de prueba: si el plazo del servidor se agota en ella, no se pierde.
     bk.set_state(c, 'backup_cron', outcome)
     c.commit()
+    if restore:
+        import backup_runner
+        try:
+            backup_runner.weekly_restore_test()
+        except Exception as error:
+            print('restauracion semanal', type(error).__name__, flush=True)
     return outcome
 
 
@@ -513,6 +528,13 @@ def next_retry(c, moment=None):
 
 
 # ---------------------------------------------------------------- estado para el panel y alertas
+def _hours(run, moment=None):
+    try:
+        return ((moment or bk.now()) - datetime.fromisoformat(run.get('finished_at') or '')).total_seconds() / 3600
+    except (ValueError, TypeError):
+        return float('inf')
+
+
 def overview(c):
     link = bk.get_state(c, 'gdrive_link') or {}
     # Proveedores retirados (MEGA, OneDrive): lo que quedó «pendiente» ya no se subirá. Se muestra tal cual, sin contarlo como pendiente
@@ -533,6 +555,7 @@ def overview(c):
     drive_ok = next((item for item in items if item.get('destination') == 'gdrive' and item.get('kind') == 'respaldo' and item.get('status') == 'correcto' and item.get('verified') and (item.get('complete') or not item.get('full'))), None)
     full_ok = next((item for item in items if item.get('destination') == 'gdrive' and item.get('kind') == 'respaldo' and item.get('status') == 'correcto' and item.get('complete')), None)
     running = next((item for item in items if item.get('status') == 'en_curso'), None)
+    stale = bool(drive_ok) and _hours(drive_ok) > bk.LATE_HOURS
     restore = next((item for item in items if item.get('destination') == 'gdrive' and item.get('kind') == 'restauracion' and item.get('status') in ('correcto', 'error')), None)
     last_drive = next((item for item in items if item.get('destination') == 'gdrive' and item.get('kind') == 'respaldo'), None)
     public_link = {key: link.get(key) for key in ('status', 'account', 'name', 'linked_at', 'checked_at', 'error', 'folder', 'quota')} if link else None
@@ -541,7 +564,7 @@ def overview(c):
             'app': {'source': config['source'], 'client_id': config['client_id'], 'saved_at': config.get('saved_at', ''), 'has_secret': True} if config else ({'source': 'panel', 'client_id': saved.get('client_id', ''), 'has_secret': False} if saved else None),
             'central': {'engine': 'Turso (libSQL), base central en la nube' if remote_db.configured() else 'SQLite local de este equipo', 'remote': remote_db.configured()},
             'last_local': local, 'last_drive': drive_ok, 'last_full': full_ok, 'last_attempt': last_drive, 'running': running, 'last_restore': restore,
-            'protected': bool(drive_ok), 'complete': bool(full_ok), 'cron': bk.get_state(c, 'backup_cron'),
+            'protected': bool(drive_ok) and not stale, 'stale': stale, 'complete': bool(full_ok), 'cron': bk.get_state(c, 'backup_cron'),
             'next_run': bk.next_run().isoformat(timespec='seconds'), 'next_retry': next_retry(c), 'retry_hours': list(RETRY_HOURS),
             'busy': bk.lock_active(c), 'keep': bk.KEEP, 'runs': history[:60],
             'redirect_uri': redirect_uri()}
@@ -559,7 +582,7 @@ def alerts(c, moment=None):
     if age is None or age > bk.LATE_HOURS:
         out.append({'key': 'backup:late:' + moment.date().isoformat(), 'kind': 'warning', 'title': 'Respaldo de la base central atrasado',
                     'detail': ('El último respaldo correcto y verificado es del ' + good['finished_at'][:10] + '.') if good else 'Todavía no se registra ningún respaldo correcto y verificado.'})
-    latest = next((item for item in bk.runs(c) if item.get('destination') == 'gdrive' and item.get('kind') == 'respaldo' and item.get('status') in ('correcto', 'error', 'incompleto')), None)
+    latest = next((item for item in (bk.current(row, moment) for row in bk.runs(c)) if item.get('destination') == 'gdrive' and item.get('kind') == 'respaldo' and item.get('status') in ('correcto', 'error', 'incompleto')), None)
     if latest and latest['status'] == 'error':
         out.append({'key': 'backup:failed:' + latest['id'], 'kind': 'warning', 'title': 'Falló el último respaldo en Google Drive', 'detail': (latest.get('error') or 'Error sin detalle.')[:180]})
     elif latest and latest['status'] == 'incompleto':

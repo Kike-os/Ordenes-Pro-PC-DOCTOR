@@ -123,3 +123,12 @@ Si se definen `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET`, tienen prioridad sobr
   - copia local de la oficina con su registro real;
   - alerta de atraso.
 - **Prueba de navegador:** 17 comprobaciones del recorrido completo, de «Sin configurar» a «Protegido», con Google simulado, en 1440, 1024, 768, 390 y 320 px, sin errores de consola.
+
+## Comportamiento ante fallos (v1.14.1)
+
+- Si falla la limpieza de versiones antiguas, el respaldo verificado sigue siendo «correcto» y el motivo queda en `retention.error`; la limpieza se repite en el siguiente.
+- La copia incluye los contadores de numeración (`sqlite_sequence`): restaurar no reutiliza números de registros eliminados.
+- Google se consulta siempre fuera de la transacción de escritura.
+- La restauración semanal solo acompaña al respaldo si este tardó menos de 90 s; si no, la hace el reintento de las 04:00 con los 300 s completos. El resultado del respaldo se anota antes.
+- La subida sigue desde el último byte confirmado por Google y una descarga cortada se reintenta.
+- Pasadas 30 h sin un respaldo nuevo, el panel muestra «Advertencia» y «ATRASADO». Una ejecución interrumpida genera la alerta de fallo.

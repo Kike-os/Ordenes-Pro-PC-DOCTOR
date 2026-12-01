@@ -8,6 +8,29 @@
   },
   "releases": [
     {
+      "version": "1.14.1",
+      "date": "2026-12-01T08:55:53-05:00",
+      "type": "patch",
+      "status": "publicada",
+      "summary": "Centro de Respaldos: correcciones de fiabilidad",
+      "changes": {
+        "features": [],
+        "improvements": [
+          "Respaldos: la subida continúa desde lo que Google recibió, una descarga cortada se reintenta y un respaldo atrasado o interrumpido se muestra y avisa como tal"
+        ],
+        "fixes": [
+          "Respaldos: un fallo al limpiar versiones antiguas ya no convierte en error un respaldo subido y verificado",
+          "Respaldos: la copia conserva los contadores de numeración y al restaurar no se repiten números ya usados",
+          "Respaldos: verificar la conexión y crear la carpeta ya no retienen la base mientras responde Google",
+          "Respaldos: la restauración semanal espera a tener tiempo suficiente y el resultado del respaldo se anota antes"
+        ],
+        "security": [],
+        "performance": []
+      },
+      "published_by": "Kike-os",
+      "authorized_by": "Kike-os"
+    },
+    {
       "version": "1.14.0",
       "date": "2026-12-01T02:40:50-05:00",
       "type": "minor",

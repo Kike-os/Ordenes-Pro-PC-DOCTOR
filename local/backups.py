@@ -70,18 +70,19 @@ def new_run(kind, trigger, destination, requested_by=None, file=''):
 
 # La función del servidor dura como mucho 5 minutos (vercel.json). Pasado este margen, una ejecución sin cerrar ya no existe.
 SERVER_MINUTES = 8
-INTERRUPTED = 'Interrumpido: el servidor cerró la ejecución antes de terminar. No cuenta como respaldo; vuelve a crearlo.'
+OFFICE_MINUTES = 60                    # fuera del servidor no hay ese plazo: solo se da por muerta pasado el bloqueo (45 min) con margen
+INTERRUPTED = 'Interrumpido: la ejecución se cerró antes de terminar. No cuenta como respaldo; vuelve a crearlo.'
 
 
 def interrupted(run, moment=None):
-    """¿Quedó «en curso» una ejecución del servidor que ya no puede seguir viva?"""
-    if run.get('status') != 'en_curso' or run.get('runner') != 'servidor':
+    """¿Quedó «en curso» una ejecución que ya no puede seguir viva?"""
+    if run.get('status') != 'en_curso' or run.get('destination') != 'gdrive':
         return False
     try:
         started = datetime.fromisoformat(run.get('started_at') or '')
     except ValueError:
         return False
-    return started + timedelta(minutes=SERVER_MINUTES) < (moment or now())
+    return started + timedelta(minutes=SERVER_MINUTES if run.get('runner') == 'servidor' else OFFICE_MINUTES) < (moment or now())
 
 
 def current(run, moment=None):

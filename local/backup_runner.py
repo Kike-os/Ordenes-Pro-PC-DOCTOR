@@ -80,6 +80,11 @@ def _copy(source, partial, use_transaction):
                 if rows:
                     columns = rows[0].keys()
                     copy.executemany('INSERT INTO "' + name + '" (' + ','.join('"' + column + '"' for column in columns) + ') VALUES (' + ','.join('?' for _ in columns) + ')', [tuple(row[column] for column in columns) for row in rows])
+            # Contadores de AUTOINCREMENT: sin ellos, al restaurar se reutilizarían números ya usados de registros eliminados.
+            if copy.execute("SELECT 1 FROM sqlite_master WHERE name='sqlite_sequence'").fetchone() and source.execute("SELECT 1 FROM sqlite_master WHERE name='sqlite_sequence'").fetchone():
+                counters = [(row['name'], row['seq']) for row in source.execute('SELECT name,seq FROM sqlite_sequence').fetchall() if row['name'] in remote]
+                copy.execute('DELETE FROM sqlite_sequence')
+                copy.executemany('INSERT INTO sqlite_sequence(name,seq) VALUES (?,?)', counters)
             for row in objects:
                 if row['type'] != 'table':
                     copy.execute(row['sql'])
@@ -347,14 +352,18 @@ def drive_backup(trigger='programado', user_id=None):
             c.commit()
         # Conservación 30/12/12 solo sobre respaldos de Órdenes Pro; lo que sobra va a la papelera de Google Drive.
         _stage(run, 'conservacion')
-        existing = gd.list_backups(token, folder_id)
-        doomed = set(od.retention([entry['name'] for entry in existing]))
-        removed = 0
-        for entry in existing:
-            if entry['name'] in doomed and entry['name'] != name:
-                gd.trash(token, entry['id'])
-                removed += 1
-        run['retention'] = {'kept': len(existing) - removed, 'removed': removed}
+        # El respaldo ya está subido y verificado: si esta limpieza falla, se anota y la repite el siguiente; no lo convierte en error.
+        removed, existing = 0, []
+        try:
+            existing = gd.list_backups(token, folder_id)
+            doomed = set(od.retention([entry['name'] for entry in existing]))
+            for entry in existing:
+                if entry['name'] in doomed and entry['name'] != name:
+                    gd.trash(token, entry['id'])
+                    removed += 1
+            run['retention'] = {'kept': len(existing) - removed, 'removed': removed}
+        except Exception as error:
+            run['retention'] = {'kept': max(0, len(existing) - removed), 'removed': removed, 'error': (str(error) or type(error).__name__)[:160]}
         run['stage'] = ''
         _finish(run)
         if not run.get('complete'):

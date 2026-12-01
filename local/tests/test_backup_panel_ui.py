@@ -59,6 +59,16 @@ class BackupPanelTests(unittest.TestCase):
                 panel.get_by_role('button', name='Actualizar el estado de los respaldos').click()
                 expect(panel.locator('.bk-hero')).to_contain_text('Error')
                 expect(panel.locator('.bk-progress')).to_be_hidden()
+            with self.subTest('atrasado'):
+                with app.connect() as c:
+                    bk.set_state(c, 'backup_runs', [])
+                    old = dict(run, finished_at=bk.stamp(bk.now() - timedelta(hours=60)), started_at=bk.stamp(bk.now() - timedelta(hours=60, minutes=2)), requested_at=bk.stamp(bk.now() - timedelta(hours=60)))
+                    c.execute("DELETE FROM system_state WHERE key='backup_lock'")
+                    bk.save_run(c, old)
+                panel.get_by_role('button', name='Actualizar el estado de los respaldos').click()
+                expect(panel.locator('.bk-banner')).to_contain_text('ATRASADO')
+                expect(panel.locator('.bk-banner')).to_have_attribute('data-state', 'warn')
+                expect(panel.locator('.bk-hero')).to_contain_text('Advertencia')
             browser.close()
 
 

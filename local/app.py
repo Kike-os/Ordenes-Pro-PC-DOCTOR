@@ -4374,10 +4374,10 @@ class Handler(BaseHTTPRequestHandler):
                             gdrive_backup.unlink(c);audit(c,user['id'],'gdrive_unlinked')
                             return self.reply(200,{'ok':True,'backups':gdrive_backup.overview(c)})
                         if path=='/api/backups/google/check':
-                            gdrive_backup.check_connection(c);audit(c,user['id'],'gdrive_checked')
+                            c.commit();gdrive_backup.check_connection(c);audit(c,user['id'],'gdrive_checked')
                             return self.reply(200,{'ok':True,'backups':gdrive_backup.overview(c)})
                         if path=='/api/backups/google/folder':
-                            gdrive_backup.create_folder(c);audit(c,user['id'],'gdrive_folder')
+                            c.commit();gdrive_backup.create_folder(c);audit(c,user['id'],'gdrive_folder')
                             return self.reply(200,{'ok':True,'backups':gdrive_backup.overview(c)})
                         if path=='/api/backups/run':
                             kind=str(data.get('kind','respaldo'))

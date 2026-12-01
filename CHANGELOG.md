@@ -4,6 +4,21 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.14.1 — 2026-12-01 08:55 (UTC-05:00)
+
+Centro de Respaldos: correcciones de fiabilidad
+
+### Mejoras realizadas
+
+- Respaldos: la subida continúa desde lo que Google recibió, una descarga cortada se reintenta y un respaldo atrasado o interrumpido se muestra y avisa como tal
+
+### Errores corregidos
+
+- Respaldos: un fallo al limpiar versiones antiguas ya no convierte en error un respaldo subido y verificado
+- Respaldos: la copia conserva los contadores de numeración y al restaurar no se repiten números ya usados
+- Respaldos: verificar la conexión y crear la carpeta ya no retienen la base mientras responde Google
+- Respaldos: la restauración semanal espera a tener tiempo suficiente y el resultado del respaldo se anota antes
+
 ## v1.14.0 — 2026-12-01 02:40 (UTC-05:00)
 
 WhatsApp Business Center 4.1
