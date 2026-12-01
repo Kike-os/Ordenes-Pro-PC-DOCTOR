@@ -1,6 +1,6 @@
 # Customer Repair Experience 7.0
 
-Rediseño de la ficha de seguimiento (`/s/…`, `/seguimiento/…`) y del seguimiento verificado. Rama `cre-7`. **Sin publicar.** No requiere migraciones.
+Rediseño de la ficha de seguimiento (`/s/…`, `/seguimiento/…`) y del seguimiento verificado. Publicado en v1.16.0. No requiere migraciones.
 
 ## Qué cambia
 - **Distribución** 72 % / 28 % desde 960 px; una columna en pantallas menores, sin desplazamiento horizontal (320–1440 px).

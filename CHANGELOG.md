@@ -4,6 +4,24 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.16.0 — 2026-12-01 14:30 (UTC-05:00)
+
+Customer Repair Experience 7.0
+
+### Nuevas funcionalidades
+
+- Seguimiento de Servicio Técnico rediseñado: dos columnas, progreso por estados reales, informe técnico, historial único y avisos que no cubren contenido
+- Portal verificado con ficha técnica por tipo de equipo, resumen financiero y documentos
+
+### Mejoras realizadas
+
+- ADI resume el estado real, las acciones pendientes y las recomendaciones registradas
+
+### Errores corregidos
+
+- Los equipos Notebook ya muestran la salud de batería y su animación
+- Un portátil sin evaluar muestra Diagnóstico pendiente y el seguimiento de repuestos se lee completo
+
 ## v1.15.0 — 2026-12-01 10:43 (UTC-05:00)
 
 Smart Payment Delivery 4.0
