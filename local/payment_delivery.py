@@ -399,7 +399,7 @@ def link_usable(c, quote, link, now):
 
 def can_upload(c, quote):
     found = terms(c, 'presupuesto', quote['id'])
-    return bool(found and not found['uploads_closed'] and accounts(c, 'presupuesto', quote['id']) and summary(c, quote)['balance_cents'] > 0)
+    return bool(found and quote['status'] in ('aprobado', 'parcial') and not found['uploads_closed'] and accounts(c, 'presupuesto', quote['id']) and summary(c, quote)['balance_cents'] > 0)
 
 
 def parse_form(content_type, raw):
@@ -558,6 +558,7 @@ def review(c, proof_id, data, user, now):
     if c.execute("SELECT 1 FROM payment_proofs WHERE id!=? AND sha256=? AND status='confirmado'", (p['id'], p['sha256'])).fetchone():
         raise PaymentError('Este mismo comprobante ya se confirmó: no se acredita dos veces.', 409)
     key = 'spd4-comprobante-%08d' % p['id']
+    waiting = {row['code'] for row in held(c, p['order_id'])}
     c.execute('SAVEPOINT payment_proof')
     try:
         existing = c.execute("SELECT * FROM bank_transfers WHERE bank_account_id=? AND lower(reference)=lower(?) AND status!='rechazado'", (account_row['id'], reference)).fetchone()
@@ -591,7 +592,8 @@ def review(c, proof_id, data, user, now):
     detail = 'Pago de %s confirmado con el comprobante %s.' % (usd(cents), p['code'])
     event(c, tid, 'confirmado', detail, now, user)
     quotes.event(c, quote['id'], 'pago_confirmado', detail, now, user)
-    released = refresh(c, p['order_id'], now, user)
+    refresh(c, p['order_id'], now, user)
+    released = sorted(waiting - {row['code'] for row in held(c, p['order_id'])})
     return {'status': 'confirmado', 'payment_id': payment_id, 'transfer_id': transfer_id, 'amount_cents': cents, 'released': released}
 
 
