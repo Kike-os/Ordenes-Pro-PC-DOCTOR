@@ -73,7 +73,8 @@ class CustomerDeviceTests(unittest.TestCase):
 
     def test_pending_absent_and_new_replacement_with_real_measurement(self):
         cfg = {**device.DEFAULTS, 'cdi_pending': True, 'cdi_physical': True}
-        self.assertFalse(device.battery_view(assessment(in_review=True, percent=None, share=['health']), device.DEFAULTS))
+        self.assertEqual(device.battery_view(assessment(in_review=True, percent=None, share=['health']), device.DEFAULTS)['evaluation'], 'En evaluación')
+        self.assertFalse(device.battery_view(assessment(in_review=True, percent=None, share=['health']), {**device.DEFAULTS, 'cdi_pending': False}))
         self.assertFalse(device.battery_view(assessment(None, condition='absent', share=['physical']), device.DEFAULTS))
         absent = device.battery_view(assessment(None, condition='absent', share=['physical']), cfg)
         self.assertEqual(absent['evaluation'], 'Batería ausente')
@@ -175,7 +176,7 @@ class CustomerDeviceVisualTests(unittest.TestCase):
                         if len(polls) == 1:
                             return  # Simula una respuesta que nunca llega.
                         value = {**projection(61), 'device': []}
-                        return route.fulfill(json={'html': device.render(value), 'print': device.render(value, printing=True),
+                        return route.fulfill(json={'html': device.screen(value)['main'], 'side': device.screen(value)['side'], 'print': device.render(value, printing=True),
                                                    'snapshot': 'fixture-next', 'checked_at': initial.isoformat()})
                     if path.endswith('/estado'):
                         return route.fulfill(json={'v':'fixture-progress'})
@@ -190,9 +191,9 @@ class CustomerDeviceVisualTests(unittest.TestCase):
                 page.clock.install()
                 page.goto('http://customer.test/s/' + token + '/cuenta/seguimiento')
                 if width == 1280:
-                    self.assertIn('85 %', page.locator('.cdi-screen .equip-battery-percent').inner_text())
+                    self.assertIn('85 %', page.locator('.c7-body .equip-battery-percent').inner_text())
                     page.reload()
-                screen = page.locator('.cdi-grid.cdi-screen')
+                screen = page.locator('.c7-body')
                 self.assertEqual(page.locator('.tw-progress .rp-step').count(), 6)
                 budget = page.locator('.cdi-budget-alert')
                 self.assertTrue(budget.get_by_role('link', name='Ver presupuesto').is_visible())
@@ -206,17 +207,15 @@ class CustomerDeviceVisualTests(unittest.TestCase):
                 self.assertFalse(facts.last.is_visible())
                 self.assertGreater(page.locator('.tp .lgx').count(), 0)
                 self.assertIn('85 %', screen.locator('.equip-battery-percent').inner_text())
-                page.evaluate("window.initialSvg=document.querySelector('.cdi-screen .equip-battery-icon');window.initialPlane=document.querySelector('.tp .lgx svg');")
+                page.evaluate("window.initialSvg=document.querySelector('.c7-body .equip-battery-icon');window.initialPlane=document.querySelector('.tp .lgx svg');")
                 self.assertEqual(screen.locator('.equip-battery-slot').count(),5)
                 self.assertTrue(screen.get_by_role('alert').is_visible())
-                self.assertEqual(screen.get_attribute('data-cre'), '6.0')
-                flow = screen.evaluate('el=>getComputedStyle(el).gridAutoFlow')
-                self.assertEqual(flow, 'row')
-                if width >= 860:
+                self.assertEqual(page.locator('.ticket.c7').get_attribute('data-cre'), '7.0')
+                if width >= 960:
                     cols = screen.evaluate("el=>getComputedStyle(el).gridTemplateColumns")
                     self.assertRegex(cols, r'^[0-9.]+px [0-9.]+px$')
                     main_w, side_w = [float(part.replace('px','')) for part in cols.split()]
-                    self.assertGreater(main_w, side_w)
+                    self.assertAlmostEqual(main_w / (main_w + side_w), .72, delta=.01)
                 self.assertTrue(page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'))
                 fg,bg=screen.get_by_role('alert').evaluate('el=>[getComputedStyle(el).color,getComputedStyle(el).backgroundColor]')
                 self.assertGreater(contrast(fg,bg),4.5)
@@ -234,13 +233,13 @@ class CustomerDeviceVisualTests(unittest.TestCase):
                 page.wait_for_function("document.querySelector('[data-cdi-sync]').textContent.includes('última información disponible')")
                 self.assertIn('85 %',screen.locator('.equip-battery-percent').inner_text())
                 page.clock.fast_forward(46_000)
-                page.wait_for_function("document.querySelector('.cdi-screen [data-cdi-battery]').dataset.cdiBattery==='61'")
+                page.wait_for_function("document.querySelector('.c7-body [data-cdi-battery]').dataset.cdiBattery==='61'")
                 self.assertFalse(status.is_visible())
-                self.assertTrue(page.evaluate("initialSvg===document.querySelector('.cdi-screen .equip-battery-icon')"))
+                self.assertTrue(page.evaluate("initialSvg===document.querySelector('.c7-body .equip-battery-icon')"))
                 if width == 1280:
                     screen.locator('.equip-battery-widget').scroll_into_view_if_needed()
                     page.wait_for_function("""()=>{
-                        const node=document.querySelector('.cdi-screen .equip-battery-glow');
+                        const node=document.querySelector('.c7-body .equip-battery-glow');
                         return node.getAnimations().some(a=>a.playState==='running'&&a.currentTime>0);
                     }""")
                 self.assertFalse(screen.get_by_role('alert').is_visible())

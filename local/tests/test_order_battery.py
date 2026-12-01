@@ -40,9 +40,9 @@ class OrderBatteryTests(unittest.TestCase):
             route(oid), {'revision': str(revision), **fields}, cookie=cookie, csrf=csrf)
         order = self.request(f'/api/orders/{first}', cookie=cookie)['body']['order']
         units = {row['id']: row for row in order['group']['units']}
-        self.assertEqual({oid for oid, row in units.items() if 'battery' in row}, {first, second})
+        self.assertEqual({oid for oid, row in units.items() if 'battery' in row}, {first, second, notebook}, 'CRE 7.0: un Notebook también es un portátil')
         self.assertIsNone(units[first]['battery']['percent'])
-        for oid in (desktop, console, notebook):
+        for oid in (desktop, console):
             self.assertEqual(self.request(route(oid), cookie=cookie)['status'], 404)
             self.assertEqual(post(oid, 0, status='evaluada', percent='100')['status'], 404)
         self.assertEqual(self.request(route(first))['status'], 401)

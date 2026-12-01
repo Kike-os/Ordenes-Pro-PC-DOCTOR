@@ -154,7 +154,7 @@ class RepairStatusFlow(unittest.TestCase):
         page = self.request('/s/' + token)['body'].split('<section class="pa4"')[0]
         self.assertIn('Estado actual: <b>Reparación en proceso</b>', page)
         self.assertIn('pruebas de funcionamiento y control de calidad', page)
-        self.assertIn('Historial del estado', page);self.assertIn('Equipo recibido', page)
+        self.assertIn('Historial del servicio', page);self.assertIn('Equipo recibido', page)
         self.assertNotIn('15/01/2030', page)  # fecha estimada sin confirmar: no se muestra
         for secret in ('NOTA-INTERNA-XYZ', 'PED-SECRETO-77', 'Costo 85 USD', 'Aprobó por teléfono'):
             self.assertNotIn(secret, page, secret)

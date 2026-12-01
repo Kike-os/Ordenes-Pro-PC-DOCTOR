@@ -350,7 +350,7 @@ def public_updates(c, oid, limit=10, *, kinds=None):
     rows = c.execute(sql + ' ORDER BY id DESC', args).fetchall()
     entries = [{'label': KINDS.get(r['kind'], (r['kind'],))[0], 'message': '\n'.join(
         x for x in (r['client_message'], r['recommendation']) if x), 'at': r['created_at'],
-        **({'kind': r['kind']} if kinds is not None else {})}
+        **({'kind': r['kind'], 'client_message': r['client_message'], 'recommendation': r['recommendation']} if kinds is not None else {})}
         for r in rows if r['id'] not in corrected]
     return entries[:limit]
 

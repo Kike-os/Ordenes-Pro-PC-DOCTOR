@@ -18,9 +18,22 @@ LABELS = {
     'history': 'Mostrar historial de batería', 'report': 'Mostrar informe técnico autorizado',
     'print': 'Incluir ficha técnica e informe en seguimiento A4',
 }
-DEFAULTS = {'cdi_' + key: key in ('health', 'wear', 'date', 'cycles', 'capacity', 'replacement',
+DEFAULTS = {'cdi_' + key: key in ('health', 'wear', 'date', 'pending', 'cycles', 'capacity', 'replacement',
                                   'comparison', 'warranty', 'advisor') for key in LABELS}
-HARDWARE = {'processor': 'Procesador', 'memory': 'Memoria RAM', 'storage': 'Almacenamiento'}
+HARDWARE = {'processor': 'Procesador', 'memory': 'Memoria RAM', 'storage': 'Almacenamiento', 'system': 'Sistema operativo', 'graphics': 'Tarjeta gráfica',
+            'printing': 'Tecnología de impresión', 'connectivity': 'Conectividad', 'screen': 'Pantalla', 'firmware': 'Versión del sistema'}
+# Campos según el tipo de equipo: un dato que no corresponde no se pide ni se muestra.
+_COMPUTER = ('processor', 'memory', 'storage', 'system', 'graphics')
+FIELDS = {**{k: _COMPUTER for k in ('portatil', 'notebook', 'gaming', 'escritorio', 'mini_pc', 'aio', 'aio_hp', 'aio_lenovo', 'aio_dell', 'servidor')},
+          'impresora': ('printing', 'connectivity'), 'consola': ('storage', 'firmware', 'connectivity'), 'tablet': ('processor', 'memory', 'storage', 'system'),
+          'celular': ('processor', 'memory', 'storage', 'system'), 'router': ('connectivity', 'firmware'), 'monitor': ('screen', 'connectivity'),
+          'mouse': ('connectivity',), 'teclado': ('connectivity',), 'hdd': ('storage', 'connectivity'), 'ssd': ('storage', 'connectivity')}
+
+
+def fields_for(kind):
+    return {key: HARDWARE[key] for key in FIELDS.get(kind, ())}
+
+
 CONDITIONS = {'wear': 'Desgaste natural', 'undetected': 'Batería no detectada', 'not_charging': 'Batería no carga',
               'drain': 'Descarga acelerada', 'absent': 'Batería ausente'}
 HAZARDS = {'inflamacion': 'Batería inflamada', 'corto_sospechado': 'Cortocircuito sospechado',
@@ -36,11 +49,11 @@ FINDING_STATUS = {'confirmado': 'Confirmado', 'sospechado': 'Sospechado', 'desca
                   'pendiente': 'Pendiente de comprobación', 'resuelto': 'Resuelto'}
 REPLACEMENT = {'new': 'Batería nueva instalada', 'used': 'Batería usada instalada',
                'refurbished': 'Batería reacondicionada instalada'}
-# Edición del portal verificado (Customer Repair Experience 6.0).
-EDITION = 'CUSTOMER REPAIR EXPERIENCE 6.0'
+# Edición del portal verificado (Customer Repair Experience 7.0).
+EDITION = 'CUSTOMER REPAIR EXPERIENCE 7.0'
 BATTERY_EDITION = 'Battery Health Premium 7.0'
 # Query de estáticos: fuerza recarga tras publicar sin alterar rutas históricas.
-ASSET_V = 'bhp-7.1'
+ASSET_V = 'cre-7.0'
 STYLE = f'<link rel="stylesheet" href="/static/customer-device.css?v={ASSET_V}">'
 ASSETS = (STYLE + f'<link rel="stylesheet" href="/static/battery-widget.css?v={ASSET_V}">'
           f'<script defer src="/static/battery-widget.js?v={ASSET_V}"></script>'
@@ -71,7 +84,7 @@ def public_quote(c, oid):
 def save(c, oid, data):
     prior = order_settings(c, oid)
     payload = {key: diagnostics.clean(data.get(key, prior.get(key, '')), 120) for key in HARDWARE}
-    for key in ('device_approved', 'hardware_approved', 'report_approved', 'replacement_recommended', 'quote_approved'):
+    for key in ('device_approved', 'hardware_approved', 'accessories_approved', 'report_approved', 'replacement_recommended', 'quote_approved'):
         value = data.get(key, prior.get(key, False))
         if not isinstance(value, bool):
             raise ValueError('Revisa los permisos de la ficha.')
@@ -103,13 +116,15 @@ def _masked(serial):
 
 
 REPORT_SECTIONS = {
-    'diagnostico': 'Diagnóstico y hallazgos comunicados',
-    'reparacion': 'Reparaciones registradas',
-    'repuesto': 'Componentes y repuestos',
-    'pruebas': 'Comprobaciones posteriores',
-    'finalizado': 'Resultados técnicos',
+    'diagnostico': 'Diagnóstico',
+    'novedad': 'Fallas identificadas',
+    'reparacion': 'Procedimientos realizados',
+    'repuesto': 'Componentes reemplazados',
+    'pruebas': 'Resultados de pruebas',
+    'finalizado': 'Resultado técnico',
     'incidencia': 'Incidencias y garantía',
 }
+REPORT_ORDER = (*REPORT_SECTIONS.values(), 'Recomendaciones', 'Próximas acciones')
 
 
 def technical_report(c, oid, cfg, local):
@@ -119,8 +134,59 @@ def technical_report(c, oid, cfg, local):
     updates = order_followups.public_updates(c, oid, limit=30, kinds=REPORT_SECTIONS)
     groups = {}
     for update in reversed(updates):
-        groups.setdefault(REPORT_SECTIONS[update['kind']], []).append((update['at'], update['message']))
-    return list(groups.items())
+        message, advice = update.get('client_message', update['message']), update.get('recommendation', '')
+        if message:
+            groups.setdefault(REPORT_SECTIONS[update['kind']], []).append((update['at'], message))
+        if advice:
+            groups.setdefault('Recomendaciones', []).append((update['at'], advice))
+    if groups:
+        import repair_status
+        state = repair_status.public(c, oid) or {}
+        if state.get('action'):   # solo la acción que corresponde al estado real de la orden
+            groups['Próximas acciones'] = [(state['updated'], state['action'])]
+    return sorted(groups.items(), key=lambda item: REPORT_ORDER.index(item[0]))
+
+
+def finance(c, oid, cfg, base):
+    """Resumen financiero de ESTA orden para una sesión verificada. Solo lectura, de la misma fuente del saldo del taller."""
+    if not cfg['balance']:
+        return {}
+    import equipment
+    import payment_delivery
+    money = equipment.money(c, oid)
+    total, paid, balance = money['budget_cents'], money['paid_cents'], money['balance_cents']
+    approved = sum(net for _, _, net in payment_delivery._approved(c, oid))
+    state = ('Sin cargos registrados' if not total and not paid else 'Saldo a su favor' if money['credit_cents'] else 'Pagado' if not balance else
+             'Pago parcial' if paid else 'Pendiente de pago')
+    receipts = []
+    if cfg['receipts']:
+        import smart_links
+        token = base.split('/')[2]
+        receipts = [{'label': p['receipt'], 'at': p['created_at'], 'cents': p['amount_cents'], 'refund': p['kind'] == 'devolucion', 'href': smart_links.path_for('recibo-pago', token, p['id'])}
+                    for p in equipment.payments(c, oid) if p['kind'] in ('pago', 'devolucion') and not p['voided_at']]
+    return {'approved_cents': approved, 'total_cents': total, 'paid_cents': paid, 'balance_cents': balance, 'credit_cents': money['credit_cents'], 'state': state,
+            'required_missing_cents': payment_delivery.order_missing(c, oid), 'receipts': receipts}
+
+
+def documents(c, oid, cfg, base, quote, report):
+    """Documentos que esta sesión puede descargar (los mismos permisos de las rutas de descarga)."""
+    import smart_links
+    token, out = base.split('/')[2], []
+    if quote and quote['status'] != 'enviado':
+        out.append(('Ver presupuesto', base + '/presupuesto.pdf'))
+    if report:
+        out.append(('Informe técnico', base + '/informe'))
+    order = c.execute('SELECT status,delivered_at FROM orders WHERE id=?', (oid,)).fetchone()
+    if cfg['delivery'] and order and (order['status'] == 'entregado' or order['delivered_at']):
+        out.append(('Comprobante de entrega', smart_links.path_for('comprobante-entrega', token)))
+    if cfg['invoices']:
+        import invoicing
+        for row in c.execute("SELECT i.* FROM invoices i WHERE i.order_id=? AND i.status='autorizado' AND i.environment='2' "
+                             "AND EXISTS(SELECT 1 FROM invoice_provider_files f WHERE f.invoice_id=i.id AND f.kind='pdf') ORDER BY i.id", (oid,)):
+            out.append(('Factura ' + invoicing.number(row), smart_links.path_for('factura-electronica', token, row['id'])))
+    if cfg['statement']:
+        out.append(('Estado de cuenta', base + '/estado.pdf'))
+    return out
 
 
 def replacement_progress(part, *, recommended=False, quote_pending=False):
@@ -160,7 +226,7 @@ def _battery_history(c, oid, cfg, record):
 
 def view(c, oid, token, cfg):
     """Only call after verifying the active identity session for this order."""
-    row = c.execute("SELECT COALESCE(NULLIF(d.kind,''),d.category) kind,d.brand,d.model,d.code,d.serial,o.received_at "
+    row = c.execute("SELECT COALESCE(NULLIF(d.kind,''),d.category) kind,d.brand,d.model,d.code,d.serial,o.received_at,o.accessories "
                     'FROM orders o JOIN devices d ON d.id=o.device_id WHERE o.id=?', (oid,)).fetchone()
     if not row:
         return {}
@@ -172,15 +238,22 @@ def view(c, oid, token, cfg):
                   ('Modelo', row['model']), ('Código interno', row['code']), ('Serie', _masked(row['serial'])),
                   ('Recepción', (row['received_at'] or '')[:10])] if v]
         if cfg['cdi_hardware'] and local.get('hardware_approved'):
-            device.extend((label, local[key]) for key, label in HARDWARE.items() if local.get(key))
+            device.extend((label, local[key]) for key, label in fields_for(row['kind']).items() if local.get(key))
+        if local.get('accessories_approved') and (row['accessories'] or '').strip():
+            device.append(('Accesorios recibidos', ' '.join(row['accessories'].split())[:300]))
         if cfg['cdi_photo'] and local.get('photo'):
             archived = next((f for f in photos(c, oid) if str(f['id']) == local['photo']), None)
             if archived:
                 photo = f"/s/{token}/files/{archived['id']}" + ('/thumb' if archived['preview'] == 'thumb' else '?part=0')
     battery = {}
+    pending = False
     quote = public_quote(c, oid) if local.get('quote_approved') else None
     if row['kind'] in order_battery.TYPES:
         record = order_battery.current_assessment(c, oid)
+        # Portátil sin evaluar: se dice «Diagnóstico pendiente», sin porcentaje ni estimación.
+        absent = bool(record) and record.get('advanced', {}).get('condition') == 'absent'
+        danger = bool(record) and bool(record.get('advanced', {}).get('hazards'))
+        pending = bool(cfg['cdi_pending'] and (not record or record['status'] == 'pendiente') and not absent and not danger)
         if record:
             if cfg['cdi_replacement'] and local.get('replacement_recommended'):
                 part_id = local.get('replacement_part')
@@ -200,8 +273,9 @@ def view(c, oid, token, cfg):
         installed_on = dict(battery['installation']).get('Fecha de instalación')
         if warranty and installed_on:
             report.append(('Garantía registrada', [(installed_on, warranty)]))
-    return {'device': device, 'photo': photo, 'kind': row['kind'], 'battery': battery,
-            'report': report, 'base': f'/s/{token}/cuenta',
+    base = f'/s/{token}/cuenta'
+    return {'device': device, 'photo': photo, 'kind': row['kind'], 'battery': battery, 'battery_pending': pending,
+            'report': report, 'base': base, 'finance': finance(c, oid, cfg, base), 'documents': documents(c, oid, cfg, base, quote, report),
             'quote': {'status': quote['status']} if quote else None, 'statement': cfg['statement'],
             'print_allowed': cfg['cdi_print']}
 
@@ -227,7 +301,7 @@ def battery_view(record, cfg):
         if suspended and (health or wear or cfg['cdi_pending'] or 'safety' in share):
             evaluation = 'Medición suspendida por seguridad'
         elif is_pending and cfg['cdi_pending']:
-            evaluation = 'En evaluación' if advanced.get('in_review') else 'Pendiente de diagnóstico'
+            evaluation = 'En evaluación' if advanced.get('in_review') else 'Diagnóstico pendiente'
         elif not is_pending and (health or wear or cfg['cdi_pending']):
             evaluation = 'Medición no disponible'
     if percent is not None and (health or wear):
@@ -371,7 +445,7 @@ def _device_panel(info, device, *, printing=False):
     category = '<p class="cdi-device-kind">' + e(kind) + '</p>' if kind else ''
     brand_line = '<p class="cre-device-brand">' + e(brand) + '</p>' if brand and brand not in model else ''
     specs = [(k, v) for k, v in device if k not in ('Tipo', 'Marca', 'Modelo')]
-    details = (_list(specs) if printing else '<details><summary>Ver detalles</summary>' + _list(specs) + '</details>') if specs else ''
+    details = _list(specs)
     markers = ''
     if not printing:
         markers = ' id="cdi-device"'
@@ -380,18 +454,24 @@ def _device_panel(info, device, *, printing=False):
         if values.get('Recepción'):
             markers += ' data-cdi-reception'
     return ('<section class="cdi-panel cre-device-card"' + markers +
-            '><h2>Ficha del equipo</h2><div class="cdi-device">' +
-            image + '<div class="cdi-equipment-data">' + brand_line + heading + category + details +
-            '</div></div></section>')
+            '><h2>Ficha técnica del equipo</h2><div class="cdi-device">' +
+            image + '<div class="cdi-equipment-data">' + brand_line + heading + category +
+            '</div></div>' + details + '</section>')
 
 
 def render(info, *, printing=False):
     e = html.escape
     device, battery = info.get('device', []), info.get('battery', {})
     report = info.get('report', [])
-    if not (device or battery or report or (not printing and info.get('quote'))):
+    if not printing:
+        parts = screen(info)
+        if not parts['main'] and not parts['side']:
+            return ''
+        columns = ''.join(f'<div class="cre-{name}">{parts[name]}</div>' for name in ('main', 'side') if parts[name])
+        return f'<div class="cdi-grid cre-layout cdi-screen" data-cre="7.0">{columns}</div>'
+    if not (device or battery or report):
         return ''
-    css = 'cdi-print' if printing else 'cdi-screen'
+    css = 'cdi-print'
     device_html = _device_panel(info, device, printing=printing) if device else ''
     main_panels = []
     supplemental = ''
@@ -406,20 +486,65 @@ def render(info, *, printing=False):
             '</header>' + content + '</section>')
         supplemental = _replacement(battery, printing) if printing else _advisor(battery) + _replacement(battery, printing)
     report_html = report_section(report, info.get('base', ''), printing=printing) if report else ''
-    action_bar = '' if printing else actions(info)
-    if printing:
-        panels = ([device_html] if device_html else []) + main_panels
-        grid = f'<div class="cdi-grid {css}">' + ''.join(panels) + '</div>' if panels else ''
-        return action_bar + grid + supplemental + report_html
-    # CUSTOMER REPAIR EXPERIENCE 6.0: columna principal 74 % + ficha del equipo 26 %.
-    main = action_bar + ''.join(main_panels) + supplemental + report_html
-    side = device_html
-    if not main and not side:
+    panels = ([device_html] if device_html else []) + main_panels
+    grid = f'<div class="cdi-grid {css}">' + ''.join(panels) + '</div>' if panels else ''
+    return grid + supplemental + report_html
+
+
+def screen(info):
+    """Portal CRE 7.0: columna principal (informe y reemplazo) y lateral (ficha, batería, garantía, finanzas y documentos)."""
+    e = html.escape
+    battery, report = info.get('battery') or {}, info.get('report') or []
+    side, main = [], []
+    if info.get('device'):
+        side.append(_device_panel(info, info['device']))
+    if battery or info.get('battery_pending'):
+        waiting = info.get('battery_pending') and battery.get('percent') is None
+        shown = dict(battery, evaluation='') if waiting and battery.get('evaluation') == 'Diagnóstico pendiente' else battery
+        content = (_pending_widget() if waiting else '') + (_battery_content(shown, False) if battery else '')
+        for child in battery.get('auxiliary', []):
+            content += '<section class="cdi-pack"><h3>' + e(child['label']) + '</h3>' + _battery_content(child, False) + '</section>'
+        content += _advisor(battery) if battery else ''
+        side.append('<section class="cdi-panel cre-diagnosis" id="cdi-diagnosis"><header class="cdi-panel-heading"><h2>Salud de batería</h2>'
+                    f'<span class="cdi-version">{e(BATTERY_EDITION)}</span></header>{content}</section>')
+    warranty = dict(battery.get('installation') or {}).get('Garantía')
+    if warranty:
+        side.append('<section class="cdi-panel c7-warranty"><h2>Garantía</h2>' + _list([('Batería instalada', warranty)]) + '</section>')
+    side.append(_finance_panel(info.get('finance') or {}))
+    side.append(_documents_panel(info))
+    if report:
+        main.append(report_section(report, info.get('base', '')))
+    if battery:
+        main.append(_replacement(battery, False))
+    return {'main': ''.join(main), 'side': ''.join(side)}
+
+
+def _usd(cents):
+    return '$' + format(cents // 100, ',').replace(',', '.') + ',%02d' % (cents % 100)
+
+
+def _finance_panel(info):
+    if not info:
         return ''
-    if side and main:
-        return (f'<div class="cdi-grid cre-layout {css}" data-cre="6.0">'
-                f'<div class="cre-main">{main}</div><aside class="cre-side">{side}</aside></div>')
-    return f'<div class="cdi-grid cre-layout {css}" data-cre="6.0">' + (main or side) + '</div>'
+    e = html.escape
+    rows = [('Presupuesto aprobado', _usd(info['approved_cents']))] if info['approved_cents'] else []
+    rows += [('Total del servicio', _usd(info['total_cents'])), ('Abonos registrados', _usd(info['paid_cents']))]
+    rows.append(('Saldo a su favor', _usd(info['credit_cents'])) if info['credit_cents'] else ('Saldo pendiente', _usd(info['balance_cents'])))
+    receipts = ''.join('<li><a href="%s">%s</a><span>%s</span></li>' % (e(r['href']), e(('Devolución ' if r['refund'] else 'Recibo ') + r['label']), _usd(r['cents'])) for r in info['receipts'])
+    receipts = '<details class="cre-details"><summary>Comprobantes disponibles <b>%d</b></summary><ul class="c7-receipts">%s</ul></details>' % (len(info['receipts']), receipts) if receipts else ''
+    tone = 'ok' if info['state'] in ('Pagado', 'Saldo a su favor') else 'warn' if info['balance_cents'] else 'info'
+    return '<section class="cdi-panel c7-finance"><h2>Resumen financiero</h2><p class="c7-pay" data-tone="%s">%s</p>%s%s</section>' % (tone, e(info['state']), _list(rows), receipts)
+
+
+def _documents_panel(info):
+    e = html.escape
+    links = ''.join('<li><a href="%s"%s>%s</a></li>' % (e(url), ' download' if url.endswith('/informe') else '', e(title)) for title, url in info.get('documents') or [])
+    nav = actions(info)
+    return '<section class="cdi-panel c7-documents"><h2>Documentos disponibles</h2>%s%s</section>' % ('<ul class="c7-docs">%s</ul>' % links if links else '', nav) if links or nav else ''
+
+
+def _pending_widget():
+    return '<div data-cdi-battery="" data-cdi-battery-key="primary" data-cdi-wear="0" data-cdi-battery-safety="0"><span>Diagnóstico pendiente</span></div>'
 
 
 def _battery_content(battery, printing):
@@ -441,7 +566,7 @@ def _battery_content(battery, printing):
         content += rows if printing else '<details class="cre-details"><summary>Mediciones autorizadas</summary>' + rows + '</details>'
     if not printing:
         if battery.get('history'):
-            content += ('<details class="cre-details cre-history" open>'
+            content += ('<details class="cre-details cre-history">'
                         '<summary>Historial de batería</summary>' +
                         _timeline(battery['history'], label='Historial de batería') + '</details>')
         if battery['recommendation']:
@@ -489,9 +614,6 @@ def _widget(percent, wear, key, safety):
 
 def actions(info):
     links = []
-    base = info.get('base')
-    if info.get('quote') and base and info['quote']['status'] != 'enviado':
-        links.append(('Ver presupuesto', base + '/presupuesto.pdf'))
     if info.get('battery'):
         links.append(('Consultar diagnóstico', '#cdi-diagnosis'))
         items = dict(info['battery']['installation'])
@@ -515,7 +637,7 @@ def report_section(report, base='', *, printing=False):
     if printing:
         return '<section class="cdi-report cdi-print"><h2>Informe técnico autorizado</h2>' + rows + '</section>'
     link = f'<a class="cdi-report-download" download href="{e(base)}/informe">Descargar informe</a>' if base else ''
-    return '<details class="cdi-report cdi-screen" id="cdi-report"><summary>Informe técnico autorizado</summary>' + rows + link + '</details>'
+    return '<details class="cdi-report cdi-screen c7-report" id="cdi-report" open><summary>Informe técnico</summary><div class="c7-report-grid">' + rows + '</div>' + link + '</details>'
 
 
 def report_document(code, report):

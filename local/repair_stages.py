@@ -253,7 +253,7 @@ def signature(c, oid):
     return hashlib.sha256('|'.join(parts).encode()).hexdigest()[:16]
 
 
-def html(data, when=None):
+def html(data, when=None, notices=True):
     """Barra de etapas para el seguimiento público (mismo marcado que dibuja el panel con JavaScript)."""
     import html as h
     e = h.escape
@@ -267,19 +267,25 @@ def html(data, when=None):
                      '<span class="rp-line" aria-hidden="true"><i></i></span>' if i < len(data['stages']) - 1 else '', e(s['label']), e(s['word']),
                      '<time> · %s</time>' % e(at) if at else ''))
     return ('<div class="rp" data-current="%s" data-done="%d"><h2 class="sr-only">Avance de la reparación</h2><ol class="rp-steps" aria-label="Etapas de la reparación">%s</ol>%s%s</div>'
-            % ('' if data['current'] is None else data['current'], data['done'], items, summary_html(data), notices_html(data.get('notices') or [])))
+            % ('' if data['current'] is None else data['current'], data['done'], items, summary_html(data), notices_html(data.get('notices') or []) if notices else ''))
 
 
-def notices_html(items, uid='rp'):
+LEVELS = {'rojo': 'Importante', 'naranja': 'Importante', 'ambar': 'Requiere atención', 'violeta': 'Requiere atención'}
+
+
+def notices_html(items, uid='rp', levels=False):
     """Barra única de avisos (cliente): una fila compacta; en el teléfono, «Avisos (N)» abre la lista. Un repuesto lleva a su tarjeta;
     varios repuestos se agrupan en un desplegable con acceso a cada uno. Sin avisos activos, no ocupa espacio."""
     import html as h
     e = h.escape
     if not items:
         return ''
-    lis = ''
+    lis, level = '', ''
     for n in items:
-        chip = '%s<span>%s</span>' % (icon(n['icon'], 'rp-nt-ic'), e(n['label']))
+        if levels and LEVELS.get(n['tone'], 'Informativo') != level:   # vienen ordenados por importancia
+            level = LEVELS.get(n['tone'], 'Informativo')
+            lis += '<li class="rp-nt-level">%s</li>' % level
+        chip = '%s<span>%s%s</span>' % (icon(n['icon'], 'rp-nt-ic'), e(n['label']), '<small>%s</small>' % e(n['detail']) if levels and n['kind'] == 'part' and len(n.get('items') or []) == 1 else '')
         if n['kind'] == 'part' and len(n.get('items') or []) > 1:
             sub = ''.join('<li><a class="rp-nt-sub" data-tone="%s" href="#tp-%d">%s<span><b>%s</b><small>%s</small></span></a></li>'
                           % (e(p['tone']), p['id'], icon(p['icon'], 'rp-nt-ic'), e(p['name']), e(p['label'])) for p in n['items'])

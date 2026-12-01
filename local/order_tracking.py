@@ -89,7 +89,7 @@ def lookup(c,token):
     kind=row['category'] or row['type']
     try:
         import order_followups
-        updates=[dict(u,at=stamp(u['at'])) for u in order_followups.public_updates(c,row['id'])]
+        updates=[dict(u,raw=u['at'],at=stamp(u['at'])) for u in order_followups.public_updates(c,row['id'])]
     except Exception:
         updates=[]  # base anterior al centro de seguimiento
     try:
@@ -115,7 +115,7 @@ def public_page(data,token='',notice='',tone='ok',portal=False):
     # Con un aviso (resultado de una solicitud del cliente) no se recarga sola: así se puede leer con calma.
     import customer_device
     verified='customer_device' in data
-    page=CARD_HEAD%('' if notice or verified else '<noscript><meta http-equiv="refresh" content="180"></noscript>',html.escape(data['code']),A4_CSS + (customer_device.ASSETS if verified else customer_device.STYLE))
+    page=CARD_HEAD%('' if notice or verified else '<noscript><meta http-equiv="refresh" content="180"></noscript>',html.escape(data['code']),A4_CSS + (customer_device.ASSETS if verified else customer_device.STYLE) + '<link rel="stylesheet" href="/static/cre7.css?v=%s">'%ASSET_V)
     banner='<p class="tw-notice" data-tone="%s" role="%s">%s</p>'%(tone,'status' if tone=='ok' else 'alert',html.escape(notice)) if notice else ''
     cancel=data.get('cancellation')
     if cancel:banner+='<p class="tw-notice" data-tone="error" role="status">Reparación cancelada a solicitud del cliente · %s. %s</p>'%(html.escape(cancel['label']),'Su equipo está disponible para retiro en nuestro local.' if cancel['state'] in ('pendiente_retiro','pendiente_liquidacion','cancelada') else '')
@@ -126,8 +126,8 @@ def public_page(data,token='',notice='',tone='ok',portal=False):
 # Las etapas salen del estado real de la orden; una etapa futura nunca se marca como completada.
 STAGES=(('Recepción',('pendiente',)),('Diagnóstico y reparación',('diagnostico','reparacion','esperando_cliente','presupuesto','esperando_repuesto','revision_recurrente','pruebas')),('Listo para retiro',('listo','espera_entrega')),('Entrega',('entregado',)))
 A4_CSS='<link rel="stylesheet" href="/static/seguimiento-a4.css">'
-# Cache bust compartido con la ficha verificada (Customer Repair Experience 6.0).
-ASSET_V = 'cre-6.0'
+# Cache bust compartido con la ficha verificada (Customer Repair Experience 7.0).
+ASSET_V = 'cre-7.0'
 CARD_HEAD = (
     '<!doctype html><html lang="es"><head><meta charset="utf-8">'
     '<meta name="viewport" content="width=device-width,initial-scale=1">'
@@ -309,97 +309,74 @@ from tracking_print import PRINTER
 
 
 def public_card(data,qr_src):
-    import barcode128
-    company=settings();e=html.escape
-    current=max(0,next((i for i,stage in enumerate(STAGES) if data['status'] in stage[1]),0));done=data['status']=='entregado'
-    steps=''.join('<li data-state="%s" data-stage="%d"%s><span class="tw-bar" aria-hidden="true"></span><i aria-hidden="true"></i><b>%s</b><small>%s</small></li>'%(
-        'done' if i<current or done else 'current' if i==current else 'pending',i+1,' aria-current="step"' if i==current and not done else '',e(label),
-        'Completado' if i<current or done else 'Etapa actual' if i==current else 'Pendiente') for i,(label,_) in enumerate(STAGES))
-    flags=[FLAGS[data['status']]] if data['status'] in FLAGS else []
-    waiting=[p for p in data.get('parts') or [] if p['waiting']]
-    if waiting and not done:flags.append('Esperando repuesto' if len(waiting)==1 else 'Esperando %d repuestos'%len(waiting))
-    visible_device=dict((data.get('customer_device') or {}).get('device',[]))
+    """Ficha pública CRE 7.0: encabezado, columna principal (72 %) y lateral (28 %). Sin identidad comprobada solo se muestra lo público."""
+    import barcode128,cre7,repair_stages
+    company=settings();e=html.escape;code=data['code'];state=data.get('state') or {}
+    verified=data.get('customer_device') if 'customer_device' in data else None
+    visible_device=dict((verified or {}).get('device',[]))
+    updated=_when(state.get('updated')) or data.get('updated','');eta=_when(state.get('estimated'),False)
+    # Encabezado: orden, estado, última actualización y entrega estimada solo si está confirmada.
+    metadata=[('Orden de servicio',code,'order'),('Estado actual',data['status_label'],'status')]
+    if updated:metadata.append(('Última actualización',updated,'update'))
+    if eta:metadata.append(('Fecha estimada de entrega',eta,'eta'))
+    band=''.join('<div data-kind="%s"><dt>%s</dt><dd>%s</dd></div>'%(kind,e(label),
+                 '<span class="ticket-state" data-status="%s">%s</span>'%(e(data['status']),e(value)) if kind=='status' else e(value))
+                 for label,value,kind in metadata)
     facts=[('Equipo',data.get('device',''),'equipment',any(visible_device.get(k) for k in ('Tipo','Marca','Modelo'))),
            ('Fecha de ingreso',data.get('received',''),'reception',bool(visible_device.get('Recepción')))]
-    # 1.5.252: barra de 6 etapas con iconos (repair_stages, la misma fuente del panel y de la hoja A4); sin ella, la de 4 etapas anterior.
-    import repair_stages
-    if data.get('repair'):
-        progress_html=repair_stages.html(data['repair'],when=lambda v:_when(v))
-    else:
-        progress_html='<h2 class="sr-only">Avance de la reparación</h2><ol class="ticket-steps tw-steps">%s</ol>%s'%(steps,''.join('<p class="tw-flag" role="status">%s</p>'%e(f) for f in flags))
-    state_html,history_html=state_section(data.get('state'))
     rows=''.join('<div data-cdi-public-fact="%s"%s>%s<span><dt>%s</dt><dd>%s</dd></span></div>'%
                  (key,' hidden' if redundant else '',_icon(ICONS[k]),e(k),e(v)) for k,v,key,redundant in facts if v)
-    updates=''
-    if data.get('updates'):
-        items=''.join(
-            '<li class="cre-timeline-item" data-index="%d">'
-            '<span class="cre-timeline-mark" aria-hidden="true"></span>'
-            '<div class="cre-timeline-body"><time>%s</time><strong>%s</strong><p>%s</p></div></li>'%(
-                index,e(u['at']),e(u['label']),e(u['message']).replace('\n','<br>'))
-            for index,u in enumerate(data['updates']))
-        updates=('<section class="tw-sec ticket-updates cre-updates" aria-label="Novedades del servicio">'
-                 '<h2>Novedades del servicio</h2>'
-                 '<ol class="cre-timeline cre-updates-list">%s</ol></section>'%items)
-    main=updates+_evidence_section(data)+history_html;side=_parts_section(data)
-    if not main and not side:main='<section class="tw-sec"><h2>Novedades del servicio</h2><p class="tw-empty">Aún no hay novedades publicadas. Le informaremos cada avance.</p></section>'
-    detail=''
-    if 'customer_device' in data:
-        from customer_device import render
-        main=_evidence_section(data)+history_html
-        detail=('<div class="tw-device-intelligence cre-portal" data-cre="6.0">'+updates+
-                '<div data-cdi-refresh="/s/%s/cuenta/ficha" data-cdi-expiry="%s" data-cdi-server="%s">%s</div>'
-                '<p class="cdi-checked">Información consultada el <time data-cdi-checked datetime="%s">%s</time></p>'
-                '<p class="cdi-sync" data-cdi-sync role="status" hidden></p></div>') % (
-                e(data['token']), e(data['customer_device_expiry']), e(data['customer_device_checked']),
-                render(data['customer_device']), e(data['customer_device_checked']),
-                e(_when(data['customer_device_checked'])))
-    code=data['code']
+    # Progreso por estados reales; las etapas técnicas (repair_stages) siguen disponibles y son las mismas del panel y de la hoja A4.
+    rail=cre7.rail_html(data['status'],data['status_label'],state.get('history'),_when)
+    repair=data.get('repair');notices=(repair or {}).get('notices') or []
+    stages=('<details class="c7-stages"><summary>Etapas técnicas <b>%d de %d</b></summary>%s</details>'%(repair['done'],repair['total'],repair_stages.html(repair,when=lambda v:_when(v),notices=False))) if repair else ''
+    flags='' if repair else ''.join('<p class="tw-flag" role="status">%s</p>'%e(f) for f in ([FLAGS[data['status']]] if data['status'] in FLAGS else []))
+    state_html=state_section(data.get('state'))[0]
+    budget=('<span class="tw-budget" data-budget="%s"><small>Presupuesto:</small> %s</span>'%(e(data.get('budget_code','')),e(data['budget']))) if data.get('budget') else ''
+    pending=''
+    if data.get('budget_code')=='enviado' or ((verified or {}).get('quote') or {}).get('status')=='enviado':
+        see=''
+        if (verified or {}).get('base'):
+            visible=(verified.get('quote') or {}).get('status')=='enviado'
+            see='<a data-cdi-quote-pending href="%s/presupuesto.pdf"%s>Ver presupuesto</a>'%(e(verified['base']),'' if visible else ' hidden')
+        pending=('<section class="cdi-budget-alert" aria-label="Presupuesto pendiente"><div><strong>Pendiente de aprobación de presupuesto</strong>'
+                 '<p>El presupuesto enviado espera tu respuesta.</p></div>%s</section>'%see)
+        budget=''
+    if (verified or {}).get('finance'):budget=''   # ya consta en el resumen financiero
+    entries=cre7.timeline(state,data.get('updates'))
+    timeline=cre7.timeline_html(entries,_when) or '<section class="tw-sec c7-card"><h2>Historial del servicio</h2><p class="tw-empty">Aún no hay novedades publicadas. Le informaremos cada avance.</p></section>'
+    live=side_live=sync=''
+    if verified is not None:
+        from customer_device import screen
+        parts=screen(verified)
+        live=('<div class="c7-live" data-cdi-refresh="/s/%s/cuenta/ficha" data-cdi-expiry="%s" data-cdi-server="%s">%s</div>'
+              %(e(data['token']),e(data['customer_device_expiry']),e(data['customer_device_checked']),parts['main']))
+        side_live='<div class="c7-live" data-cdi-side>%s</div>'%parts['side']
+        sync=('<p class="cdi-checked">Información consultada el <time data-cdi-checked datetime="%s">%s</time></p><p class="cdi-sync" data-cdi-sync role="status" hidden></p>'
+              %(e(data['customer_device_checked']),e(_when(data['customer_device_checked']))))
+    account=__import__('client_portal').tracking_callout(data['token'],verified=verified is not None) if data.get('portal') and data.get('token') else ''
+    history_action='<a class="cdi-history-action" href="#tw-service-history">Ver historial</a>' if entries else ''
     try:bars=barcode128.svg(code,color='#0b1526',background='#ffffff')
     except barcode128.BarcodeError:bars=''
     qr='<img class="ticket-qr" src="%s" width="132" height="132" alt="Código QR del seguimiento de la orden %s">'%(e(qr_src),e(code)) if qr_src else ''
     now=datetime.now(ECUADOR_TZ).strftime('%d/%m/%Y %H:%M')
-    account=__import__('client_portal').tracking_callout(data['token']) if data.get('portal') and data.get('token') else ''
-    history_action='<a class="cdi-history-action" href="#tw-service-history">Ver historial</a>' if history_html else ''
-    state=data.get('state') or {}
-    eta=_when(state.get('estimated'),False)
-    updated=_when(state.get('updated')) or data.get('updated','')
-    metadata=[('Orden de servicio',code,'order')]
-    if updated:metadata.append(('Última actualización',updated,'update'))
-    if eta:metadata.append(('Fecha estimada de entrega',eta,'eta'))
-    metadata.append(('Estado de la orden',data['status_label'],'status'))
-    band=''.join('<div data-kind="%s"><dt>%s</dt><dd>%s</dd></div>'%(kind,e(label),
-                 '<span class="ticket-state" data-status="%s">%s</span>'%(e(data['status']),e(value)) if kind=='status' else e(value))
-                 for label,value,kind in metadata)
-    budget=('<span class="tw-budget" data-budget="%s"><small>Presupuesto:</small> %s</span>' %
-            (e(data.get('budget_code','')),e(data['budget']))) if data.get('budget') else ''
-    approved_view=data.get('customer_device') or {}
-    pending=''
-    if data.get('budget_code')=='enviado' or (approved_view.get('quote') or {}).get('status')=='enviado':
-        see=''
-        if approved_view.get('base'):
-            visible=(approved_view.get('quote') or {}).get('status')=='enviado'
-            see='<a data-cdi-quote-pending href="%s/presupuesto.pdf"%s>Ver presupuesto</a>'%(
-                e(approved_view['base']),'' if visible else ' hidden')
-        pending=('<section class="cdi-budget-alert" aria-label="Presupuesto pendiente"><div>'
-                 '<strong>Pendiente de aprobación de presupuesto</strong><p>El presupuesto enviado espera tu respuesta.</p>'
-                 '</div>%s</section>'%see)
-        budget=''
-    columns=('<div class="tw-col">%s</div>'%main if main else '')+('<div class="tw-col">%s</div>'%side if side else '')
-    return ('<article class="ticket tw" data-status="%s"><section class="ticket-top tw-top" aria-label="Datos de la orden">'
-            '<header class="tw-head"><span class="tw-logo"><img class="ticket-logo" src="/static/logo-original.png" alt="PC-DOCTOR S.A." width="2826" height="2049"></span>'
-            '<div class="tw-title"><small>Órdenes Pro</small><h1>Seguimiento de Reparación</h1></div>'
-            '<span class="cdi-tag">Customer Repair Experience 6.0</span></header><dl class="cdi-order-band">%s</dl>%s'
-            '%s<div class="tw-progress" data-sig="%s">%s</div><div class="cdi-context-line"><dl class="ticket-facts tw-facts">%s</dl>'
-            '<div class="cdi-top-actions">%s%s<button type="button" class="tw-print" data-print>%sImprimir seguimiento A4</button></div></div></section>'
-            '%s<div class="tw-body%s">%s</div><div class="ticket-cut" aria-hidden="true"></div>'
+    main=(pending+'<div class="c7-slot" data-slot="state">%s</div>'%state_html+
+          '<section class="c7-card c7-progress" aria-label="Progreso del servicio"><h2>Progreso del servicio</h2><div class="tw-progress" data-sig="%s">%s%s%s</div></section>'%(e(data.get('signature','')),rail,flags,stages)+
+          cre7.adi_html(data,_when,verified)+live+_parts_section(data)+_evidence_section(data)+timeline)
+    device=('<section class="c7-card c7-public-device" aria-label="Datos de recepción"><dl class="ticket-facts tw-facts">%s</dl>%s</section>'%(rows,budget)) if rows or budget else ''
+    side=cre7.notices_panel(notices)+side_live+device+account+sync
+    return ('<article class="ticket tw c7" data-status="%s" data-cre="7.0"><header class="tw-head c7-head"><span class="tw-logo"><img class="ticket-logo" src="/static/logo-original.png" alt="PC-DOCTOR S.A." width="2826" height="2049"></span>'
+            '<div class="tw-title"><small>%s</small><h1>Seguimiento de Servicio Técnico</h1></div>%s</header>'
+            '<dl class="cdi-order-band c7-band">%s</dl><div class="cdi-top-actions c7-actions">%s<button type="button" class="tw-print" data-print>%sImprimir seguimiento A4</button></div>'
+            '<div class="c7-body"><div class="c7-main">%s</div><aside class="c7-side" aria-label="Información del equipo y del servicio">%s</aside></div>'
+            '<div class="ticket-cut" aria-hidden="true"></div>'
             '<section class="ticket-bottom tw-codes" aria-label="Código de seguimiento">%s<div class="ticket-barcode">%s<span>%s</span></div>'
-            '<div class="tw-verify"><h2>Código de seguimiento</h2><p>Escanea el QR para consultar este seguimiento. El código de barras identifica la orden en el taller.</p></div>%s'
+            '<div class="tw-verify"><h2>Código de seguimiento</h2><p>Escanea el QR para consultar este seguimiento. El código de barras identifica la orden en el taller.</p></div>'
             '<footer><strong>%s</strong><span>%s</span><span>WhatsApp %s</span></footer></section></article>'
-            '<div class="tw-actions"><button type="button" data-refresh>Actualizar seguimiento</button><button type="button" data-print>%sImprimir seguimiento A4</button><small>Consultado el %s</small><small class="cdi-sync" data-tracking-sync role="status" hidden></small></div>'
-            '<p class="ticket-note">Esta página muestra solo el estado de la reparación. No contiene datos personales.</p>'
-            )%(e(data['status']),band,pending,state_html,e(data.get('signature','')),progress_html,rows,budget,history_action,PRINTER,detail,
-               ' tw-two' if main and side else '',columns,qr,bars,e(code),account,e(company['name']),e(company['specialty']),e(company['whatsapp']),PRINTER,now)
+            '<div class="tw-actions"><button type="button" data-refresh>Actualizar seguimiento</button><small>Consultado el %s</small><small class="cdi-sync" data-tracking-sync role="status" hidden></small></div>'
+            '<p class="ticket-note">%s</p>'
+            )%(e(data['status']),e(company['name']),public_identity.connection_badge(),band,history_action,PRINTER,main,side,qr,bars,e(code),e(company['name']),e(company['specialty']),e(company['whatsapp']),now,
+               'Información protegida: visible solo durante tu acceso verificado.' if verified is not None else 'Esta página muestra solo el estado de la reparación. No contiene datos personales.')
 
 
 def state_section(state):

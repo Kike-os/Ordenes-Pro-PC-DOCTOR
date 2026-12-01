@@ -218,7 +218,8 @@ def account_page(token, info, cfg, *, expires_at=None, verified=False):
     return _page('Orden ' + o['code'], content, fallback)
 
 
-def tracking_callout(token):
+def tracking_callout(token, verified=False):
+    note = 'Tu identidad está comprobada. Desde aquí también puedes cerrar el acceso.' if verified else 'Verifica tu identidad para consultar la ficha técnica, la batería, los pagos y los documentos. El acceso dura %d minutos.' % MINUTES
     return ('<section class="portal-callout"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h16v14H3z M3 6l12-3v3 M19 10h3v6h-6v-6z"/></svg>'
             '<strong>Acceso protegido</strong><a class="portal-callout-link" href="%s">Acceder a mi estado de cuenta</a>'
-            '<small>Verifica tu identidad para consultar la ficha técnica autorizada y los documentos. El acceso dura %d minutos.</small></section>') % (html.escape(smart_links.path_for('estado-de-cuenta', token)), MINUTES)
+            '<small>%s</small></section>') % (html.escape(smart_links.path_for('estado-de-cuenta', token)), note)

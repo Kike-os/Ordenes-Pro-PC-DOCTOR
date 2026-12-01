@@ -3,19 +3,23 @@
  const batterySelector='[data-cdi-battery]';
  function paint(node){
   if(!node.classList.contains('equip-battery-widget'))node.replaceChildren();
+  const measured=node.dataset.cdiBattery!=='';
   BatteryWidget.render(node,()=> '')({
-   status:'evaluada',percent:node.dataset.cdiBattery,
+   status:measured?'evaluada':'pendiente',percent:measured?node.dataset.cdiBattery:null,
    showWear:node.dataset.cdiWear==='1',safety:node.dataset.cdiBatterySafety==='1'
   });
+  if(!measured)node.querySelector('.equip-battery-status').textContent='Diagnóstico pendiente';
  }
  const live=document.querySelector('[data-cdi-refresh]');
  if(!live){document.querySelectorAll(batterySelector).forEach(paint);return;}
+ const side=document.querySelector('[data-cdi-side]');
  const printed=document.querySelector('[data-cdi-print]');
  const markup=new WeakMap();
  function remember(root){
   for(const section of root.children)markup.set(section,section.outerHTML);
  }
  remember(live);
+ if(side)remember(side);
  if(printed)remember(printed);
  document.querySelectorAll(batterySelector).forEach(paint);
  function replaceContent(root,fragment){
@@ -58,12 +62,12 @@
  const pendingQuote=document.querySelector('[data-cdi-quote-pending]');
  const summaryFacts=document.querySelectorAll('[data-cdi-public-fact]');
  function syncSummary(){
-  for(const fact of summaryFacts)fact.hidden=!!live.querySelector('[data-cdi-'+fact.dataset.cdiPublicFact+']');
+  for(const fact of summaryFacts)fact.hidden=!!(live.querySelector('[data-cdi-'+fact.dataset.cdiPublicFact+']')||side?.querySelector('[data-cdi-'+fact.dataset.cdiPublicFact+']'));
  }
  function message(text){
   if(status){status.textContent=text;status.hidden=!text;}
  }
- live.addEventListener('click',event=>{
+ for(const root of [live,side])root?.addEventListener('click',event=>{
   const link=event.target.closest('a[href="#cdi-report"]');
   if(link){const report=live.querySelector('details#cdi-report');if(report)report.open=true;}
  });
@@ -79,7 +83,7 @@
   removeEventListener('online',refresh);
   removeEventListener('offline',refresh);
   removeEventListener('beforeprint',checkPrintExpiry);
-  live.replaceChildren();printed?.replaceChildren();syncSummary();
+  live.replaceChildren();side?.replaceChildren();printed?.replaceChildren();syncSummary();
   if(pendingQuote)pendingQuote.hidden=true;
   if(time)time.closest('.cdi-checked').hidden=true;
   message('Vuelve a verificar tu identidad para consultar la ficha.');
@@ -112,9 +116,13 @@
    const candidate=document.createElement('template');
    candidate.innerHTML=data.html; // HTML rendered on the same origin from escaped allowlisted fields.
    if(live.dataset.cdiSnapshot!==data.snapshot){
-    const open=[...live.querySelectorAll('details[open] summary')].map(node=>node.textContent);
-    replaceContent(live,candidate.content);
-    for(const summary of live.querySelectorAll('details summary'))if(open.includes(summary.textContent))summary.parentNode.open=true;
+    const roots=[[live,candidate.content]];
+    if(side&&typeof data.side==='string'){const other=document.createElement('template');other.innerHTML=data.side;roots.push([side,other.content]);}
+    for(const[root,content]of roots){
+     const state=new Map([...root.querySelectorAll('details')].map(node=>[node.querySelector('summary')?.textContent,node.open]));
+     replaceContent(root,content);
+     for(const node of root.querySelectorAll('details')){const name=node.querySelector('summary')?.textContent;if(state.has(name))node.open=state.get(name);}
+    }
     live.dataset.cdiSnapshot=data.snapshot;syncSummary();
     if(printed){
      const printCandidate=document.createElement('template');

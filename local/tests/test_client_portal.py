@@ -129,11 +129,11 @@ class ClientPortalTests(unittest.TestCase):
                              cookie=cookie,csrf=csrf)
         self.assertEqual(changed['status'],200,changed['body'])
         updated=self.get(base+'/ficha',session)
-        self.assertIn('data-cdi-battery="85"',updated['body']['html'])
+        self.assertIn('data-cdi-battery="85"',updated['body']['side'])
         self.assertNotEqual(response['body']['snapshot'],updated['body']['snapshot'])
         with app.connect() as c:
             c.execute("UPDATE devices SET kind='escritorio' WHERE id=(SELECT device_id FROM orders WHERE id=?)", (oid,))
-        desktop=self.get(base+'/ficha',session)['body']['html']
+        desktop=self.get(base+'/ficha',session)['body']['side']
         self.assertIn('16 GB',desktop)
         self.assertNotIn('Diagnóstico de batería',desktop)
         other=self.paid_order(1200,key='portal-cdi-other')[3]
@@ -169,7 +169,7 @@ class ClientPortalTests(unittest.TestCase):
         self.assertEqual(quote['status'], 200)
         self.assertTrue(quote['body'].startswith(b'%PDF'))
         content = self.get(base+'/ficha', session)['body']
-        self.assertIn('Ver presupuesto', content['html'])
+        self.assertIn('Ver presupuesto', content['side'])
         self.assertIn('Informe técnico autorizado', content['print'])
         self.assertEqual(post('/api/portal/settings', cdi_report=False)['status'], 200)
         self.assertEqual(self.get(base+'/informe', session)['status'], 404)

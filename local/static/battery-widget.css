@@ -271,3 +271,11 @@
  .equip-battery-widget *{animation:none!important;transition:none!important}
  .equip-battery-glass{opacity:.35;mix-blend-mode:normal}
 }
+/* CRE 7.0 · Batería medida al 0 %: sin segmentos llenos, la primera cámara late en el tono crítico; no simula carga ni riesgo físico. */
+.equip-battery-widget[data-tone=rojo]:not(:has([data-battery-filled])) .equip-battery-segment:first-child .equip-battery-slot{
+ animation:equip-battery-empty-pulse 3.6s ease-in-out infinite;
+}
+@keyframes equip-battery-empty-pulse{
+ 0%,65%,100%{background-color:transparent;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--battery-slot-edge) 80%,transparent),inset 0 2px 3px rgba(0,0,0,.45)}
+ 32%{box-shadow:inset 0 0 0 1px var(--battery-ink),inset 0 0 9px color-mix(in srgb,var(--battery-ink) 75%,transparent)}
+}

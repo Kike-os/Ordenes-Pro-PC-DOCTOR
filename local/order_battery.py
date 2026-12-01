@@ -11,7 +11,7 @@ import battery_diagnostics as diagnostics
 
 from order_evidence import sniff
 
-TYPES = frozenset(('portatil', 'gaming'))
+TYPES = frozenset(('portatil', 'notebook', 'gaming'))  # CRE 7.0: «Notebook» también es un portátil con batería
 STATES = ('pendiente', 'evaluada', 'no_evaluada')
 MAX_IMAGE = 750_000
 HISTORY_PAGE = 20

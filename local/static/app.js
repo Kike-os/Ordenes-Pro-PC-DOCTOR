@@ -5413,6 +5413,7 @@ async function editCustomerDevice(orderId){
   message.textContent='';
   const device=batteryCheckbox(form,'Autorizar ficha técnica para el cliente verificado',!!data.device_approved,false);
   const hardware=batteryCheckbox(form,'Autorizar especificaciones registradas',!!data.hardware_approved,false);
+  const accessories=batteryCheckbox(form,'Mostrar los accesorios recibidos',!!data.accessories_approved,false);
   const report=batteryCheckbox(form,'Autorizar el informe con seguimientos técnicos visibles',!!data.report_approved,false);
   const quote=batteryCheckbox(form,'Autorizar consulta del presupuesto enviado',!!data.quote_approved,false);
   const recommended=batteryCheckbox(form,'Publicar la recomendación de reemplazo de batería',!!data.replacement_recommended,false);
@@ -5428,7 +5429,7 @@ async function editCustomerDevice(orderId){
   form.addEventListener('submit',async event=>{
    event.preventDefault();save.disabled=true;
    try{
-    await api(endpoint,{device_approved:device.checked,hardware_approved:hardware.checked,photo:photo.control.value,report_approved:report.checked,quote_approved:quote.checked,
+    await api(endpoint,{device_approved:device.checked,hardware_approved:hardware.checked,accessories_approved:accessories.checked,photo:photo.control.value,report_approved:report.checked,quote_approved:quote.checked,
      replacement_recommended:recommended.checked,replacement_part:replacement.control.value,replacement_quote:replacementBudget.control.value,
      ...Object.fromEntries(Object.entries(fields).map(([key,input])=>[key,input.value]))});
     dialog.close();toast('Ficha técnica actualizada.','success');
