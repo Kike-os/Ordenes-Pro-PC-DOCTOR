@@ -2751,6 +2751,16 @@ class Handler(BaseHTTPRequestHandler):
                 if user['role']!='administrador':return self.reply(403,{'error':'Solo administración puede ver ADI AutoCare.'})
                 import autocare
                 return self.reply(200,autocare.overview(c,reception_now()))
+            proof_get=re.fullmatch(r'/api/payments/proofs/([0-9]{1,9})/file',path)
+            if proof_get or path=='/api/payments/intelligence':
+                # Comprobantes del cliente y ADI Payment Intelligence: solo administración; cada archivo abierto queda auditado.
+                if user['role']!='administrador':return self.reply(403,{'error':'Acceso no permitido.'})
+                import payment_delivery
+                if not proof_get:return self.reply(200,payment_delivery.intelligence(c,reception_now()))
+                try:name,mime,content,proof=payment_delivery.proof_file(c,int(proof_get[1]),user)
+                except payment_delivery.PaymentError as error:return self.reply(error.status,{'error':str(error)})
+                audit(c,user['id'],'payment_proof_viewed',proof['order_id']);c.commit()
+                return self.reply(200,content,mime,filename=name)
             if path.startswith('/api/payments/'):
                 # Centro de Métodos de Pago: catálogo de tarjetas, factores DATAFAST y simulador (solo lectura, sin datos de clientes).
                 import card_finance
@@ -4426,6 +4436,22 @@ class Handler(BaseHTTPRequestHandler):
                         return self.reply(404,{'error':'No encontrado.'})
                     except gdrive_backup.BackupError as error:
                         return self.reply(error.status,{'error':str(error),'fields':getattr(error,'fields',{}),'backups':gdrive_backup.overview(c)})
+                proof_post=re.fullmatch(r'/api/payments/proofs/([0-9]{1,9})',path)
+                if proof_post or path=='/api/payments/reminder-days':
+                    # Verificación administrativa de comprobantes: confirmar registra el pago una sola vez y lo vincula.
+                    if user['role']!='administrador':return self.reply(403,{'error':'Solo administración verifica comprobantes.'})
+                    import payment_delivery
+                    now=reception_now()
+                    try:
+                        if not proof_post:
+                            payment_delivery.set_reminder_days(c,data.get('days',''),user);audit(c,user['id'],'payment_reminder_days')
+                            return self.reply(200,{'ok':True,'days':payment_delivery.reminder_days(c)})
+                        proof=payment_delivery.get_proof(c,int(proof_post[1]));result=payment_delivery.review(c,proof['id'],data,user,now)
+                    except payment_delivery.PaymentError as error:
+                        c.rollback();return self.reply(error.status,{'error':str(error),'fields':error.fields})
+                    order_workspace.event(c,proof['order_id'],user['id'],now,'payment','Comprobante '+proof['code']+' del presupuesto '+proof['quote_code']+': '+payment_delivery.PROOF_STATUS[result['status']].lower()+'.')
+                    audit(c,user['id'],'payment_proof_'+result['status'],proof['order_id'])
+                    return self.reply(200,{'ok':True,'result':result,'quote':quotes.detail(c,quotes.get(c,proof['quote_id']))})
                 if path in ('/api/payments/factors/confirm','/api/payments/factors/edit'):
                     # Factores DATAFAST: confirmación y corrección administrativas, con quién, cuándo y el documento (registro que no se modifica).
                     if user['role']!='administrador':return self.reply(403,{'error':'Solo administración confirma o corrige los factores.'})
@@ -6552,6 +6578,17 @@ class Handler(BaseHTTPRequestHandler):
                             quotes.event(c,found['id'],'cuenta_bancaria',('Cuenta para depósito o transferencia: '+banking.label(account)) if account else 'Sin cuenta bancaria indicada.',now,user)
                             return self.reply(200,{'ok':True,'quote':quotes.detail(c,quotes.get(c,found['id']))})
                         if user['role']!='administrador':return self.reply(403,{'error':'Solo administración puede enviar, decidir o cancelar presupuestos.'})
+                        if action in ('payment_terms','payment_exception','payment_uploads'):
+                            # Smart Payment Delivery: condiciones, excepción auditada y recepción de comprobantes. Nunca acredita dinero.
+                            import payment_delivery
+                            try:
+                                if action=='payment_terms':payment_delivery.save_terms(c,'presupuesto',found['id'],data,user,now)
+                                elif action=='payment_exception':payment_delivery.authorize_exception(c,found,data.get('reason',''),user,now)
+                                else:payment_delivery.set_uploads(c,found,str(data.get('closed',''))=='1',user,now)
+                            except payment_delivery.PaymentError as error:
+                                c.rollback();return self.reply(error.status,{'error':str(error),'fields':error.fields})
+                            audit(c,user['id'],'quote_'+action,found['order_id'])
+                            return self.reply(200,{'ok':True,'quote':quotes.detail(c,quotes.get(c,found['id']))})
                         if action in ('version','pending_version'):
                             # «pending_version»: continuación con solo las partidas que el cliente dejó pendientes; lo ya autorizado se conserva.
                             created=quotes.create(c,found['order_id'],user,now,pending_only=action=='pending_version',base=found);audit(c,user['id'],'quote_created',found['order_id'])

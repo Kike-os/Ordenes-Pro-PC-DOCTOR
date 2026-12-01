@@ -331,6 +331,11 @@ def held(c, order_id):
     return [dict(r) for r in rows if r['id'] in live]
 
 
+def order_missing(c, order_id):
+    """Centavos de anticipo que faltan por confirmar en los presupuestos retenidos de la orden (0 si no hay)."""
+    return sum(s['missing_cents'] for s in (summary(c, quotes.get(c, row['id'])) for row in held(c, order_id)) if not s['exception'])
+
+
 def block_message(c, order_id):
     """Motivo por el que todavía no se puede iniciar el trabajo, o ''."""
     rows = held(c, order_id)

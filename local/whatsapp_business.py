@@ -493,7 +493,9 @@ def money_fact(c, event, oid):
     """Importe real del aviso de pago, o '' si no corresponde (sin saldo o sin un pago confirmado)."""
     import equipment
     if event in ('anticipo_solicitado', 'pago_recordatorio'):
-        balance = equipment.money(c, oid)['balance_cents']
+        import payment_delivery
+        advance = payment_delivery.order_missing(c, oid) if event == 'anticipo_solicitado' else 0
+        balance = advance or equipment.money(c, oid)['balance_cents']   # con anticipo exigido, se pide exactamente lo que falta
         return equipment.usd(balance) if balance > 0 else ''
     row = c.execute("SELECT p.amount_cents FROM order_payments p WHERE p.order_id=? AND p.scope='equipo' AND p.kind='pago' AND p.voided_at IS NULL "
                     "AND NOT EXISTS(SELECT 1 FROM bank_transfers t WHERE t.payment_id=p.id AND t.status IN ('pendiente','rechazado')) ORDER BY p.id DESC LIMIT 1", (oid,)).fetchone()

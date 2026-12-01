@@ -305,6 +305,29 @@ class PaymentDeliveryTests(Base):
         self.assertEqual(pd.intelligence(self.c, later + timedelta(days=9))['reminders'], [])   # con un comprobante en revisión no se vuelve a pedir
         self.assertEqual(len(pd.intelligence(self.c, later)['proofs']), 1)
 
+    def test_staff_api_is_admin_only_and_confirms_once(self):
+        self.prepare()
+        def post(path, data, cookie=None, csrf=None):
+            return self.request(path, data, cookie=cookie or self.cookie, csrf=csrf or self.csrf)
+        self.c.commit()
+        bad = post('/api/quotes/%d' % self.qid, {'action': 'payment_terms', 'mode': 'porcentaje', 'percent': '50', 'accounts': ''})
+        self.assertEqual((bad['status'], list(bad['body']['fields'])), (400, ['accounts']), bad['body'])
+        ok = post('/api/quotes/%d' % self.qid, {'action': 'payment_terms', 'mode': 'porcentaje', 'percent': '50', 'accounts': str(self.accounts[0])})
+        self.assertEqual((ok['status'], ok['body']['quote']['payment']['required_cents']), (200, 5000), ok['body'])
+        self.approve()
+        self.assertEqual(pd.order_missing(self.c, self.oid), 5000)
+        pid, _ = self.proof()
+        self.c.commit()
+        self.assertEqual(self.request('/api/payments/proofs/%d/file' % pid)['status'], 401)
+        self.assertEqual(post('/api/payments/proofs/%d' % pid, {'action': 'confirmar'}, csrf='x')['status'], 403)
+        self.assertEqual(self.request('/api/payments/proofs/%d/file' % pid, cookie=self.cookie)['status'], 200)
+        self.assertEqual(self.request('/api/payments/intelligence', cookie=self.cookie)['body']['proofs'][0]['id'], pid)
+        first = post('/api/payments/proofs/%d' % pid, {'action': 'confirmar'})
+        self.assertEqual((first['status'], first['body']['quote']['payment']['state']), (200, 'anticipo_confirmado'), first['body'])
+        self.assertEqual(post('/api/payments/proofs/%d' % pid, {'action': 'confirmar'})['status'], 409)
+        self.assertEqual(self.c.execute('SELECT COUNT(*) FROM order_payments WHERE order_id=?', (self.oid,)).fetchone()[0], 1)
+        self.assertEqual(pd.order_missing(self.c, self.oid), 0)
+
     def test_missing_migration_keeps_quotes_working(self):
         self.prepare()
         for table in ('payment_proofs', 'payment_exceptions', 'payment_terms_events', 'payment_terms_accounts', 'payment_terms'):
