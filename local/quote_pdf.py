@@ -239,7 +239,30 @@ def render(quote, order, link=None):
     state['y'] += 16
 
     # Datos para depósito o transferencia (catálogo central de cuentas). No en presupuestos rechazados ni cancelados.
-    account = quote.get('bank_account')
+    # Smart Payment Delivery: condiciones y cuentas elegidas para este presupuesto; sin ellas, la cuenta única de siempre.
+    payment = quote.get('payment') or {}
+    shown = bool(payment.get('configured') and (payment['mode'] != 'sin_anticipo' or payment['accounts'])) and quote['status'] not in ('rechazado', 'cancelado')
+    if shown:
+        heading('Condiciones de pago', 90)
+        facts = [('Total', quotes.usd(payment['total_cents']))]
+        if payment['required_cents']:
+            facts.append(('Pago total requerido' if payment['mode'] == 'total' else 'Anticipo requerido' + (' (%s %%)' % payment['percent'] if payment['percent'] else ''), quotes.usd(payment['required_cents'])))
+        if payment['confirmed_cents']:
+            facts.append(('Abonos confirmados', quotes.usd(payment['confirmed_cents'])))
+        if payment['missing_cents']:
+            facts.append(('Falta para continuar', quotes.usd(payment['missing_cents'])))
+        pairs(facts + [('Saldo', quotes.usd(payment['balance_cents'])), ('Estado del pago', payment['state_label'])], 3)
+        for paragraph in payment['message']:
+            for row in wrap(paragraph, W - 2 * M, 8.6):
+                need(12)
+                text(row, M, state['y'], 8.6, False, INK)
+                state['y'] += 11.5
+            state['y'] += 3
+        state['y'] += 4
+        for a in payment['accounts'] if payment['balance_cents'] else []:
+            heading('Cuenta principal' if a['is_main'] and len(payment['accounts']) > 1 else 'Cuenta autorizada', 60)
+            pairs([('Banco', a['bank']), ('Tipo de cuenta', a['type_label']), ('Número de cuenta', a['number']), ('Titular', a['holder']), ('RUC / identificación', a['holder_id'])], 3)
+    account = None if shown else quote.get('bank_account')
     if account and quote['status'] not in ('rechazado', 'cancelado'):
         heading('Datos para depósito o transferencia', 60)
         pairs([('Banco', account['bank']), ('Tipo de cuenta', account['type_label']), ('Número de cuenta', account['number']),

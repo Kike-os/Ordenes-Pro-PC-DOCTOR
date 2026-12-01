@@ -328,6 +328,27 @@ class PaymentDeliveryTests(Base):
         self.assertEqual(self.c.execute('SELECT COUNT(*) FROM order_payments WHERE order_id=?', (self.oid,)).fetchone()[0], 1)
         self.assertEqual(pd.order_missing(self.c, self.oid), 0)
 
+    def test_pdf_mail_and_notices_show_the_real_situation(self):
+        import quote_pdf
+        from unittest.mock import patch
+        self.prepare()
+        self.terms(percent='50')
+        self.approve()
+        pid, _ = self.proof()
+        self.c.commit()
+        detail = quotes.detail(self.c, quotes.get(self.c, self.qid))
+        self.assertTrue(quote_pdf.render(quotes.with_pdf_photos(self.c, detail), app.order_document(self.c, self.oid), None).startswith(b'%PDF'))
+        feed = self.request('/api/notifications', cookie=self.cookie)
+        self.assertEqual(feed['status'], 200)
+        self.assertIn('1 comprobante de pago por verificar', str(feed['body']))
+        sent = []
+        with patch.object(app.mail_pro, 'configured', return_value=True), patch.object(app, 'send_institutional', side_effect=lambda *a, **k: sent.append(a)):
+            r = self.request('/api/payments/proofs/%d' % pid, {'action': 'confirmar'}, cookie=self.cookie, csrf=self.csrf)
+        self.assertEqual((r['status'], r['body']['result']['mail'], len(sent)), (200, 'sent', 1), r['body'])
+        self.assertIn('se autoriza la continuación', sent[0][5])
+        self.assertNotIn('2200000', sent[0][5])
+        self.assertNotIn('por verificar', str(self.request('/api/notifications', cookie=self.cookie)['body']))
+
     def test_missing_migration_keeps_quotes_working(self):
         self.prepare()
         for table in ('payment_proofs', 'payment_exceptions', 'payment_terms_events', 'payment_terms_accounts', 'payment_terms'):

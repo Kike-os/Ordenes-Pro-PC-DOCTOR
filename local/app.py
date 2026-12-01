@@ -4451,6 +4451,14 @@ class Handler(BaseHTTPRequestHandler):
                         c.rollback();return self.reply(error.status,{'error':str(error),'fields':error.fields})
                     order_workspace.event(c,proof['order_id'],user['id'],now,'payment','Comprobante '+proof['code']+' del presupuesto '+proof['quote_code']+': '+payment_delivery.PROOF_STATUS[result['status']].lower()+'.')
                     audit(c,user['id'],'payment_proof_'+result['status'],proof['order_id'])
+                    result['mail']='not_configured'
+                    if result['status'] in ('confirmado','rechazado'):
+                        # La decisión ya quedó guardada: si el correo falla, no se pierde ni se repite el pago.
+                        c.commit();document=order_document(c,proof['order_id']);email=(document.get('email') or '').strip()
+                        if mail_pro.configured() and re.fullmatch(r'[^\s@<>]+@[^\s@<>.]+(?:\.[^\s@<>.]+)+',email):
+                            subject,body=payment_delivery.client_notice(c,proof['id'],document['client'])
+                            try:send_institutional(c,'quote','Estado de su pago',email,subject,body,proof['order_id'],user['id']);result['mail']='sent'
+                            except mail_pro.MailError as error:print('payment-notice',error.kind,flush=True);result['mail']='failed'
                     return self.reply(200,{'ok':True,'result':result,'quote':quotes.detail(c,quotes.get(c,proof['quote_id']))})
                 if path in ('/api/payments/factors/confirm','/api/payments/factors/edit'):
                     # Factores DATAFAST: confirmación y corrección administrativas, con quién, cuándo y el documento (registro que no se modifica).

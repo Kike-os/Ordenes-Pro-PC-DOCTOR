@@ -23,7 +23,8 @@ class PaymentDeliveryUiTests(base.Base):
     def shot(self, page, name):
         if SHOTS and page.locator('.pay4').count():
             Path(SHOTS).mkdir(parents=True, exist_ok=True)
-            page.locator('.pay4').evaluate("n=>n.scrollIntoView({block:'start'})")
+            page.locator('.pay4').evaluate("n=>{const b=[...document.querySelectorAll('dialog[open] *')].find(x=>x.contains(n)&&x.scrollHeight>x.clientHeight+40&&/auto|scroll/.test(getComputedStyle(x).overflowY));if(b)b.scrollTop+=n.getBoundingClientRect().top-b.getBoundingClientRect().top-90;}")
+            page.wait_for_timeout(700)
             page.screenshot(path=str(Path(SHOTS) / (name + '.png')))
         elif SHOTS:
             Path(SHOTS).mkdir(parents=True, exist_ok=True)
@@ -76,6 +77,7 @@ class PaymentDeliveryUiTests(base.Base):
             page.set_viewport_size({'width': 1280, 'height': 900})
             heights = page.eval_on_selector_all('.pay4 .pay4-btn', 'n=>n.map(x=>x.getBoundingClientRect().height)')
             self.assertTrue(heights and all(34 <= h <= 38 for h in heights), heights)
+            self.assertEqual(set(page.eval_on_selector_all('.pay4-field select,.pay4-field:not([hidden]) input', 'n=>n.map(x=>x.getBoundingClientRect().height)')), {38}, 'selectores de 38 px')
             chosen = pd.accounts(self.c, 'presupuesto', self.qid)[0]['id']
             self.approve()
             pid, _ = self.proof(amount='75,00', account=str(chosen))

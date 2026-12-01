@@ -687,6 +687,25 @@ def intelligence(c, now):
     return out
 
 
+def client_notice(c, proof_id, client):
+    """Aviso al cliente de la decisión tomada sobre su comprobante: (asunto, cuerpo). Sin datos bancarios ni motivos internos."""
+    p = get_proof(c, proof_id)
+    s = summary(c, quotes.get(c, p['quote_id']))
+    if p['status'] == 'confirmado':
+        paid = c.execute('SELECT amount_cents FROM order_payments WHERE id=?', (p['payment_id'],)).fetchone()[0]
+        state = ['Confirmamos el pago de %s correspondiente al presupuesto N.º %s.' % (usd(paid), p['quote_code']),
+                 'Con este pago está confirmado el total del presupuesto.' if not s['balance_cents'] else
+                 'El pago requerido está confirmado y se autoriza la continuación del servicio. Saldo: %s.' % usd(s['balance_cents']) if not s['missing_cents'] else
+                 'Para continuar con el servicio resta confirmar %s.' % usd(s['missing_cents'])]
+        subject = 'Pago confirmado'
+    else:
+        state = ['No pudimos validar el comprobante %s del presupuesto N.º %s.' % (p['code'], p['quote_code']), 'Motivo: ' + p['review_note'].rstrip('.') + '.',
+                 'Puede adjuntar otro comprobante desde el enlace de su presupuesto o comunicarse con nosotros.']
+        subject = 'Comprobante por corregir'
+    parts = ['Estimado/a %s:' % client, *state, 'PC-DOCTOR S.A. nunca solicita contraseñas bancarias ni códigos de seguridad.', 'Atentamente,', 'Departamento Administrativo', 'PC-DOCTOR S.A.']
+    return 'PC-DOCTOR S.A. | %s · Presupuesto N.º %s' % (subject, p['quote_code']), '\n\n'.join(parts)
+
+
 # ---- Textos para el correo ----------------------------------------------------------------------------------------------------------
 
 def mail_parts(c, quote, pay_url=''):

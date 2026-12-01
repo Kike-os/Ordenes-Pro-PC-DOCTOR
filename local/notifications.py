@@ -349,6 +349,14 @@ def build(c, user, now, mail_access=False, hidden=False, limit=40):
                     items.append(dict(alert_item, icon='status', at=stamp, href='#settings?tab=backups', group='alert'))
             except Exception:
                 pass
+        try:
+            # Smart Payment Delivery: comprobantes de clientes por verificar (recibirlos no acredita el pago).
+            import payment_delivery
+            if user['role'] == 'administrador' and payment_delivery.installed(c):
+                waiting_proofs = c.execute("SELECT COUNT(*) FROM payment_proofs WHERE status IN ('recibido','validacion')").fetchone()[0]
+                alert('payment-proofs', waiting_proofs, 'payment', 'warning', plural(waiting_proofs, 'comprobante de pago por verificar', 'comprobantes de pago por verificar'), 'Recibidos por el enlace del presupuesto. El pago no se acredita hasta confirmarlo.', '#orders?id=%s' % (c.execute("SELECT order_id FROM payment_proofs WHERE status IN ('recibido','validacion') ORDER BY id LIMIT 1").fetchone() or [''])[0])
+        except Exception as error:
+            print('aviso de comprobantes', type(error).__name__, flush=True)
         chats = c.execute("SELECT COALESCE(SUM(last_seen_admin='' AND EXISTS(SELECT 1 FROM adi_messages m WHERE m.conversation_id=ac.id AND m.author='client')),0) FROM adi_conversations ac").fetchone()[0]
         alert('chats', chats, 'support', 'info', plural(chats, 'conversación nueva', 'conversaciones nuevas'), 'Clientes que esperan atención en vivo.', '#live')
         waiting = c.execute("SELECT COUNT(*) FROM adi_conversations WHERE mode='human' AND assigned_to IS NULL").fetchone()[0]
