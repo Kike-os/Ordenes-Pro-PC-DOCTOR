@@ -152,7 +152,7 @@ _LEGACY = (
     ('autorizacion', '/autorizar/' + AUTHORIZATION),
     ('cita-tecnica', '/reagendar(?:/' + AUTHORIZATION + ')?'),
     ('condiciones-servicio', '/conditions(?:/' + TERMS + ')?'),
-    ('presupuesto', '/presupuesto/' + DOCUMENT),
+    ('presupuesto', '/presupuesto/' + DOCUMENT + '(?:/pago)?'),
     ('proforma', '/proforma/' + DOCUMENT),
     ('licencias', '/licencias/' + DOCUMENT),
     ('mantenimiento', r'/mantenimiento/[A-Za-z0-9_-]{40,60}'),

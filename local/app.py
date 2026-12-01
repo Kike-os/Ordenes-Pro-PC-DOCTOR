@@ -1629,9 +1629,19 @@ class Handler(BaseHTTPRequestHandler):
                     return self.reply(200,quote_pdf.render(quotes.with_pdf_photos(c,quotes.detail(c,quote)),dict(document,identification=number[:2]+'*'*max(0,len(number)-2) if number else ''),dict(live,url=smart_links.url('presupuesto', quote_page[1])) if live else None),'application/pdf',filename=quote['code']+'-PRESUPUESTO.pdf')
                 if quote['status']!='enviado':
                     rows=quotes.items_of(c,quote['id'])
-                    return self.reply(200,quotes.result_page(quote_page[1],quote,document,rows,quotes.bank_html(quotes.bank_for(c,quote)),__import__('quote_page').extras(c,rows),now,quotes.successor(c,quote),quotes.newer(c,quote)),'text/html; charset=utf-8')
+                    return self.reply(200,quotes.result_page(quote_page[1],quote,document,rows,quotes.bank_section(c,quote,quote_page[1]),__import__('quote_page').extras(c,rows),now,quotes.successor(c,quote),quotes.newer(c,quote)),'text/html; charset=utf-8')
                 if not link['usable']:return self.reply(404,quotes.missing_page(),'text/html; charset=utf-8')
                 return self.reply(200,quotes.identify_page(quote_page[1],quote,document,'',now),'text/html; charset=utf-8')
+            pay_page=re.fullmatch(r'/presupuesto/([A-Za-z0-9_-]{30,80})/pago',path)
+            if pay_page:
+                # Pago del presupuesto aprobado: identidad antes de mostrar cuentas, importes o recibir comprobantes.
+                import payment_page,payment_delivery
+                if limited(c,'quote-ip:'+digest(self.client_address[0]),60,300):return self.reply(429,{'error':'Demasiadas consultas. Intenta más tarde.'})
+                now=reception_now();quote,link=quotes.lookup(c,pay_page[1],now)
+                if not quote:return self.reply(404,quotes.missing_page(),'text/html; charset=utf-8')
+                document=order_document(c,quote['order_id'])
+                if not payment_delivery.terms(c,'presupuesto',quote['id']) or not payment_delivery.link_usable(c,quote,link,now):return self.reply(404,payment_page.unavailable(quote,document,now),'text/html; charset=utf-8')
+                return self.reply(200,payment_page.identify(pay_page[1],quote,document,'',now),'text/html; charset=utf-8')
             authorize_page=re.fullmatch(r'/autorizar/([A-Za-z0-9_-]{20,80})(/comprobante\.pdf)?',path)
             if authorize_page:
                 import client_authorization
@@ -3751,6 +3761,32 @@ class Handler(BaseHTTPRequestHandler):
                 forwarded=(self.headers.get('X-Forwarded-For') or '').split(',')[0].strip()
                 page,decision=proformas.handle(c,token,row,link,form,now,{'ip':(forwarded or self.client_address[0])[:60],'agent':(self.headers.get('User-Agent') or '')[:160]})
                 if decision:audit(c,None,'proforma_client_'+decision,row['id'])
+                c.commit()
+            return self.reply(200,page,'text/html; charset=utf-8')
+        pay_post=re.fullmatch(r'/presupuesto/([A-Za-z0-9_-]{30,80})/pago',urlsplit(self.path).path)
+        if pay_post:
+            import payment_page,payment_delivery
+            try:length=int(self.headers.get('Content-Length','0') or 0)
+            except ValueError:length=0
+            kind=self.headers.get('Content-Type','') or '';multipart=kind.lower().startswith('multipart/form-data')
+            if length<=0 or length>(payment_delivery.BODY_LIMIT if multipart else 4000):return self.reply(413 if multipart else 400,{'error':'El comprobante debe pesar hasta 3 MB.' if multipart else 'Solicitud inválida.'})
+            token=pay_post[1]
+            with connect() as c:
+                if limited(c,'quote-pay:'+digest(token),20,900) or limited(c,'quote-ip:'+digest(self.client_address[0]),60,300):
+                    c.commit();return self.reply(429,{'error':'Demasiados intentos. Intenta más tarde.'})
+                c.commit();raw=self.rfile.read(length);upload=None
+                try:
+                    if multipart:form,upload=payment_delivery.parse_form(kind,raw)
+                    else:form={key:values[0] for key,values in parse_qs(raw.decode('utf-8','replace'),keep_blank_values=True).items()}
+                except payment_delivery.PaymentError as error:return self.reply(400,{'error':str(error)})
+                c.execute('BEGIN IMMEDIATE')
+                now=reception_now();quote,link=quotes.lookup(c,token,now)
+                if not quote:
+                    c.commit();return self.reply(404,quotes.missing_page(),'text/html; charset=utf-8')
+                page,proof=payment_page.handle(c,token,quote,link,order_document(c,quote['order_id']),form,upload,now)
+                if proof:
+                    order_workspace.event(c,quote['order_id'],None,now,'payment','Comprobante de pago recibido del cliente para el presupuesto '+quote['code']+': pendiente de verificación.')
+                    audit(c,None,'payment_proof_received',proof)
                 c.commit()
             return self.reply(200,page,'text/html; charset=utf-8')
         quote_post_public=re.fullmatch(r'/presupuesto/([A-Za-z0-9_-]{30,80})',urlsplit(self.path).path)
@@ -6580,10 +6616,10 @@ class Handler(BaseHTTPRequestHandler):
                                 c.commit();result='not_configured'
                                 try:
                                     if mail_pro.configured():
-                                        detail=quotes.detail(c,quotes.get(c,found['id']))
+                                        detail=quotes.detail(c,quotes.get(c,found['id']));payment_parts=__import__('payment_delivery').mail_parts(c,quotes.get(c,found['id']),smart_links.url('presupuesto',token,'pago'))
                                         body='\n'.join(['Estimado/a '+document['client']+':','','Le enviamos el presupuesto N.º '+found['code']+' correspondiente a su orden de servicio '+document['code']+'.','',
                                             'Total cotizado: '+quotes.usd(detail['totals']['quoted'])+' (impuestos incluidos).']+(['Válido hasta el '+appointments.date.fromisoformat(detail['valid_until']).strftime('%d/%m/%Y')+'.'] if detail['valid_until'] else [])+['',
-                                            'Para revisar el detalle y aprobar o rechazar cada servicio, ingrese al siguiente enlace privado:','',link,'',
+                                            *[x for part in payment_parts for x in (part,'')],'Para revisar el detalle y aprobar o rechazar cada servicio, ingrese al siguiente enlace privado:','','[Aprobar presupuesto]('+link+')' if payment_parts else link,'',
                                             public_identity.instruction(public_identity.kind(document.get('identification'), document.get('document_type'))).rstrip('.') + '. El enlace es personal: no lo reenvíes.','',
                                             'No se ejecutará ningún trabajo sin su autorización.','','Atentamente,','','Departamento de Servicio Técnico','PC-DOCTOR S.A.'])
                                         import quote_pdf

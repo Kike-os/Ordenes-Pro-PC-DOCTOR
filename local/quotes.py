@@ -494,7 +494,7 @@ def detail(c, quote):
         item['category_label'] = CATEGORIES[item['category']]
         item['execution_label'] = EXECUTION[item['execution']]
     return dict(quote, mail_state=mail_state(c, quote['id']), client_note=client_note(c, quote['id']), status_label=STATUS[quote['status']], editable=quote['status'] in EDITABLE, items=items, totals=totals(items, quote['tax_rate_bp'], quote['discount_bp']), discount_label=DISCOUNTS[quote['discount_bp']],
-                bank_account=bank_for(c, quote), bank_enabled=not __import__('invoicing').TEST_MODE, acceptance=dict(acceptance, signed=bool(acceptance['signature'])) if acceptance else None, identity_document=dict(paper) if paper else None, link=dict(link) if link else None,
+                bank_account=bank_for(c, quote), payment=__import__('payment_delivery').public_state(c, quote), bank_enabled=not __import__('invoicing').TEST_MODE, acceptance=dict(acceptance, signed=bool(acceptance['signature'])) if acceptance else None, identity_document=dict(paper) if paper else None, link=dict(link) if link else None,
                 events=[dict(r) for r in c.execute('SELECT event,detail,actor,created_at FROM quote_events WHERE quote_id=? ORDER BY id DESC LIMIT 60', (quote['id'],))])
 
 
@@ -1100,6 +1100,12 @@ def bank_html(account):
             '<p class="quote-bank-note" data-copy-status role="status"></p></section>') % (rows, e(account['copy_text'], quote=True))
 
 
+def bank_section(c, quote, token=''):
+    """Condiciones de pago y cuentas elegidas para este presupuesto; sin ellas, la cuenta única de siempre. Tras decidir, solo el acceso al pago."""
+    import payment_page
+    return (payment_page.result_block(c, quote, token) if token else payment_page.terms_block(c, quote)) or bank_html(bank_for(c, quote))
+
+
 def decision_page(token, passkey, quote, order, items, errors=None, form=None, bank='', extra=None, now=None):
     import quote_page
     return quote_page.decision_page(token, passkey, quote, order, items, errors, form, bank, extra, now)
@@ -1124,9 +1130,9 @@ def handle(c, token, quote, link, order, form, now, origin):
     import quote_page
     items = items_of(c, quote['id'])
     extra = quote_page.extras(c, items)
-    bank = lambda: bank_html(bank_for(c, quote))
+    bank = lambda: bank_section(c, quote)
     if quote['status'] != 'enviado' or not link['usable']:
-        return (result_page(token, quote, order, items, bank(), extra, now, successor(c, quote), newer(c, quote)) if quote['status'] != 'enviado' else missing_page()), None
+        return (result_page(token, quote, order, items, bank_section(c, quote, token), extra, now, successor(c, quote), newer(c, quote)) if quote['status'] != 'enviado' else missing_page()), None
     passkey = str(form.get('passkey', ''))
     if not passkey:
         # Paso 1: comprobación de identidad. Al acertar se emite una llave de un solo uso para el paso 2 (treinta minutos).
@@ -1145,7 +1151,8 @@ def handle(c, token, quote, link, order, form, now, origin):
             return identify_page(token, quote, order, str(error), now), None
         fields = dict(error.fields, expired=str(error)) if 'expired' in error.fields else error.fields
         return decision_page(token, passkey, quote, order, items, fields, form, bank(), extra, now), None
-    return result_page(token, get(c, quote['id']), order, items_of(c, quote['id']), bank(), extra, now), status
+    fresh = get(c, quote['id'])
+    return result_page(token, fresh, order, items_of(c, quote['id']), bank_section(c, fresh, token), extra, now), status
 
 
 def valid_passkey(link, passkey, now):

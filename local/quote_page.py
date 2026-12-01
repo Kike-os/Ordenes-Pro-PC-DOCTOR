@@ -16,7 +16,7 @@ import quotes
 import public_identity
 
 E = html.escape
-ASSET = 'compact-1'  # versión de los estáticos (evita cachés antiguas al publicar)
+ASSET = 'compact-2'  # versión de los estáticos (evita cachés antiguas al publicar)
 
 ICONS = {
     'copy': '<rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
