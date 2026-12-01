@@ -6,7 +6,7 @@ import appointments
 import versioning
 import mail_pro
 
-KEY = re.compile(r'[a-z]+:[A-Za-z0-9_.:\-]{1,80}')
+KEY = re.compile(r'[a-z][a-z-]*:[A-Za-z0-9_.:\-]{1,80}')
 EVENTS = {'created': ('order', 'info', 'Nueva orden registrada'), 'status': ('status', 'info', 'Cambio de estado'),
           'maintenance': ('maintenance', 'info', 'Mantenimiento'), 'follow_up': ('note', 'info', 'Seguimiento')}
 
@@ -328,6 +328,13 @@ def build(c, user, now, mail_access=False, hidden=False, limit=40):
                 label = {0: 'Mantenimiento preventivo para hoy' if days == 0 else 'Mantenimiento preventivo vencido', 7: 'Mantenimiento preventivo en 7 días o menos', 15: 'Mantenimiento preventivo en 15 días o menos', 30: 'Mantenimiento preventivo en 30 días o menos'}[threshold]
                 items.append({'key': 'maintenance:due:%d:%d:%d' % (row['id'], row['generation'], threshold), 'kind': 'warning' if threshold <= 7 else 'info', 'icon': 'maintenance', 'title': label + ' · ' + row['code'],
                               'detail': row['client'] + ' · ' + device + ' · ' + appointments.date.fromisoformat(row['due_date']).strftime('%d/%m/%Y'), 'at': stamp, 'href': '#maintenance', 'action': 'Ver mantenimiento', 'group': 'event'})
+    if staff:
+        # ADI Smart Notification Engine 3.0: presupuestos sin respuesta y comunicaciones fallidas.
+        try:
+            import notification_engine
+            notification_engine.detect(c, user, now, alert, plural)
+        except Exception as error:
+            print('motor de avisos', type(error).__name__, flush=True)
     if admin:
         # Protección de datos: dónde se guarda la información y si los respaldos de la base central están al día.
         import remote_db
@@ -420,12 +427,23 @@ def build(c, user, now, mail_access=False, hidden=False, limit=40):
         # los avisos de situación (alertas) no se agrupan y cada uno conserva su lectura y su ocultación.
         if item.get('group') != 'alert':
             item['thread'] = 't' + hashlib.sha1((item['title'] + '\n' + (item.get('detail') or '')).encode()).hexdigest()[:12]
+    import notification_engine
+    items = notification_engine.classify(items)
     items.sort(key=lambda item: (item['group'] != 'alert', ), reverse=False)
     alerts = [item for item in items if item['group'] == 'alert']
     rest = sorted((item for item in items if item['group'] != 'alert'), key=lambda item: item['at'], reverse=True)
     ordered = alerts + rest
     shown = ordered if limit is None else ordered[:limit]
-    return {'items': shown, 'unread': sum(1 for item in shown if not item['read']), 'total': len(shown), 'hidden_count': len(concealed)}
+    # Los contadores salen de TODOS los avisos visibles, no solo de los que caben en la respuesta.
+    return {'items': shown, 'unread': sum(1 for item in ordered if not item['read']), 'total': len(ordered), 'active_alerts': len(alerts), 'hidden_count': len(concealed)}
+
+
+def visible(c, user, full, limit=40):
+    """De una lista completa (build con hidden=None), lo que esta persona tiene a la vista y sus contadores reales."""
+    concealed = {row['key'] for row in c.execute('SELECT key FROM notification_hidden WHERE user_id=?', (user['id'],))}
+    items = [item for item in full['items'] if item['key'] not in concealed]
+    return {'items': items if limit is None else items[:limit], 'unread': sum(1 for item in items if not item['read']), 'total': len(items),
+            'active_alerts': sum(1 for item in items if item.get('operational')), 'hidden_count': full['hidden_count']}
 
 
 # Los riesgos de infraestructura (almacenamiento, respaldos) no se pueden ocultar: siguen visibles mientras exista la condición.

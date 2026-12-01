@@ -3231,7 +3231,17 @@ class Handler(BaseHTTPRequestHandler):
                     return self.reply(200,pending_center.activity_csv(result['rows']).encode('utf-8'),'text/csv; charset=utf-8',filename='actividad-centro-%s-%s.csv'%(result['from'],result['to']))
                 return self.reply(200,result)
             if path == '/api/notifications':
-                result=notifications.build(c,user,reception_now(),mail_allowed(user),parse_qs(urlsplit(self.path).query).get('hidden',[''])[0]=='1')
+                import notification_engine
+                query=parse_qs(urlsplit(self.path).query);now=reception_now();concealed=query.get('hidden',[''])[0]=='1';everything=query.get('all',[''])[0]=='1'
+                if concealed:result=notifications.build(c,user,now,mail_allowed(user),True)
+                else:
+                    # Una sola construcción por consulta: sirve para el panel, los contadores y el ciclo de vida de las alertas (incluye las ocultas).
+                    full=notifications.build(c,user,now,mail_allowed(user),None,limit=None)
+                    try:notification_engine.sync(c,full['items'],user,now,mail_allowed(user));c.commit()
+                    except Exception as error:c.rollback();print('notification-engine',type(error).__name__,flush=True)
+                    result=notifications.visible(c,user,full,None if everything else 40)
+                    if everything:result['resolved']=notification_engine.resolved(c,user,now,mail_allowed(user))
+                    result['prefs']=notification_engine.prefs(c,user);result['categories']=notification_engine.CATEGORIES
                 # Versión que ejecuta el servidor: permite avisar a una pestaña que quedó abierta con una versión anterior.
                 try:result['app_version']=versioning.load()['releases'][0]['version']
                 except Exception:pass
@@ -5148,6 +5158,11 @@ class Handler(BaseHTTPRequestHandler):
                     try:result=pending_actions.run(c,user,now,data,notices,audit)
                     except pending_actions.ActionError as error:c.rollback();return self.reply(error.status,{'error':str(error),'fields':error.fields})
                     return self.reply(200,result)
+                if path=='/api/notifications/prefs':
+                    import notification_engine
+                    saved=notification_engine.save_prefs(c,user,data.get('prefs'))
+                    if saved is None:return self.reply(400,{'error':'Preferencias no válidas.'})
+                    return self.reply(200,{'ok':True,'prefs':saved})
                 if path=='/api/notifications/hide':
                     keys=[key for key in str(data.get('keys','')).split(',') if key][:60]
                     if not keys:return self.reply(400,{'error':'Indica el aviso.'})
