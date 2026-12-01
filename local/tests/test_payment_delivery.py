@@ -349,6 +349,41 @@ class PaymentDeliveryTests(Base):
         self.assertNotIn('2200000', sent[0][5])
         self.assertNotIn('por verificar', str(self.request('/api/notifications', cookie=self.cookie)['body']))
 
+    def proforma(self):
+        import json
+        from test_proforma_orders import CLIENT, ITEMS
+        made = self.request('/api/proformas', dict(CLIENT, items=json.dumps(ITEMS), request_key='proforma-pay4-000001'), cookie=self.cookie, csrf=self.csrf)
+        self.assertEqual(made['status'], 200, made['body'])
+        return made['body']['id']
+
+    def test_proforma_accounts_show_on_page_and_pdf_without_touching_money(self):
+        import invoicing
+        import proformas
+        from unittest.mock import patch
+        self.prepare()
+        self.c.commit()
+        pid = self.proforma()
+        path = '/api/proformas/%d' % pid
+        post = lambda **d: self.request(path, dict(d, action='payment_accounts'), cookie=self.cookie, csrf=self.csrf)
+        before = self.request(path, cookie=self.cookie)['body']
+        self.assertEqual((before['payment_accounts'], before['payment_ready']), ([], True))
+        self.assertEqual(post(accounts='999999')['status'], 409)
+        done = post(accounts=','.join(map(str, self.accounts[:2])), main=str(self.accounts[1]))
+        self.assertEqual(done['status'], 200, done['body'])
+        self.assertEqual([a['id'] for a in done['body']['payment_accounts']], [self.accounts[1], self.accounts[0]])
+        for key in ('totals', 'paid_cents', 'balance_cents', 'advances'):
+            self.assertEqual(done['body'][key], before[key], key)
+        self.assertEqual(pd.terms(self.c, 'proforma', pid)['mode'], 'sin_anticipo', 'la proforma conserva sus anticipos de siempre')
+        with patch.object(invoicing, 'TEST_MODE', False):
+            html = str(proformas.decision_page(self.c, 'x' * 40, 'k', proformas.get(self.c, pid)))
+        self.assertIn('2200000000', html)
+        self.assertIn('2200000001', html)
+        self.assertNotIn('2200000002', html)
+        self.assertTrue(self.request(path + '.pdf', cookie=self.cookie)['body'].startswith(b'%PDF'))
+        banking.set_state(self.c, self.accounts[1], False, self.user, self.now)
+        self.c.commit()
+        self.assertEqual([(a['id'], a['is_main']) for a in self.request(path, cookie=self.cookie)['body']['payment_accounts']], [(self.accounts[0], True)])
+
     def test_missing_migration_keeps_quotes_working(self):
         self.prepare()
         for table in ('payment_proofs', 'payment_exceptions', 'payment_terms_events', 'payment_terms_accounts', 'payment_terms'):

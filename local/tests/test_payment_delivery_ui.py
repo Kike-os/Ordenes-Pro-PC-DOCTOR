@@ -37,6 +37,7 @@ class PaymentDeliveryUiTests(base.Base):
         super().setUp()
         self.prepare(('100,00', '50,00'))
         self.c.commit()
+        self.pid = base.PaymentDeliveryTests.proforma(self) if 'proforma' in self._testMethodName else 0
         server = ThreadingHTTPServer(('127.0.0.1', 0), app.Handler)
         Thread(target=server.serve_forever, daemon=True).start()
         self.addCleanup(server.server_close)
@@ -56,7 +57,7 @@ class PaymentDeliveryUiTests(base.Base):
             errors = []
             page.on('pageerror', lambda e: errors.append(str(e)))
             page.goto(self.url + '/')
-            page.wait_for_function("()=>typeof openQuoteEditor==='function'")
+            page.wait_for_function("()=>{try{return admin()}catch{return false}}")
             opened = "async([oid,qid])=>{document.querySelectorAll('dialog[open]').forEach(d=>d.close());const order=await api('/api/orders/'+oid);openQuoteEditor(order.order||order,qid);}"
             page.evaluate(opened, [self.oid, self.qid])
             block = page.locator('.pay4')
@@ -89,6 +90,46 @@ class PaymentDeliveryUiTests(base.Base):
             expect(block.locator('.pay4-head .pay4-pill')).to_have_text('Anticipo confirmado')
             self.shot(page, 'personal-confirmado')
             self.assertEqual(self.c.execute('SELECT COUNT(*) FROM order_payments WHERE order_id=?', (self.oid,)).fetchone()[0], 1)
+            self.assertEqual(errors, [])
+            browser.close()
+
+    def test_proforma_accounts_and_adi_panel(self):
+        pid = self.pid
+        self.terms(percent='50')
+        self.approve()
+        self.proof()
+        self.c.commit()
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch()
+            context = browser.new_context(viewport={'width': 1280, 'height': 900})
+            name, value = self.cookie.split('=', 1)
+            context.add_cookies([{'name': name, 'value': value, 'url': self.url}])
+            page = context.new_page()
+            errors = []
+            page.on('pageerror', lambda e: errors.append(str(e)))
+            page.goto(self.url + '/')
+            page.wait_for_function("()=>{try{return admin()}catch{return false}}")
+            page.evaluate("id=>{proformaDetail(id)}", pid)
+            page.wait_for_timeout(3000)
+            self.shot(page, 'proforma-detalle')
+            page.get_by_role('button', name='Proforma y cobros').click()
+            page.get_by_role('button', name='Cuentas para pagar').click()
+            dialog = page.locator('.pay4-dialog')
+            expect(dialog.locator('.pay4-account')).to_have_count(3)
+            dialog.locator('[name=pay4-account]').nth(1).check()
+            self.shot(page, 'proforma-1280')
+            for width in (390, 320):
+                page.set_viewport_size({'width': width, 'height': 900})
+                self.fits(page, '.pay4-dialog .pay4', 'proforma %d' % width)
+            self.shot(page, 'proforma-320')
+            dialog.get_by_role('button', name='Guardar cuentas').click()
+            expect(dialog).to_have_count(0)
+            page.evaluate("()=>document.querySelectorAll('dialog[open]').forEach(d=>d.close())")
+            page.set_viewport_size({'width': 1280, 'height': 900})
+            page.evaluate("()=>{const m=document.createElement('div');m.id='pay4-prueba';document.getElementById('module-content').replaceChildren(m);document.getElementById('module-content').closest('section,main')?.removeAttribute('hidden');m.append(payIntelligence());}")
+            panel = page.locator('#pay4-prueba .pay4-adi')
+            expect(panel.locator('.pay4-facts')).to_contain_text('Comprobantes por verificar', timeout=10000)
+            expect(panel.locator('.pay4-log')).to_contain_text('CP-000001')
             self.assertEqual(errors, [])
             browser.close()
 
