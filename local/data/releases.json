@@ -8,6 +8,30 @@
   },
   "releases": [
     {
+      "version": "1.12.0",
+      "date": "2026-12-01T00:21:02-05:00",
+      "type": "minor",
+      "status": "publicada",
+      "summary": "Appointment Management Premium 2.0",
+      "changes": {
+        "features": [
+          "Citas: ficha compacta con datos, acciones, comunicaciones e historial en una sola ventana (Appointment Management Premium 2.0)",
+          "Citas: envío directo por WhatsApp Business con plantillas aprobadas por Meta, vista previa, autorización y estado real",
+          "ADI Smart Appointment Intelligence 2.0: citas vencidas, inasistencias, enlaces y comunicaciones fallidas"
+        ],
+        "improvements": [],
+        "fixes": [
+          "Citas: el correo ya no oculta el motivo con «No se pudo preparar el mensaje»; valida la dirección y sale aunque falle la firma"
+        ],
+        "security": [
+          "Citas: el enlace de reagendamiento enviado por WhatsApp es de un solo uso y su token no queda registrado"
+        ],
+        "performance": []
+      },
+      "published_by": "Kike-os",
+      "authorized_by": "Administración PC-DOCTOR (encargo en chat, 01/12/2026: publicar tras superar las"
+    },
+    {
       "version": "1.11.3",
       "date": "2026-11-30T23:17:07-05:00",
       "type": "patch",

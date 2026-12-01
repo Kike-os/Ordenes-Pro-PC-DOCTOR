@@ -4,6 +4,24 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.12.0 — 2026-12-01 00:21 (UTC-05:00)
+
+Appointment Management Premium 2.0
+
+### Nuevas funcionalidades
+
+- Citas: ficha compacta con datos, acciones, comunicaciones e historial en una sola ventana (Appointment Management Premium 2.0)
+- Citas: envío directo por WhatsApp Business con plantillas aprobadas por Meta, vista previa, autorización y estado real
+- ADI Smart Appointment Intelligence 2.0: citas vencidas, inasistencias, enlaces y comunicaciones fallidas
+
+### Errores corregidos
+
+- Citas: el correo ya no oculta el motivo con «No se pudo preparar el mensaje»; valida la dirección y sale aunque falle la firma
+
+### Actualizaciones de seguridad
+
+- Citas: el enlace de reagendamiento enviado por WhatsApp es de un solo uso y su token no queda registrado
+
 ## v1.11.3 — 2026-11-30 23:17 (UTC-05:00)
 
 Estado real de los respaldos

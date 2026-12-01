@@ -5380,6 +5380,7 @@ class Handler(BaseHTTPRequestHandler):
                                 c.commit();return self.reply(200,appointment_whatsapp.prepare(c,row['id'],reception_now(),public_base_url()))
                             if action=='wa_status':return self.reply(200,{'history':appointment_whatsapp.communications(c,dict(row),'whatsapp')})
                             if limited(c,'appointment-wa:'+str(user['id']),limit=40,window=3600):return self.reply(429,{'error':'Alcanzaste el límite de envíos por hora.'})
+                            c.commit()  # la consulta a Meta no retiene la base
                             result=appointment_whatsapp.send(c,row['id'],data,user,reception_now(),public_base_url())
                             if not result.get('duplicate'):audit(c,user['id'],'appointment_whatsapp_'+result['status'],row['id'])
                             return self.reply(200,{'ok':True,'delivery':result})
