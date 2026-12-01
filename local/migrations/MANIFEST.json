@@ -137,5 +137,6 @@
  "137_adi_privacy_guard_2.sql": "797ad9f17de47b0cf212b08f2424c2f7d2adf6409da08845525c203b54737544",
  "138_adi_diagnosis_professional.sql": "f09cefdf8b4c5b0caa71caf9b1b7bf18e4c057b5cb7e9f9a2275e265380cf914",
  "139_license_warranty.sql": "7127831ab934931bddf8f5c28f6cff774abc4278eb2eb08da935f72ed6ec984a",
- "140_notification_alerts.sql": "ac25afbd95f975f05364d906bd4837a778defac87a31bd768a5a151b5e54f1bd"
+ "140_notification_alerts.sql": "ac25afbd95f975f05364d906bd4837a778defac87a31bd768a5a151b5e54f1bd",
+ "141_payment_delivery.sql": "2e386b11c69d0306aeb63fa5bfafb605ac951550ce2cee7d7c8aa0d21982108b"
 }

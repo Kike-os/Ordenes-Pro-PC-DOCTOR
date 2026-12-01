@@ -39,7 +39,7 @@ class PaymentError(ValueError):
 
 
 def installed(c):
-    """La migración 140 se aplica desde Sistema: mientras no exista, todo sigue como antes."""
+    """La migración 141 se aplica desde Sistema: mientras no exista, todo sigue como antes."""
     return c.execute("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name IN (%s)" % ','.join('?' * len(TABLES)), TABLES).fetchone()[0] == len(TABLES)
 
 
@@ -121,7 +121,7 @@ def save_terms(c, kind, doc_id, data, user, now):
     if user['role'] != 'administrador':
         raise PaymentError('Solo administración define las condiciones de pago.', 403)
     if not installed(c):
-        raise PaymentError('Aplica la migración 140 desde Sistema para usar las condiciones de pago.', 503)
+        raise PaymentError('Aplica la migración 141 desde Sistema para usar las condiciones de pago.', 503)
     mode, percent, amount = _parse(data)
     chosen = _ids(data.get('accounts', ''))
     allowed = {a['id'] for a in usable_accounts(c)}
