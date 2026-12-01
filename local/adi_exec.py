@@ -423,7 +423,23 @@ def insights(c, now):
             add('cancelaciones_pendientes', 'Cancelaciones sin cerrar', 'media', '%d órdenes canceladas esperan liquidación o la devolución del equipo.' % len(pending), pending,
                 'Cancelaciones confirmadas sin cierre.', 'Liquida lo autorizado o el saldo a favor y registra la devolución del equipo.', '#orders?active=1')
 
-    for fn in (orders, parts, pickups, collections, support, stock, infra, mail_health, recurrent_equipment, deadlines, cancellations):
+    def agenda():
+        import appointment_whatsapp
+        found = appointment_whatsapp.overview(c, now)
+        if found['vencidas']:
+            add('citas_vencidas', 'Citas vencidas sin cierre', 'media', '%d citas pasaron su hora y siguen abiertas.' % len(found['vencidas']), found['vencidas'],
+                'Estado registrado de la cita.', 'Registra la atención o la inasistencia, o reprograma.', '#appointments')
+        if found['inasistencias']:
+            add('citas_inasistencia', 'Clientes que no asistieron', 'media', '%d inasistencias sin un enlace de reagendamiento vigente.' % len(found['inasistencias']), found['inasistencias'],
+                'Inasistencias y enlaces registrados.', 'Reprograma, reactiva o envía el enlace de reagendamiento.', '#appointments')
+        if found['fallidas']:
+            add('citas_comunicacion', 'Comunicaciones de citas fallidas', 'media', '%d citas tienen un aviso fallido.' % len(found['fallidas']), found['fallidas'],
+                'Resultado real del correo o de Meta.', 'Abre la cita y reintenta el canal que falló.', '#appointments')
+        if found['contacto']:
+            add('citas_contacto', 'Citas con contacto incompleto', 'baja', '%d citas sin celular válido o sin correo.' % len(found['contacto']), found['contacto'],
+                'Datos de la cita.', 'Completa el contacto con «Editar cita».', '#appointments')
+
+    for fn in (orders, parts, pickups, collections, support, stock, infra, mail_health, recurrent_equipment, deadlines, cancellations, agenda):
         guard(fn)
     seen, unique = set(), []
     for it in items:

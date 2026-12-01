@@ -5371,6 +5371,20 @@ class Handler(BaseHTTPRequestHandler):
                         state,detail=no_show_notify(c,row,'',rectify=True)
                         c.execute("INSERT INTO appointment_events(appointment_id,actor_id,event,created_at,detail) VALUES (?,?,'note',?,?)",(row['id'],user['id'],appointments.stamp(appointments.now()),'Rectificación enviada al cliente: '+('aceptada por el servidor de correo.' if state=='enviado' else 'no se pudo enviar ('+detail+').')))
                         audit(c,user['id'],'no_show_rectified',row['id']);return self.reply(200,{'ok':state=='enviado','state':state})
+                    if action in ('wa_preview','wa_send','wa_status'):
+                        # WhatsApp Business directo (Meta): vista previa, envío confirmado por administración y estado real.
+                        import appointment_whatsapp
+                        if user['role']!='administrador':return self.reply(403,{'error':'Solo administración envía mensajes de WhatsApp desde la cita.'})
+                        try:
+                            if action=='wa_preview':
+                                c.commit();return self.reply(200,appointment_whatsapp.prepare(c,row['id'],reception_now(),public_base_url()))
+                            if action=='wa_status':return self.reply(200,{'history':appointment_whatsapp.communications(c,dict(row),'whatsapp')})
+                            if limited(c,'appointment-wa:'+str(user['id']),limit=40,window=3600):return self.reply(429,{'error':'Alcanzaste el límite de envíos por hora.'})
+                            result=appointment_whatsapp.send(c,row['id'],data,user,reception_now(),public_base_url())
+                            if not result.get('duplicate'):audit(c,user['id'],'appointment_whatsapp_'+result['status'],row['id'])
+                            return self.reply(200,{'ok':True,'delivery':result})
+                        except appointment_whatsapp.AppointmentWhatsAppError as error:
+                            return self.reply(error.status,{'error':str(error)})
                     if action=='resend_mail':
                         # Reintento expreso del último aviso que corresponde al estado actual de la cita.
                         kind=appointment_mail.kind_for(row['status'])

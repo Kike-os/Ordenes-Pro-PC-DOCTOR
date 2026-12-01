@@ -257,7 +257,7 @@ def validate_booking(data,c,public=False,client=None):
  fields['document_type']=kind if fields['identification'] and 'identification' not in errors else ''
  if pickup and not fields['description']:fields['description']='Retiro de equipo'
  if not pickup:fields['order_code']=''
- if fields['email'] and (len(fields['email'])>254 or not re.fullmatch(r'[^\s@<>]+@[^\s@<>.]+(?:\.[^\s@<>.]+)+',fields['email'])):errors['email']='Ingresa un correo electrónico válido.'
+ if fields['email'] and (len(fields['email'])>254 or '..' in fields['email'] or not __import__('mail_pro').ADDRESS.fullmatch(fields['email'])):errors['email']='Ingresa un correo electrónico válido.'
  if fields['device_type'] not in reception.DEVICE_TYPES:errors['device_type']='Selecciona el tipo de equipo.'
  # Compra de licencia: tipo de licencia obligatorio y observaciones opcionales.
  if any(row['code']==LICENSE for row in chosen):
@@ -430,7 +430,7 @@ def edit(c,row,data,user):
  if len(fields['name'])<2 or len(fields['name'])>150:errors['name']='Indica el nombre completo (2 a 150 caracteres).'
  if not valid_phone(fields['phone']):errors['phone']=__import__('phones').error(fields['phone']) or 'Ingresa un número de teléfono válido.'
  else:fields['phone']=__import__('phones').normalize(fields['phone'])[0]  # 1.5.251: cualquier país, guardado en E.164
- if fields['email'] and (len(fields['email'])>254 or not re.fullmatch(r'[^\s@<>]+@[^\s@<>.]+(?:\.[^\s@<>.]+)+',fields['email'])):errors['email']='Ingresa un correo electrónico válido.'
+ if fields['email'] and (len(fields['email'])>254 or '..' in fields['email'] or not __import__('mail_pro').ADDRESS.fullmatch(fields['email'])):errors['email']='Ingresa un correo electrónico válido.'
  if fields['device_type'] not in reception.DEVICE_TYPES:errors['device_type']='Selecciona el tipo de equipo.'
  if len(fields['description'])<3 or len(fields['description'])>1000:errors['description']='Describe brevemente la falla (3 a 1000 caracteres).'
  if len(fields['brand'])>100 or len(fields['model'])>100 or len(fields['notes'])>1000:errors['notes']='Revisa la longitud de marca, modelo u observaciones.'
@@ -528,6 +528,8 @@ def detail(c,aid,full=False):
  import appointment_mail
  data['mails']=appointment_mail.history(c,aid)
  data['authorization']=authorization(c,aid,full)
+ import appointment_whatsapp
+ data['communications']=appointment_whatsapp.communications(c,dict(row));data['insights']=appointment_whatsapp.insights(c,dict(row),now(),data['communications'])
  data['services']=service_items(c,aid)
  import no_show
  data['reschedule_link']=no_show.latest(c,aid)

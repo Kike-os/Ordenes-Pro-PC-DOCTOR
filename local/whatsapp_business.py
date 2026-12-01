@@ -35,6 +35,7 @@ PROFORMA_EVENT = 'proforma_enlace'
 SEGUIMIENTO_EVENT = 'seguimiento_enlace'
 # Envíos inmediatos con botón URL (proforma / seguimiento): fuera de la cola automática y sin reintento no autorizado.
 LINK_EVENTS = (PROFORMA_EVENT, SEGUIMIENTO_EVENT)
+APPOINTMENT_DIRECT = 'cita_directa_'   # envíos directos de una cita (appointment_whatsapp): inmediatos, fuera de la cola automática
 MAX_AUTO = 5                      # intentos automáticos (solo errores temporales)
 MAX_TOTAL = 10                    # tope absoluto, contando los reintentos manuales
 BACKOFF = (2, 10, 30, 120)        # minutos entre intentos automáticos
@@ -754,8 +755,9 @@ def _send_link_message(c, row, token, now, env=None):
     """Envío inmediato de plantilla UTILITY con botón URL dinámico (proforma o seguimiento)."""
     payload = _payload(row)
     payload['biz_opaque_callback_data'] = row['dedupe_key']
-    payload['template']['components'].append({'type': 'button', 'sub_type': 'url', 'index': '0',
-                                               'parameters': [{'type': 'text', 'text': token}]})
+    if token:
+        payload['template']['components'].append({'type': 'button', 'sub_type': 'url', 'index': '0',
+                                                   'parameters': [{'type': 'text', 'text': token}]})
     code, answer = call('POST', '%s/messages' % config(env)['phone_id'], env, payload)
     messages = answer.get('messages') or [] if isinstance(answer, dict) else []
     provider = str(messages[0].get('id') or '') if code == 200 and messages else ''
@@ -890,9 +892,9 @@ def due_ids(c, now, limit=10):
               "WHERE status='enviando' AND locked_until<?", (n, n))
     # Proforma y seguimiento se envían al instante: no entran en la cola automática ni en reintentos no autorizados.
     return [r[0] for r in c.execute(
-        "SELECT id FROM whatsapp_outbox WHERE event NOT IN (?,?) AND ((status='pendiente' AND next_attempt_at<=?) OR "
+        "SELECT id FROM whatsapp_outbox WHERE event NOT IN (?,?) AND substr(event,1,?)!=? AND ((status='pendiente' AND next_attempt_at<=?) OR "
         "(status='fallido' AND permanent=0 AND next_attempt_at!='' AND next_attempt_at<=?)) AND attempts<? ORDER BY id LIMIT ?",
-        (PROFORMA_EVENT, SEGUIMIENTO_EVENT, n, n, MAX_TOTAL, limit))]
+        (PROFORMA_EVENT, SEGUIMIENTO_EVENT, len(APPOINTMENT_DIRECT), APPOINTMENT_DIRECT, n, n, MAX_TOTAL, limit))]
 
 
 def process(c, now, ids=None, limit=10, env=None):
@@ -926,7 +928,7 @@ def tick(c, now, force=False, env=None):
 def can_retry(c, row, env=None):
     """¿Procede el botón «Reintentar envío»? Nunca para números sin WhatsApp, avisos repetidos o ya enviados."""
     row = dict(row)
-    if row['attempts'] >= MAX_TOTAL or not ready(env) or row['source'] == 'prueba' or row['event'] in LINK_EVENTS:
+    if row['attempts'] >= MAX_TOTAL or not ready(env) or row['source'] == 'prueba' or row['event'] in LINK_EVENTS or row['event'].startswith(APPOINTMENT_DIRECT):
         return False
     if row['status'] == 'fallido':
         return not row['permanent'] or row['reason_kind'] in RETRIABLE_BY_HAND
@@ -1099,8 +1101,23 @@ def webhook(c, raw, signature, now, env=None):
                                   (provider, stamp(now), stamp(now), 'Aceptado por Meta según el webhook.', matched['id']))
                         row = {'id': matched['id'], 'status': 'enviado'}
                         changed += 1
+                if not row and new and provider and re.fullmatch(r'cita-directa:[0-9]+:[0-9]+:[a-z]+(?::[0-9]+)?', callback):
+                    # Envío directo de una cita cuya respuesta se perdió: Meta confirma por el webhook que sí lo aceptó.
+                    matched = c.execute("SELECT id FROM whatsapp_outbox WHERE dedupe_key=? AND substr(event,1,?)=? AND recipient=? AND provider_id='' AND (status='enviando' OR reason_kind='incierto')",
+                                        (callback, len(APPOINTMENT_DIRECT), APPOINTMENT_DIRECT, str(st.get('recipient_id') or ''))).fetchone()
+                    if matched:
+                        c.execute("UPDATE whatsapp_outbox SET status='enviado',provider_id=?,sent_at=?,updated_at=?,locked_until='',reason_kind='',permanent=0,detail=? WHERE id=?",
+                                  (provider, stamp(now), stamp(now), 'Aceptado por Meta según el webhook.', matched['id']))
+                        row = {'id': matched['id'], 'status': 'enviado'}
+                        changed += 1
                 if not row:
                     continue
+                if new == 'enviado' and row['status'] == 'enviado':
+                    # «sent» de Meta: ya no es solo aceptado. Se distingue en los envíos directos de citas.
+                    if c.execute("UPDATE whatsapp_outbox SET detail='WhatsApp informó: mensaje enviado.',updated_at=? WHERE id=? AND substr(event,1,?)=? AND detail NOT LIKE 'WhatsApp informó%'",
+                                 (stamp(now), row['id'], len(APPOINTMENT_DIRECT), APPOINTMENT_DIRECT)).rowcount:
+                        _attempt(c, row['id'], 'estado', 'enviado', 'Estado informado por WhatsApp.', '', '', now)
+                        changed += 1
                 if new == 'fallido' and row['status'] == 'enviado':
                     err = (st.get('errors') or [{}])[0]
                     permanent, kind, meta, text = classify(400, {'error': {'code': err.get('code', ''), 'message': err.get('title', ''),
@@ -1273,6 +1290,10 @@ def event_label(event):
         return 'Enlace de proforma'
     if event == SEGUIMIENTO_EVENT:
         return 'Seguimiento de reparación'
+    if str(event).startswith(APPOINTMENT_DIRECT):
+        import appointment_whatsapp
+        known = appointment_whatsapp.KINDS.get(event[len(APPOINTMENT_DIRECT):])
+        return known[0] if known else 'Aviso de cita'
     if event in EVENTS:
         return EVENTS[event][0]
     if event == 'prueba':

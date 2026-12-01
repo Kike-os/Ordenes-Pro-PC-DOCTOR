@@ -55,6 +55,13 @@ def compose(row,kind,config,signature=None):
     return message
 
 
+def failure_text(step,error):
+    """Motivo útil para administración, sin datos del cliente ni credenciales."""
+    import sqlite3
+    if isinstance(error,sqlite3.Error):return 'La base de datos no respondió durante el paso «%s» (%s). Reintenta el envío.'%(step,type(error).__name__)
+    return 'Falló el paso «%s» del correo (%s). Reintenta el envío o avisa a soporte.'%(step,type(error).__name__)
+
+
 def send(c,appointment_id,kind,force=False):
     """Envía (una sola vez por tipo y versión) y registra el resultado. Nunca lanza errores hacia la reserva."""
     if kind not in KINDS:return None
@@ -66,17 +73,23 @@ def send(c,appointment_id,kind,force=False):
     try:ready=mail_pro.configured()
     except mail_pro.MailError:ready=False
     if not email or not re.fullmatch(r'[^\s@<>]+@[^\s@<>.]+(?:\.[^\s@<>.]+)+',email):result,detail='no_email',''
+    elif not mail_pro.ADDRESS.fullmatch(email) or '..' in email:result,detail='failed','La dirección de correo del cliente no es válida. Corrígela con «Editar» y reintenta el envío.'
     elif not row['communications_consent']:result,detail='no_consent',''
     elif not ready:result,detail='not_configured',''
     else:
+        step='preparación'
         try:
-            import json,mailing
+            import mailing
             config=mail_pro.settings()
-            message=compose(row,kind,config,mail_pro.load_signature(c,config['username']))
+            # La firma es un adorno: si no se puede componer, el aviso sale igual sin ella.
+            try:message=compose(row,kind,config,mail_pro.load_signature(c,config['username']))
+            except Exception as problem:
+                print('appointment-mail firma',type(problem).__name__,flush=True);message=compose(row,kind,config,None)
             import mail_tracking
+            step='registro de la copia'
             archive_id=mailing.archive(c,'appointment',None,email,str(message['Subject']),message,'plantilla',None,appointments.now())
             tracked=mail_tracking.start(c,[email],kind='appointment',subject=str(message['Subject']),now=appointments.now(),archive_id=archive_id)
-            c.commit()
+            c.commit();step='envío'
             try:
                 # No se reintenta automáticamente hacia una dirección declarada inválida por un rebote permanente.
                 refusal=mail_tracking.blocked(c,email)
@@ -93,7 +106,7 @@ def send(c,appointment_id,kind,force=False):
         except mail_pro.MailError as error:
             print('appointment-mail',kind,error.kind,flush=True);result,detail='failed',str(error)[:300]
         except Exception as error:  # Un fallo inesperado del correo no debe afectar a la cita.
-            print('appointment-mail',kind,type(error).__name__,flush=True);result,detail='failed','No se pudo preparar el mensaje.'
+            print('appointment-mail',kind,type(error).__name__,flush=True);result,detail='failed',failure_text(step,error)
     stamp=appointments.stamp(appointments.now())
     c.execute('INSERT INTO appointment_mail(appointment_id,kind,generation,recipient,result,detail,created_at) VALUES (?,?,?,?,?,?,?) ON CONFLICT(appointment_id,kind,generation) DO UPDATE SET recipient=excluded.recipient,result=excluded.result,detail=excluded.detail,created_at=excluded.created_at',(row['id'],kind,row['generation'],email if result in ('sent','failed') else '',result,detail,stamp))
     if result=='sent' and kind!='request':
