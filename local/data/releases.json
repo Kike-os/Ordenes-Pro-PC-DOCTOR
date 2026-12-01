@@ -8,6 +8,29 @@
   },
   "releases": [
     {
+      "version": "1.13.0",
+      "date": "2026-12-01T01:29:45-05:00",
+      "type": "minor",
+      "status": "publicada",
+      "summary": "ADI Notification Intelligence 3.0",
+      "changes": {
+        "features": [
+          "Notificaciones 3.0: panel lateral en su propia columna; el contenido se reorganiza y nunca queda tapado",
+          "Notificaciones: alertas activas y resueltas, prioridades, categorías plegables, historial con filtros y páginas"
+        ],
+        "improvements": [
+          "Notificaciones: contadores sobre todos los avisos, sonidos por prioridad, modo silencioso y preferencias por usuario"
+        ],
+        "fixes": [
+          "Inicio: se elimina un hueco vertical en anchos medios"
+        ],
+        "security": [],
+        "performance": []
+      },
+      "published_by": "Kike-os",
+      "authorized_by": "Administración PC-DOCTOR (encargo en chat, 01/12/2026: publicar una vez validada"
+    },
+    {
       "version": "1.12.0",
       "date": "2026-12-01T00:21:02-05:00",
       "type": "minor",

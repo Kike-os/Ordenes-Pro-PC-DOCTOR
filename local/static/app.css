@@ -10938,7 +10938,8 @@ body[data-page=dashboard] .operations-heading-tools{flex:0 1 auto;min-width:0;ma
 /* Contadores alineados: el título ocupa siempre el alto de tres líneas (el más largo, «Pendiente de aprobación de presupuesto»). */
 body[data-page=dashboard] .cc-top{min-height:49px;align-items:center}
 body[data-page=dashboard] .cc-title{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
-@media(max-width:600px){body[data-page=dashboard] .operations-heading>div:first-child{flex:none;width:100%}body[data-page=dashboard] .cc-top{min-height:44px}}
+@media(max-width:1180px){body[data-page=dashboard] .operations-heading{flex-direction:row}}
+@media(max-width:600px){body[data-page=dashboard] .operations-heading{flex-direction:column}body[data-page=dashboard] .operations-heading>div:first-child{flex:none;width:100%}body[data-page=dashboard] .cc-top{min-height:44px}}
 /* ===== 1.5.262 · Recepción técnica estructurada y evidencia fotográfica (acotado a .rx-*) ===== */
 .rx-insp{display:grid;gap:8px;min-width:0}
 .rx-insp>.rx-none{justify-self:start}
@@ -15024,3 +15025,5 @@ body.ani-docked #adi-widget{translate:calc(-1 * var(--ani-dock,0px)) 0}body.ani-
 .ani-pager{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:12px;font-size:13px;color:#b7c8e4}.ani-pager[hidden]{display:none}.ani-pager button{width:auto;min-height:34px;margin:0;padding:5px 14px;font-size:12.5px}
 @media(prefers-reduced-motion:reduce){.ani-panel.ani-in>*{animation:none}.ani-ghead>svg:last-child{transition:none}}
 @media print{.ani-panel,.ani-strip{display:none!important}}
+.ani-shell[data-room=no] .pc3[data-view=history]>:is(.pc2-head,.pc3-kpis,.pc2-cards){display:none}
+@media(max-width:600px){.pc2 .pc2-hfilters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.pc2 .pc2-hfilters :is(select,input[type=date]){width:100%;min-width:0}.pc2 .pc2-hfilters :is(input[type=search],.activity-readall){grid-column:1/-1}}

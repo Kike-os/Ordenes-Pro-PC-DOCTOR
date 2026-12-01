@@ -4,6 +4,23 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.13.0 — 2026-12-01 01:29 (UTC-05:00)
+
+ADI Notification Intelligence 3.0
+
+### Nuevas funcionalidades
+
+- Notificaciones 3.0: panel lateral en su propia columna; el contenido se reorganiza y nunca queda tapado
+- Notificaciones: alertas activas y resueltas, prioridades, categorías plegables, historial con filtros y páginas
+
+### Mejoras realizadas
+
+- Notificaciones: contadores sobre todos los avisos, sonidos por prioridad, modo silencioso y preferencias por usuario
+
+### Errores corregidos
+
+- Inicio: se elimina un hueco vertical en anchos medios
+
 ## v1.12.0 — 2026-12-01 00:21 (UTC-05:00)
 
 Appointment Management Premium 2.0

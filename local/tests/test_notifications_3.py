@@ -118,6 +118,10 @@ class NotificationEngineTests(unittest.TestCase):
             before = c.total_changes
             engine.sync(c, items, self.user, self.now, False)
             self.assertEqual(c.total_changes, before)
+            private = engine.classify([{'key': 'alert:privado:2026-12-01:1', 'group': 'alert', 'kind': 'warning', 'title': 'Fallo con cliente.ficticio@example.com', 'href': ''}])
+            engine.sync(c, items + private, self.user, self.now, False)
+            self.assertNotIn('cliente.ficticio', c.execute("SELECT title FROM notification_alerts WHERE base='alert:privado'").fetchone()[0])
+            self.assertNotIn('_title', private[0])
             engine.sync(c, [], self.user, self.now, False)
             engine.sync(c, engine.classify([dict(item, key='alert:demo:2026-12-02:1')]), self.user, self.now + timedelta(seconds=45), False)
             row = c.execute("SELECT * FROM notification_alerts WHERE base='alert:demo'").fetchall()

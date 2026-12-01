@@ -127,14 +127,21 @@ def sync(c, items, user, now, mail_access):
             current.setdefault(base(item['key']), item)
     rows = {r['base']: dict(r) for r in c.execute("SELECT * FROM notification_alerts WHERE resolved_at=''")}
     at, resolved = stamp(now), 0
+    # ADI Privacy Guard: el historial guarda el texto minimizado (sin correos completos ni datos sensibles).
+    from adi_privacy_guard import minimize_text
+    for item in current.values():
+        item['_title'], item['_detail'] = minimize_text(item['title'])[:200], minimize_text(item.get('detail') or '')[:300]
     for name, item in current.items():
         row = rows.get(name)
         if not row:
             c.execute('INSERT OR IGNORE INTO notification_alerts(base,audience,category,priority,title,detail,href,first_seen,last_seen) VALUES (?,?,?,?,?,?,?,?,?)',
-                      (name[:120], audience(item), item['category'], item['priority'], item['title'][:200], (item.get('detail') or '')[:300], item.get('href', '')[:200], at, at))
-        elif row['missing_since'] or row['title'] != item['title'][:200] or row['priority'] != item['priority']:
+                      (name[:120], audience(item), item['category'], item['priority'], item['_title'], item['_detail'], item.get('href', '')[:200], at, at))
+        elif row['missing_since'] or row['title'] != item['_title'] or row['priority'] != item['priority']:
             c.execute("UPDATE notification_alerts SET title=?,detail=?,priority=?,last_seen=?,missing_since='' WHERE id=? AND resolved_at=''",
-                      (item['title'][:200], (item.get('detail') or '')[:300], item['priority'], at, row['id']))
+                      (item['_title'], item['_detail'], item['priority'], at, row['id']))
+    for item in current.values():
+        item.pop('_title', None)
+        item.pop('_detail', None)
     for name, row in rows.items():
         if name in current or (row['audience'] == 'correo' and not mail_access):
             continue
