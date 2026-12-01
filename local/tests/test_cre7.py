@@ -71,7 +71,7 @@ class Cre7Tests(Fixture, unittest.TestCase):
         self.assertEqual(got['status'], 200)
         page = got['body']
         for text in ('Resumen financiero', 'Presupuesto aprobado', '$80,00', '$30,00', '$50,00', 'Pago parcial', 'Documentos disponibles', 'Core i5 ficticio', 'Battery Health Premium 7.0',
-                     'Procedimientos realizados', 'Componentes reemplazados', 'Resultados de pruebas', 'Recomendaciones', 'Usar una base ventilada.'):
+                     'Procedimientos realizados', 'Repuestos en gestión', 'Resultados de pruebas', 'Recomendaciones', 'Usar una base ventilada.'):
             self.assertIn(text, page, text)
         self.assertNotIn('NOTA INTERNA SECRETA', page)
         self.assertIn('data-cdi-battery="85"', page)
@@ -87,6 +87,79 @@ class Cre7Tests(Fixture, unittest.TestCase):
         with app.connect() as c:
             order_tracking.revoke(c, self.oid, self.user['id'], self.now)
         self.assertEqual(self.verified()['status'], 404)
+
+    def test_replaced_components_need_a_registered_installation(self):
+        self.prepare()
+        page = self.verified()['body']
+        self.assertNotIn('Componentes reemplazados', page, 'pedir un repuesto no es reemplazarlo')
+        self.assertNotIn('Fallas identificadas', page)
+        order_followups.create(self.c, self.oid, {'kind': 'novedad', 'internal_note': 'x', 'client_message': 'El equipo avanza con normalidad.', 'client_visible': '1'}, self.user, self.now)
+        self.c.execute("UPDATE order_part_requests SET stage='instalado' WHERE order_id=?", (self.oid,))
+        self.c.commit()
+        page = self.verified()['body']
+        self.assertIn('<h3>Componentes reemplazados</h3>', page)
+        self.assertIn('<h3>Novedades informadas</h3>', page)
+        self.c.execute("UPDATE order_part_requests SET situation='cancelado' WHERE order_id=?", (self.oid,))
+        self.c.commit()
+        self.assertNotIn('Componentes reemplazados', self.verified()['body'])
+
+    def test_payment_from_the_verified_portal(self):
+        import banking
+        import payment_delivery as pd
+        import quotes
+        self.prepare()
+        page = self.verified()['body']
+        self.assertNotIn('/cuenta/pago/', page, 'sin condiciones de pago no hay acceso')
+        account = banking.save(self.c, {'bank': 'Banco Pichincha', 'account_type': 'ahorros', 'number': '2200000001', 'holder': 'Empresa Ficticia', 'holder_id': '0100000017'}, self.user, self.now)
+        qid = quotes.create(self.c, self.oid, self.user, self.now, independent=True)
+        quotes.save(self.c, quotes.get(self.c, qid), {'items': [{'description': 'Repuesto', 'category': 'repuesto', 'quantity': 1, 'unit_cents': 10000, 'taxed': False}], 'notes': '', 'valid_until': ''}, self.user, self.now)
+        pd.save_terms(self.c, 'presupuesto', qid, {'mode': 'total', 'accounts': str(account)}, self.user, self.now)
+        quotes.send(self.c, quotes.get(self.c, qid), 'cliente@example.invalid', self.user, self.now)
+        quotes.decide(self.c, quotes.get(self.c, qid), {i['id']: 'aprobado' for i in quotes.items_of(self.c, qid)}, self.now)
+        self.c.commit()
+        path = '/s/%s/cuenta/pago/%d' % (self.token, qid)
+        cookie = client_portal.COOKIE + '=' + self.session
+        self.assertIn(path, self.verified()['body'])
+        self.assertNotIn(path, self.public())
+        denied = self.get(path)
+        self.assertEqual(denied['status'], 403)
+        self.assertNotIn('2200000001', denied['body'])
+        self.assertIn('2200000001', self.get(path, cookie)['body'])
+        self.assertEqual(self.get('/s/%s/cuenta/pago/999999' % self.token, cookie)['status'], 404)
+        fields = {'amount': '70,00', 'paid_on': self.now.date().isoformat(), 'account': str(account), 'reference': 'REF-CRE7'}
+        self.assertEqual(self.post_proof(path, fields)['status'], 403)
+        first = self.post_proof(path, fields, cookie)
+        self.assertEqual(first['status'], 200, first['body'])
+        self.assertIn('Comprobante recibido', first['body'])
+        again = self.post_proof(path, dict(fields, reference='REF-OTRA'), cookie)
+        self.assertIn('no se duplicó', again['body'])
+        self.assertEqual(self.c.execute('SELECT COUNT(*) FROM payment_proofs WHERE quote_id=?', (qid,)).fetchone()[0], 1)
+        self.assertEqual(self.c.execute("SELECT COUNT(*) FROM order_payments WHERE order_id=? AND method='transferencia'", (self.oid,)).fetchone()[0], 0, 'recibir no acredita')
+        self.assertIn('No se recibió el comprobante', self.post_proof(path, fields, cookie, content=b'')['body'])
+        first_token, mine = self.token, self.session
+        self.prepare('portatil', rich=False, battery=None)   # otra orden
+        self.assertEqual(self.get('/s/%s/cuenta/pago/%d' % (self.token, qid), client_portal.COOKIE + '=' + self.session)['status'], 404, 'un presupuesto ajeno no se abre')
+        self.assertEqual(self.get('/s/%s/cuenta/pago/%d' % (self.token, qid), client_portal.COOKIE + '=' + mine)['status'], 403)
+        with app.connect() as c:
+            client_portal.save_settings(c, {'balance': False})
+        self.assertEqual(self.get('/s/%s/cuenta/pago/%d' % (first_token, qid), cookie)['status'], 503)
+
+    def post_proof(self, path, fields, cookie='', content=b'\x89PNG\r\n\x1a\n' + b'comprobante ficticio ' * 10):
+        import io
+        from email.message import Message
+        mark = 'frontera-ficticia'
+        body = b''.join(('--%s\r\nContent-Disposition: form-data; name="%s"\r\n\r\n%s\r\n' % (mark, k, v)).encode() for k, v in fields.items())
+        body += ('--%s\r\nContent-Disposition: form-data; name="file"; filename="r.png"\r\nContent-Type: image/png\r\n\r\n' % mark).encode() + content + ('\r\n--%s--\r\n' % mark).encode()
+        h = object.__new__(app.Handler)
+        h.path, h.client_address, h.headers = path, ('127.0.0.1', 5555), Message()
+        h.headers['Content-Type'] = 'multipart/form-data; boundary=' + mark
+        h.headers['Content-Length'] = str(len(body))
+        if cookie:
+            h.headers['Cookie'] = cookie
+        h.rfile, out = io.BytesIO(body), {}
+        h.reply = lambda status, content, *a, **k: out.update(status=status, body=content if isinstance(content, str) else str(content))
+        h.do_POST()
+        return out
 
     def test_battery_by_device_type(self):
         self.assertEqual(order_battery.TYPES, {'portatil', 'notebook', 'gaming'})

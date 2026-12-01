@@ -8,6 +8,26 @@
   },
   "releases": [
     {
+      "version": "1.16.1",
+      "date": "2026-12-01T14:39:54-05:00",
+      "type": "patch",
+      "status": "publicada",
+      "summary": "Informe técnico exacto y comprobante desde el seguimiento",
+      "changes": {
+        "features": [],
+        "improvements": [
+          "El seguimiento verificado abre las cuentas autorizadas y permite adjuntar el comprobante de pago"
+        ],
+        "fixes": [
+          "Informe técnico: solo se muestran como reemplazados los repuestos con instalación registrada; las novedades ya no figuran como fallas"
+        ],
+        "security": [],
+        "performance": []
+      },
+      "published_by": "Kike-os",
+      "authorized_by": "Kike-os"
+    },
+    {
       "version": "1.16.0",
       "date": "2026-12-01T14:30:27-05:00",
       "type": "minor",

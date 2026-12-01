@@ -127,7 +127,7 @@ def public_page(data,token='',notice='',tone='ok',portal=False):
 STAGES=(('Recepción',('pendiente',)),('Diagnóstico y reparación',('diagnostico','reparacion','esperando_cliente','presupuesto','esperando_repuesto','revision_recurrente','pruebas')),('Listo para retiro',('listo','espera_entrega')),('Entrega',('entregado',)))
 A4_CSS='<link rel="stylesheet" href="/static/seguimiento-a4.css">'
 # Cache bust compartido con la ficha verificada (Customer Repair Experience 7.0).
-ASSET_V = 'cre-7.0'
+ASSET_V = 'cre-7.0.1'
 CARD_HEAD = (
     '<!doctype html><html lang="es"><head><meta charset="utf-8">'
     '<meta name="viewport" content="width=device-width,initial-scale=1">'

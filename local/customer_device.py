@@ -53,7 +53,7 @@ REPLACEMENT = {'new': 'Batería nueva instalada', 'used': 'Batería usada instal
 EDITION = 'CUSTOMER REPAIR EXPERIENCE 7.0'
 BATTERY_EDITION = 'Battery Health Premium 7.0'
 # Query de estáticos: fuerza recarga tras publicar sin alterar rutas históricas.
-ASSET_V = 'cre-7.0'
+ASSET_V = 'cre-7.0.1'
 STYLE = f'<link rel="stylesheet" href="/static/customer-device.css?v={ASSET_V}">'
 ASSETS = (STYLE + f'<link rel="stylesheet" href="/static/battery-widget.css?v={ASSET_V}">'
           f'<script defer src="/static/battery-widget.js?v={ASSET_V}"></script>'
@@ -117,14 +117,15 @@ def _masked(serial):
 
 REPORT_SECTIONS = {
     'diagnostico': 'Diagnóstico',
-    'novedad': 'Fallas identificadas',
+    'novedad': 'Novedades informadas',
     'reparacion': 'Procedimientos realizados',
-    'repuesto': 'Componentes reemplazados',
+    'repuesto': 'Repuestos en gestión',
     'pruebas': 'Resultados de pruebas',
     'finalizado': 'Resultado técnico',
     'incidencia': 'Incidencias y garantía',
 }
-REPORT_ORDER = (*REPORT_SECTIONS.values(), 'Recomendaciones', 'Próximas acciones')
+REPORT_ORDER = ('Diagnóstico', 'Novedades informadas', 'Procedimientos realizados', 'Repuestos en gestión', 'Componentes reemplazados', 'Resultados de pruebas',
+                'Resultado técnico', 'Incidencias y garantía', 'Recomendaciones', 'Próximas acciones')
 
 
 def technical_report(c, oid, cfg, local):
@@ -139,6 +140,11 @@ def technical_report(c, oid, cfg, local):
             groups.setdefault(REPORT_SECTIONS[update['kind']], []).append((update['at'], message))
         if advice:
             groups.setdefault('Recomendaciones', []).append((update['at'], advice))
+    # «Reemplazado» exige una instalación registrada en el pedido de repuesto; un mensaje de espera nunca lo demuestra.
+    import order_part_requests
+    for part in order_part_requests.public(c, oid):
+        if part['stage'] in ('instalado', 'listo') and part['situation'] != 'cancelado':
+            groups.setdefault('Componentes reemplazados', []).append((part['updated'], part['name']))
     if groups:
         import repair_status
         state = repair_status.public(c, oid) or {}
@@ -158,6 +164,13 @@ def finance(c, oid, cfg, base):
     approved = sum(net for _, _, net in payment_delivery._approved(c, oid))
     state = ('Sin cargos registrados' if not total and not paid else 'Saldo a su favor' if money['credit_cents'] else 'Pagado' if not balance else
              'Pago parcial' if paid else 'Pendiente de pago')
+    import quotes
+    pay = []
+    if payment_delivery.installed(c):
+        for _, quote_id, _ in payment_delivery._approved(c, oid):
+            quote = quotes.get(c, quote_id)
+            if payment_delivery.can_upload(c, quote):
+                pay.append({'code': quote['code'], 'href': base + '/pago/%d' % quote_id})
     receipts = []
     if cfg['receipts']:
         import smart_links
@@ -165,7 +178,7 @@ def finance(c, oid, cfg, base):
         receipts = [{'label': p['receipt'], 'at': p['created_at'], 'cents': p['amount_cents'], 'refund': p['kind'] == 'devolucion', 'href': smart_links.path_for('recibo-pago', token, p['id'])}
                     for p in equipment.payments(c, oid) if p['kind'] in ('pago', 'devolucion') and not p['voided_at']]
     return {'approved_cents': approved, 'total_cents': total, 'paid_cents': paid, 'balance_cents': balance, 'credit_cents': money['credit_cents'], 'state': state,
-            'required_missing_cents': payment_delivery.order_missing(c, oid), 'receipts': receipts}
+            'required_missing_cents': payment_delivery.order_missing(c, oid), 'receipts': receipts, 'pay': pay}
 
 
 def documents(c, oid, cfg, base, quote, report):
@@ -533,7 +546,8 @@ def _finance_panel(info):
     receipts = ''.join('<li><a href="%s">%s</a><span>%s</span></li>' % (e(r['href']), e(('Devolución ' if r['refund'] else 'Recibo ') + r['label']), _usd(r['cents'])) for r in info['receipts'])
     receipts = '<details class="cre-details"><summary>Comprobantes disponibles <b>%d</b></summary><ul class="c7-receipts">%s</ul></details>' % (len(info['receipts']), receipts) if receipts else ''
     tone = 'ok' if info['state'] in ('Pagado', 'Saldo a su favor') else 'warn' if info['balance_cents'] else 'info'
-    return '<section class="cdi-panel c7-finance"><h2>Resumen financiero</h2><p class="c7-pay" data-tone="%s">%s</p>%s%s</section>' % (tone, e(info['state']), _list(rows), receipts)
+    pay = ''.join('<a class="c7-pay-link" href="%s">%s</a>' % (e(p['href']), e('Ver cuentas y adjuntar comprobante' + (' · ' + p['code'] if len(info['pay']) > 1 else ''))) for p in info['pay'])
+    return '<section class="cdi-panel c7-finance"><h2>Resumen financiero</h2><p class="c7-pay" data-tone="%s">%s</p>%s%s%s</section>' % (tone, e(info['state']), _list(rows), pay, receipts)
 
 
 def _documents_panel(info):

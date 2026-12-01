@@ -1241,6 +1241,20 @@ class Handler(BaseHTTPRequestHandler):
         content = content.replace('{{evaluation_notice}}', notice).replace('{{environment_label}}', 'Servicio técnico' if production_enabled() else 'Evaluación local · Usa datos ficticios')
         self.reply(200, content, 'text/html; charset=utf-8')
 
+    def portal_session(self,c,token):
+        """Sesión verificada del portal para el enlace: (orden, configuración, vencimiento, respuesta de rechazo o None)."""
+        import order_tracking,client_portal
+        html_type='text/html; charset=utf-8';oid=order_tracking.lookup_id(c,token);cfg=client_portal.settings(c)
+        if not oid:return None,cfg,None,(404,order_tracking.missing_page(),html_type)
+        if not cfg['enabled'] or not cfg['balance'] or not client_portal.installed(c):return None,cfg,None,(503,client_portal.unavailable_page(),html_type)
+        jar=SimpleCookie()
+        try:jar.load(self.headers.get('Cookie',''))
+        except Exception:pass
+        expiry=client_portal.session_expiry(c,jar[client_portal.COOKIE].value if client_portal.COOKIE in jar else '',oid,token,reception_now())
+        if expiry:return oid,cfg,expiry,None
+        code=c.execute("SELECT COALESCE(code,'OP-'||printf('%05d',id)) FROM orders WHERE id=?",(oid,)).fetchone()[0]
+        return None,cfg,None,(403,client_portal.form_page(token,code,'Tu acceso venció. Confirma de nuevo los últimos cuatro dígitos.','error',document_kind=client_portal.document_kind(c,oid)),html_type)
+
     def do_GET(self):
         self.hide_costs=False   # 1.5.291: se decide en cada petición (una conexión puede atender varias)
         path = urlsplit(self.path).path
@@ -1695,6 +1709,17 @@ class Handler(BaseHTTPRequestHandler):
                 found=order_tracking.lookup_id(c,tracking_state[1])
                 if not found:return self.reply(404,{'error':'Enlace no disponible.'})
                 return self.reply(200,{'v':repair_stages.signature(c,found)})
+            portal_pay=re.fullmatch(r'/s/([A-Za-z0-9_-]{1,64})/cuenta/pago/([0-9]{1,9})',path)
+            if portal_pay:
+                # Cuentas y comprobante desde el seguimiento verificado: misma sesión de la orden y las mismas reglas del pago del presupuesto.
+                import order_tracking,client_portal,payment_page
+                if limited(c,'portal-ip:'+digest(self.client_address[0]),60,300):return self.reply(429,{'error':'Demasiadas consultas. Intenta más tarde.'})
+                oid,_,_,denied=self.portal_session(c,portal_pay[1])
+                if denied:return self.reply(*denied)
+                page,_=payment_page.portal(c,portal_pay[1],oid,int(portal_pay[2]),order_document(c,oid),reception_now())
+                if not page:return self.reply(404,order_tracking.missing_page(),'text/html; charset=utf-8')
+                audit(c,None,'portal_payment_view',oid);c.commit()
+                return self.reply(200,page,'text/html; charset=utf-8')
             portal_route=re.fullmatch(r'/s/([A-Za-z0-9_-]{1,64})/cuenta(?:/(recibo/[0-9]{1,9}|entrega|factura/[0-9]{1,9}|estado|presupuesto)\.pdf|/(seguimiento|ficha|informe))?',path)
             if portal_route:
                 # Portal seguro del cliente: enlace de seguimiento activo + últimos 4 dígitos de la identificación (sesión de 15 min). Solo lectura.
@@ -3825,6 +3850,30 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200,page,'text/html; charset=utf-8')
         # Solicitud de cancelación de un repuesto desde el enlace de seguimiento: comprueba los últimos cuatro dígitos de la identificación
         # del cliente, con límite de intentos. Queda pendiente de revisión de administración: nunca anula el pedido por sí sola.
+        portal_pay=re.fullmatch(r'/s/([A-Za-z0-9_-]{1,64})/cuenta/pago/([0-9]{1,9})',urlsplit(self.path).path)
+        if portal_pay:
+            import order_tracking,payment_page,payment_delivery
+            try:length=int(self.headers.get('Content-Length','0') or 0)
+            except ValueError:length=0
+            kind=self.headers.get('Content-Type','') or ''
+            if length<=0 or length>payment_delivery.BODY_LIMIT or not kind.lower().startswith('multipart/form-data'):return self.reply(413 if length>payment_delivery.BODY_LIMIT else 400,{'error':'El comprobante debe pesar hasta 3 MB.'})
+            with connect() as c:
+                if limited(c,'quote-pay:'+digest(portal_pay[1]),20,900) or limited(c,'portal-ip:'+digest(self.client_address[0]),60,300):
+                    c.commit();return self.reply(429,{'error':'Demasiados intentos. Intenta más tarde.'})
+                c.commit();oid,_,_,denied=self.portal_session(c,portal_pay[1])
+                if denied:return self.reply(*denied)
+                raw=self.rfile.read(length)
+                try:form,upload=payment_delivery.parse_form(kind,raw)
+                except payment_delivery.PaymentError as error:return self.reply(400,{'error':str(error)})
+                c.execute('BEGIN IMMEDIATE');now=reception_now()
+                page,proof=payment_page.portal(c,portal_pay[1],oid,int(portal_pay[2]),order_document(c,oid),now,form,upload)
+                if not page:
+                    c.rollback();return self.reply(404,order_tracking.missing_page(),'text/html; charset=utf-8')
+                if proof:
+                    order_workspace.event(c,oid,None,now,'payment','Comprobante de pago recibido del cliente desde su seguimiento: pendiente de verificación.')
+                    audit(c,None,'payment_proof_received',proof)
+                c.commit()
+            return self.reply(200,page,'text/html; charset=utf-8')
         portal_post=re.fullmatch(r'/s/([A-Za-z0-9_-]{1,64})/cuenta(/salir|/cancelar)?',urlsplit(self.path).path)
         if portal_post:
             # Portal seguro del cliente: verificación con los últimos 4 dígitos (intentos limitados) o cierre del acceso.

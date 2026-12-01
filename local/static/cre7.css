@@ -76,6 +76,7 @@
 .c7 .cre-device-card>.cdi-facts{padding-top:8px;border-top:1px solid var(--c7-line)}.c7 .cre-device-card .cdi-device{flex-direction:row;align-items:center}
 .c7 .cdi-battery-overview{display:grid;gap:8px}.c7 .equip-battery-widget{width:100%;max-width:300px}
 .c7 .cdi-panel-heading{flex-wrap:wrap;margin-bottom:8px}.c7 .cdi-version{font-size:11px}
+.c7 .c7-pay-link{display:flex;align-items:center;justify-content:center;min-height:38px;margin-top:9px;padding:6px 11px;border-radius:8px;background:var(--op-action-bg);color:var(--op-action-text);font-size:13px;font-weight:650;text-align:center;text-decoration:none}.c7 .c7-pay-link:hover{filter:brightness(1.12)}
 .c7-pay{width:fit-content;margin:0;padding:3px 10px;border:1px solid #2c5488;border-radius:99px;font-size:12.5px;font-weight:650;color:#cfe4ff}.c7-pay[data-tone=ok]{border-color:#1f7a57;color:#bff5dd}.c7-pay[data-tone=warn]{border-color:#7a5c1c;color:#fde68a}
 .c7 :is(.c7-docs,.c7-receipts){display:grid;gap:6px;margin:0;padding:0;list-style:none}.c7-receipts{margin-top:8px!important}.c7-receipts li{display:flex;justify-content:space-between;gap:10px;font-size:13px}
 .c7-docs a{display:flex;align-items:center;min-height:36px;padding:6px 11px;border:1px solid var(--c7-line);border-radius:8px;background:#10233c;color:#dff0ff;font-size:13px;font-weight:600;text-decoration:none}.c7-docs a:hover{border-color:#5aa9e6}.c7-receipts a{color:#8fc4f5}

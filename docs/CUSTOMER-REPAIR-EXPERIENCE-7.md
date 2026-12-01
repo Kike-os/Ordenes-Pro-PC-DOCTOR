@@ -22,3 +22,7 @@ El permiso «Mostrar diagnóstico pendiente» viene activado en instalaciones si
 
 ## Reversión
 Revertir los commits de la rama. No hay datos que migrar; los campos nuevos viven en `system_state` y la versión anterior los ignora.
+
+## v1.16.1
+- **Informe técnico:** «Componentes reemplazados» exige que el repuesto conste como instalado. Los seguimientos «Esperando repuesto» aparecen en «Repuestos en gestión» y las novedades en «Novedades informadas».
+- **Pago desde el seguimiento verificado:** si el presupuesto aprobado admite comprobantes, el resumen financiero abre `/s/<enlace>/cuenta/pago/<presupuesto>` con las cuentas autorizadas y el formulario. Exige la sesión de esa orden, el permiso de saldo y las reglas de Smart Payment Delivery; recibir un comprobante no acredita el pago.

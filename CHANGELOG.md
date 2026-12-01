@@ -4,6 +4,18 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.16.1 — 2026-12-01 14:39 (UTC-05:00)
+
+Informe técnico exacto y comprobante desde el seguimiento
+
+### Mejoras realizadas
+
+- El seguimiento verificado abre las cuentas autorizadas y permite adjuntar el comprobante de pago
+
+### Errores corregidos
+
+- Informe técnico: solo se muestran como reemplazados los repuestos con instalación registrada; las novedades ya no figuran como fallas
+
 ## v1.16.0 — 2026-12-01 14:30 (UTC-05:00)
 
 Customer Repair Experience 7.0

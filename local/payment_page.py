@@ -83,7 +83,8 @@ def unavailable(quote, order, now=None):
     return quote_page.shell('Pago del presupuesto', body)
 
 
-def pay_page(c, token, passkey, quote, order, errors=None, form=None, done='', now=None):
+def pay_page(c, token, passkey, quote, order, errors=None, form=None, done='', now=None, action='', back=''):
+    action = action or '/presupuesto/%s/pago' % token
     errors, form = errors or {}, form or {}
     s, chosen = pd.summary(c, quote), pd.accounts(c, 'presupuesto', quote['id'])
     bad = lambda key: '<p class="qp-alert" role="alert">%s</p>' % E(errors[key]) if errors.get(key) else ''
@@ -100,7 +101,7 @@ def pay_page(c, token, passkey, quote, order, errors=None, form=None, done='', n
         options = ''.join('<option value="%d"%s>%s</option>' % (a['id'], ' selected' if str(a['id']) == form.get('account') or (not form.get('account') and a['is_main']) else '', E('%s · %s · %s' % (a['bank'], a['type_label'], a['masked']))) for a in chosen)
         upload = ('<section class="qp-panel" id="comprobante"><h2 class="qp-h2">%sAdjuntar comprobante</h2><p class="qp-help">Recibir el comprobante no acredita el pago: nuestro departamento administrativo lo verifica. '
                   'Nunca te pediremos contraseñas bancarias ni códigos de seguridad.</p>'
-                  '<form class="qp-pay-form" method="post" action="/presupuesto/%s/pago" enctype="multipart/form-data" autocomplete="off"><input type="hidden" name="passkey" value="%s">'
+                  '<form class="qp-pay-form" method="post" action="%s" enctype="multipart/form-data" autocomplete="off"><input type="hidden" name="passkey" value="%s">'
                   '<div class="qp-fields"><div class="qp-field"><label class="qp-label" for="p-amount">Valor transferido (USD)</label><input id="p-amount" name="amount" inputmode="decimal" maxlength="12" value="%s" required>%s</div>'
                   '<div class="qp-field"><label class="qp-label" for="p-date">Fecha de la transferencia</label><input id="p-date" type="date" name="paid_on" max="%s" value="%s" required>%s</div>'
                   '<div class="qp-field"><label class="qp-label" for="p-account">Cuenta de destino</label><select id="p-account" name="account" required>%s</select>%s</div>'
@@ -108,10 +109,12 @@ def pay_page(c, token, passkey, quote, order, errors=None, form=None, done='', n
                   '<div class="qp-field"><label class="qp-label" for="p-file">Comprobante (JPG, PNG o PDF, hasta 3 MB)</label><input id="p-file" type="file" name="file" accept="image/jpeg,image/png,application/pdf" required>%s</div>'
                   '<div class="qp-field"><label class="qp-label" for="p-note">Observación (opcional)</label><input id="p-note" name="note" maxlength="300" value="%s"></div>'
                   '<button class="qp-btn qp-btn-primary" type="submit" data-qp-submit>%s<span>Enviar comprobante</span></button></form></section>'
-                  ) % (quote_page.icon('file-text'), E(token, quote=True), E(passkey, quote=True), value('amount') or E(('%d,%02d' % divmod(s['missing_cents'] or s['balance_cents'], 100))), bad('amount'),
+                  ) % (quote_page.icon('file-text'), E(action, quote=True), E(passkey, quote=True), value('amount') or E(('%d,%02d' % divmod(s['missing_cents'] or s['balance_cents'], 100))), bad('amount'),
                        (now.date().isoformat() if now else ''), value('paid_on'), bad('paid_on'), options, bad('account'), value('reference'), bad('reference'), bad('file'), value('note'), quote_page.icon('circle-check'))
     wa = quote_page.whatsapp(_wa(quote, order))
     contact = '<a class="qp-btn qp-btn-ghost qp-btn-s qp-noprint" href="%s" target="_blank" rel="noopener noreferrer">%s<span>Consultar sobre mi transferencia</span></a>' % (E(wa, quote=True), quote_page.icon('message-circle')) if wa else ''
+    if back:
+        contact += '<a class="qp-btn qp-btn-ghost qp-btn-s qp-noprint" href="%s"><span>Volver a mi seguimiento</span></a>' % E(back, quote=True)
     state = ('<section class="qp-panel qp-pay-panel"><h2 class="qp-h2">%sEstado del pago</h2><p class="qp-pay-state" data-tone="%s">%s</p>%s%s%s</section>'
              % (quote_page.icon('shield-check'), E(s['state']), E(s['state_label']), money_rows(s), letter(s), contact))
     banks = '<section class="qp-panel"><h2 class="qp-h2">%sCuentas autorizadas</h2>%s</section>' % (quote_page.icon('list-checks'), account_cards(chosen)) if chosen and s['balance_cents'] else ''
@@ -145,3 +148,23 @@ def handle(c, token, quote, link, order, form, upload, now, broken=''):
     code = pd.get_proof(c, proof_id)['code']
     done = ('Este comprobante ya estaba registrado como %s; no se duplicó.' if repeated else 'Lo registramos como %s. Te avisaremos cuando administración lo verifique.') % code
     return pay_page(c, token, passkey, quote, order, done=done, now=now), None if repeated else proof_id
+
+
+def portal(c, tracking, oid, quote_id, order, now, form=None, upload=None):
+    """Pago desde el seguimiento verificado (la sesión ya comprobó la identidad para ESTA orden). Devuelve (página, id nuevo) o (None, None)."""
+    try:
+        quote = quotes.get(c, quote_id)
+    except quotes.QuoteError:
+        return None, None
+    if quote['order_id'] != oid or quote['deleted_at'] or quote['status'] not in ('aprobado', 'parcial') or quotes.newer(c, quote) or not pd.terms(c, 'presupuesto', quote_id):
+        return None, None
+    place = {'action': '/s/%s/cuenta/pago/%d' % (tracking, quote_id), 'back': '/s/%s/cuenta/seguimiento' % tracking}
+    if form is None:
+        return pay_page(c, '', '', quote, order, now=now, **place), None
+    try:
+        proof_id, repeated = pd.receive(c, quote, form, upload, now)
+    except pd.PaymentError as error:
+        return pay_page(c, '', '', quote, order, dict(error.fields, form=str(error)), form, now=now, **place), None
+    code = pd.get_proof(c, proof_id)['code']
+    done = ('Este comprobante ya estaba registrado como %s; no se duplicó.' if repeated else 'Lo registramos como %s. Te avisaremos cuando administración lo verifique.') % code
+    return pay_page(c, '', '', quote, order, done=done, now=now, **place), None if repeated else proof_id

@@ -143,7 +143,7 @@ _PORTAL = {
 }
 _LEGACY = (
     ('seguimiento-reparacion', '/s/' + TRACKING),
-    ('estado-de-cuenta', '/s/' + TRACKING + r'/cuenta(?:/estado\.pdf)?'),
+    ('estado-de-cuenta', '/s/' + TRACKING + r'/cuenta(?:/estado\.pdf|/pago/[0-9]{1,9})?'),
     ('comprobante-entrega', '/s/' + TRACKING + r'/cuenta/entrega\.pdf'),
     ('factura-electronica', '/s/' + TRACKING + '/cuenta/factura/' + ORDER_DOCUMENT + r'\.pdf'),
     ('recibo-pago', '/s/' + TRACKING + '/cuenta/recibo/' + ORDER_DOCUMENT + r'\.pdf'),
