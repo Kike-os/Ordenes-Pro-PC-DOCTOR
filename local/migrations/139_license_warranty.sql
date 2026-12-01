@@ -1,9 +1,10 @@
--- License Management Pro 5.0: política, garantía por licencia y casos. Aditiva; no crea ventas, cobros ni garantías para entregas anteriores.
+-- License Management Pro 5.0: política, garantía por licencia y casos. Aditiva; no crea ventas, cobros ni garantías por sí sola.
 CREATE TABLE IF NOT EXISTS license_warranty_policies (
  id INTEGER PRIMARY KEY,
  months INTEGER NOT NULL CHECK(months BETWEEN 1 AND 60),
  coverage TEXT NOT NULL,
  exclusions TEXT NOT NULL,
+ covers_delivered INTEGER NOT NULL DEFAULT 0 CHECK(covers_delivered IN (0,1)),
  published_by INTEGER NOT NULL REFERENCES users(id),
  published_at TEXT NOT NULL
 );

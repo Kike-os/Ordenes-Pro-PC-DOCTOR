@@ -65,7 +65,8 @@ Motivo obligatorio y límite también en la descarga de archivos y en el PDF pri
 
 - Decisión de administración (30/11/2026): garantía de **12 meses** para el cliente. La cobertura es una propuesta (`license_warranty.DRAFT`) que solo rige cuando administración la publica.
 - Migración 139 aditiva. Políticas y garantías no se modifican ni se eliminan; un caso se decide una sola vez.
-- Corre desde la entrega, sin efecto retroactivo, y nunca supera el vencimiento de la licencia. El reemplazo hereda las fechas.
+- Dura lo mismo que la licencia, hasta 12 meses: desde la primera activación (o la entrega mientras no se active) y nunca más allá del vencimiento. El reemplazo no la reinicia.
+- Al publicar, administración puede cubrir también las licencias ya entregadas, desde su fecha real; sin fecha registrada no se crea garantía.
 - Aprobar un caso reemplaza en la misma operación, sin venta, pago, entrega nueva ni movimiento de caja. Sin existencias no cambia nada.
 - Pendiente: avisar al cliente del reemplazo y renovar su enlace privado.
 - Corregido: desborde del expediente a 320 y 390 px, y la prueba intermitente del ticket térmico.

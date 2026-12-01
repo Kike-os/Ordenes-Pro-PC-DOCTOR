@@ -1,7 +1,8 @@
 """License Recovery Center 2.0: política de garantía, garantía por licencia y casos.
 
-Un caso aprobado reemplaza la licencia con el flujo atómico existente: no crea ventas, pagos ni cobros. La licencia de reemplazo hereda las
-fechas de la original (la garantía no se reinicia). Sin política publicada o sin la migración 139 nada cambia."""
+La garantía dura lo mismo que la licencia, hasta los meses de la política: cuenta desde la activación (o desde la entrega mientras no se active) y
+termina, a más tardar, con el vencimiento. Un caso aprobado reemplaza la licencia con el flujo atómico existente: no crea ventas, pagos ni cobros. La
+licencia de reemplazo hereda la garantía de la original (no se reinicia). Sin política publicada o sin la migración 139 nada cambia."""
 import re
 from datetime import date
 
@@ -15,9 +16,9 @@ STATUS = {'abierto': 'Abierto', 'aprobado': 'Aprobado', 'rechazado': 'Rechazado'
 # Propuesta: solo rige cuando administración la publica.
 DRAFT = {
     'months': MONTHS,
-    'coverage': ('Cubre, desde la fecha de entrega, la sustitución de la licencia por otra del mismo producto cuando: la clave es inválida o fue rechazada por el '
+    'coverage': ('Garantía de 1 año, igual a la duración de la licencia: desde su activación y hasta su vencimiento. Cubre la sustitución de la licencia por otra del mismo producto cuando: la clave es inválida o fue rechazada por el '
                  'fabricante; no puede activarse por una causa ajena al cliente; el fabricante la revoca sin responsabilidad del cliente; o se entregó un producto o '
-                 'edición distinta. La licencia de reemplazo conserva las fechas de garantía de la original.'),
+                 'edición distinta. La licencia de reemplazo conserva la garantía de la original.'),
     'exclusions': ('No cubre: exceder los dispositivos autorizados; compartir, revender o publicar la clave; uso contrario a las condiciones del fabricante; cambios o '
                    'fallas del equipo, virus o reinstalaciones que no invaliden la licencia; ni el vencimiento normal de una suscripción. La garantía no extiende la '
                    'vigencia de la licencia.'),
@@ -56,11 +57,23 @@ def publish(c, data, user, now):
     if not re.fullmatch(r'[0-9]{1,2}', raw) or not 1 <= int(raw) <= 60:
         raise LicenseError('La garantía admite de 1 a 60 meses.', fields={'months': 'No válido.'})
     values = (int(raw), _text(data, 'coverage', 30, 2000, 'qué cubre'), _text(data, 'exclusions', 30, 2000, 'qué no cubre'))
+    covers = 1 if data.get('covers_delivered') is True else 0
     current = policy(c)
-    if current and (current['months'], current['coverage'], current['exclusions']) == values:
-        return dict(current, duplicate=True)
-    c.execute('INSERT INTO license_warranty_policies(months,coverage,exclusions,published_by,published_at) VALUES (?,?,?,?,?)', (*values, user['id'], stamp(now)))
-    return policy(c)
+    if current and (current['months'], current['coverage'], current['exclusions'], current['covers_delivered']) == (*values, covers):
+        return dict(current, duplicate=True, covered=0)
+    c.execute('INSERT INTO license_warranty_policies(months,coverage,exclusions,covers_delivered,published_by,published_at) VALUES (?,?,?,?,?,?)', (*values, covers, user['id'], stamp(now)))
+    active, covered = policy(c), 0
+    if covers:
+        # Decisión expresa de administración: las ya entregadas quedan cubiertas desde su fecha real de entrega (sin fecha registrada, no).
+        rows = c.execute("SELECT id,product_id,delivered_at FROM license_units u WHERE status='entregada' AND delivered_at!='' "
+                         'AND NOT EXISTS (SELECT 1 FROM license_warranties w WHERE w.unit_id=u.id) ORDER BY id').fetchall()
+        for row in rows:
+            start = date.fromisoformat(row['delivered_at'][:10])
+            c.execute('INSERT INTO license_warranties(unit_id,policy_id,origin_unit_id,starts_on,ends_on,created_at) VALUES (?,?,?,?,?,?)',
+                      (row['id'], active['id'], row['id'], start.isoformat(), licenses.add_months(start, active['months']).isoformat(), stamp(now)))
+            licenses.event(c, 'garantia_registrada', now, 'Garantía registrada por decisión de administración, desde su entrega del %s.' % start.strftime('%d/%m/%Y'), row['id'], row['product_id'], user=user)
+            covered += 1
+    return dict(active, covered=covered)
 
 
 def grant(c, unit_id, now):
@@ -83,7 +96,8 @@ def inherit(c, old_id, new_id, now):
 
 
 def of_unit(c, unit, now):
-    """Garantía con su fin efectivo: nunca más allá del vencimiento de la propia licencia."""
+    """Garantía con su fin efectivo: igual a la duración de la licencia, hasta los meses de la política. Cuenta desde la primera activación
+    (de la original o de sus reemplazos); sin activar, desde la entrega. Nunca supera el vencimiento de la propia licencia."""
     if not ready(c):
         return None
     row = c.execute('SELECT w.*,p.coverage,p.exclusions,p.months,u.code origin_code FROM license_warranties w JOIN license_warranty_policies p ON p.id=w.policy_id '
@@ -92,6 +106,10 @@ def of_unit(c, unit, now):
         return None
     data = dict(row)
     expires = (unit['expires_at'] or '')[:10]
+    first = c.execute("SELECT MIN(u.activated_at) FROM license_warranties w JOIN license_units u ON u.id=w.unit_id WHERE w.origin_unit_id=? AND u.activated_at!=''", (data['origin_unit_id'],)).fetchone()[0]
+    data['basis'] = 'activacion' if first else 'entrega'
+    if first:
+        data['ends_on'] = licenses.add_months(date.fromisoformat(first[:10]), data['months']).isoformat()
     data['effective_end'] = min(data['ends_on'], expires) if expires else data['ends_on']
     today = now.date().isoformat()
     data['active'] = unit['status'] == 'entregada' and data['starts_on'] <= today <= data['effective_end']

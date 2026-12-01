@@ -115,7 +115,7 @@ class LicenseWarrantyTests(LicenseManagement5Tests):
     def counts(self):
         return [self.one('SELECT COUNT(*) FROM ' + t) for t in ('license_sales', 'license_sale_payments', 'license_deliveries', 'cash_movements')]
 
-    def test_policy_needs_express_admin_confirmation_and_is_not_retroactive(self):
+    def test_policy_needs_express_admin_confirmation_and_only_covers_the_past_if_asked(self):
         av, ms, client = self.catalog()
         old = self.delivered(av, client, self.KEY)
         self.assertEqual(self.publish(confirm=False)['status'], 400)
@@ -127,6 +127,44 @@ class LicenseWarrantyTests(LicenseManagement5Tests):
         self.assertEqual(self.post('/api/licenses/units/%d' % old, action='warranty_open', kind='activacion', detail='No activa la licencia')['status'], 409)
         with app.connect() as c, self.assertRaises(Exception):
             c.execute('UPDATE license_warranty_policies SET months=1')
+
+    def test_delivered_licenses_are_covered_from_their_real_delivery(self):
+        av, ms, client = self.catalog()
+        unit, undated = self.delivered(av, client, self.KEY), self.delivered(ms, client, self.KEY + 'b')
+        now = app.reception_now()
+        delivered = licenses.add_months(now.date(), -3)
+        with app.connect() as c:
+            c.execute('UPDATE license_units SET delivered_at=? WHERE id=?', (delivered.isoformat() + 'T10:00:00-05:00', unit))
+            c.execute("UPDATE license_units SET delivered_at='' WHERE id=?", (undated,))
+        before = self.counts()
+        made = self.publish(covers_delivered=True)
+        self.assertEqual((made['status'], made['body']['policy']['covered']), (200, 1), made)
+        w = self.warranty(unit)['warranty']
+        self.assertEqual((w['starts_on'], w['effective_end'], w['active']), (delivered.isoformat(), licenses.add_months(delivered, 12).isoformat(), True))
+        self.assertIsNone(self.warranty(undated)['warranty'])  # sin fecha de entrega no se inventa
+        self.assertEqual(self.counts(), before)
+        self.assertEqual(self.publish(covers_delivered=True)['body']['policy']['covered'], 0)
+
+    def test_warranty_lasts_as_long_as_the_license(self):
+        av, _, client = self.catalog()
+        self.publish()
+        unit = self.delivered(av, client, self.KEY)
+        today = app.reception_now().date()
+        activated = licenses.add_months(today, 1)
+        with app.connect() as c:  # activada un mes después: licencia y garantía terminan el mismo día
+            c.execute('UPDATE license_units SET activated=1,activated_at=?,expires_at=? WHERE id=?', (activated.isoformat(), licenses.add_months(activated, 12).isoformat(), unit))
+        w = self.warranty(unit)['warranty']
+        self.assertEqual((w['effective_end'], w['basis']), (licenses.add_months(activated, 12).isoformat(), 'activacion'))
+        with app.connect() as c:  # licencia de tres años: la garantía es de un año
+            c.execute('UPDATE license_units SET expires_at=? WHERE id=?', (licenses.add_months(activated, 36).isoformat(), unit))
+        self.assertEqual(self.warranty(unit)['warranty']['effective_end'], licenses.add_months(activated, 12).isoformat())
+        # El reemplazo no reinicia la garantía aunque se active más tarde.
+        url = '/api/licenses/units/%d' % unit
+        self.post(url, action='warranty_open', kind='revocada', detail='Revocada por el fabricante')
+        new = self.post(url, action='warranty_decide', case=str(self.warranty(unit)['cases'][0]['id']), decision='aprobado', note='Comprobado con el fabricante')['body']['new_unit_id']
+        with app.connect() as c:
+            c.execute('UPDATE license_units SET activated=1,activated_at=?,expires_at=? WHERE id=?', (licenses.add_months(today, 5).isoformat(), licenses.add_months(today, 17).isoformat(), new))
+        self.assertEqual(self.warranty(new)['warranty']['effective_end'], licenses.add_months(activated, 12).isoformat())
 
     def test_twelve_months_from_delivery_limited_by_the_license(self):
         av, _, client = self.catalog()
