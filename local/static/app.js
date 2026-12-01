@@ -11754,7 +11754,7 @@ async function renderBackupSettings(pane){
  const runState={en_curso:['En ejecución','run'],correcto:['Correcto','ok'],error:['Error','err'],pendiente:['Pendiente','off'],incompleto:['Incompleto','warn'],retirado:['No subido (proveedor retirado)','off']};
  const stateOf=r=>(runState[r.status]||[r.status||'—','off']);
  const STAGES=[['base','Copia consistente de la base'],['codigo','Código y configuración'],['cifrado','Compresión y cifrado'],['subida','Subida a Google Drive'],['verificacion','Verificación: SHA-256 de Google, descarga y comprobación de cada archivo'],['conservacion','Conservación de versiones'],['restauracion','Restauración de prueba aislada']];
- let polling=0;
+ let polling=0,turn=0;
  const kinds={respaldo:'Respaldo completo',verificacion:'Verificación de integridad',restauracion:'Restauración de prueba'};
  const dest={gdrive:'Google Drive',equipo:'Copia local de la oficina',mega:'MEGA (retirado)',onedrive:'OneDrive (retirado)'};
  const I={db:'M12 2C7 2 3 3.8 3 6v12c0 2.2 4 4 9 4s9-1.8 9-4V6c0-2.2-4-4-9-4z M3 6c0 2.2 4 4 9 4s9-1.8 9-4 M3 12c0 2.2 4 4 9 4s9-1.8 9-4',
@@ -11773,10 +11773,11 @@ async function renderBackupSettings(pane){
   hash:'M4 9h16 M4 15h16 M10 3 8 21 M16 3l-2 18',
   list:'M8 6h13 M8 12h13 M8 18h13 M3 6h.01 M3 12h.01 M3 18h.01'};
  const busyAll=on=>body.querySelectorAll('.bk-actions button,.bk-run-tools button,.bk-step-body>button').forEach(b=>{if(on)b.disabled=true;});
- const poll=()=>{clearTimeout(polling);polling=setTimeout(async()=>{if(!pane.isConnected)return;try{const d=await api('/api/backups');if(d.running){paintProgress(d.running);poll();}}catch{poll();}},2000);};
+ // Al terminar la ejecución se vuelve a pintar todo el panel. Una consulta iniciada antes de otro repintado se descarta: no revive un paso ya terminado.
+ const poll=(own=false)=>{clearTimeout(polling);const mine=turn;polling=setTimeout(async()=>{if(!pane.isConnected||mine!==turn)return;try{const d=await api('/api/backups');if(mine!==turn)return;if(d.running){paintProgress(d.running);poll(own);}else if(!own){if(d.busy)poll();else paint(d);}else poll(own);}catch{if(mine===turn)poll(own);}},2000);};
  const paintProgress=r=>{const box=body.querySelector('.bk-progress');if(!box)return;box.hidden=false;const list=box.querySelector('ol');list.replaceChildren();const order=STAGES.map(x=>x[0]);const idx=order.indexOf(r.stage);for(const[k,label]of STAGES){if(k==='restauracion'&&r.kind!=='restauracion')continue;if(k!=='restauracion'&&r.kind==='restauracion'&&!['verificacion'].includes(k))continue;const li=el('li',label);const i=order.indexOf(k);li.dataset.state=idx<0?'todo':i<idx?'ok':i===idx?'run':'todo';list.append(li);}box.querySelector('strong').textContent=(kinds[r.kind]||'Respaldo')+' en curso · '+(r.stage_label||'iniciando…');};
  const label=btn=>btn.querySelector('.bk-act-label')||btn.lastChild;
- const call=async(btn,busyText,path,payload,ok)=>{const target=label(btn),text=target.textContent;btn.setAttribute('aria-busy','true');target.textContent=busyText;busyAll(true);if(path==='/api/backups/run'){const box=body.querySelector('.bk-progress');if(box){box.hidden=false;box.querySelector('strong').textContent='Iniciando…';}poll();}
+ const call=async(btn,busyText,path,payload,ok)=>{const target=label(btn),text=target.textContent;btn.setAttribute('aria-busy','true');target.textContent=busyText;busyAll(true);if(path==='/api/backups/run'){const box=body.querySelector('.bk-progress');if(box){box.hidden=false;box.querySelector('strong').textContent='Iniciando…';}poll(true);}
   try{const r=await api(path,payload||{});paint(r.backups);if(ok)toast(typeof ok==='function'?ok(r):ok,'success');return r;}
   catch(error){toast(error.message,'error');if(error.data&&error.data.backups)paint(error.data.backups);else await load();}
   finally{clearTimeout(polling);btn.removeAttribute('aria-busy');if(target.isConnected)target.textContent=text;}};
@@ -11793,7 +11794,7 @@ async function renderBackupSettings(pane){
   toast('Informe del historial descargado ('+(d.runs||[]).length+' operaciones).','success');};
  const card=(title,icon,state,lines)=>{const box=el('article',undefined,'bk-stat');box.dataset.state=state||'';const head=el('header');const ic=el('span',undefined,'bk-ic');ic.append(animatedIcon(icon,{size:17}));head.append(ic,el('span',title));box.append(head);for(const line of lines)if(line)box.append(line instanceof Node?line:el('small',line));return box;};
  const section=(n,id,title,lead)=>{const s=el('section',undefined,'bk-sec');s.id='bk-'+id;s.setAttribute('aria-labelledby','bk-'+id+'-t');const h=el('header',undefined,'bk-sec-head');const num=el('span',String(n),'bk-sec-n');num.setAttribute('aria-hidden','true');const t=el('div');const h3=el('h3',title);h3.id='bk-'+id+'-t';t.append(h3);if(lead)t.append(el('p',lead));h.append(num,t);s.append(h);return s;};
- function paint(d){last=d;body.replaceChildren();
+ function paint(d){last=d;turn++;clearTimeout(polling);body.replaceChildren();
   const link=d.link,app=d.app,gd=d.last_drive,local=d.last_local,quota=(link&&link.quota)||{},runs=d.runs||[];
   const att0=d.last_attempt,incomplete=att0&&att0.status==='incompleto',failed=att0&&att0.status==='error',full=d.last_full,cron=d.cron;
   const connected=link&&link.status==='vinculado',ready=!d.ready&&!d.busy;
@@ -11807,7 +11808,7 @@ async function renderBackupSettings(pane){
   const banner=el('div',undefined,'bk-banner');banner.dataset.state=full&&!incomplete?'ok':full||gd?'warn':'err';banner.setAttribute('role','status');
   banner.append(animatedIcon(full?I.shield:'alert',{size:20}),el('span',full?'Respaldo COMPLETO en Google Drive: base, archivos, código, configuración e instrucciones, subido y verificado el '+when(full.finished_at).replace(/\.$/,'')+'.'+(incomplete?' El intento más reciente quedó incompleto: '+(att0.error||''):''):incomplete?'El último respaldo NO es completo: '+(att0.error||'falta una parte')+'. La base sí quedó respaldada y verificada.':gd?'Hay respaldos de la base en Google Drive, pero todavía ningún respaldo completo (código y configuración).':'Todavía no hay ningún respaldo subido y verificado en Google Drive: los datos NO están protegidos en la nube'+(local?' (solo existe la copia local de la oficina).':'.')));
   body.append(banner);
-  const progress=el('section',undefined,'bk-progress');progress.hidden=!d.running;progress.setAttribute('aria-live','polite');progress.append(el('strong','Respaldo en curso'),el('ol'));body.append(progress);if(d.running){paintProgress(d.running);poll();}
+  const progress=el('section',undefined,'bk-progress');progress.hidden=!d.running;progress.setAttribute('aria-live','polite');progress.append(el('strong','Respaldo en curso'),el('ol'));body.append(progress);if(d.running)paintProgress(d.running);if(d.running||d.busy)poll();
   // 1 · Estado general
   const s1=section(1,'estado','Estado general','Dónde están los datos y cuánto espacio queda.');const g1=el('div',undefined,'bk-stats');
   g1.append(card('Base central',I.db,'ok',[pill(d.central.remote?'En línea':'Local','ok'),d.central.engine]));

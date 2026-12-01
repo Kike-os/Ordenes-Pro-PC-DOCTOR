@@ -452,8 +452,7 @@ def request_run(c, user_id, kind, file=''):
     problem = not_ready(c)
     if problem:
         raise BackupError(problem, 409)
-    lock = bk.get_state(c, 'backup_lock')
-    if lock and lock.get('until', '') > bk.stamp():
+    if bk.lock_active(c):
         raise BackupError('Ya hay un respaldo o una verificación en curso. Espera a que termine.', 409)
     import backup_runner
     try:
@@ -519,7 +518,7 @@ def overview(c):
     # Proveedores retirados (MEGA, OneDrive): lo que quedó «pendiente» ya no se subirá. Se muestra tal cual, sin contarlo como pendiente
     # ni modificar el registro: «No subido (proveedor retirado)», con su copia cifrada todavía en el equipo de la oficina.
     items = [dict(item, status='retirado', error='Proveedor ' + {'mega': 'MEGA', 'onedrive': 'OneDrive'}[item['destination']] + ' retirado antes de subirlo. La copia cifrada sigue en el equipo de la oficina y la copia local está verificada.')
-             if item.get('destination') in ('mega', 'onedrive') and item.get('status') in ('pendiente', 'en_curso') else item for item in bk.runs(c)]
+             if item.get('destination') in ('mega', 'onedrive') and item.get('status') in ('pendiente', 'en_curso') else item for item in (bk.current(row) for row in bk.runs(c))]
     config = app_config(c)
     saved = bk.get_state(c, 'gdrive_app') or {}
     legacy = bk.get_state(c, 'cloud_backup')
@@ -544,7 +543,7 @@ def overview(c):
             'last_local': local, 'last_drive': drive_ok, 'last_full': full_ok, 'last_attempt': last_drive, 'running': running, 'last_restore': restore,
             'protected': bool(drive_ok), 'complete': bool(full_ok), 'cron': bk.get_state(c, 'backup_cron'),
             'next_run': bk.next_run().isoformat(timespec='seconds'), 'next_retry': next_retry(c), 'retry_hours': list(RETRY_HOURS),
-            'busy': bool((bk.get_state(c, 'backup_lock') or {}).get('until', '') > bk.stamp()), 'keep': bk.KEEP, 'runs': history[:60],
+            'busy': bk.lock_active(c), 'keep': bk.KEEP, 'runs': history[:60],
             'redirect_uri': redirect_uri()}
 
 

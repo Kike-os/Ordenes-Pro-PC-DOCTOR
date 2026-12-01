@@ -68,6 +68,49 @@ def new_run(kind, trigger, destination, requested_by=None, file=''):
             'bytes': 0, 'raw_bytes': 0, 'sha256': '', 'tier': '', 'verified': False, 'verify': None, 'error': '', 'runner': ''}
 
 
+# La función del servidor dura como mucho 5 minutos (vercel.json). Pasado este margen, una ejecución sin cerrar ya no existe.
+SERVER_MINUTES = 8
+INTERRUPTED = 'Interrumpido: el servidor cerró la ejecución antes de terminar. No cuenta como respaldo; vuelve a crearlo.'
+
+
+def interrupted(run, moment=None):
+    """¿Quedó «en curso» una ejecución del servidor que ya no puede seguir viva?"""
+    if run.get('status') != 'en_curso' or run.get('runner') != 'servidor':
+        return False
+    try:
+        started = datetime.fromisoformat(run.get('started_at') or '')
+    except ValueError:
+        return False
+    return started + timedelta(minutes=SERVER_MINUTES) < (moment or now())
+
+
+def current(run, moment=None):
+    """La ejecución tal como está de verdad: una interrumpida se muestra como error, nunca «en curso» para siempre."""
+    if not interrupted(run, moment):
+        return run
+    ended = (datetime.fromisoformat(run['started_at']) + timedelta(minutes=5)).isoformat(timespec='seconds')
+    return dict(run, status='error', error=INTERRUPTED, finished_at=ended)
+
+
+def lock_active(c, moment=None):
+    lock = get_state(c, 'backup_lock') or {}
+    if not lock.get('until', '') > stamp(moment):
+        return False
+    owner = next((item for item in runs(c) if item.get('id') == lock.get('owner')), None)
+    return not (owner and interrupted(owner, moment))
+
+
+def settle_interrupted(c):
+    """Antes de empezar otra ejecución: cierra en el historial las interrumpidas y libera su bloqueo. No toca ninguna copia."""
+    items = runs(c)
+    dead = [item for item in items if interrupted(item)]
+    for item in dead:
+        release_lock(c, item['id'])
+    if dead:
+        set_state(c, 'backup_runs', [current(item) for item in items])
+        c.commit()
+
+
 def acquire_lock(c, owner, minutes=45):
     """Impide respaldos simultáneos: un único dueño hasta que termina o vence el plazo (si el proceso murió sin liberarlo)."""
     until = (now() + timedelta(minutes=minutes)).isoformat(timespec='seconds')

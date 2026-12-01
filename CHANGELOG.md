@@ -4,6 +4,15 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.11.3 — 2026-11-30 23:17 (UTC-05:00)
+
+Estado real de los respaldos
+
+### Errores corregidos
+
+- Respaldos: el panel se actualiza solo al terminar y ya no se queda mostrando un paso concluido
+- Respaldos: una ejecución interrumpida por el servidor se muestra como error y deja de bloquear el siguiente respaldo
+
 ## v1.11.2 — 2026-11-30 22:27 (UTC-05:00)
 
 Migraciones con protecciones aplicables desde Sistema

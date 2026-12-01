@@ -259,6 +259,7 @@ def _start(kind, trigger, user_id=None, file=''):
         problem = gd.not_ready(c)
         if problem:
             raise gd.BackupError(problem, 409)
+        od.settle_interrupted(c)
         run = od.new_run(kind, trigger, 'gdrive', user_id, file)
         run.update(runner='servidor' if os.getenv('VERCEL') else 'equipo-local')
         if not od.acquire_lock(c, run['id']):

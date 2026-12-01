@@ -384,6 +384,30 @@ class GoogleDriveBackupTests(unittest.TestCase):
 
     # ---- tarea programada, reintentos y alertas ----
     @unittest.skipUnless(HAS_CRYPTO, 'necesita cryptography')
+    def test_interrupted_server_run_is_never_shown_running_forever(self):
+        from datetime import timedelta
+        with app.connect() as c:
+            dead = dict(bk.new_run('respaldo', 'manual', 'gdrive'), runner='servidor', stage='subida', started_at=bk.stamp(bk.now() - timedelta(minutes=20)))
+            self.assertTrue(bk.acquire_lock(c, dead['id']))
+            bk.save_run(c, dead)
+            state = gd.overview(c)
+            self.assertIsNone(state['running'])
+            self.assertFalse(state['busy'])
+            self.assertEqual(state['runs'][0]['status'], 'error')
+            self.assertIn('Interrumpido', state['runs'][0]['error'])
+            self.assertEqual(bk.runs(c)[0]['status'], 'en_curso')   # consultar no escribe
+            bk.settle_interrupted(c)
+            self.assertEqual(bk.runs(c)[0]['status'], 'error')
+            self.assertTrue(bk.acquire_lock(c, 'otro'))
+            bk.release_lock(c, 'otro')
+            live = dict(bk.new_run('respaldo', 'manual', 'gdrive'), runner='servidor')
+            self.assertTrue(bk.acquire_lock(c, live['id']))
+            bk.save_run(c, live)
+            state = gd.overview(c)
+            self.assertEqual((state['running']['id'], state['busy']), (live['id'], True))
+            office = dict(bk.new_run('respaldo', 'manual', 'gdrive'), runner='equipo-local', started_at=bk.stamp(bk.now() - timedelta(minutes=20)))
+            self.assertFalse(bk.interrupted(office))
+
     def test_schedule_needs_cron_secret_retries_only_when_needed_and_never_claims_without_drive(self):
         self.assertEqual(self.cron(secret='malo')['status'], 404)
         self.assertEqual(self.cron()['status'], 200)
