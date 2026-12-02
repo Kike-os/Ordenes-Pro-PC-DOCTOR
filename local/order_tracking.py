@@ -105,7 +105,7 @@ def lookup(c,token):
     return {'id':row['id'],'code':row['code'] or 'OP-%05d'%row['id'],'status':row['status'],'status_label':row['status_label'],'received':received,'updated':stamp(row['updated_at']),
             'device':' · '.join(filter(None,[DEVICE_TYPES.get(kind,''),' '.join(filter(None,[row['brand'],row['model']]))])),'updates':updates,'files':files,'parts':parts,'document_kind':public_identity.kind(row['identification'], row['document_type']),
             'state':__import__('repair_status').public(c,row['id']),            'repair':__import__('repair_stages').compute(c,row['id'],public=True),'signature':__import__('repair_stages').signature(c,row['id']),
-            'kind':DEVICE_TYPES.get(kind,''),'brand':row['brand'] or '','model':row['model'] or '',**dict(zip(('budget_code','budget'),__import__('tracking_print').budget(c,row['id'])))}
+            'kind':DEVICE_TYPES.get(kind,''),'kind_code':kind or '','brand':row['brand'] or '','model':row['model'] or '',**dict(zip(('budget_code','budget'),__import__('tracking_print').budget(c,row['id'])))}
 
 
 HEAD='<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow"><title>%s | PC-DOCTOR S.A.</title><link rel="icon" href="/favicon.ico?v=2" sizes="48x48"><link rel="stylesheet" href="/static/tracking.css">' + public_identity.ASSETS + '</head><body><main class="tracking-page"><header><img src="/static/logo-original.png" alt="PC-DOCTOR S.A." width="150"><p>%s</p></header>'
@@ -127,7 +127,7 @@ def public_page(data,token='',notice='',tone='ok',portal=False):
 STAGES=(('Recepción',('pendiente',)),('Diagnóstico y reparación',('diagnostico','reparacion','esperando_cliente','presupuesto','esperando_repuesto','revision_recurrente','pruebas')),('Listo para retiro',('listo','espera_entrega')),('Entrega',('entregado',)))
 A4_CSS='<link rel="stylesheet" href="/static/seguimiento-a4.css">'
 # Cache bust compartido con la ficha verificada (Customer Repair Experience 7.0).
-ASSET_V = 'cre-7.0.1'
+ASSET_V = 'cre-7.0.2'
 CARD_HEAD = (
     '<!doctype html><html lang="es"><head><meta charset="utf-8">'
     '<meta name="viewport" content="width=device-width,initial-scale=1">'
@@ -364,7 +364,10 @@ def public_card(data,qr_src):
           '<section class="c7-card c7-progress" aria-label="Progreso del servicio"><h2>Progreso del servicio</h2><div class="tw-progress" data-sig="%s">%s%s%s</div></section>'%(e(data.get('signature','')),rail,flags,stages)+
           cre7.adi_html(data,_when,verified)+live+_parts_section(data)+_evidence_section(data)+timeline)
     device=('<section class="c7-card c7-public-device" aria-label="Datos de recepción"><dl class="ticket-facts tw-facts">%s</dl>%s</section>'%(rows,budget)) if rows or budget else ''
-    side=cre7.notices_panel(notices)+side_live+device+account+sync
+    import order_battery
+    battery_hint=('<section class="c7-card c7-battery-hint" aria-label="Salud de batería"><h2>Salud de batería</h2><p>Disponible al verificar tu identidad con los últimos 4 dígitos.</p></section>'
+                  if verified is None and data.get('portal') and data.get('kind_code') in order_battery.TYPES else '')
+    side=cre7.notices_panel(notices)+side_live+device+battery_hint+account+sync
     return ('<article class="ticket tw c7" data-status="%s" data-cre="7.0"><header class="tw-head c7-head"><span class="tw-logo"><img class="ticket-logo" src="/static/logo-original.png" alt="PC-DOCTOR S.A." width="2826" height="2049"></span>'
             '<div class="tw-title"><small>%s</small><h1>Seguimiento de Servicio Técnico</h1></div>%s</header>'
             '<dl class="cdi-order-band c7-band">%s</dl><div class="cdi-top-actions c7-actions">%s<button type="button" class="tw-print" data-print>%sImprimir seguimiento A4</button></div>'

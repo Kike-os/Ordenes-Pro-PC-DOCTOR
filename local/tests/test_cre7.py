@@ -161,6 +161,16 @@ class Cre7Tests(Fixture, unittest.TestCase):
         h.do_POST()
         return out
 
+    def test_public_page_only_announces_the_protected_battery(self):
+        self.prepare('notebook', battery='85', rich=False)
+        page = self.public()
+        self.assertIn('Disponible al verificar tu identidad', page)
+        self.assertNotIn('85 %', page)
+        self.assertNotIn('data-cdi-battery', page)
+        self.assertNotIn('Disponible al verificar tu identidad', self.verified()['body'])
+        self.prepare('impresora', battery=None, rich=False)
+        self.assertNotIn('Salud de batería', self.public())
+
     def test_battery_by_device_type(self):
         self.assertEqual(order_battery.TYPES, {'portatil', 'notebook', 'gaming'})
         for kind in ('portatil', 'notebook', 'gaming'):

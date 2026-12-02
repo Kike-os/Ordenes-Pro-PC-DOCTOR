@@ -16,6 +16,8 @@ WhatsApp Business en citas, pagos y licencias
 
 - Citas, recibos de pago y licencias vinculadas a una orden abren la ventana de WhatsApp Business con la plantilla aprobada
 - Los accesos que abren wa.me se identifican como «Abrir chat manual»: solo abren la conversación y no cuentan como envío
+- Las evaluaciones nuevas de batería comparten «Salud y desgaste» con el cliente por defecto (se puede desmarcar)
+- El seguimiento público avisa que la salud de batería se consulta al verificar la identidad, sin mostrar datos
 
 ## v1.16.1 — 2026-12-01 14:39 (UTC-05:00)
 

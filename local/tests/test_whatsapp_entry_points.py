@@ -24,6 +24,9 @@ class WhatsAppEntryPointTests(unittest.TestCase):
                 self.assertRegex(near, r'[Cc]hat manual|function openWhatsApp|function whatsappLink|function doManual', name + ': ' + line.strip()[:120])
         self.assertNotIn("'Abrir WhatsApp'", APP)
 
+    def test_new_battery_evaluations_share_health_by_default(self):
+        self.assertIn("saved.share?saved.share.includes(key):key==='health'", APP)
+
     def test_proposed_templates_match_the_engine(self):
         import whatsapp_business as wa
         doc = (Path(__file__).resolve().parents[2] / 'docs' / 'WHATSAPP-PLANTILLAS-PROPUESTAS.md').read_text()

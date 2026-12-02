@@ -82,6 +82,7 @@
 .c7-docs a{display:flex;align-items:center;min-height:36px;padding:6px 11px;border:1px solid var(--c7-line);border-radius:8px;background:#10233c;color:#dff0ff;font-size:13px;font-weight:600;text-decoration:none}.c7-docs a:hover{border-color:#5aa9e6}.c7-receipts a{color:#8fc4f5}
 .c7 .c7-documents .cdi-actions{margin:8px 0 0;gap:6px}.c7 .cdi-actions a{min-height:32px;font-size:12.5px;border-radius:8px}
 .c7 .portal-callout{width:100%;max-width:none;display:grid;grid-template-columns:20px minmax(0,1fr);gap:8px;align-items:center}.c7 .portal-callout :is(a,small){grid-column:1/-1}.c7 .portal-callout-link{min-height:38px;border-radius:8px;font-size:13.5px}
+.c7-battery-hint p{margin:0;font-size:13px;color:var(--c7-soft)}
 .c7-public-device .tw-facts{display:grid;grid-template-columns:1fr!important;gap:10px;margin:0;padding:0;border:0}.c7-public-device .tw-budget{margin-top:10px}
 .c7-public-device:not(:has([data-cdi-public-fact]:not([hidden]))):not(:has(.tw-budget)),.c7 .c7-public-device .tw-facts:not(:has([data-cdi-public-fact]:not([hidden]))){display:none}
 .c7 [data-cdi-public-fact][hidden]{display:none!important}
