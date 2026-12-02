@@ -33,7 +33,7 @@ class ReleaseMonitorTests(unittest.TestCase):
         codes = [r['code'] for r in entry['results']]
         for code in ('migrations', 'frontend', 'invoicing', 'whatsapp'):
             self.assertIn(code, codes)
-        self.assertEqual(entry['total'], 19)
+        self.assertEqual(entry['total'], 28)
         whatsapp = next(r for r in entry['results'] if r['code'] == 'whatsapp')
         self.assertEqual(whatsapp['status'], 'not_checked')                                          # sin credenciales: no se comprueba ni se envía
         self.assertEqual(next(r for r in entry['results'] if r['code'] == 'frontend')['status'], 'ok')
@@ -59,7 +59,7 @@ class ReleaseMonitorTests(unittest.TestCase):
         out = self.request('/api/system/release-monitor', cookie=cookie)
         self.assertEqual(out['status'], 200, out['body'])
         body = out['body']
-        self.assertEqual(len(body['detail_tests']), 19)
+        self.assertEqual(len(body['detail_tests']), 28)
         self.assertTrue(all('detail' in t and 'ms' in t for t in body['detail_tests']))
         self.assertIn('ADI Release Monitor 2.0', body['report'])
         self.assertNotIn('token-ficticio-secreto', str(body))

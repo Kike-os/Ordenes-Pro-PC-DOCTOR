@@ -50,6 +50,7 @@ GUIDE = {
  'backups': ('El último respaldo verificado de la base central es antiguo, falló o no está registrado.', 'Ejecutar el respaldo verificado (maintenance/backup-cloud.py) con las variables de producción y comprobar su registro.'),
  'errors': ('Se produjeron errores de ejecución recientes.', 'Revisar las incidencias de ejecución (ruta y punto del código) y preparar la corrección en una rama de pruebas.'),
 }
+GUIDE.update(__import__('autocare_checks').GUIDE)
 MODULES = (('/api/login', 'Autenticación'), ('/api/session', 'Autenticación'), ('/api/password', 'Autenticación'), ('/api/second-step', 'Autenticación'),
            ('/api/clients', 'Clientes'), ('/api/orders', 'Órdenes'), ('/api/order-status', 'Órdenes'), ('/api/tracking', 'Seguimiento'),
            ('/api/quotes', 'Presupuestos'), ('/presupuesto', 'Presupuestos'), ('/api/appointments', 'Agenda'), ('/api/public/appointments', 'Agenda'),
@@ -726,7 +727,7 @@ def overview(c, now):
     resolved = [event for event in events if event['kind'] == 'resolved']
     by_severity = {level: sum(1 for item in open_items if item['severity'] == level) for level in SEVERITY_ORDER}
     score = health(services, open_items, last['at'] if last else '', now, health_thresholds(c))
-    return {'general': general, 'health': score, 'stability': status, 'explanation': _explain(status), 'last_check': last['at'] if last else '', 'last_source': last.get('source', '') if last else '',
+    return {'general': general, 'health': score, 'predictive': predictive(history, now), 'guardians': __import__('autocare_guardians').overview(c, now, build_info()), 'diagnostic_types': stability.diagnostic_types(), 'partial_runs': _load(c, 'autocare_partial_runs', [])[-10:][::-1], 'stability': status, 'explanation': _explain(status), 'last_check': last['at'] if last else '', 'last_source': last.get('source', '') if last else '',
             'last_by': last.get('by', '') if last else '', 'duration_ms': last.get('ms') if last else None, 'services': services, 'counts': counts, 'status_labels': stability.STATUS_LABELS,
             'incidents': sorted(items, key=lambda item: (item['status'] == 'resuelta', SEVERITY_ORDER.get(item['severity'], 9), item['last_at']), reverse=False)[:120],
             'active': [{'code': item['code'], 'module': item['service'], 'severity': item['severity'], 'diagnosis': item['description'], 'at': item['last_at'], 'source': item['source']} for item in open_items],
@@ -741,6 +742,63 @@ def overview(c, now):
             'update': {'state': public.get('state', ''), 'latest': public.get('latest', ''), 'checked_at': public.get('at', '')},
             'settings': settings(c), 'next_scheduled': status['next_scheduled']}
 
+
+
+# ---- AutoCare 6.0 · Fase 5: mantenimiento predictivo con el historial real de verificaciones ----
+PREDICT_MIN_RUNS = 6
+PREDICT_MIN_DAYS = 3
+INSUFFICIENT = 'Datos insuficientes para análisis predictivo'
+
+
+def _median(values):
+    values = sorted(values)
+    return values[len(values) // 2] if values else None
+
+
+def predictive(history, now):
+    """Tendencias observadas en las verificaciones guardadas: tiempos de respuesta en aumento, fallos recurrentes y tareas programadas
+    que no se ejecutaron. Solo informa lo que el historial muestra, con sus cifras; nunca garantiza la ausencia de fallos futuros.
+    Con menos de PREDICT_MIN_RUNS verificaciones o menos de PREDICT_MIN_DAYS días de historial: «Datos insuficientes para análisis predictivo»."""
+    runs = sorted(history, key=lambda run: run['at'])
+    base = {'enough': False, 'message': INSUFFICIENT, 'runs': len(runs), 'days': 0, 'findings': [], 'min_runs': PREDICT_MIN_RUNS, 'min_days': PREDICT_MIN_DAYS,
+            'not_evaluated': ['Certificados y dominios: el sistema no registra sus fechas de vencimiento.'],
+            'note': 'Tendencias observadas en el historial guardado; no garantizan la ausencia de fallos futuros.'}
+    if runs:
+        first, last = _age_hours(runs[0]['at'], now), _age_hours(runs[-1]['at'], now)
+        if first is not None and last is not None:
+            base['days'] = round((first - last) / 24, 1)
+    if len(runs) < PREDICT_MIN_RUNS or base['days'] < PREDICT_MIN_DAYS:
+        return base
+    base.update(enough=True, message='')
+    findings = base['findings']
+    half = len(runs) // 2
+    names = {}
+    for run in runs:
+        for r in run['results']:
+            names[r['code']] = r['name']
+    for code, name in names.items():
+        def series(part):
+            return [r['ms'] for run in part for r in run['results'] if r['code'] == code and isinstance(r.get('ms'), (int, float))]
+        before, after = _median(series(runs[:half])), _median(series(runs[half:]))
+        if before and after and after >= 1000 and after > 1.5 * before:
+            findings.append({'kind': 'latency', 'code': code, 'service': name, 'severity': 'media',
+                             'detail': 'Tiempo de respuesta en aumento: mediana de %s ms a %s ms en el historial reciente.' % (before, after),
+                             'action': 'Revisar el rendimiento del servicio antes de que supere su límite.'})
+        recent = [next((r for r in run['results'] if r['code'] == code), None) for run in runs[-10:]]
+        bad = sum(1 for r in recent if r and r.get('status', 'ok' if r['ok'] else 'error') in ('error', 'warning'))
+        if bad >= RECURRENT:
+            findings.append({'kind': 'recurrent', 'code': code, 'service': name, 'severity': 'alta' if bad >= 5 else 'media',
+                             'detail': 'Resultado con error o advertencia en %d de las últimas %d verificaciones.' % (bad, len([r for r in recent if r])),
+                             'action': (GUIDE.get(code) or ('', 'Revisar el detalle de la verificación.'))[1]})
+    scheduled = [run for run in runs if run.get('source') == 'programada' and (_age_hours(run['at'], now) or 0) <= 7 * 24]
+    window = min(7.0, base['days'])
+    expected = int(window * 2)  # tareas programadas: 2 verificaciones diarias
+    if expected >= 4 and len(scheduled) < expected - 2:
+        findings.append({'kind': 'scheduled', 'code': 'internal', 'service': 'Tareas programadas', 'severity': 'media',
+                         'detail': 'Se registraron %d verificaciones programadas de unas %d esperadas en los últimos %s días.' % (len(scheduled), expected, str(window).replace('.0', '').replace('.', ',')),
+                         'action': 'Revisar las tareas programadas (Cron Jobs) del último despliegue.'})
+    findings.sort(key=lambda item: SEVERITY_ORDER.get(item['severity'], 9))
+    return base
 
 def notifications(c, now):
     """Avisos administrativos según la configuración, sin duplicados (cada uno con una clave estable y una sola vez por evento)."""

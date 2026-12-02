@@ -365,7 +365,7 @@ def checks(c, deep=False, now=None):
             ('mail', 'Envío de correos', 'media', mail), ('notifications', 'Notificaciones', 'media', notices),
             ('integrations', 'Integraciones configuradas', 'baja', integrations), ('ai', 'Inteligencia artificial de ADI', 'media', ai),
             ('internal', 'Servicios internos y tareas programadas', 'crítica', internal), ('backups', 'Copias de seguridad', 'alta', backups)] \
-        + __import__('release_monitor').bind(c) + [('errors', 'Registros de errores', 'media', runtime_errors)]
+        + __import__('release_monitor').bind(c) + __import__('autocare_checks').bind(c, now, deep) + [('errors', 'Registros de errores', 'media', runtime_errors)]
 
 
 def _summary(c, version, history=None):
@@ -476,14 +476,41 @@ def run(c, now, source='automática', by=''):
 
 
 # ---- Diagnóstico manual paso a paso: el panel muestra el progreso real (cada paso ejecuta una comprobación en el servidor) ----
-def start_manual(c, now, by):
+# AutoCare 6.0 · Fase 4: tipos de diagnóstico. El completo es la verificación de la versión; los demás son parciales: sus resultados se
+# registran como recomprobaciones de cada servicio (con quién y cuándo) y no cuentan como verificación completa de la versión.
+DIAGNOSTIC_TYPES = {
+    'completo': ('Completo', 'Todas las comprobaciones, con pruebas de red.', None, True),
+    'rapido': ('Rápido', 'Servicios críticos sin pruebas de red.', ('database', 'auth', 'orders', 'agenda', 'internal', 'errors'), False),
+    'seguridad': ('Seguridad', 'Accesos, privacidad, enlaces públicos y configuración.', ('auth', 'privacy', 'portal', 'smart_links', 'integrations', 'errors'), True),
+    'financiero': ('Financiero', 'Ventas, anticipos, notas de crédito, caja, tarjetas y facturación (solo lectura).', ('sales', 'advances', 'credit_notes', 'cash', 'datafast', 'invoicing'), True),
+    'base_datos': ('Base de datos', 'Conexión, migraciones, respaldos y archivos.', ('database', 'migrations', 'backups', 'files'), True),
+    'integraciones': ('Integraciones', 'Correo, WhatsApp, facturación, IA y notificaciones.', ('mail', 'whatsapp', 'invoicing', 'ai', 'integrations', 'notifications'), True),
+    'rendimiento': ('Rendimiento', 'Tiempos de respuesta de los módulos principales.', ('database', 'orders', 'quotes', 'clients', 'licenses', 'frontend'), False),
+    'personalizado': ('Personalizado', 'Las comprobaciones que elijas.', (), True),
+}
+
+
+def diagnostic_types():
+    return [{'code': key, 'label': value[0], 'description': value[1]} for key, value in DIAGNOSTIC_TYPES.items()]
+
+
+def start_manual(c, now, by, kind='completo', codes=None):
     import secrets
+    if kind not in DIAGNOSTIC_TYPES:
+        raise ValueError('Tipo de diagnóstico no válido.')
     version = versioning.load()['releases'][0]['version']
-    plan = [{'code': code, 'name': name, 'severity': severity} for code, name, severity, _ in checks(c, True)]
-    state = {'id': secrets.token_hex(8), 'version': version, 'since': now.isoformat(timespec='seconds'), 'by': by, 'plan': plan, 'results': [], 'ms': 0}
+    _, _, chosen, deep = DIAGNOSTIC_TYPES[kind]
+    available = [(code, name, severity) for code, name, severity, _ in checks(c, True)]
+    if kind == 'personalizado':
+        chosen = tuple(code for code in (codes or []) if isinstance(code, str))
+        if not chosen or not set(chosen) <= {code for code, _, _ in available}:
+            raise ValueError('Elige al menos una comprobación válida.')
+    plan = [{'code': code, 'name': name, 'severity': severity} for code, name, severity in available if chosen is None or code in chosen]
+    state = {'id': secrets.token_hex(8), 'version': version, 'since': now.isoformat(timespec='seconds'), 'by': by, 'plan': plan, 'results': [], 'ms': 0,
+             'kind': kind, 'deep': deep}
     _save(c, 'stability_manual', state)
     _save(c, 'stability_running', {'version': version, 'since': now.isoformat(timespec='seconds')})
-    return {'id': state['id'], 'plan': plan}
+    return {'id': state['id'], 'plan': plan, 'kind': kind, 'label': DIAGNOSTIC_TYPES[kind][0]}
 
 
 def step_manual(c, now, run_id, code):
@@ -494,7 +521,7 @@ def step_manual(c, now, run_id, code):
     done = len(state['results'])
     if done >= len(state['plan']) or state['plan'][done]['code'] != code:
         raise ValueError('Comprobación fuera de orden.')
-    item = next(entry for entry in checks(c, True, now) if entry[0] == code)
+    item = next(entry for entry in checks(c, state.get('deep', True), now) if entry[0] == code)
     result = execute(*item)
     state['results'].append(result)
     state['ms'] += result['ms']
@@ -503,6 +530,19 @@ def step_manual(c, now, run_id, code):
         _save(c, 'stability_running', {'version': state['version'], 'since': now.isoformat(timespec='seconds')})
         return {'result': result, 'done': False}
     c.execute("DELETE FROM system_state WHERE key IN ('stability_manual','stability_running')")
+    if state.get('kind', 'completo') != 'completo':
+        at = now.isoformat(timespec='seconds')
+        rechecks = _load(c, 'stability_rechecks', [])
+        rechecks.extend({'at': at, 'by': state.get('by', ''), 'version': state['version'], 'result': r} for r in state['results'])
+        _save(c, 'stability_rechecks', rechecks[-60:])
+        counts = {key: sum(1 for r in state['results'] if r.get('status') == key) for key in STATUS_LABELS}
+        partial = _load(c, 'autocare_partial_runs', [])
+        partial.append({'at': at, 'by': state.get('by', ''), 'kind': state['kind'], 'version': state['version'], 'ms': state['ms'], 'counts': counts,
+                        'total': len(state['results'])})
+        _save(c, 'autocare_partial_runs', partial[-40:])
+        c.commit()
+        return {'result': result, 'done': True, 'entry': {'at': at, 'passed': counts['ok'], 'total': len(state['results']), 'counts': counts, 'kind': state['kind'],
+                                                         'partial': True}}
     entry = finish(c, now, 'manual', state['results'], state['ms'], state.get('by', ''))
     return {'result': result, 'done': True, 'entry': {key: entry[key] for key in ('at', 'passed', 'total', 'counts', 'critical_failures', 'warnings', 'advisories', 'unchecked')}}
 

@@ -15075,8 +15075,31 @@ dialog .pay4 label{margin:0}.pay4-account label{display:flex;align-items:center;
 @media(max-width:480px){.pay4-adi .pay4-log li{grid-template-columns:minmax(0,1fr)}.pay4-adi .pay4-log li button{grid-column:1;grid-row:auto;justify-self:start}}
 
 /* ADI AutoCare Pro 6.0 · umbrales del índice de salud */
-.autocare-thresholds{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:6px 0;padding:8px 10px;border:1px solid #1f3352;border-radius:10px;min-width:0}
+.autocare-thresholds{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:8px;margin:6px 0;padding:8px 10px;border:1px solid #1f3352;border-radius:10px;min-width:0}
 .autocare-thresholds legend{padding:0 4px;font-size:12px;color:#a9bad6}
 .autocare-thresholds label{display:flex;flex-direction:column;gap:3px;min-width:0;font-size:12px;color:#c7d4ea}
 .autocare-thresholds input{width:100%;min-width:0}
 .autocare-thresholds small{grid-column:1/-1;color:#7f93b2;font-size:11.5px}
+.ac-predict{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.ac-predict li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;padding:9px 11px;border:1px solid #1f3352;border-radius:10px;background:#0b1628;min-width:0}
+.ac-predict li>span,.ac-predict li>em{grid-column:2;min-width:0;overflow-wrap:anywhere;font-size:12.5px;color:#c7d4ea}
+.ac-predict li>em{font-style:normal;color:#8fb3e6}
+.ac-predict li.autocare-empty{display:block}
+.ac-predict-missing{margin:4px 0 0;padding-left:18px;color:#a9bad6;font-size:12.5px}
+.ac-guards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:10px;min-width:0}
+.ac-guard{min-width:0;padding:10px 12px;border:1px solid #1f3352;border-radius:11px;background:#0b1628}
+.ac-guard[data-state=ok]{border-color:color-mix(in srgb,var(--ok) 35%,#1f3352)}.ac-guard[data-state=warning]{border-color:color-mix(in srgb,var(--warn) 35%,#1f3352)}.ac-guard[data-state=error]{border-color:color-mix(in srgb,var(--err) 40%,#1f3352)}
+.ac-guard h3{margin:0 0 6px}.ac-guard header{margin-bottom:6px}
+.ac-guard dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:3px 10px;margin:0;font-size:12.5px}
+.ac-guard dt{color:#7f93b2;min-width:0}.ac-guard dd{margin:0;color:#e6eefc;min-width:0;overflow-wrap:anywhere}
+@media(max-width:420px){.ac-guard dl{grid-template-columns:1fr}.ac-guard dd{margin-bottom:4px}}
+.ac-choose{display:grid;gap:10px;min-width:0}
+.ac-choose fieldset{display:grid;gap:6px;margin:0;padding:8px 10px;border:1px solid #1f3352;border-radius:10px;min-width:0}
+.ac-choose legend{padding:0 4px;font-size:12px;color:#a9bad6}
+.ac-choose-type{display:flex;align-items:flex-start;gap:8px;min-width:0;cursor:pointer}
+.ac-choose-type span{display:flex;flex-direction:column;min-width:0}.ac-choose-type small{color:#8fa3c2;font-size:11.5px;overflow-wrap:anywhere}
+.ac-choose-custom{grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));max-height:38vh;overflow:auto}
+.ac-choose-custom label{display:flex;align-items:center;gap:6px;font-size:12.5px;min-width:0}
+.ac-choose-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.ac-guard .autocare-chip{white-space:normal;max-width:100%;height:auto;min-width:0;overflow-wrap:anywhere}
+.ac-guard .autocare-chip span{min-width:0}

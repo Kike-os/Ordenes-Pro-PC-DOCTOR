@@ -5148,7 +5148,10 @@ class Handler(BaseHTTPRequestHandler):
                         # Diagnóstico con progreso real: el panel ejecuta cada comprobación en el servidor, una a una, y la última registra la ejecución.
                         if stability._running(c,now):return self.reply(409,{'error':'Ya hay un diagnóstico en curso.'})
                         if limited(c,'autocare-diagnose:'+str(user['id']),limit=6,window=3600):return self.reply(429,{'error':'Ya ejecutaste varios diagnósticos en la última hora. Espera unos minutos.'})
-                        started=stability.start_manual(c,now,user['name']);audit(c,user['id'],'autocare_diagnose');return self.reply(200,started)
+                        codes=[x.strip()[:20] for x in str(data.get('codes') or '').split(',')[:40] if x.strip()] or None
+                        try:started=stability.start_manual(c,now,user['name'],str(data.get('kind') or 'completo')[:20],codes)
+                        except ValueError as error:return self.reply(400,{'error':str(error)})
+                        audit(c,user['id'],'autocare_diagnose');return self.reply(200,started)
                     if path=='/api/autocare/diagnose/step':
                         try:out=stability.step_manual(c,now,str(data.get('id','')),str(data.get('code','')))
                         except ValueError as error:return self.reply(409,{'error':str(error)})
