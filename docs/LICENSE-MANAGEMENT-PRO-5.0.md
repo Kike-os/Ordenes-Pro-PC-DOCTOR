@@ -78,3 +78,98 @@ Cada entrega pasa la suite completa, lleva capturas reales en escritorio, tablet
 - Capturas reales (Chromium) en 1440, 1024, 820, 390 y 320 px, sin desbordamiento horizontal ni errores de JavaScript:
   `respaldos-ordenes-pro/lic50/despues3/`.
 - No se envían correos ni mensajes de WhatsApp: el resumen solo lee datos.
+
+## Entrega B — Smart Renewal Center (Fase 4) y License Analytics (Fase 6)
+
+### Defecto confirmado (corregido)
+
+2. **Ganancia inflada en «Costos y márgenes».** Una licencia sin costo registrado (ni del lote ni del producto) se sumaba como costo 0,
+   así que el margen salía mayor que el real. **Corrección:** esas licencias se cuentan aparte; el margen del producto y la ganancia
+   neta muestran «Incompleto: falta el costo de N licencias» y el margen comercial (%) solo aparece cuando existen todos los costos.
+
+### Smart Renewal Center (pestaña Notificaciones)
+
+- `GET /api/licenses/renewal-center` (solo administración, solo lectura; no crea avisos ni envía nada).
+- Cada etapa configurada (30/15/7/1/0 por defecto) muestra las licencias que están hoy en ella y los avisos registrados: enviados,
+  pendientes, con error y no enviados.
+- Próximos avisos a 30 días con la misma regla que la tarea diaria (`license_mail.plan`): si hoy toca un aviso sin registrar, sale
+  «Hoy»; si ya se registró, la siguiente etapa con su fecha. Por canal: correo listo o el motivo (sin correo válido, cliente excluido,
+  sin cliente) y si el cliente tiene teléfono. No expone correos de clientes ni claves.
+- Estado de la automatización (activa, desactivada o sin correo configurado). La configuración existente sigue debajo, sin cambios.
+
+### License Analytics (pestaña Reportes)
+
+- Filtros por cliente (nombre, cédula o RUC, sin distinguir tildes ni mayúsculas), producto, proveedor (del lote o del producto) y
+  estado. El servidor indica qué filtros aplican a cada reporte y las opciones de estado; las fechas siguen como estaban.
+- Con filtro, los totales se recalculan con las mismas reglas sobre las filas filtradas («Registros: N de M»). El CSV respeta el filtro.
+- Los campos internos usados para filtrar no salen del servidor.
+
+### Archivos
+
+| Archivo | Cambio |
+|---|---|
+| `local/license_control.py` | `report()` con filtros (`_report` conserva los cálculos), `_filtered_totals`, márgenes con costos incompletos |
+| `local/license_intelligence.py` | `renewal_center()` |
+| `local/app.py` | Ruta `/api/licenses/renewal-center`; parámetros `cliente`, `producto`, `proveedor`, `estado` en los reportes |
+| `local/static/licenses.js` | `lic5RenewalCenter`, barra de filtros de reportes |
+| `local/static/licencias-5.css` | Estilos `.lic5-src*` y `.lic5-filters` (escritorio, tableta, móvil 320 px) |
+| `local/tests/test_license_management_50.py` | 5 pruebas nuevas (próximo aviso y etapa, cliente sin correo, solo administración, filtros, ganancia neta) |
+
+### Pruebas
+
+- `test_license_management_50`: 10 pruebas correctas (base temporal, datos ficticios; el envío de correo queda bloqueado en la prueba de ventas).
+- Capturas Chromium 1440, 820, 390 y 320 px sin desbordamiento ni errores de JavaScript: `respaldos-ordenes-pro/lic50/entrega-b/`.
+
+## Entrega C — WhatsApp Business y License Vault (Fase 5)
+
+### WhatsApp Business para licencias
+
+Seis avisos nuevos en el Centro de WhatsApp (grupo «Ventas y vigencia de licencias»), además de los dos que ya existían para
+licencias vinculadas a una orden:
+
+| Aviso | Dónde | Condición comprobada con los datos actuales |
+|---|---|---|
+| Confirmación de compra | Venta de licencias | Pago completo confirmado |
+| Solicitud de depósito | Venta de licencias | Saldo pendiente (el importe sale de la venta) |
+| Entrega de licencias de una venta | Venta de licencias | Venta entregada |
+| Licencia activada | Expediente | Entregada y activada |
+| Recordatorio de renovación | Expediente | Vence en 30 días o menos y no se renovó |
+| Aviso de licencia vencida | Expediente | Venció y no se renovó |
+
+- **Plantilla automática:** cada aviso usa la plantilla aprobada que administración le asigna en Configuración → Integraciones →
+  WhatsApp Business. El operador no elige plantilla. Sin plantilla propia no se envía (no se usa la plantilla general). No se
+  inventaron nombres de plantillas: hay que crearlas y aprobarlas en Meta y asignarlas.
+- **Vista previa y confirmación:** «Enviar…» muestra «Confirmar envío» y «Cancelar»; el servidor exige `confirm: true`.
+- **Consentimiento:** el mismo del Centro de WhatsApp (por cliente y número). No se concede desde Licencias.
+- **Sin duplicados:** un aviso por evento y venta o licencia (el recordatorio y el vencido, por vencimiento; el depósito, por importe).
+- **Comprobación doble:** al preparar el aviso y otra vez justo antes de enviarlo; si ya no es cierto, queda «Omitido».
+- **Historial:** en la venta o el expediente, y en el historial general del Centro de WhatsApp.
+- Se envía por la API oficial desde el servidor; no abre WhatsApp Web ni ventanas externas. Nunca incluye claves, seriales ni cuentas.
+- Sin migración: la referencia va en `whatsapp_outbox.source` (`lic-venta:<id>` o `lic-unidad:<id>`).
+
+### License Vault — auditoría
+
+| Control | Estado |
+|---|---|
+| Cifrado de claves y huellas para buscar | Existente (v1.11.0), sin cambios |
+| Claves parcialmente ocultas (`•••• 1234`) y visualización con permiso, motivo y auditoría | Existente, sin cambios |
+| Costos y márgenes ocultos salvo petición autorizada | Existente; aplicado también a la nueva búsqueda |
+| Claves en notificaciones (correo y WhatsApp) | No se incluyen; cubierto por pruebas |
+| **Claves en URL** | **Defecto 3 (corregido):** buscar en Inventario por una clave la enviaba en la URL (`/api/licenses/units?q=…`), y las URL quedan en los registros de acceso. Ahora la interfaz usa `POST /api/licenses/units/search` con el texto en el cuerpo, y la exportación con búsqueda envía los identificadores de los resultados en lugar del texto. La ruta GET sigue por compatibilidad. |
+
+### Archivos
+
+| Archivo | Cambio |
+|---|---|
+| `local/license_whatsapp.py` (nuevo) | Condiciones, vista previa, envío confirmado e historial de los avisos de licencias |
+| `local/whatsapp_business.py` | Seis avisos y grupo nuevos; variables de la plantilla; nueva comprobación antes de enviar |
+| `local/license_control.py` | `search_units()` compartido por GET y POST |
+| `local/app.py` | `GET/POST /api/licenses/whatsapp`, `POST /api/licenses/units/search` (con el control de costos) |
+| `local/static/licenses.js` | `lic5WhatsApp` en la venta y el expediente; búsqueda del inventario por POST; exportación sin el texto buscado |
+| `local/static/licencias-5.css` | Estilos `.lic5-wa*` |
+| `local/tests/test_license_whatsapp_50.py`, `local/tests/test_license_vault_50.py` (nuevos) | 6 + 2 pruebas, con la API de Meta simulada |
+
+### Pruebas
+
+- `test_license_whatsapp_50` (6) y `test_license_vault_50` (2): correctas. Ningún envío real: la API de Meta está simulada.
+- Capturas del expediente en 1440, 390 y 320 px sin errores de JavaScript: `respaldos-ordenes-pro/lic50/entrega-c/`.

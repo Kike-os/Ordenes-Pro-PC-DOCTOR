@@ -2,8 +2,12 @@
 Base temporal y datos ficticios; nada se envía."""
 import json
 import unittest
+from datetime import timedelta
+from unittest.mock import patch
+from urllib.parse import urlencode
 
 import app
+import licenses
 import test_licenses
 from lic50_fixture import Fixture
 
@@ -64,6 +68,103 @@ class LicenseIntelligenceTests(Fixture, unittest.TestCase):
     def test_only_administration(self):
         self.seed()
         self.assertEqual(self.request('/api/licenses/intelligence')['status'], 401)
+
+
+class RenewalCenterAndAnalyticsTests(Fixture, unittest.TestCase):
+    """Entrega B: Smart Renewal Center (Fase 4) y License Analytics (Fase 6). Solo lectura; nada se envía."""
+
+    def center(self):
+        r = self.get('/api/licenses/renewal-center')
+        self.assertEqual(r['status'], 200, r['body'])
+        return r['body']
+
+    def test_upcoming_notice_follows_the_daily_task_and_registered_notices(self):
+        self.seed()
+        body = self.center()
+        self.assertEqual(body['days'], [30, 15, 7, 1, 0])
+        self.assertFalse(body['enabled'])
+        ana = [u for u in body['upcoming'] if u['client'] == 'Cliente ficticio Ana']
+        self.assertEqual(len(ana), 1, body['upcoming'])
+        today = self.today()
+        self.assertEqual((ana[0]['stage'], ana[0]['date'], ana[0]['mail'], ana[0]['phone']), (15, today.isoformat(), 'listo', True),
+                         'vence en 12 días: hoy toca el aviso de 15 días, igual que la tarea diaria')
+        self.assertNotIn('Cliente ficticio Sofía', [u['client'] for u in body['upcoming']], 'la de 200 días queda fuera del horizonte de 30')
+        self.assertNotIn('Cliente ficticio Luis', [u['client'] for u in body['upcoming']], 'la vencida va aparte')
+        self.assertEqual(body['expired'], 1)
+        self.assertEqual({s['days']: s['current'] for s in body['stages']}[15], 1)
+        # Con el aviso de 15 días ya registrado (enviado), el siguiente es el de 7 días antes del vencimiento y la etapa lo cuenta.
+        unit = self.units[1]
+        with app.connect() as c:
+            expires = c.execute('SELECT expires_at FROM license_units WHERE id=?', (unit,)).fetchone()[0]
+            c.execute("INSERT INTO license_notices(unit_id,client_id,expires_at,days,recipient,status,created_at,sent_at) "
+                      "SELECT id,client_id,expires_at,15,'licencia@example.invalid','enviado',?,? FROM license_units WHERE id=?", (expires, expires, unit))
+            c.commit()
+        body = self.center()
+        ana = next(u for u in body['upcoming'] if u['client'] == 'Cliente ficticio Ana')
+        self.assertEqual((ana['stage'], ana['date']), (7, (today + timedelta(days=5)).isoformat()))
+        self.assertEqual({s['days']: s['sent'] for s in body['stages']}[15], 1)
+
+    def test_unreachable_clients_are_reported_not_hidden(self):
+        self.seed()
+        with app.connect() as c:
+            cid = c.execute('SELECT client_id FROM license_units WHERE id=?', (self.units[1],)).fetchone()[0]
+            c.execute("UPDATE clients SET email='' WHERE id=?", (cid,))
+            c.commit()
+        body = self.center()
+        ana = next(u for u in body['upcoming'] if u['client'] == 'Cliente ficticio Ana')
+        self.assertEqual(ana['mail'], 'Sin correo válido')
+        self.assertEqual(body['unreachable'], 1)
+        text = json.dumps(body, ensure_ascii=False)
+        self.assertNotIn('FICT-', text, 'sin claves')
+        self.assertNotIn('example.invalid', text, 'sin correos de clientes')
+
+    def test_renewal_center_is_admin_only(self):
+        self.seed()
+        self.assertEqual(self.request('/api/licenses/renewal-center')['status'], 401)
+
+    def test_report_filters_by_client_product_supplier_and_state(self):
+        self.seed()
+        report = lambda kind, **q: self.get('/api/licenses/reports/%s?%s' % (kind, urlencode(q)))['body']
+        base = report('asignadas')
+        self.assertGreaterEqual(len(base['rows']), 4)
+        self.assertTrue(base['filters']['client'] and base['filters']['supplier'] and base['filters']['status'])
+        only = report('asignadas', cliente='ANA')
+        self.assertEqual([r['client'] for r in only['rows']], ['Cliente ficticio Ana'], 'sin distinguir mayúsculas')
+        self.assertEqual(only['totals']['Registros'], '1 de %d' % len(base['rows']))
+        self.assertEqual(len(report('asignadas', producto='kaspersky')['rows']), 1)
+        self.assertEqual(len(report('asignadas', proveedor='mayorista')['rows']), len(base['rows']), 'proveedor del producto')
+        self.assertEqual(report('asignadas', proveedor='otro proveedor')['rows'], [])
+        self.assertIn('Reservada', base['filters']['status_options'])
+        reserved = report('asignadas', estado='Reservada')
+        self.assertEqual([r['client'] for r in reserved['rows']], ['Cliente ficticio Pedro'])
+        self.assertFalse(report('disponibles')['filters']['client'], 'el filtro de cliente no aplica a las disponibles')
+        csv = self.get('/api/licenses/reports/asignadas.csv?cliente=ana')
+        self.assertEqual(csv['status'], 200)
+
+    def test_net_profit_only_when_all_costs_exist(self):
+        self.admin()
+        pid = self.new_product(name='Bitdefender ficticio', key='BITD-LIC5-0000')['product_id']
+        with app.connect() as c:
+            cid = c.execute("INSERT INTO clients(name,phone,email) VALUES ('Cliente ficticio Rosa','0991234567','rosa@example.invalid')").lastrowid
+            c.commit()
+        with patch.object(app, 'send_institutional', side_effect=AssertionError('no se envía correo en las pruebas')):
+            made = self.post('/api/licenses/sales', client_id=str(cid), items=[{'product_id': pid, 'quantity': 1}],
+                             payment={'amount': '30', 'method': 'efectivo', 'confirmed': True}, deliver=True, send_mail=False)
+        self.assertEqual(made['status'], 201, made['body'])
+        margin = lambda: self.get('/api/licenses/reports/margenes?costos=1')['body']
+        full = margin()
+        self.assertEqual(full['totals']['Ganancia neta'], licenses.usd(3000 - 1850))
+        self.assertIn('Margen comercial', full['totals'])
+        with app.connect() as c:
+            c.execute('UPDATE license_products SET purchase_cents=NULL WHERE item_id=?', (pid,))
+            c.execute('UPDATE license_batches SET unit_cost_cents=NULL WHERE product_id=?', (pid,))
+            c.commit()
+        partial = margin()
+        self.assertTrue(partial['totals']['Ganancia neta'].startswith('Incompleto'), partial['totals'])
+        self.assertNotIn('Margen comercial', partial['totals'])
+        self.assertTrue(partial['rows'][0]['margin'].startswith('Incompleto'))
+        self.assertFalse(partial['complete_costs'])
+
 
 
 if __name__ == '__main__':

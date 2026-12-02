@@ -112,15 +112,24 @@ EVENTS = {
     'pago_confirmado': ('Confirmación de pago', 'pago', 'registramos su pago de {importe} en la orden {ref}', 'Lo envía el personal tras confirmar un pago.', False),
     'licencia_entregada': ('Entrega de licencias', 'licencia', 'su licencia {licencia} de la orden {ref} fue entregada', 'Lo envía el personal tras entregar una licencia.', False),
     'licencia_renovacion': ('Renovación de licencias', 'licencia', 'su licencia {licencia} de la orden {ref} está próxima a vencer', 'Lo envía el personal cuando una licencia vence en 30 días o menos.', False),
+    # License Management Pro 5.0 · Ventas de licencias (con o sin orden) y vigencia. Los envía administración desde la venta o el expediente,
+    # con vista previa y confirmación; usan la plantilla aprobada que administración asigne a cada aviso (sin ella, no se envían).
+    'licencia_compra': ('Confirmación de compra de licencias', 'licencia_venta', 'registramos su compra {ref}: {detalle}', 'Desde la venta de licencias, con el pago completo confirmado.', False),
+    'licencia_deposito': ('Solicitud de depósito para licencias', 'licencia_venta', 'para continuar con su compra {ref} falta un pago de {detalle}', 'Desde la venta de licencias, con saldo pendiente.', False),
+    'licencia_entrega_venta': ('Entrega de licencias de una venta', 'licencia_venta', 'su compra {ref} fue entregada: {detalle}', 'Desde la venta de licencias, ya entregada.', False),
+    'licencia_activada': ('Licencia activada', 'licencia_venta', 'su licencia {detalle} ({ref}) quedó activada', 'Desde el expediente de la licencia, ya activada.', False),
+    'licencia_recordatorio': ('Recordatorio de renovación de licencia', 'licencia_venta', 'su licencia {detalle} ({ref}) vence el {cuando}', 'Desde el expediente, cuando vence en 30 días o menos.', False),
+    'licencia_vencida': ('Aviso de licencia vencida', 'licencia_venta', 'su licencia {detalle} ({ref}) venció el {cuando}', 'Desde el expediente, cuando venció sin renovarse.', False),
     # 1.5.278 · PQRS: solo si el cliente marcó la autorización de WhatsApp en el formulario.
     'pqrs_recibida': ('PQRS recibida', 'pqrs', 'registramos su {tipo} con el número {ref}; le responderemos por correo y por este medio', 'Cuando el cliente envía una PQRS.', True),
     'pqrs_actualizada': ('Actualización de la PQRS', 'pqrs', 'su solicitud {ref} está ahora «{estado}»', 'Cuando cambia el estado de la PQRS (incluido el cierre).', True),
     'pqrs_respondida': ('Respuesta a la PQRS', 'pqrs', 'respondimos su solicitud {ref}; puede leer la respuesta en su correo o en el enlace de seguimiento', 'Cuando el personal responde al cliente.', True),
 }
-GROUPS = {'orden': 'Órdenes de reparación', 'repuesto': 'Repuestos', 'cita': 'Citas', 'pago': 'Pagos', 'licencia': 'Licencias', 'pqrs': 'PQRS'}
+GROUPS = {'orden': 'Órdenes de reparación', 'repuesto': 'Repuestos', 'cita': 'Citas', 'pago': 'Pagos', 'licencia': 'Licencias', 'licencia_venta': 'Ventas y vigencia de licencias', 'pqrs': 'PQRS'}
 # Datos que recibe la plantilla propia de cada evento ({{1}}, {{2}}, {{3}}).
 PARAMS = {'orden': ('Nombre del cliente', 'Número de orden', 'Equipo'), 'repuesto': ('Nombre del cliente', 'Número de orden', 'Repuesto'),
-          'cita': ('Nombre del cliente', 'Código de la cita', 'Fecha y hora'), 'pago': ('Nombre del cliente', 'Número de orden', 'Importe'), 'licencia': ('Nombre del cliente', 'Número de orden', 'Licencia'), 'pqrs': ('Nombre del cliente', 'Código PQRS', 'Estado')}
+          'cita': ('Nombre del cliente', 'Código de la cita', 'Fecha y hora'), 'pago': ('Nombre del cliente', 'Número de orden', 'Importe'), 'licencia': ('Nombre del cliente', 'Número de orden', 'Licencia'),
+          'licencia_venta': ('Nombre del cliente', 'Número de venta o de licencia', 'Detalle (productos, importe o licencia)'), 'pqrs': ('Nombre del cliente', 'Código PQRS', 'Estado')}
 GENERAL_PARAMS = ('Nombre del cliente', 'Número de orden o de cita', 'Texto del aviso')
 # Estado de la orden → evento de WhatsApp.
 STATUS_EVENTS = {'diagnostico': 'diagnostico', 'presupuesto': 'presupuesto_pendiente', 'esperando_cliente': 'esperando_cliente', 'esperando_repuesto': 'esperando_repuesto',
@@ -544,13 +553,13 @@ def compose(event, info, cfg):
     label, group = EVENTS[event][0], EVENTS[event][1]
     ev = cfg['events'][event]
     phrase = EVENTS[event][2].format(equipo=info.get('equipo', ''), repuesto='«%s»' % info.get('repuesto', ''), ref=info.get('ref', ''), cuando=info.get('cuando', ''),
-                                     tipo=info.get('tipo', ''), estado=info.get('estado', ''), importe=info.get('importe', ''), licencia=info.get('licencia', ''))
+                                     tipo=info.get('tipo', ''), estado=info.get('estado', ''), importe=info.get('importe', ''), licencia=info.get('licencia', ''), detalle=info.get('detalle', ''))
     preview = '%s: %s.' % (_first(info['name']), phrase[0].upper() + phrase[1:])
     if ev['template']:
-        third = info.get('cuando', '') if event == 'prorroga_retiro' else {'orden': info.get('equipo', ''), 'repuesto': info.get('repuesto', ''), 'cita': info.get('cuando', ''), 'pago': info.get('importe', ''), 'licencia': info.get('licencia', ''), 'pqrs': info.get('estado', '')}[group]
+        third = info.get('cuando', '') if event == 'prorroga_retiro' else {'orden': info.get('equipo', ''), 'repuesto': info.get('repuesto', ''), 'cita': info.get('cuando', ''), 'pago': info.get('importe', ''), 'licencia': info.get('licencia', ''), 'licencia_venta': info.get('detalle', ''), 'pqrs': info.get('estado', '')}[group]
         return {'template': ev['template'], 'lang': ev['lang'] or cfg['general_lang'] or 'es', 'params': [_first(info['name']), info.get('ref', ''), third],
                 'preview': preview, 'label': label}
-    if cfg['general_template'] and group not in ('pago', 'licencia'):  # estos avisos exigen su propia plantilla
+    if cfg['general_template'] and group not in ('pago', 'licencia', 'licencia_venta'):  # estos avisos exigen su propia plantilla
         return {'template': cfg['general_template'], 'lang': cfg['general_lang'] or 'es', 'params': [_first(info['name']), info.get('ref', ''), phrase],
                 'preview': preview, 'label': label}
     return {'template': '', 'lang': '', 'params': [], 'preview': preview, 'label': label}
@@ -910,9 +919,13 @@ def send_one(c, nid, now, env=None):
     reason = still_true(c, row)
     kind = 'cambio' if reason else ''
     if not reason and row['source'] != 'prueba':
-        info = subject(c, row['event'], row['order_id'], row['part_request_id'], row['appointment_id'], row['pqrs_id'])
+        if EVENTS.get(row['event'], ('', ''))[1] == 'licencia_venta':
+            import license_whatsapp   # la venta o la licencia se vuelve a comprobar con los datos actuales
+            info = license_whatsapp.subject(c, row['event'], row['source'], now.date())
+        else:
+            info = subject(c, row['event'], row['order_id'], row['part_request_id'], row['appointment_id'], row['pqrs_id'])
         if not info:
-            kind, reason = 'datos', 'La orden o la cita ya no está disponible.'
+            kind, reason = 'datos', 'La venta, la licencia, la orden o la cita ya no está disponible o el aviso ya no es cierto.'
         else:
             kind, reason = blockers(c, row['event'], info, cfg, env)
             if not reason and number_for(info['phone']) != row['recipient']:

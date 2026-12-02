@@ -331,7 +331,7 @@ def _range(now, params, days=365):
     return start, end
 
 
-def report(c, now, kind, params):
+def _report(c, now, kind, params):
     """Reportes de solo lectura, sin credenciales. Los importes salen de lo registrado: «Ingresos por renovaciones» suma pagos
     CONFIRMADOS de ventas de licencias de renovación; el precio anotado en la renovación se muestra aparte y no se cuenta como cobro."""
     if kind not in REPORTS:
@@ -354,7 +354,8 @@ def report(c, now, kind, params):
         out['columns'] = UNIT_COLUMNS
         out['rows'] = [{'code': r['code'], 'product': r['product'], 'client': r['client'] or '—', 'inventory': r['axes']['inventory_label'], 'activation': r['axes']['activation_label'],
                         'validity': r['axes']['validity_label'], 'expires_at': r['expires_at'] or '—', 'days_left': '' if r['axes']['days_left'] is None else r['axes']['days_left'],
-                        'sale': r['sale_code'] or r['order_code'] or '—', 'light': r['axes']['light'], 'id': r['id']} for r in rows]
+                        'sale': r['sale_code'] or r['order_code'] or '—', 'light': r['axes']['light'], 'id': r['id'],
+                        '_supplier': r.get('batch_supplier') or '', '_ident': r.get('client_identification') or ''} for r in rows]
         out['totals'] = {'Licencias': len(rows)}
         return out
     if kind == 'pendientes':
@@ -382,7 +383,7 @@ def report(c, now, kind, params):
                                            "FROM license_sale_items it JOIN license_sales s ON s.id=it.sale_id WHERE s.payment_status!='cancelado' AND s.delivery_status!='cancelado' "
                                            "AND s.created_at>=? AND s.created_at<? GROUP BY it.product_id,it.product_name ORDER BY qty DESC,total DESC LIMIT 50", (start, hi))]
         out['columns'] = [('product', 'Producto'), ('qty', 'Unidades'), ('sales', 'Ventas'), ('total', 'Importe vendido')]
-        out['rows'] = [{'product': r['product'], 'qty': r['qty'], 'sales': r['sales'], 'total': licenses.usd(r['total'])} for r in rows]
+        out['rows'] = [{'product': r['product'], 'qty': r['qty'], 'sales': r['sales'], 'total': licenses.usd(r['total']), '_cents': r['total']} for r in rows]
         out['totals'] = {'Unidades': sum(r['qty'] for r in rows), 'Importe vendido': licenses.usd(sum(r['total'] for r in rows))}
         return out
     if kind == 'ingresos':
@@ -391,7 +392,7 @@ def report(c, now, kind, params):
                                            "LEFT JOIN clients cl ON cl.id=s.client_id WHERE p.status='confirmado' AND p.paid_on>=? AND p.paid_on<? GROUP BY p.id ORDER BY p.paid_on DESC", (start, hi))]
         noted = c.execute('SELECT COUNT(*),COALESCE(SUM(price_cents),0) FROM license_renewals WHERE created_at>=? AND created_at<? AND price_cents IS NOT NULL', (start, hi)).fetchone()
         out['columns'] = [('paid_on', 'Pago confirmado'), ('sale', 'Venta'), ('code', 'Licencia'), ('product', 'Producto'), ('client', 'Cliente'), ('amount', 'Importe')]
-        out['rows'] = [{'paid_on': r['paid_on'], 'sale': r['sale'], 'code': r['code'], 'product': r['product'], 'client': r['client'] or '—', 'amount': licenses.usd(r['amount_cents'])} for r in rows]
+        out['rows'] = [{'paid_on': r['paid_on'], 'sale': r['sale'], 'code': r['code'], 'product': r['product'], 'client': r['client'] or '—', 'amount': licenses.usd(r['amount_cents']), '_cents': r['amount_cents']} for r in rows]
         out['totals'] = {'Cobrado (pagos confirmados)': licenses.usd(sum(r['amount_cents'] for r in rows)),
                          'Precio anotado en renovaciones (no es cobro)': '%s en %d renovación%s' % (licenses.usd(noted[1]), noted[0], '' if noted[0] == 1 else 'es')}
         return out
@@ -403,6 +404,73 @@ def report(c, now, kind, params):
     out['totals'] = {'Clientes': len(rows)}
     out.pop('from', None)
     out.pop('to', None)
+    return out
+
+
+# ===== License Management Pro 5.0 · License Analytics: filtros comunes de los reportes =====
+# Se aplican sobre las filas ya calculadas (mismas cifras que sin filtro, solo menos filas); los totales se recalculan cuando son conteos.
+STATUS_COLUMN = {'asignadas': 'inventory', 'activas': 'validity', 'proximas': 'validity', 'vencidas': 'inventory', 'pendientes': 'status', 'ventas': 'group', 'rotacion': 'state'}
+SUPPLIER_REPORTS = ('disponibles', 'asignadas', 'activas', 'proximas', 'vencidas', 'vendidos', 'margenes', 'rotacion')
+CLIENT_REPORTS = ('asignadas', 'activas', 'proximas', 'vencidas', 'pendientes', 'renovaciones', 'ingresos', 'ventas', 'multiples')
+
+
+def _fold(value):
+    import unicodedata
+    return ''.join(ch for ch in unicodedata.normalize('NFKD', str(value or '').lower()) if not unicodedata.combining(ch)).strip()
+
+
+def report(c, now, kind, params):
+    out = _report(c, now, kind, params)
+    get = lambda k: _fold(params.get(k, ''))[:60]
+    client, product, supplier, status = get('cliente'), get('producto'), get('proveedor'), str(params.get('estado', '') or '').strip()[:60]
+    col = STATUS_COLUMN.get(kind)
+    rows = out.get('rows', [])
+    if kind in SUPPLIER_REPORTS:
+        by_product = {_fold(r['name']): r['supplier'] or '' for r in c.execute("SELECT i.name,COALESCE(p.supplier,'') supplier FROM catalog_items i JOIN license_products p ON p.item_id=i.id")}
+        for r in rows:
+            r['_supplier'] = r.get('_supplier') or by_product.get(_fold(r.get('product')), '')
+    options = sorted({str(r.get(col)) for r in rows if r.get(col) not in (None, '')}) if col else []
+    before = len(rows)
+    if client and kind in CLIENT_REPORTS:
+        rows = [r for r in rows if client in _fold(r.get('client')) or (client.isdigit() and client in str(r.get('_ident', '')))]
+    if product:
+        rows = [r for r in rows if product in _fold(r.get('product') or r.get('products'))]
+    if supplier and kind in SUPPLIER_REPORTS:
+        rows = [r for r in rows if supplier in _fold(r.get('_supplier'))]
+    if status and col:
+        rows = [r for r in rows if str(r.get(col)) == status]
+    suppliers = sorted({r['_supplier'] for r in out.get('rows', []) if r.get('_supplier')}) if kind in SUPPLIER_REPORTS else []
+    filtered = len(rows) != before
+    if filtered:
+        out['totals'] = _filtered_totals(kind, rows, before)
+    for r in out.get('rows', []):
+        for key in [k for k in r if k.startswith('_')]:
+            r.pop(key)
+    out['rows'] = rows
+    out['filters'] = {'client': kind in CLIENT_REPORTS, 'product': True, 'supplier': kind in SUPPLIER_REPORTS, 'status': bool(col),
+                      'status_options': options, 'suppliers': suppliers, 'applied': filtered}
+    return out
+
+
+def _filtered_totals(kind, rows, before):
+    """Totales recalculados con las mismas reglas del reporte, solo sobre las filas filtradas."""
+    usd, cents = licenses.usd, lambda key: sum(r.get(key) or 0 for r in rows)
+    out = {'Registros': '%d de %d' % (len(rows), before)}
+    if kind == 'vendidos':
+        out.update({'Unidades': sum(r['qty'] for r in rows), 'Importe vendido': usd(cents('_cents'))})
+    elif kind == 'ingresos':
+        out['Cobrado (pagos confirmados)'] = usd(cents('_cents'))
+    elif kind == 'ventas':
+        for label, group in (('Ventas completadas (cobrado)', 'Completada'), ('En curso (cobrado hasta hoy)', 'En curso (reserva o pago pendiente)'), ('Anuladas (no se cuentan como ingreso)', 'Anulada')):
+            out[label] = usd(sum(r['_cents'] for r in rows if r['group'] == group))
+    elif kind == 'margenes':
+        rev, cost, missing = cents('_rev'), cents('_cost'), cents('_missing')
+        out.update({'Vendido (ventas completadas)': usd(rev), 'Costo registrado': usd(cost),
+                    'Ganancia neta': 'Incompleto: falta el costo de %d licencia%s' % (missing, '' if missing == 1 else 's') if missing else usd(rev - cost)})
+        if not missing and rev:
+            out['Margen comercial'] = '%.1f %%' % ((rev - cost) * 100 / rev)
+    elif kind == 'rotacion':
+        out['Vendidas en el período'] = sum(r['sold'] for r in rows)
     return out
 
 
@@ -469,6 +537,17 @@ def enrich(c, rows, now):
         row['stage_label'] = STAGES[row['stage']]
         row['expiry'] = expiry_info(c, row, now.date())
     return rows
+
+
+def search_units(c, now, params):
+    """Listado del inventario con todos sus filtros. Lo usan GET /api/licenses/units y POST /api/licenses/units/search; este último
+    lleva el texto buscado en el cuerpo para que una clave o una cuenta nunca viaje en la URL ni quede en los registros de acceso."""
+    get = lambda k, n=60: str(params.get(k, '') or '')[:n]
+    product, client = get('product'), get('client')
+    rows = licenses.units(c, now, int(product) if product.isdigit() else None, get('status'), get('q', 120), get('state'), get('from', 10), get('to', 10),
+                          int(client) if client.isdigit() else None, get('field'))
+    rows = filter_units(enrich(c, rows, now), {k: get(k) for k in ('etapa', 'proveedor', 'tipo', 'modalidad', 'fabricante')})
+    return {'rows': rows, 'stages': STAGES, 'suppliers': sorted({r['batch_supplier'] for r in licenses.units(c, now) if r['batch_supplier']})}
 
 
 def filter_units(rows, params):
@@ -671,7 +750,8 @@ def enterprise_report(c, now, kind, params, out):
                                            "LEFT JOIN clients cl ON cl.id=s.client_id WHERE s.created_at>=? AND s.created_at<? ORDER BY s.id DESC", (start, hi))]
         group = lambda r: 'Anulada' if r['payment_status'] == 'cancelado' or r['delivery_status'] == 'cancelado' else 'Completada' if r['payment_status'] == 'pagado' and r['delivery_status'] == 'entregado' else 'En curso (reserva o pago pendiente)'
         out['columns'] = [('date', 'Fecha'), ('code', 'Venta'), ('client', 'Cliente'), ('group', 'Situación'), ('total', 'Total'), ('paid', 'Cobrado (confirmado)')]
-        out['rows'] = [{'date': r['created_at'][:10], 'code': r['code'], 'client': r['client'] or '—', 'group': group(r), 'total': licenses.usd(r['total_cents']), 'paid': licenses.usd(r['paid'])} for r in rows]
+        out['rows'] = [{'date': r['created_at'][:10], 'code': r['code'], 'client': r['client'] or '—', 'group': group(r), 'total': licenses.usd(r['total_cents']), 'paid': licenses.usd(r['paid']),
+                        '_cents': r['total_cents'] if group(r) == 'Anulada' else r['paid']} for r in rows]
         sums = {}
         for r in rows:
             g = group(r)
@@ -681,17 +761,28 @@ def enterprise_report(c, now, kind, params, out):
         return out
     if kind == 'margenes':
         # Solo ventas completadas: precio cobrado de cada partida frente al costo real de las licencias entregadas (costo del lote o del producto).
-        rows = [dict(r) for r in c.execute("SELECT it.product_name product,SUM(it.quantity) qty,SUM(it.unit_price_cents*it.quantity-it.discount_cents) revenue,"
-                                           "(SELECT COALESCE(SUM(COALESCE(b.unit_cost_cents,lp.purchase_cents,0)),0) FROM license_units u LEFT JOIN license_batches b ON b.id=u.batch_id "
-                                           " LEFT JOIN license_products lp ON lp.item_id=u.product_id JOIN license_sale_items it2 ON it2.id=u.sale_item_id JOIN license_sales s2 ON s2.id=it2.sale_id "
-                                           " WHERE u.status='entregada' AND it2.product_id=it.product_id AND s2.payment_status='pagado' AND s2.delivery_status='entregado' AND s2.created_at>=? AND s2.created_at<?) cost "
+        # Una licencia sin costo registrado (ni del lote ni del producto) NO cuenta como costo 0: el margen de ese producto queda
+        # «incompleto» y la ganancia neta solo se calcula cuando existen todos los costos (License Management Pro 5.0).
+        units_sql = (" FROM license_units u LEFT JOIN license_batches b ON b.id=u.batch_id LEFT JOIN license_products lp ON lp.item_id=u.product_id "
+                     " JOIN license_sale_items it2 ON it2.id=u.sale_item_id JOIN license_sales s2 ON s2.id=it2.sale_id "
+                     " WHERE u.status='entregada' AND it2.product_id=it.product_id AND s2.payment_status='pagado' AND s2.delivery_status='entregado' AND s2.created_at>=? AND s2.created_at<?")
+        rows = [dict(r) for r in c.execute("SELECT it.product_id,it.product_name product,SUM(it.quantity) qty,SUM(it.unit_price_cents*it.quantity-it.discount_cents) revenue,"
+                                           "(SELECT COALESCE(SUM(COALESCE(b.unit_cost_cents,lp.purchase_cents,0)),0)" + units_sql + ") cost,"
+                                           "(SELECT COUNT(*)" + units_sql + " AND COALESCE(b.unit_cost_cents,lp.purchase_cents) IS NULL) missing "
                                            "FROM license_sale_items it JOIN license_sales s ON s.id=it.sale_id WHERE s.payment_status='pagado' AND s.delivery_status='entregado' AND s.created_at>=? AND s.created_at<? "
-                                           "GROUP BY it.product_id,it.product_name ORDER BY revenue DESC", (start, hi, start, hi))]
+                                           "GROUP BY it.product_id,it.product_name ORDER BY revenue DESC", (start, hi, start, hi, start, hi))]
         out['columns'] = [('product', 'Producto'), ('qty', 'Unidades'), ('revenue', 'Vendido'), ('cost', 'Costo'), ('margin', 'Margen'), ('margin_pct', 'Margen %')]
-        out['rows'] = [{'product': r['product'], 'qty': r['qty'], 'revenue': licenses.usd(r['revenue']), 'cost': licenses.usd(r['cost']), 'margin': licenses.usd(r['revenue'] - r['cost']),
-                        'margin_pct': ('%.1f %%' % ((r['revenue'] - r['cost']) * 100 / r['revenue'])) if r['revenue'] else '—'} for r in rows]
-        rev, cost = sum(r['revenue'] for r in rows), sum(r['cost'] for r in rows)
-        out['totals'] = {'Vendido (ventas completadas)': licenses.usd(rev), 'Costo': licenses.usd(cost), 'Margen': licenses.usd(rev - cost)}
+        gap = lambda n: 'Incompleto: falta el costo de %d licencia%s' % (n, '' if n == 1 else 's')
+        out['rows'] = [{'product': r['product'], 'qty': r['qty'], 'revenue': licenses.usd(r['revenue']), 'cost': licenses.usd(r['cost']) + (' (parcial)' if r['missing'] else ''),
+                        'margin': gap(r['missing']) if r['missing'] else licenses.usd(r['revenue'] - r['cost']),
+                        'margin_pct': '—' if r['missing'] or not r['revenue'] else '%.1f %%' % ((r['revenue'] - r['cost']) * 100 / r['revenue']),
+                        '_rev': r['revenue'], '_cost': r['cost'], '_missing': r['missing']} for r in rows]
+        rev, cost, missing = sum(r['revenue'] for r in rows), sum(r['cost'] for r in rows), sum(r['missing'] for r in rows)
+        out['totals'] = {'Vendido (ventas completadas)': licenses.usd(rev), 'Costo registrado': licenses.usd(cost),
+                         'Ganancia neta': gap(missing) if missing else licenses.usd(rev - cost)}
+        if not missing and rev:
+            out['totals']['Margen comercial'] = '%.1f %%' % ((rev - cost) * 100 / rev)
+        out['complete_costs'] = not missing
         return out
     # Rotación: por producto, disponibles hoy, vendidas o entregadas en el período y días promedio en inventario hasta la venta.
     rows = []

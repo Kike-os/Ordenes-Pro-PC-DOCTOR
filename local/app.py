@@ -3606,16 +3606,22 @@ class Handler(BaseHTTPRequestHandler):
                                                'file_types':sorted(licenses.FILE_TYPES),'file_limit':licenses.FILE_LIMIT,'duplicate_reason_min':licenses.DUPLICATE_REASON_MIN,
                                                # Logotipos locales con procedencia documentada (static/brands/README.md): solo de respaldo si el producto no tiene el suyo.
                                                'brand_logos':{f.stem:f.name for f in sorted((ROOT/'static'/'brands').glob('*')) if f.suffix in ('.svg','.png') and re.fullmatch(r'[a-z0-9]+(?:-[a-z0-9]+)*',f.stem)},'contact':licenses.CONTACT,'link_hours':licenses.LINK_HOURS,'display':licenses.display_settings(c)})
+                    if path=='/api/licenses/whatsapp':
+                        import license_whatsapp
+                        sale,unit=arg('venta'),arg('licencia')
+                        if sale.isdigit() and c.execute('SELECT 1 FROM license_sales WHERE id=?',(int(sale),)).fetchone():return send(200,license_whatsapp.options(c,license_whatsapp.SALE,int(sale),now))
+                        if unit.isdigit() and c.execute('SELECT 1 FROM license_units WHERE id=? AND client_id IS NOT NULL',(int(unit),)).fetchone():return send(200,license_whatsapp.options(c,license_whatsapp.UNIT,int(unit),now))
+                        return self.reply(404,{'error':'Venta o licencia no disponible.'})
+                    if path=='/api/licenses/renewal-center':
+                        import license_intelligence;return send(200,license_intelligence.renewal_center(c,now))
                     if path=='/api/licenses/intelligence':
                         # License Management Pro 5.0 · ADI License Intelligence: resumen ejecutivo de solo lectura con datos reales.
                         import license_intelligence
                         return send(200,license_intelligence.summary(c,now))
                     if path=='/api/licenses/units':
-                        product=arg('product');client=arg('client')
-                        rows=licenses.units(c,now,int(product) if product.isdigit() else None,arg('status'),arg('q')[:120],arg('state'),arg('from')[:10],arg('to')[:10],int(client) if client.isdigit() else None,arg('field'))
-                        # 1.5.291 · Etapa del ciclo de vida, tres estados y filtros por etapa, proveedor, tipo y modalidad.
-                        rows=license_control.filter_units(license_control.enrich(c,rows,now),{k:arg(k)[:60] for k in ('etapa','proveedor','tipo','modalidad','fabricante')})
-                        return send(200,{'rows':rows,'stages':license_control.STAGES,'suppliers':sorted({r['batch_supplier'] for r in licenses.units(c,now) if r['batch_supplier']})})
+                        # 1.5.291 · Etapa del ciclo de vida, tres estados y filtros por etapa, proveedor, tipo y modalidad. (Se conserva por compatibilidad;
+                        # la interfaz usa POST /api/licenses/units/search para no poner el texto buscado, que puede ser una clave, en la URL.)
+                        return send(200,license_control.search_units(c,now,{k:arg(k) for k in ('product','client','status','q','state','from','to','field','etapa','proveedor','tipo','modalidad','fabricante')}))
                     stock_route=re.fullmatch(r'/api/licenses/products/([0-9]{1,9})/stock',path)
                     if stock_route:return send(200,licenses.stock_detail(c,int(stock_route[1]),now))
                     if path=='/api/licenses/units/export.csv':
@@ -3634,7 +3640,7 @@ class Handler(BaseHTTPRequestHandler):
                     if dossier_route:return send(200,license_control.dossier(c,int(dossier_route[1]),now))
                     report_route=re.fullmatch(r'/api/licenses/reports/([a-z]{1,20})(\.csv)?',path)
                     if report_route:
-                        found=license_control.report(c,now,report_route[1],dict({k:arg(k)[:20] for k in ('from','to','product')},costs_visible=not self.hide_costs))
+                        found=license_control.report(c,now,report_route[1],dict({k:arg(k)[:20] for k in ('from','to','product')},**{k:arg(k)[:60] for k in ('cliente','producto','proveedor','estado')},costs_visible=not self.hide_costs))
                         if report_route[2]:
                             audit(c,user['id'],'license_report_exported');c.commit()
                             return send(200,license_control.report_csv(found).encode('utf-8'),'text/csv; charset=utf-8',filename='licencias-'+report_route[1]+'.csv')
@@ -6501,6 +6507,12 @@ class Handler(BaseHTTPRequestHandler):
                             item=licenses.duplicate_product(c,int(data.get('item_id') or 0),str(data.get('name','')),user,now);audit(c,user['id'],'license_product_duplicated',item);return self.reply(201,{'ok':True,'id':item})
                         if path=='/api/licenses/products/toggle':
                             licenses.toggle_product(c,int(data.get('item_id') or 0),data.get('active') is True,user,now);audit(c,user['id'],'license_product_toggled',int(data.get('item_id') or 0));return self.reply(200,{'ok':True})
+                        if path=='/api/licenses/units/search':
+                            import license_control
+                            found=license_control.search_units(c,now,{k:str(data.get(k) or '') for k in ('product','client','status','q','state','from','to','field','etapa','proveedor','tipo','modalidad','fabricante')})
+                            # Mismo control de costos que la consulta GET: ocultos salvo petición expresa autorizada (con auditoría).
+                            shown=license_control.reveal_costs(c,user,parse_qs(urlsplit(self.path).query).get('costos',[''])[0]=='1',audit)
+                            return self.reply(200,found if shown else license_control.strip_costs(found))
                         if path=='/api/licenses/units':
                             unit=licenses.register(c,data,user,now);audit(c,user['id'],'license_registered',unit);return self.reply(201,{'ok':True,'id':unit})
                         if path=='/api/licenses/units/bulk':
@@ -6519,6 +6531,14 @@ class Handler(BaseHTTPRequestHandler):
                         if path=='/api/licenses/alert-days':
                             import license_control
                             saved=license_control.save_alert_days(c,data,user,now);audit(c,user['id'],'license_alert_days_saved');return self.reply(200,{'ok':True,'alert_days':saved})
+                        if path=='/api/licenses/whatsapp':
+                            # License Management Pro 5.0: aviso de WhatsApp de una venta o licencia, con vista previa ya revisada y confirmación.
+                            import license_whatsapp,whatsapp_business
+                            kind,ref=(license_whatsapp.SALE,str(data.get('venta') or '')) if data.get('venta') else (license_whatsapp.UNIT,str(data.get('licencia') or ''))
+                            if not ref.isdigit():return self.reply(400,{'error':'Indica la venta o la licencia.'})
+                            try:row=license_whatsapp.send(c,user,now,kind,int(ref),str(data.get('event') or ''),data.get('confirm'))
+                            except whatsapp_business.WhatsAppError as error:return self.reply(error.status,{'error':str(error)})
+                            audit(c,user['id'],'license_whatsapp_'+row['status'],int(ref));c.commit();return self.reply(200,{'ok':True,'item':row})
                         if path=='/api/licenses/optout':
                             cid=str(data.get('client_id',''))
                             if not cid.isdigit() or not c.execute('SELECT 1 FROM clients WHERE id=?',(int(cid),)).fetchone():return self.reply(404,{'error':'Cliente no disponible.'})

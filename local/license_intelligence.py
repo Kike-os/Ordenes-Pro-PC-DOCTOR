@@ -139,3 +139,69 @@ def summary(c, now):
             'vigencias': {'por_vencer': indicators['por_vencer'], 'vencidas': indicators['vencidas'], 'renovaciones_pendientes': indicators.get('renovaciones_pendientes'),
                           'soon_days': indicators.get('soon_days'), 'next': licenses.expiring(c, now, limit=5)},
             'alerts': alerts, 'insights': advice, 'sales': sales, 'executive': lines}
+
+
+def renewal_center(c, now):
+    """Smart Renewal Center (Fase 4): estado real de los recordatorios automáticos por etapa y canal, y los próximos avisos que la
+    tarea diaria va a generar. Solo lectura: no crea avisos ni envía nada. Correo = canal automático vigente; WhatsApp solo se indica
+    si el cliente tiene teléfono (los envíos de WhatsApp siguen las plantillas aprobadas y el consentimiento del Centro de WhatsApp)."""
+    import license_mail
+    config = license_mail.settings(c)
+    today = now.date()
+    days = sorted(config['days'], reverse=True)
+    rows = license_control.enrich(c, licenses.units(c, now), now)
+    timeline = renewal_timeline(c, rows, today)
+    current = {s['days']: s['count'] for s in timeline['stages']}
+    counts = {}
+    for r in c.execute("SELECT days,status,COUNT(*) n FROM license_notices WHERE manual=0 GROUP BY days,status"):
+        counts.setdefault(r['days'], {})[r['status']] = r['n']
+    stages = [{'days': d, 'label': license_mail.STAGES.get(d, '%d días antes' % d), 'current': current.get(d, 0),
+               'sent': counts.get(d, {}).get('enviado', 0), 'pending': counts.get(d, {}).get('pendiente', 0),
+               'error': counts.get(d, {}).get('error', 0), 'skipped': counts.get(d, {}).get('omitido', 0),
+               'cancelled': counts.get(d, {}).get('cancelado', 0)} for d in days]
+    live = [r for r in rows if r['status'] == 'entregada' and not r.get('renewed_to') and r.get('expires_at') and r.get('duration') != 'perpetua']
+    ids = {r['client_id'] for r in live if r.get('client_id')}
+    contact = {}
+    if ids:
+        marks = ','.join('?' * len(ids))
+        for r in c.execute("SELECT id,COALESCE(email,'') email,COALESCE(phone,'') phone FROM clients WHERE id IN (%s)" % marks, tuple(ids)):
+            contact[r['id']] = dict(r)
+        out_ids = {r[0] for r in c.execute('SELECT client_id FROM license_notice_optout WHERE client_id IN (%s)' % marks, tuple(ids))}
+    else:
+        out_ids = set()
+    done = {(r[0], r[1], r[2]) for r in c.execute("SELECT unit_id,expires_at,days FROM license_notices WHERE manual=0")}
+    horizon = 30
+    upcoming = []
+    for r in live:
+        expires = date.fromisoformat(r['expires_at'])
+        left = (expires - today).days
+        if left < 0:
+            continue
+        # Próximo aviso pendiente: la mayor anticipación ya alcanzada sin aviso registrado (lo que la tarea diaria generaría hoy) o la siguiente.
+        reached = [d for d in days if left <= d and (r['id'], r['expires_at'], d) not in done]
+        ahead = [d for d in days if d < left]
+        if reached and reached[-1] == min(d for d in days if left <= d):
+            step, when = reached[-1], today
+        elif ahead:
+            step = max(ahead)
+            when = expires - timedelta(days=step)
+        else:
+            continue
+        if (when - today).days > horizon:
+            continue
+        person = contact.get(r.get('client_id')) or {}
+        if not r.get('client_id'):
+            mail = 'Sin cliente asignado'
+        elif r['client_id'] in out_ids:
+            mail = 'El cliente pidió no recibir avisos'
+        elif not license_mail._valid_mail(person.get('email')):
+            mail = 'Sin correo válido'
+        else:
+            mail = 'listo'
+        upcoming.append({'id': r['id'], 'code': r['code'], 'product': r['product'], 'client': r.get('client') or '', 'expires_at': r['expires_at'],
+                         'days_left': left, 'stage': step, 'stage_label': license_mail.STAGES.get(step, '%d días antes' % step), 'date': when.isoformat(),
+                         'mail': mail, 'phone': bool(str(person.get('phone') or '').strip())})
+    upcoming.sort(key=lambda x: (x['date'], x['code']))
+    return {'enabled': bool(config['enabled']), 'days': days, 'stages': stages, 'expired': timeline['expired']['count'], 'horizon': horizon,
+            'upcoming': upcoming[:50], 'upcoming_total': len(upcoming),
+            'unreachable': sum(1 for u in upcoming if u['mail'] != 'listo')}

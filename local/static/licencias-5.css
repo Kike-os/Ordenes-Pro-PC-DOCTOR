@@ -197,6 +197,54 @@
 .lic5-foot-guard{display:inline-flex;align-items:center;gap:8px}.lic5-foot-guard svg{width:18px;height:18px;color:#93c5fd}
 .lic5-foot-guard span{color:var(--lic5-muted)}
 
+/* Smart Renewal Center (pestaña Notificaciones) */
+.licenses .lic5-src{margin:4px 0 26px;padding:18px;border:1px solid rgba(167,139,250,.35);border-radius:var(--lic5-radius);background:linear-gradient(135deg,rgba(49,46,129,.35),rgba(13,26,46,.75))}
+.licenses .lic5-src-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px}
+.licenses .lic5-src-title{margin:0;font-size:19px;color:#fff}
+.licenses .lic5-src-state{padding:4px 12px;border-radius:999px;font-size:13px;font-weight:600;border:1px solid rgba(250,204,21,.5);color:#fde68a;background:rgba(250,204,21,.1)}
+.licenses .lic5-src-state[data-state=on]{border-color:rgba(52,211,153,.5);color:#a7f3d0;background:rgba(16,185,129,.12)}
+.licenses .lic5-src-stages{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:14px 0 0;padding:0;list-style:none}
+.licenses .lic5-src-stage{--dot:#3b82f6;display:grid;align-content:start;gap:2px;padding:12px 14px;border:1px solid var(--lic5-line);border-top:3px solid var(--dot);border-radius:12px;background:rgba(8,17,32,.55)}
+.licenses .lic5-src-stage[data-tone=second]{--dot:#facc15}.licenses .lic5-src-stage[data-tone=third]{--dot:#f97316}.licenses .lic5-src-stage[data-tone=fourth],.licenses .lic5-src-stage[data-tone=last]{--dot:#ef4444}
+.licenses .lic5-src-stage>strong{color:#fff;font-size:14.5px}.licenses .lic5-src-label{font-size:13px;color:#cbd5e1}
+.licenses .lic5-src-stage>b{margin-top:6px;font-size:26px;line-height:1.1;color:#fff;font-variant-numeric:tabular-nums}.licenses .lic5-src-stage>small{font-size:12px;color:var(--lic5-muted)}
+.licenses .lic5-src-facts{display:flex;flex-wrap:wrap;gap:4px 10px;margin:8px 0 0;padding:8px 0 0;border-top:1px solid var(--lic5-line);list-style:none;font-size:12px}
+.licenses .lic5-src-facts li[data-tone=ok]{color:#6ee7b7}.licenses .lic5-src-facts li[data-tone=wait]{color:#93c5fd}.licenses .lic5-src-facts li[data-tone=bad]{color:#fca5a5}.licenses .lic5-src-facts li[data-tone=muted]{color:#cbd5e1}
+.licenses .lic5-src-facts li[data-zero=true]{color:#64748b}
+.licenses .lic5-src>.license-hint:last-child,.licenses .lic5-src>.license-alert{margin:10px 0 0}
+.licenses .lic5-src-sub{margin:18px 0 8px;font-size:15.5px;color:#fff}
+.licenses .lic5-src-empty{display:flex;align-items:center;gap:8px;margin:0;color:#a7f3d0}.licenses .lic5-src-empty svg{width:18px;height:18px}
+.licenses .lic5-src-table{overflow-x:auto;border:1px solid var(--lic5-line);border-radius:12px}
+.licenses .lic5-src-table table{width:100%;border-collapse:collapse;font-size:13.5px}
+.licenses .lic5-src-table th{padding:9px 12px;text-align:left;font-size:12px;font-weight:600;color:#b8c8de;background:rgba(15,31,62,.7)}
+.licenses .lic5-src-table td{padding:9px 12px;border-top:1px solid var(--lic5-line);color:#dbe4f3;vertical-align:top}
+.licenses .lic5-src-table td strong{display:block;color:#fff}.licenses .lic5-src-table td small{color:var(--lic5-muted)}
+.licenses .lic5-src-table tr.license-report-link:hover td,.licenses .lic5-src-table tr.license-report-link:focus-visible td{background:rgba(59,130,246,.1)}
+.licenses .lic5-src-table tr:focus-visible{outline:2px solid #8fd3ff;outline-offset:-2px}
+.licenses .lic5-src-tag{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;background:rgba(239,68,68,.15);color:#fecaca}
+.licenses .lic5-src-tag[data-ok=true]{background:rgba(16,185,129,.15);color:#a7f3d0}
+@media(max-width:640px){
+  .licenses .lic5-src{padding:14px}
+  .licenses .lic5-src-stages{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .licenses .lic5-src-table thead{display:none}.licenses .lic5-src-table table,.licenses .lic5-src-table tbody,.licenses .lic5-src-table tr,.licenses .lic5-src-table td{display:block;width:100%;box-sizing:border-box}
+  .licenses .lic5-src-table tr{padding:8px 0;border-top:1px solid var(--lic5-line)}.licenses .lic5-src-table tr:first-child{border-top:0}.licenses .lic5-src-table td{padding:3px 12px;border:0}
+  .licenses .lic5-src-table td[data-label]::before{content:attr(data-label) ': ';color:var(--lic5-muted)}
+}
+@media(max-width:420px){
+  .licenses .lic5-src-stages{grid-template-columns:minmax(0,1fr);gap:8px}
+  .licenses .lic5-src-stage{grid-template-columns:minmax(0,1fr) auto;column-gap:12px;padding:10px 12px}
+  .licenses .lic5-src-stage>b{grid-column:2;grid-row:1/3;margin:0;align-self:center;font-size:24px}
+  .licenses .lic5-src-stage>small{display:none}.licenses .lic5-src-facts{grid-column:1/-1;margin-top:6px;padding-top:6px}
+}
+
+/* License Analytics: filtros de reportes */
+.licenses .lic5-filters{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 12px;margin:10px 0;padding:12px;border:1px solid var(--lic5-line);border-radius:12px;background:rgba(13,26,46,.55)}
+.licenses .lic5-filter{display:grid;gap:4px;flex:1 1 170px;min-width:0;font-size:12.5px;color:#b8c8de}
+.licenses .lic5-filter[hidden]{display:none}
+.licenses .lic5-filter input,.licenses .lic5-filter select{width:100%;min-height:38px;box-sizing:border-box}
+.licenses .lic5-filters>button{min-height:38px}
+@media(max-width:640px){.licenses .lic5-filters{gap:8px}.licenses .lic5-filter{flex:1 1 calc(50% - 8px);gap:2px}.licenses .lic5-filter>span{margin:0}.licenses .lic5-filters>button{flex:1 1 auto}}
+
 /* Carga y pantallas pequeñas */
 .lic5-loading{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:16px}
 .lic5-loading span{height:210px;border-radius:var(--lic5-radius);background:linear-gradient(90deg,#0d1a2e 0%,#132642 50%,#0d1a2e 100%);background-size:200% 100%;animation:lic5-shine 1.4s linear infinite}
@@ -221,3 +269,11 @@
   .licenses .license-indicators .license-stat,.lic5-card,.lic5-donut-arc{animation:none}
   .licenses .license-indicators .license-stat:hover,.licenses .licenses-actions>button:hover{transform:none}
 }
+
+/* WhatsApp Business en la venta y el expediente de la licencia */
+.lic5-wa-list{display:grid;gap:8px;margin:8px 0 0;padding:0;list-style:none}
+.lic5-wa-item{display:grid;gap:4px;padding:10px 12px;border:1px solid rgba(148,163,184,.22);border-radius:10px;background:rgba(13,26,46,.5)}
+.lic5-wa-item[data-available=false]{opacity:.85}
+.lic5-wa-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.lic5-wa-head strong{flex:1 1 180px;color:#fff;font-size:14px}
+.lic5-wa-head button{min-height:36px}
+.lic5-wa-preview{margin:0;font-size:13px;color:#dbe4f3;overflow-wrap:anywhere}
