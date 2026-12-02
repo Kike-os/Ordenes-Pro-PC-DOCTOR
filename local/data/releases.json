@@ -8,6 +8,30 @@
   },
   "releases": [
     {
+      "version": "1.19.0",
+      "date": "2026-12-02T11:19:44-05:00",
+      "type": "minor",
+      "status": "publicada",
+      "summary": "Licencias Pro 5.0 (Entrega A): resumen Enterprise con ADI License Intelligence 5.0 y Smart Renewal Center",
+      "changes": {
+        "features": [
+          "Licencias Pro 5.0: nuevo encabezado Enterprise, indicadores con icono y porcentaje, y pestañas renovadas",
+          "Resumen de licencias: distribución sin doble conteo, control de vigencias, alertas y recomendaciones con acción directa y Smart Renewal Center (30/15/7/1/0 según la configuración)",
+          "ADI License Intelligence 5.0: resumen ejecutivo y recomendaciones de reposición, renovación e inconsistencias con datos reales"
+        ],
+        "improvements": [
+          "Ctrl + K dentro de Licencias enfoca el buscador de licencias sin afectar al buscador general"
+        ],
+        "fixes": [
+          "Panel de vigencias: las filas de próximas renovaciones ya no se enciman ni cortan el estado"
+        ],
+        "security": [],
+        "performance": []
+      },
+      "published_by": "Kike-os",
+      "authorized_by": "Kike-os"
+    },
+    {
       "version": "1.18.0",
       "date": "2026-12-02T08:53:10-05:00",
       "type": "minor",

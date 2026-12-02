@@ -21,6 +21,12 @@ function licenseBadge(state,label){const badge=el('span',label||licenseMeta?.sta
 async function licenseLoadMeta(){licenseMeta=await api(licenseCostQ('/api/licenses'));if(!licenseMeta.can_view_costs)licenseShowCosts=false;return licenseMeta;}
 async function renderLicenses(){
  const content=$('module-content');
+ // License Management Pro 5.0 · identificación de ADI License Intelligence en el encabezado (se retira al cambiar de módulo: app.js).
+ const head=$('module-title')?.closest('.module-heading');if(head&&!head.querySelector('.lic5-adi-badge')){head.classList.add('lic5-head');
+  const shield=el('span',undefined,'lic5-head-icon');shield.setAttribute('aria-hidden','true');shield.append(systemIcon(lic5Icons.shieldKey));head.prepend(shield);
+  const pill=el('span',undefined,'lic5-pill');pill.append(systemIcon(lic5Icons.adi),el('span','Enterprise'));$('module-title').append(' ',pill);
+  const badge=el('div',undefined,'lic5-adi-badge'),spark=el('span',undefined,'lic5-adi-spark');spark.setAttribute('aria-hidden','true');spark.append(systemIcon(lic5Icons.adi));
+  const text=el('div');text.append(el('strong','ADI License Intelligence 5.0'),el('small','Gestión inteligente de licencias'));badge.append(spark,text);head.append(badge);}
  // Esqueleto discreto mientras llegan los datos (solo la primera vez; las recargas redibujan sin parpadeos).
  if(!licenseMeta){const ghost=el('div',undefined,'lcat-skeleton');ghost.setAttribute('aria-hidden','true');for(let i=0;i<6;i++)ghost.append(el('span'));const note=el('p','Cargando licencias…','license-sr');note.setAttribute('role','status');content.replaceChildren(note,ghost);}
  try{await licenseLoadMeta();}catch(error){content.replaceChildren(el('p',error.message,'empty-module'));return;}
@@ -29,29 +35,34 @@ async function renderLicenses(){
  action('Registrar nueva licencia','plus',()=>licenseNewDialog(null),'primary');action('Asignar o entregar licencia','truck',()=>licenseAssignDialog({}));action('Ventas de licencias','cart',()=>{if(typeof salesState==='object')salesState.tab='licencias';go('sales');});
  // 1.5.290 · Búsqueda global: código, producto, cliente, cédula o RUC, orden, venta, proveedor o factura (y la clave por su huella, sin mostrarla).
  if(licenseMeta.can_view_costs)bar.append(licenseEyeButton(false));
- const finder=el('form',undefined,'license-finder'),findInput=el('input');findInput.type='search';findInput.maxLength=120;findInput.placeholder='Buscar licencia, cliente, cédula, orden o venta';findInput.setAttribute('aria-label','Buscar en Licencias Pro');findInput.value=licenseState.q||'';
- finder.append(systemIcon(licenseCatalogIcons.search),findInput);finder.onsubmit=event=>{event.preventDefault();licenseState.q=findInput.value.trim();licenseState.tab='inventario';licenseState.state='';licenseState.page=1;paint();};bar.append(finder);
+ const finder=el('form',undefined,'license-finder'),findInput=el('input');findInput.type='search';findInput.maxLength=120;findInput.placeholder='Buscar licencia, cliente, cédula, orden o producto…';findInput.setAttribute('aria-label','Buscar en Licencias Pro');findInput.value=licenseState.q||'';
+ const kbd=el('kbd','Ctrl + K','lic5-kbd');kbd.title='Atajo: Ctrl + K (la tecla / abre el buscador general)';finder.append(systemIcon(licenseCatalogIcons.search),findInput,kbd);finder.onsubmit=event=>{event.preventDefault();licenseState.q=findInput.value.trim();licenseState.tab='inventario';licenseState.state='';licenseState.page=1;paint();};bar.append(finder);
  const stats=el('div',undefined,'license-stats'),tabs=el('div',undefined,'licenses-tabs'),panel=el('div',undefined,'licenses-panel');tabs.setAttribute('role','tablist');tabs.setAttribute('aria-label','Secciones de Licencias Pro');panel.setAttribute('role','tabpanel');
- const defs=[['panel','Panel de vigencias','gauge'],['renovaciones','Renovaciones','renew'],['inventario','Inventario','list'],['productos','Productos y catálogo','image'],['entregas','Entregas','truck'],['notificaciones','Notificaciones de renovación','mail'],['reportes','Reportes','report'],['historial','Historial','history']];
- for(const[key,label,icon]of defs){const tab=button('',()=>{licenseState.tab=key;paint();},'licenses-tab');tab.setAttribute('role','tab');tab.dataset.tab=key;tab.append(systemIcon(licenseIcons[icon]),el('span',label));tabs.append(tab);}
+ const defs=[['panel','Resumen','gauge'],['renovaciones','Renovaciones','renew'],['inventario','Inventario','list'],['productos','Catálogo','image'],['entregas','Entregas','truck'],['notificaciones','Notificaciones','mail'],['reportes','Reportes','report'],['historial','Historial','history']];
+ for(const[key,label,icon]of defs){const tab=button('',()=>{licenseState.tab=key;paint();},'licenses-tab');tab.setAttribute('role','tab');tab.dataset.tab=key;tab.title={productos:'Productos y catálogo',notificaciones:'Notificaciones de renovación'}[key]||label;tab.append(systemIcon(licenseIcons[icon]),el('span',label));tabs.append(tab);}
  tabs.addEventListener('keydown',event=>{if(!['ArrowLeft','ArrowRight'].includes(event.key))return;const list=[...tabs.children],at=list.indexOf(document.activeElement);if(at<0)return;event.preventDefault();const next=list[(at+(event.key==='ArrowRight'?1:list.length-1))%list.length];next.focus();next.click();});
- wrap.append(bar,stats,tabs,panel);
+ const foot=el('footer',undefined,'lic5-foot'),guard=el('span',undefined,'lic5-foot-guard');guard.append(systemIcon(lic5Icons.lock),el('strong','ADI Privacy Guard'),el('span','Protección de datos y confidencialidad'));
+ foot.append(el('span','PC-DOCTOR S.A. · Licencias Pro 5.0 — Enterprise License Management','lic5-foot-brand'),guard);
+ wrap.append(bar,stats,tabs,panel,foot);
  // 1.5.291 · Indicadores superiores calculados en el servidor; cada uno filtra lo suyo (agotado ≠ vencido).
  function paintStats(){const d=licenseMeta.indicators;if(!d)return paintStatsLegacy();stats.replaceChildren();stats.classList.add('license-indicators');
   // 1.5.293 · Total, activas, próximas a vencer, vencidas, reservadas y renovaciones pendientes; además disponibles y agotados (no se pierde
   // nada: productos registrados y vendidas aparecen como detalle del total). Se recalculan tras cada operación sin recargar la página.
-  const defs=[['total','Total de licencias','productos',{etapa:''},d.productos+' productos · '+d.vendidas+' vendidas'],['activas','Activas','activa',{etapa:'activadas'}],['por_vencer','Próximas a vencer','por_vencer',{etapa:'por_vencer'},(d.soon_days||30)+' días o menos'],
-   ['vencidas','Vencidas','vencida',{etapa:'vencida'}],['reservadas','Reservadas','reservada',{etapa:'reservada'}],['renovaciones_pendientes','Renovaciones pendientes','renovar',{tab:'renovaciones'}],
-   ['disponibles','Disponibles','disponible',{etapa:'disponible'}],['agotados','Agotados o stock bajo','agotado',{tab:'productos',stock:d.agotados?'out':'low'}]];
-  for(const[key,label,state,go,sub]of defs){if(key!=='agotados'&&(d[key]===null||d[key]===undefined))continue;const n=key==='agotados'?d.agotados+d.stock_bajo:d[key];const card=button('',()=>{if(go.tab==='productos'){licenseState.tab='productos';licenseCatalogState.stock=go.stock||'';}else if(go.tab){licenseState.tab=go.tab;}else{licenseState.tab='inventario';licenseState.etapa=go.etapa;licenseState.state='';licenseState.page=1;}paint();},'license-stat');
+  // License Management Pro 5.0 · Ocho indicadores en el orden acordado, con su color, icono e información complementaria (datos del servidor).
+  const pct=n=>d.total?(Math.round(1000*n/d.total)/10).toFixed(1).replace('.',',')+' % del total':'Sin licencias';
+  const defs=[['total','Total de licencias','productos',{etapa:''},d.productos+' productos · '+d.vendidas+' vendidas','total'],['activas','Activas','activa',{etapa:'activadas'},pct(d.activas),'activas'],
+   ['disponibles','Disponibles','disponible',{etapa:'disponible'},pct(d.disponibles),'disponibles'],['reservadas','Reservadas','reservada',{etapa:'reservada'},pct(d.reservadas),'reservadas'],
+   ['por_vencer','Por vencer','por_vencer',{etapa:'por_vencer'},'≤ '+(d.soon_days||30)+' días','por_vencer'],['vencidas','Vencidas','vencida',{etapa:'vencida'},pct(d.vencidas),'vencidas'],
+   ['renovaciones_pendientes','Renovaciones','renovar',{tab:'renovaciones'},'Pendientes','renovaciones'],['agotados','Stock bajo','agotado',{tab:'productos',stock:d.agotados?'out':'low'},(d.agotados||d.stock_bajo)?d.agotados+' agotados · '+d.stock_bajo+' bajos':'Inventario suficiente','agotados']];
+  for(const[key,label,state,go,sub,tone]of defs){if(key!=='agotados'&&(d[key]===null||d[key]===undefined))continue;const n=key==='agotados'?d.agotados+d.stock_bajo:d[key];const card=button('',()=>{if(go.tab==='productos'){licenseState.tab='productos';licenseCatalogState.stock=go.stock||'';}else if(go.tab){licenseState.tab=go.tab;}else{licenseState.tab='inventario';licenseState.etapa=go.etapa;licenseState.state='';licenseState.page=1;}paint();},'license-stat');
    card.dataset.state=state;card.dataset.zero=String(!n);card.setAttribute('aria-pressed',String((go.etapa&&licenseState.tab==='inventario'&&licenseState.etapa===go.etapa)||(go.tab==='productos'&&licenseState.tab==='productos'&&licenseCatalogState.stock===(go.stock||''))));
-   card.title=key==='agotados'?d.agotados+' agotados · '+d.stock_bajo+' con stock bajo (2 o menos disponibles)':'Filtrar: '+label.toLowerCase();card.append(el('strong',String(n)),el('span',label));if(sub)card.append(el('small',sub,'license-stat-sub'));stats.append(card);}}
+   card.title=key==='agotados'?d.agotados+' agotados · '+d.stock_bajo+' con stock bajo (2 o menos disponibles)':'Filtrar: '+label.toLowerCase();card.dataset.tone=tone;const icon=el('span',undefined,'lic5-kpi-icon');icon.append(systemIcon(lic5Icons[tone]));card.append(icon,el('strong',String(n)),el('span',label));if(sub)card.append(el('small',sub,'license-stat-sub'));stats.append(card);}}
  function paintStatsLegacy(){const d=licenseMeta.dashboard;stats.replaceChildren();for(const[key,label,state]of [['disponibles','Disponibles','disponible'],['reservadas','Reservadas','reservada'],['activas','Activas','activa'],['por_vencer','Por vencer','por_vencer'],['vencidas','Vencidas','vencida'],['renovaciones','Renovaciones realizadas','renovada'],...(d.revision?[['revision','En revisión','revision']]:[])]){
   const card=button('',()=>{if(key==='renovaciones')licenseState.tab='historial';else{licenseState.tab='inventario';licenseState.state=state;licenseState.page=1;}paint();},'license-stat');card.dataset.state=state;card.setAttribute('aria-pressed',String(licenseState.tab==='inventario'&&licenseState.state===state));card.title=key==='renovaciones'?'Ver el historial':'Filtrar el inventario: '+label.toLowerCase();card.append(el('strong',String(d[key])),el('span',label));stats.append(card);}}
  async function paint(){for(const tab of tabs.children){const on=tab.dataset.tab===licenseState.tab;tab.setAttribute('aria-selected',String(on));tab.tabIndex=on?0:-1;if(on)tab.scrollIntoView({block:'nearest',inline:'nearest'});}
   // El catálogo se dibuja al instante con los datos ya cargados: sin «Cargando…» intermedio (evita el parpadeo al actualizar existencias).
   paintStats();if(licenseState.tab!=='productos')panel.replaceChildren(el('p','Cargando…','system-muted'));
-  try{const t=licenseState.tab;if(t==='panel')licensePanel(panel);else if(t==='productos')licenseProducts(panel);else if(t==='inventario')await licenseInventory(panel);else if(t==='entregas')await licenseDeliveries(panel);else if(t==='notificaciones')await licenseNotices(panel);else if(t==='renovaciones')await licenseRenewals(panel);else if(t==='reportes')licenseReports(panel);else await licenseHistory(panel);}
+  try{const t=licenseState.tab;if(t==='panel')await licenseSummary(panel);else if(t==='productos')licenseProducts(panel);else if(t==='inventario')await licenseInventory(panel);else if(t==='entregas')await licenseDeliveries(panel);else if(t==='notificaciones')await licenseNotices(panel);else if(t==='renovaciones')await licenseRenewals(panel);else if(t==='reportes')licenseReports(panel);else await licenseHistory(panel);}
   catch(error){panel.replaceChildren(el('p',error.message,'empty-module'));}}
  window.licenseReload=async()=>{const top=window.scrollY;try{await licenseLoadMeta();}catch(error){notify(error.message);}await paint();requestAnimationFrame(()=>window.scrollTo({top,behavior:'instant'}));};await paint();
  // Desde el Centro de Control («Gestionar renovación») o un enlace: #licenses?unidad=ID abre el expediente de esa licencia.
@@ -59,6 +70,94 @@ async function renderLicenses(){
  const askedProduct=routeState().params.get('producto');if(askedProduct&&/^\d{1,9}$/.test(askedProduct)){licenseState.tab='inventario';licenseState.product=askedProduct;licenseState.etapa='';licenseState.page=1;await paint();}
 }
 function licenseReloadAll(){if(typeof window.licenseReload==='function'&&document.querySelector('.licenses'))window.licenseReload();if(typeof window.clientLicensesReload==='function'&&document.querySelector('.client-licenses'))window.clientLicensesReload();}
+// ===== License Management Pro 5.0 · Resumen ejecutivo con ADI License Intelligence 5.0 =====
+// Diseño según la imagen de referencia de ADI: distribución, control de vigencias, alertas agrupadas y próximas acciones (Smart Renewal
+// Center). Datos reales del servidor (/api/licenses/intelligence); debajo siguen el resumen de ADI y «Próximas renovaciones».
+const lic5Icons={total:'M12 2 2 7l10 5 10-5-10-5z M2 17l10 5 10-5 M2 12l10 5 10-5',activas:'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z M9 12l2 2 4-4',
+ disponibles:'M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z M3.27 6.96 12 12.01l8.73-5.05 M12 22.08V12',
+ reservadas:'M5 11h14v10H5z M8 11V7a4 4 0 0 1 8 0v4',por_vencer:'M3 4h18v18H3z M16 2v4 M8 2v4 M3 10h18 M8 14h.01 M12 14h.01 M16 14h.01 M8 18h.01 M12 18h.01',
+ vencidas:'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z M9.5 9.5l5 5 M14.5 9.5l-5 5',
+ renovaciones:'M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8 M21 3v5h-5 M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16 M8 16H3v5',
+ agotados:'M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z M12 9v4 M12 17h.01',
+ adi:'M12 3l1.9 5.8L20 10.7l-6.1 1.9L12 18.5l-1.9-5.9L4 10.7l6.1-1.9z M19 2v4 M17 4h4 M5 17v4 M3 19h4',
+ check:'M22 11.08V12a10 10 0 1 1-5.93-9.14 M22 4 12 14.01l-3-3',chart:'M3 3v18h18 M7 16v-5 M12 16V8 M17 16v-8',calendar:'M3 4h18v18H3z M16 2v4 M8 2v4 M3 10h18',
+ calendarCheck:'M3 4h18v18H3z M16 2v4 M8 2v4 M3 10h18 M9 16l2 2 4-4',info:'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z M12 16v-4 M12 8h.01',
+ lock:'M5 11h14v10H5z M8 11V7a4 4 0 0 1 8 0v4',shieldKey:'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z M12 9.5a2 2 0 1 0 0 .01 M12 11.5V16 M12 14h2'};
+const lic5Steps={30:['Primer aviso de renovación','first'],15:['Recordatorio y propuesta comercial','second'],7:['Recordatorio prioritario','third'],1:['Aviso de vencimiento inminente','fourth'],0:['Notificación de licencia vencida','last']};
+function lic5Go(tab,etapa,stock){licenseState.tab=tab;if(etapa!==undefined){licenseState.etapa=etapa;licenseState.state='';licenseState.page=1;}if(stock!==undefined&&typeof licenseCatalogState==='object')licenseCatalogState.stock=stock;
+ document.querySelector('.licenses-tab[data-tab="'+tab+'"]')?.click();}
+function lic5Card(area,title,icon){const card=el('section',undefined,'lic5-card');card.dataset.area=area;const head=el('header',undefined,'lic5-card-head'),mark=el('span',undefined,'lic5-card-icon');
+ mark.append(systemIcon(lic5Icons[icon]));head.append(mark,el('h3',title));card.append(head);card.setAttribute('aria-label',title);return card;}
+function lic5Positive(text,detail){const box=el('div',undefined,'lic5-positive'),mark=el('span',undefined,'lic5-positive-icon');mark.append(systemIcon(lic5Icons.check));box.append(mark,el('strong',text));if(detail)box.append(el('small',detail));return box;}
+function lic5Days(days){return days<0?'Vencida hace '+(-days)+(days===-1?' día':' días'):days===0?'Vence hoy':days===1?'Vence mañana':'Vence en '+days+' días';}
+function lic5Pct(value){return String(value).replace('.',',')+' %';}
+function lic5Donut(dist){const wrap=el('div',undefined,'lic5-donut'),ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 42 42');svg.setAttribute('role','img');
+ svg.setAttribute('aria-label','Distribución de '+dist.total+' licencias: '+dist.slices.filter(s=>s.count).map(s=>s.label+' '+s.count).join(', '));
+ const ring=document.createElementNS(ns,'circle');ring.setAttribute('class','lic5-donut-ring');for(const[k,v]of Object.entries({cx:21,cy:21,r:15.915}))ring.setAttribute(k,v);svg.append(ring);
+ let offset=25;for(const s of dist.slices){if(!s.count)continue;const part=100*s.count/dist.total,arc=document.createElementNS(ns,'circle');arc.setAttribute('class','lic5-donut-arc');arc.dataset.key=s.key;
+  for(const[k,v]of Object.entries({cx:21,cy:21,r:15.915,'stroke-dasharray':part+' '+(100-part),'stroke-dashoffset':offset}))arc.setAttribute(k,v);svg.append(arc);offset=(offset-part+100)%100;}
+ const center=el('div',undefined,'lic5-donut-center');center.append(el('strong',String(dist.total)),el('span',dist.total===1?'Licencia total':'Licencias totales'));wrap.append(svg,center);return wrap;}
+// Alertas agrupadas por tipo (como en la referencia: «Inventario: 15 referencias agotadas o con stock bajo») + recomendaciones de ADI.
+function lic5AlertGroups(data){const by={};for(const a of data.alerts)(by[a.kind]=by[a.kind]||[]).push(a);const out=[];
+ const n=(k)=>(by[k]||[]).length,plural=(x,one,many)=>x+' '+(x===1?one:many);
+ if(n('stock')){const out0=by.stock.filter(a=>a.title.startsWith('Licencias agotadas')).length;out.push({level:out0?'importante':'normal',icon:'agotados',title:'Inventario',
+  detail:plural(n('stock'),'referencia agotada o con stock bajo','referencias agotadas o con stock bajo')+(out0?' · '+out0+(out0===1?' agotada':' agotadas'):'')+'.',label:'Revisar',run:()=>lic5Go('productos',undefined,out0?'out':'low')});}
+ if(n('venta'))out.push({level:'urgente',icon:'agotados',title:'Ventas por entregar',detail:plural(n('venta'),'venta pagada pendiente de entrega.','ventas pagadas pendientes de entrega.'),label:'Consultar',run:()=>{location.hash='#sales';}});
+ if(n('reserva'))out.push({level:'normal',icon:'info',title:'Licencias reservadas',detail:plural(n('reserva'),'reserva sin confirmar desde hace más de 3 días.','reservas sin confirmar desde hace más de 3 días.'),label:'Consultar',run:()=>lic5Go('inventario','reservada')});
+ if(n('activacion'))out.push({level:'normal',icon:'info',title:'Activaciones pendientes',detail:plural(n('activacion'),'licencia entregada sin activación confirmada.','licencias entregadas sin activación confirmada.'),label:'Consultar',run:()=>lic5Go('inventario','entregada')});
+ if(n('incidencia'))out.push({level:'urgente',icon:'agotados',title:'Incidencias abiertas',detail:plural(n('incidencia'),'incidencia de licencia por resolver.','incidencias de licencias por resolver.'),label:'Revisar',run:()=>{location.hash=by.incidencia[0].href;}});
+ for(const i of data.insights)out.push({level:i.level,icon:'adi',adi:true,title:i.title,detail:i.detail,label:i.action.label,run:()=>{if(i.action.tab)lic5Go(i.action.tab);else if(i.action.href)location.hash=i.action.href;}});
+ const v=data.vigencias;out.push(!v.por_vencer&&!v.vencidas?{level:'ok',icon:'check',title:'Estado del sistema',detail:'Todas las licencias y vigencias se encuentran al día.'}:
+  {level:v.vencidas?'urgente':'importante',icon:'por_vencer',title:'Estado de vigencias',detail:[v.por_vencer?plural(v.por_vencer,'licencia por vencer','licencias por vencer'):'',v.vencidas?plural(v.vencidas,'vencida sin renovar','vencidas sin renovar'):''].filter(Boolean).join(' · ')+'.',label:'Revisar',run:()=>lic5Go('renovaciones')});
+ const rank={urgente:0,importante:1,normal:2,ok:3};return out.sort((a,b)=>(rank[a.level]??2)-(rank[b.level]??2));}
+async function licenseSummary(panel){
+ const loading=el('div',undefined,'lic5-loading');loading.setAttribute('role','status');for(let i=0;i<4;i++)loading.append(el('span'));loading.append(el('p','Analizando licencias…','license-sr'));panel.replaceChildren(loading);
+ let data;try{data=await api('/api/licenses/intelligence');}catch(error){panel.replaceChildren(el('p',error.message,'empty-module'));return;}
+ panel.replaceChildren();const grid=el('div',undefined,'lic5-grid');
+ // A · Distribución (etapas exclusivas: el total coincide con «Total de licencias»).
+ const dist=lic5Card('dist','Distribución de licencias','calendar');
+ if(!data.distribution.total)dist.append(lic5Positive('Aún no hay licencias registradas','Registra la primera para ver su distribución.'));
+ else{const row=el('div',undefined,'lic5-dist'),legend=el('ul',undefined,'lic5-legend');
+  for(const s of data.distribution.slices){if(!s.count&&!['disponible','reservada','activada'].includes(s.key))continue;const li=el('li'),b=button('',()=>lic5Go('inventario',s.key),'lic5-legend-item');b.dataset.key=s.key;
+   b.append(el('i'),el('span',s.label),el('strong',String(s.count)),el('small',lic5Pct(s.percent)));b.title='Ver '+s.label.toLowerCase()+' en el inventario';li.append(b);legend.append(li);}
+  row.append(lic5Donut(data.distribution),legend);dist.append(row);}
+ // B · Control de vigencias: estado (positivo o próximas) a la izquierda y contadores a la derecha.
+ const vig=lic5Card('vig','Control de vigencias','calendar'),v=data.vigencias,cols=el('div',undefined,'lic5-vig');
+ const left=el('div',undefined,'lic5-vig-state');
+ if(!v.por_vencer&&!v.vencidas){const ok=el('div',undefined,'lic5-vig-ok'),mark=el('span',undefined,'lic5-vig-ok-icon');mark.append(systemIcon(lic5Icons.check));
+  ok.append(mark,el('strong','Vigencias al día'),el('small','Sin vencimientos registrados en los próximos '+(v.soon_days||30)+' días.'));left.append(ok);}
+ else{const next=el('ul',undefined,'lic5-next');for(const r of v.next){const li=el('li'),b=button('',()=>licenseView(r.id,null,()=>window.licenseReload()),'lic5-next-item');b.dataset.late=String(r.days_left<0);
+   b.append(el('strong',r.code),el('span',r.product),el('small',(r.client||'Sin cliente')+' · '+lic5Days(r.days_left)));li.append(b);next.append(li);}left.append(next);}
+ const right=el('ul',undefined,'lic5-vig-list');
+ for(const[key,label,icon,go]of[['por_vencer','Próximas a vencer','calendar',()=>lic5Go('inventario','por_vencer')],['vencidas','Vencidas','calendar',()=>lic5Go('inventario','vencida')],['renovaciones_pendientes','Renovaciones pendientes','renovaciones',()=>lic5Go('renovaciones')]]){
+  if(v[key]===null||v[key]===undefined)continue;const li=el('li'),b=button('',go,'lic5-vig-row'),mark=el('span',undefined,'lic5-vig-icon');b.dataset.tone=key;b.dataset.zero=String(!v[key]);
+  mark.append(systemIcon(lic5Icons[icon]));b.append(mark,el('span',label),el('strong',String(v[key])));li.append(b);right.append(li);}
+ cols.append(left,right);vig.append(cols);
+ // C · Alertas y recomendaciones.
+ const alerts=lic5Card('alerts','Alertas y recomendaciones','agotados'),items=lic5AlertGroups(data),ul=el('ul',undefined,'lic5-alerts');
+ items.forEach((it,i)=>{const li=el('li',undefined,'lic5-alert');li.dataset.level=it.level;if(i>=4&&it.level!=='ok')li.hidden=true;const tile=el('span',undefined,'lic5-alert-tile');tile.append(systemIcon(lic5Icons[it.icon]||lic5Icons.info));
+  const txt=el('div');txt.append(el('strong',it.title),el('small',it.detail));if(it.adi){const tag=el('span','ADI','lic5-adi-tag');tag.title='Recomendación de ADI License Intelligence';txt.querySelector('strong').prepend(tag);}
+  li.append(tile,txt);if(it.run)li.append(button(it.label,it.run,'secondary lic5-alert-action'));ul.append(li);});
+ alerts.append(ul);const hidden=ul.querySelectorAll('[hidden]').length;if(hidden){const more=button('Ver '+hidden+' más',()=>{ul.querySelectorAll('[hidden]').forEach(x=>x.hidden=false);more.remove();},'text-action lic5-more');alerts.append(more);}
+ // D · Próximas acciones (Smart Renewal Center): recordatorios configurados al cliente y licencias en cada etapa.
+ const renew=lic5Card('renew','Próximas acciones (Smart Renewal Center)','calendar'),body=el('div',undefined,'lic5-renew'),line=el('ol',undefined,'lic5-timeline'),tl=data.timeline;
+ for(const st of tl.stages){const[text,tone]=lic5Steps[st.days]||['Recordatorio de renovación','second'];const li=el('li',undefined,'lic5-step');li.dataset.tone=tone;li.dataset.active=String(!!st.count);
+  li.append(el('i',undefined,'lic5-step-dot'),el('strong',st.days===0?'Vencimiento':st.days+(st.days===1?' día antes':' días antes')),el('span',text));
+  if(st.count){const c=el('small',st.count+(st.count===1?' licencia':' licencias'),'lic5-step-count');c.title=st.items.map(x=>x.code+' · '+x.product+' · '+lic5Days(x.days_left)).join('\n');li.append(c);}line.append(li);}
+ const art=el('span',undefined,'lic5-renew-art');art.setAttribute('aria-hidden','true');art.append(systemIcon(lic5Icons.calendarCheck));body.append(line,art);renew.append(body);
+ const foot=el('div',undefined,'lic5-renew-foot'),mail=el('span',tl.mail_enabled?'Recordatorios por correo: activados':'Recordatorios por correo: desactivados','lic5-renew-mail');mail.dataset.on=String(!!tl.mail_enabled);
+ foot.append(mail,el('span',tl.expired.count?tl.expired.count+(tl.expired.count===1?' vencida sin renovar':' vencidas sin renovar'):'Ninguna vencida sin renovar','lic5-renew-expired'),button('Configurar',()=>lic5Go('notificaciones'),'text-action'));renew.append(foot);
+ grid.append(dist,vig,alerts,renew);
+ // Resumen ejecutivo de ADI (frases construidas en el servidor con los conteos reales).
+ const exec=el('section',undefined,'lic5-exec'),spark=el('span',undefined,'lic5-adi-spark');spark.setAttribute('aria-hidden','true');spark.append(systemIcon(lic5Icons.adi));const ebody=el('div'),list=el('ul');
+ for(const line of data.executive)list.append(el('li',line));const when=new Date(data.generated_at);
+ ebody.append(el('h2','Resumen ejecutivo · ADI License Intelligence 5.0','lic5-exec-title'),list,el('small','Analizado a las '+when.toLocaleTimeString('es-EC',{hour:'2-digit',minute:'2-digit',timeZone:'America/Guayaquil'})+' con los registros actuales. Cada licencia cuenta una sola vez según su etapa.','lic5-exec-note'));
+ exec.append(spark,ebody);
+ const upcoming=el('section',undefined,'lic5-upcoming');licensePanel(upcoming);
+ panel.append(grid,exec,upcoming);}
+// Ctrl + K dentro de Licencias: enfoca el buscador de licencias (fuera del módulo, y con «/», sigue el buscador general).
+window.addEventListener('keydown',event=>{if(!(event.ctrlKey||event.metaKey)||event.altKey||event.key.toLowerCase()!=='k')return;if(!location.hash.startsWith('#licenses')||document.querySelector('dialog[open]'))return;
+ const input=document.querySelector('.licenses .license-finder input');if(!input||!input.offsetParent)return;event.preventDefault();event.stopPropagation();input.focus();input.select();},true);
 function licensePanel(panel){panel.replaceChildren();const rows=licenseMeta.expiring||[],soon=licenseMeta.display?.soon_days||30;
  const settings=el('form',undefined,'license-threshold'),days=el('input'),save=el('button','Guardar','secondary');days.type='number';days.min='1';days.max='180';days.value=String(soon);days.setAttribute('aria-label','Días de aviso de próximo vencimiento');save.type='submit';
  const label=el('label');label.append(el('span','Aviso de próximo vencimiento (amarillo):'),days,el('span','días'));settings.append(label,save);

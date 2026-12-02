@@ -8298,17 +8298,17 @@ body[data-page=dashboard] dialog.lcard-dialog .lcard-tools :is(input,select){hei
 .license-dup-match{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;color:#dbe6f6}.license-dup-match .text-action{min-height:0;padding:0;font-size:11.5px}
 /* Varias licencias: filas compactas. */
 .license-rows{display:grid;gap:6px;min-width:0}
-.license-rows-head,.license-row{display:grid;grid-template-columns:26px repeat(var(--cols,2),minmax(0,1fr)) 72px;align-items:center;gap:6px}
+.license-rows-head,.license-rows-list .license-row{display:grid;grid-template-columns:26px repeat(var(--cols,2),minmax(0,1fr)) 72px;align-items:center;gap:6px}
 .license-rows-head{padding:0 8px;font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#7f93b2}
 .license-rows-list{display:grid;gap:6px}
-.license-row{padding:6px 8px;border:1px solid #1f3352;border-radius:9px;background:#0c182b;transition:border-color .18s ease}
-.license-row input:not([type=file]){width:100%;min-width:0;height:34px;min-height:34px;margin:0;padding:4px 8px;font-size:12.5px}
-.license-row[data-level=green]{border-color:#2f6d5a}.license-row[data-level=amber]{border-color:#b08a3a}.license-row[data-level=red]{border-color:#c2414f;background:#1f0d13}.license-row[data-level=pending]{border-color:#3a4a62}
-.license-row-n{font-size:12px;font-weight:700;color:#8ea4c4;text-align:center}
-.license-row-file{position:relative;display:flex;align-items:center;min-width:0;height:34px;margin:0;padding:0 8px;border:1px dashed #2f4a70;border-radius:8px;font-size:12px;color:#c5d5ee;overflow:hidden;cursor:pointer}
-.license-row-file span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.license-row-file input{position:absolute;inset:0;opacity:0;cursor:pointer}
-.license-row-file:has(input:focus-visible){outline:2px solid #8fd3ff;outline-offset:1px}
-.license-row-actions{display:flex;justify-content:flex-end;gap:4px}
+.license-rows-list .license-row{padding:6px 8px;border:1px solid #1f3352;border-radius:9px;background:#0c182b;transition:border-color .18s ease}
+.license-rows-list .license-row input:not([type=file]){width:100%;min-width:0;height:34px;min-height:34px;margin:0;padding:4px 8px;font-size:12.5px}
+.license-rows-list .license-row[data-level=green]{border-color:#2f6d5a}.license-rows-list .license-row[data-level=amber]{border-color:#b08a3a}.license-rows-list .license-row[data-level=red]{border-color:#c2414f;background:#1f0d13}.license-rows-list .license-row[data-level=pending]{border-color:#3a4a62}
+.license-rows-list .license-row-n{font-size:12px;font-weight:700;color:#8ea4c4;text-align:center}
+.license-rows-list .license-row-file{position:relative;display:flex;align-items:center;min-width:0;height:34px;margin:0;padding:0 8px;border:1px dashed #2f4a70;border-radius:8px;font-size:12px;color:#c5d5ee;overflow:hidden;cursor:pointer}
+.license-rows-list .license-row-file span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.license-rows-list .license-row-file input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.license-rows-list .license-row-file:has(input:focus-visible){outline:2px solid #8fd3ff;outline-offset:1px}
+.license-rows-list .license-row-actions{display:flex;justify-content:flex-end;gap:4px}
 .license-row-msg{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:2px 10px;margin:0;font-size:11.5px;line-height:1.4}.license-row-msg:empty{display:none}
 .license-row-msg [data-level=amber]{color:#fde6a8}.license-row-msg [data-level=red]{color:#fecaca}.license-row-msg .text-action{min-height:0;padding:0;font-size:11.5px}
 .license-rows-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.license-rows-tools button{width:auto;margin:0}.license-rows-tools svg{width:16px;height:16px}
@@ -8337,10 +8337,10 @@ body[data-page=dashboard] dialog.lcard-dialog .lcard-tools :is(input,select){hei
 @media(max-width:760px){.license-methods{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){
  .license-rows-head{display:none}
- .license-row{grid-template-columns:minmax(0,1fr) auto;gap:6px}
- .license-row-n{grid-column:1;grid-row:1;text-align:left}.license-row-n::before{content:"Licencia "}
- .license-row-actions{grid-column:2;grid-row:1}
- .license-row>input,.license-row>.license-row-file{grid-column:1/-1}
+ .license-rows-list .license-row{grid-template-columns:minmax(0,1fr) auto;gap:6px}
+ .license-rows-list .license-row-n{grid-column:1;grid-row:1;text-align:left}.license-rows-list .license-row-n::before{content:"Licencia "}
+ .license-rows-list .license-row-actions{grid-column:2;grid-row:1}
+ .license-rows-list .license-row>input,.license-rows-list .license-row>.license-row-file{grid-column:1/-1}
 }
 @media(max-width:380px){.license-methods{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){.license-field-in{animation:none}.license-method,.license-row{transition:none}}

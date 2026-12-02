@@ -1,0 +1,223 @@
+/* License Management Pro 5.0 — Enterprise Premium, según la imagen de referencia de ADI.
+   Acotado a .licenses, .lic5-* y el encabezado del módulo (.lic5-head). Logotipo original, menú general y tema de Órdenes Pro intactos. */
+.licenses,.lic5-head{
+  --lic5-panel:linear-gradient(160deg,#0f2140 0%,#0b1729 60%,#0a1424 100%);--lic5-line:#1f3a63;--lic5-line-strong:#2d5288;
+  --lic5-text:#e8f0fd;--lic5-muted:#a3b6d3;--lic5-soft:#8196b6;--lic5-radius:12px;--lic5-ease:cubic-bezier(.2,.7,.2,1);
+  --lic5-total:#4d8df0;--lic5-activas:#22c55e;--lic5-disponibles:#3b82f6;--lic5-reservadas:#22d3ee;--lic5-por_vencer:#facc15;
+  --lic5-vencidas:#ef4444;--lic5-renovaciones:#a78bfa;--lic5-agotados:#f59e0b;
+}
+
+/* ---- Encabezado: escudo con llave, «Enterprise» y ADI License Intelligence 5.0 ---- */
+.lic5-head{position:relative;flex-wrap:wrap;justify-content:flex-start;gap:18px}
+.lic5-head::before{content:"";position:absolute;inset:-10px -20px;z-index:-1;border-radius:18px;pointer-events:none;
+  background:radial-gradient(60% 120% at 70% 40%,rgba(59,130,246,.16),transparent 70%),radial-gradient(40% 90% at 95% 30%,rgba(167,139,250,.12),transparent 70%)}
+.lic5-head>div:not(.lic5-adi-badge){flex:1 1 320px;min-width:0}
+.lic5-head-icon{display:grid;place-items:center;flex:none;width:74px;height:74px;border-radius:20px;color:#bfdbfe;
+  background:radial-gradient(circle at 35% 30%,rgba(96,165,250,.35),rgba(30,64,175,.25) 60%,rgba(15,30,60,.4));border:1px solid rgba(96,165,250,.4);
+  box-shadow:0 0 34px -6px rgba(59,130,246,.6)}
+.lic5-head-icon svg{width:42px;height:42px;stroke-width:1.6}
+.lic5-pill{display:inline-flex;align-items:center;gap:6px;margin-left:8px;padding:4px 12px;border:1px solid #3b6fd8;border-radius:999px;vertical-align:middle;
+  background:rgba(37,99,235,.16);color:#dbeafe;font-size:15px;font-weight:600;letter-spacing:0}
+.lic5-pill svg{width:15px;height:15px;color:#93c5fd}
+.lic5-adi-badge{display:flex;align-items:center;gap:14px;margin-left:auto;padding:12px 20px;border:1px solid #4f46e5;border-radius:14px;
+  background:linear-gradient(120deg,rgba(67,56,202,.45),rgba(37,99,235,.28) 60%,rgba(15,23,42,.55));box-shadow:0 12px 34px -18px rgba(99,102,241,.9)}
+.lic5-adi-badge strong{display:block;font-size:17px;color:#f5f7ff}
+.lic5-adi-badge small{display:block;font-size:13px;color:#c7d2fe}
+.lic5-adi-spark{display:grid;place-items:center;flex:none;width:36px;height:36px;color:#e0e7ff;filter:drop-shadow(0 0 10px rgba(165,180,252,.8))}
+.lic5-adi-spark svg{width:32px;height:32px;stroke-width:1.5}
+
+/* ---- Acciones y buscador ---- */
+.licenses .licenses-actions>button{min-height:40px;padding:8px 16px;border-radius:10px;transition:transform .18s var(--lic5-ease),border-color .18s,box-shadow .18s}
+.licenses .licenses-actions>button:not(.primary){border-color:var(--lic5-line-strong);background:linear-gradient(180deg,#10213d,#0c182d)}
+.licenses .licenses-actions>button:hover{transform:translateY(-1px);box-shadow:0 8px 22px -14px rgba(77,141,240,.8)}
+.licenses .license-finder{border-radius:12px;transition:border-color .18s,box-shadow .18s}
+.licenses .license-finder:focus-within{border-color:#4d8df0;box-shadow:0 0 0 3px rgba(77,141,240,.18)}
+.lic5-kbd{flex:none;margin-right:4px;padding:3px 8px;border:1px solid var(--lic5-line-strong);border-radius:7px;background:#0b1729;color:#cbd5e1;font:600 12px/1.2 inherit;white-space:nowrap}
+@media(max-width:760px){.lic5-kbd{display:none}}
+
+/* ---- Ocho indicadores: icono grande, fondo teñido por color ---- */
+.licenses .license-indicators{gap:10px}
+.licenses .license-indicators .license-stat{position:relative;display:grid;grid-template-columns:46px minmax(0,1fr);grid-template-rows:auto auto auto;column-gap:12px;row-gap:1px;
+  align-items:center;min-height:96px;padding:12px 14px;border:1px solid color-mix(in srgb,var(--lic5-tone) 45%,#1f3a63);border-radius:var(--lic5-radius);
+  background:linear-gradient(160deg,color-mix(in srgb,var(--lic5-tone) 24%,#0b1729) 0%,color-mix(in srgb,var(--lic5-tone) 9%,#0a1424) 100%);color:var(--lic5-text);
+  text-align:left;overflow:hidden;box-shadow:0 14px 28px -22px rgba(0,0,0,.95);transition:transform .2s var(--lic5-ease),border-color .2s,box-shadow .2s;
+  animation:lic5-rise .45s var(--lic5-ease) both}
+.licenses .license-indicators .license-stat::after{content:"";position:absolute;right:-34px;top:-34px;width:96px;height:96px;border-radius:50%;
+  background:radial-gradient(circle,color-mix(in srgb,var(--lic5-tone) 26%,transparent),transparent 70%);pointer-events:none}
+.licenses .license-indicators .license-stat:hover{transform:translateY(-2px);border-color:var(--lic5-tone);box-shadow:0 18px 32px -20px color-mix(in srgb,var(--lic5-tone) 70%,transparent)}
+.licenses .license-indicators .license-stat:focus-visible{outline:2px solid #8fd3ff;outline-offset:2px}
+.licenses .license-indicators .license-stat[aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--lic5-tone),0 0 0 1px var(--lic5-tone)}
+.licenses .lic5-kpi-icon{grid-row:1/4;display:grid;place-items:center;width:46px;height:46px;color:var(--lic5-tone);filter:drop-shadow(0 0 8px color-mix(in srgb,var(--lic5-tone) 55%,transparent))}
+.licenses .lic5-kpi-icon svg{width:38px;height:38px;stroke-width:1.7}
+.licenses .license-indicators .license-stat strong{font-size:26px;line-height:1.05;color:#fff;font-variant-numeric:tabular-nums}
+.licenses .license-indicators .license-stat[data-zero=true] strong{color:#cbd5e1}
+.licenses .license-indicators .license-stat span:not(.lic5-kpi-icon){font-size:12.5px;font-weight:600;color:#e2e8f0}
+.licenses .license-indicators .license-stat .license-stat-sub{font-size:11.5px;color:#b6c4da;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.licenses .license-stat[data-tone]{--lic5-tone:var(--lic5-total)}
+.licenses .license-stat[data-tone=activas]{--lic5-tone:var(--lic5-activas)}.licenses .license-stat[data-tone=disponibles]{--lic5-tone:var(--lic5-disponibles)}
+.licenses .license-stat[data-tone=reservadas]{--lic5-tone:var(--lic5-reservadas)}.licenses .license-stat[data-tone=por_vencer]{--lic5-tone:var(--lic5-por_vencer)}
+.licenses .license-stat[data-tone=vencidas]{--lic5-tone:var(--lic5-vencidas)}.licenses .license-stat[data-tone=renovaciones]{--lic5-tone:var(--lic5-renovaciones)}
+.licenses .license-stat[data-tone=agotados]{--lic5-tone:var(--lic5-agotados)}
+.licenses .license-indicators .license-stat:nth-child(2){animation-delay:.03s}.licenses .license-indicators .license-stat:nth-child(3){animation-delay:.06s}
+.licenses .license-indicators .license-stat:nth-child(4){animation-delay:.09s}.licenses .license-indicators .license-stat:nth-child(5){animation-delay:.12s}
+.licenses .license-indicators .license-stat:nth-child(6){animation-delay:.15s}.licenses .license-indicators .license-stat:nth-child(7){animation-delay:.18s}
+.licenses .license-indicators .license-stat:nth-child(8){animation-delay:.21s}
+@keyframes lic5-rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+/* Tarjetas angostas (ocho en fila en monitores medianos, o dos en móvil): icono y cifra arriba; texto debajo. */
+@media(min-width:1281px) and (max-width:1600px),(max-width:520px){
+  .licenses .license-indicators .license-stat{grid-template-columns:auto minmax(0,1fr);column-gap:8px;row-gap:3px;padding:10px 12px}
+  .licenses .lic5-kpi-icon{grid-row:1;width:32px;height:32px}.licenses .lic5-kpi-icon svg{width:26px;height:26px}
+  .licenses .license-indicators .license-stat>span:not(.lic5-kpi-icon),.licenses .license-indicators .license-stat>small{grid-column:1/-1}
+}
+
+/* ---- Pestañas en panel, activa resaltada ---- */
+.licenses .licenses-tabs{gap:4px;margin-top:14px;padding:5px;border:1px solid var(--lic5-line);border-radius:14px;background:linear-gradient(180deg,#0d1b33,#0a1527)}
+.licenses .licenses-tab{flex:1 0 auto;justify-content:center;min-height:44px;padding:8px 14px;border:0;border-radius:10px;color:#c7d4e8;font-size:14px;
+  transition:color .2s,background .25s var(--lic5-ease),box-shadow .25s}
+.licenses .licenses-tab svg{width:18px;height:18px}
+.licenses .licenses-tab[aria-selected=true]{color:#fff;background:linear-gradient(180deg,#2563eb,#1d4ed8);box-shadow:0 8px 20px -10px rgba(37,99,235,.9),inset 0 -3px 0 #93c5fd}
+.licenses .licenses-tab:not([aria-selected=true]):hover{background:rgba(59,130,246,.1);color:#fff}
+
+/* ---- Tarjetas del resumen ---- */
+.lic5-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:16px}
+@media(max-width:1100px){.lic5-grid{grid-template-columns:minmax(0,1fr)}}
+.lic5-card{position:relative;min-width:0;padding:14px 18px 16px;border:1px solid var(--lic5-line);border-radius:var(--lic5-radius);background:var(--lic5-panel);
+  box-shadow:0 18px 36px -30px rgba(0,0,0,.95);overflow:hidden;animation:lic5-rise .45s var(--lic5-ease) both}
+.lic5-card:nth-child(2){animation-delay:.05s}.lic5-card:nth-child(3){animation-delay:.1s}.lic5-card:nth-child(4){animation-delay:.15s}
+.lic5-card-head{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.lic5-card-head h3{margin:0;font-size:17px;color:var(--lic5-text)}
+.lic5-card-icon{display:grid;place-items:center;width:26px;height:26px;color:#93c5fd}
+.lic5-card-icon svg{width:22px;height:22px}
+.lic5-card[data-area=alerts] .lic5-card-icon{color:#cbd5e1}
+.lic5-positive{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:10px;align-items:center;padding:12px;border:1px solid rgba(34,197,94,.35);border-radius:10px;background:rgba(34,197,94,.08)}
+.lic5-positive-icon{grid-row:1/3;display:grid;place-items:center;width:34px;height:34px;color:#4ade80}.lic5-positive-icon svg{width:26px;height:26px}
+.lic5-positive strong{font-size:14px;color:#dcfce7}.lic5-positive small{font-size:12px;color:#a7d8b9}
+
+/* A · Distribución */
+.lic5-dist{display:grid;grid-template-columns:180px minmax(0,1fr);gap:24px;align-items:center}
+.lic5-donut{position:relative;width:180px;height:180px;justify-self:center}
+.lic5-donut svg{width:100%;height:100%}
+.lic5-donut-ring{fill:none;stroke:#13284a;stroke-width:6}
+.lic5-donut-arc{fill:none;stroke-width:6;stroke:var(--arc,#4d8df0);transition:stroke-width .2s;animation:lic5-fade .8s var(--lic5-ease) both}
+.lic5-donut-arc:hover{stroke-width:7}
+@keyframes lic5-fade{from{opacity:0}to{opacity:1}}
+.lic5-donut-center{position:absolute;inset:0;display:grid;place-content:center;text-align:center;pointer-events:none}
+.lic5-donut-center strong{font-size:38px;line-height:1;color:#fff}.lic5-donut-center span{max-width:90px;font-size:13px;line-height:1.2;color:#cbd5e1}
+.licenses [data-key=disponible]{--arc:var(--lic5-disponibles)}.licenses [data-key=reservada]{--arc:var(--lic5-reservadas)}.licenses [data-key=vendida]{--arc:#818cf8}
+.licenses [data-key=activada]{--arc:var(--lic5-activas)}.licenses [data-key=entregada]{--arc:#94a3b8}.licenses [data-key=vencida]{--arc:var(--lic5-vencidas)}
+.licenses [data-key=renovada]{--arc:var(--lic5-renovaciones)}
+.lic5-legend{display:grid;margin:0;padding:0;list-style:none}
+.lic5-legend li+li{border-top:1px solid var(--lic5-line)}
+.lic5-legend-item{display:grid;grid-template-columns:14px minmax(0,1fr) 48px 64px;align-items:center;gap:12px;width:100%;min-height:40px;padding:6px 8px;border:0;border-radius:8px;
+  background:none;color:var(--lic5-text);font:inherit;font-size:14.5px;text-align:left;cursor:pointer;transition:background .18s}
+.lic5-legend-item:hover{background:rgba(59,130,246,.1);transform:none}
+.lic5-legend-item:focus-visible{outline:2px solid #8fd3ff;outline-offset:1px}
+.lic5-legend-item i{width:14px;height:14px;border-radius:50%;background:var(--arc);box-shadow:0 0 8px var(--arc)}
+.lic5-legend-item span{overflow-wrap:anywhere}.lic5-legend-item strong{text-align:right;font-variant-numeric:tabular-nums}
+.lic5-legend-item small{text-align:right;font-size:14px;color:#dbe4f3;font-variant-numeric:tabular-nums}
+
+/* B · Control de vigencias */
+.lic5-vig{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:center}
+.lic5-vig-state{min-width:0;padding-right:18px;border-right:1px solid var(--lic5-line)}
+.lic5-vig-ok{display:grid;justify-items:center;gap:6px;text-align:center}
+.lic5-vig-ok-icon{display:grid;place-items:center;color:#22c55e;filter:drop-shadow(0 0 10px rgba(34,197,94,.55))}.lic5-vig-ok-icon svg{width:48px;height:48px;stroke-width:1.8}
+.lic5-vig-ok strong{font-size:20px;color:#4ade80}.lic5-vig-ok small{max-width:260px;font-size:14px;color:#dbe4f3}
+.lic5-vig-list{display:grid;margin:0;padding:0;list-style:none}
+.lic5-vig-list li+li{border-top:1px solid var(--lic5-line)}
+.lic5-vig-row{display:grid;grid-template-columns:30px minmax(0,1fr) auto;align-items:center;gap:10px;width:100%;min-height:44px;padding:6px 8px;border:0;border-radius:8px;
+  background:none;color:var(--lic5-text);font:inherit;font-size:14px;text-align:left;cursor:pointer;transition:background .18s}
+.lic5-vig-row:hover{background:rgba(59,130,246,.1);transform:none}.lic5-vig-row:focus-visible{outline:2px solid #8fd3ff;outline-offset:1px}
+.lic5-vig-row strong{font-size:17px;font-variant-numeric:tabular-nums}
+.lic5-vig-icon{display:grid;place-items:center;width:30px;height:30px;border-radius:8px;background:rgba(255,255,255,.05)}.lic5-vig-icon svg{width:18px;height:18px}
+.lic5-vig-row[data-tone=por_vencer] .lic5-vig-icon{color:#facc15}.lic5-vig-row[data-tone=vencidas] .lic5-vig-icon{color:#f472b6}.lic5-vig-row[data-tone=renovaciones_pendientes] .lic5-vig-icon{color:#c084fc}
+.lic5-vig-row[data-zero=false][data-tone=por_vencer] strong{color:#facc15}.lic5-vig-row[data-zero=false][data-tone=vencidas] strong{color:#f87171}
+.lic5-next{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.lic5-next-item{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:10px;width:100%;min-height:40px;padding:8px 12px;border:1px solid var(--lic5-line);
+  border-left:3px solid var(--lic5-por_vencer);border-radius:9px;background:rgba(255,255,255,.02);color:var(--lic5-text);font:inherit;text-align:left;cursor:pointer;transition:background .18s}
+.lic5-next-item[data-late=true]{border-left-color:var(--lic5-vencidas)}
+.lic5-next-item:hover{background:rgba(77,141,240,.08);transform:none}.lic5-next-item:focus-visible{outline:2px solid #8fd3ff;outline-offset:1px}
+.lic5-next-item strong{font-size:13px}.lic5-next-item span{font-size:13px;overflow-wrap:anywhere}
+.lic5-next-item small{grid-column:1/-1;font-size:12px;color:var(--lic5-muted)}
+
+/* C · Alertas y recomendaciones */
+.lic5-alerts{display:grid;margin:0;padding:0;list-style:none}
+.lic5-alert{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:14px;align-items:center;padding:8px 4px}
+.lic5-alert+.lic5-alert{border-top:1px solid var(--lic5-line)}
+.lic5-alert-tile{display:grid;place-items:center;width:52px;height:52px;border-radius:10px;background:rgba(59,130,246,.14);color:#60a5fa}
+.lic5-alert-tile svg{width:28px;height:28px;stroke-width:1.8}
+.lic5-alert[data-level=urgente] .lic5-alert-tile{background:rgba(239,68,68,.16);color:#f87171}
+.lic5-alert[data-level=importante] .lic5-alert-tile{background:rgba(245,158,11,.18);color:#fbbf24}
+.lic5-alert[data-level=ok] .lic5-alert-tile{background:rgba(34,197,94,.16);color:#4ade80}
+.lic5-alert strong{display:block;font-size:15px;color:#fff;overflow-wrap:anywhere}
+.lic5-alert small{display:block;font-size:13px;color:#cbd5e1;overflow-wrap:anywhere}
+.lic5-adi-tag{display:inline-block;margin-right:6px;padding:1px 6px;border-radius:6px;font-size:10px;font-weight:700;letter-spacing:.06em;color:#ede9fe;background:rgba(139,92,246,.35);vertical-align:2px}
+.lic5-alert-action{min-height:36px;padding:6px 16px;border:1px solid #3b6fd8;border-radius:8px;background:rgba(37,99,235,.08);color:#e2e8f0;white-space:nowrap}
+.lic5-alert-action:hover{background:rgba(37,99,235,.22);transform:none}
+.lic5-more{margin-top:6px;min-height:36px}
+
+/* D · Próximas acciones (Smart Renewal Center) */
+.lic5-card[data-area=renew]{background:linear-gradient(120deg,#0f1f3e 0%,#151a4a 55%,#2a1a5e 100%);border-color:#3730a3}
+.lic5-renew{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:center}
+.lic5-timeline{position:relative;display:grid;gap:4px;margin:0;padding:0;list-style:none}
+.lic5-timeline::before{content:"";position:absolute;left:7px;top:14px;bottom:14px;width:2px;background:linear-gradient(180deg,#3b82f6,#facc15,#f97316,#ef4444);opacity:.6}
+.lic5-step{position:relative;display:grid;grid-template-columns:16px 120px minmax(0,1fr) auto;align-items:center;gap:12px;min-height:32px}
+.lic5-step-dot{width:16px;height:16px;border-radius:50%;border:3px solid #0f1f3e;background:var(--dot);box-shadow:0 0 0 2px var(--dot),0 0 10px var(--dot)}
+.lic5-step[data-tone=first]{--dot:#3b82f6}.lic5-step[data-tone=second]{--dot:#facc15}.lic5-step[data-tone=third]{--dot:#f97316}.lic5-step[data-tone=fourth],.lic5-step[data-tone=last]{--dot:#ef4444}
+.lic5-step[data-active=true] .lic5-step-dot{animation:lic5-pulse 2.4s ease-in-out infinite}
+@keyframes lic5-pulse{0%,100%{box-shadow:0 0 0 2px var(--dot),0 0 6px var(--dot)}50%{box-shadow:0 0 0 2px var(--dot),0 0 16px var(--dot)}}
+.lic5-step strong{font-size:14.5px;color:#fff}.lic5-step span{font-size:14px;color:#dbe4f3}
+.lic5-step-count{padding:2px 9px;border-radius:999px;background:rgba(167,139,250,.22);color:#ede9fe;font-size:12px;font-weight:600;white-space:nowrap}
+.lic5-renew-art{display:grid;place-items:center;width:110px;height:110px;color:#a5b4fc;filter:drop-shadow(0 0 18px rgba(129,140,248,.7))}
+.lic5-renew-art svg{width:96px;height:96px;stroke-width:1.3}
+.lic5-renew-foot{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-top:12px;padding-top:10px;border-top:1px solid rgba(165,180,252,.2);font-size:12.5px;color:#c7d2fe}
+.lic5-renew-foot .text-action{min-height:36px;margin-left:auto}
+.lic5-renew-mail{padding:3px 9px;border-radius:999px;border:1px solid rgba(165,180,252,.35)}
+.lic5-renew-mail[data-on=true]{color:#a7f3d0;border-color:rgba(34,197,94,.5)}.lic5-renew-mail[data-on=false]{color:#fde68a;border-color:rgba(250,204,21,.45)}
+@media(max-width:1280px){.lic5-renew-art{display:none}.lic5-renew{grid-template-columns:minmax(0,1fr)}}
+
+/* Resumen ejecutivo de ADI y lista existente */
+.lic5-exec{display:flex;gap:14px;align-items:flex-start;margin:16px 0 0;padding:14px 16px;border:1px solid #3730a3;border-radius:var(--lic5-radius);
+  background:linear-gradient(120deg,rgba(67,56,202,.22),rgba(37,99,235,.10) 60%,rgba(11,22,39,.6))}
+.lic5-exec-title{margin:0 0 4px;font-size:15px;color:#f2f6ff}
+.lic5-exec ul{display:flex;flex-wrap:wrap;gap:2px 18px;margin:0;padding:0;list-style:none}
+.lic5-exec li{position:relative;padding-left:12px;font-size:13.5px;color:#dbe4f3}
+.lic5-exec li::before{content:"";position:absolute;left:0;top:.55em;width:5px;height:5px;border-radius:50%;background:#818cf8}
+.lic5-exec-note{display:block;margin-top:6px;font-size:11.5px;color:var(--lic5-soft)}
+.lic5-upcoming{margin-top:18px}
+.licenses .lic5-upcoming .license-row{grid-template-columns:minmax(0,1.1fr) minmax(220px,1.4fr) auto;align-items:center;gap:8px 16px;padding:10px 14px;border-radius:10px}
+.licenses .lic5-upcoming .license-row-main{min-width:0}.licenses .lic5-upcoming .license-row-facts{grid-column:1}
+.licenses .lic5-upcoming .license-row>:not(.license-row-main):not(.license-row-facts):not(.license-row-actions){grid-column:2;grid-row:1/3}
+.licenses .lic5-upcoming .license-row-actions{grid-column:3;grid-row:1/3}
+@media(max-width:760px){.licenses .lic5-upcoming .license-row{grid-template-columns:minmax(0,1fr)}
+  .licenses .lic5-upcoming .license-row>*{grid-column:1!important;grid-row:auto!important}}
+
+/* Pie del módulo */
+.lic5-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;margin-top:22px;padding:12px 4px 2px;border-top:1px solid var(--lic5-line);font-size:13px;color:#cbd5e1}
+.lic5-foot-brand{font-weight:600}
+.lic5-foot-guard{display:inline-flex;align-items:center;gap:8px}.lic5-foot-guard svg{width:18px;height:18px;color:#93c5fd}
+.lic5-foot-guard span{color:var(--lic5-muted)}
+
+/* Carga y pantallas pequeñas */
+.lic5-loading{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:16px}
+.lic5-loading span{height:210px;border-radius:var(--lic5-radius);background:linear-gradient(90deg,#0d1a2e 0%,#132642 50%,#0d1a2e 100%);background-size:200% 100%;animation:lic5-shine 1.4s linear infinite}
+@keyframes lic5-shine{to{background-position:-200% 0}}
+@media(max-width:760px){.lic5-loading{grid-template-columns:minmax(0,1fr)}.lic5-loading span{height:120px}}
+@media(max-width:900px){.lic5-head-icon{width:56px;height:56px;border-radius:16px}.lic5-head-icon svg{width:32px;height:32px}.lic5-adi-badge{margin-left:0}}
+@media(max-width:640px){
+  .lic5-head{gap:12px}.lic5-head-icon{display:none}.lic5-adi-badge{width:100%;padding:10px 14px}.lic5-adi-badge strong{font-size:15px}
+  .lic5-pill{font-size:13px;padding:3px 10px}
+  .licenses .licenses-tabs{border-radius:12px}.licenses .licenses-tab{flex:0 0 auto}
+  .lic5-dist{grid-template-columns:minmax(0,1fr);justify-items:center}.lic5-legend{width:100%}
+  .lic5-vig{grid-template-columns:minmax(0,1fr)}.lic5-vig-state{padding:0 0 12px;border-right:0;border-bottom:1px solid var(--lic5-line)}
+  .lic5-alert{grid-template-columns:44px minmax(0,1fr)}.lic5-alert-tile{width:44px;height:44px}.lic5-alert-action{grid-column:2;justify-self:start}
+  .lic5-step{grid-template-columns:16px minmax(0,1fr) auto;row-gap:0}.lic5-step span{grid-column:2/-1}.lic5-step-count{grid-row:1;grid-column:3}
+  .lic5-exec{padding:12px}.lic5-exec ul{display:grid}
+  .lic5-foot{justify-content:flex-start}
+}
+@media(max-width:420px){.lic5-legend-item{grid-template-columns:12px minmax(0,1fr) 28px 52px;gap:8px;padding:6px 4px}.lic5-legend-item small{font-size:13px}}
+
+@media(prefers-reduced-motion:reduce){
+  .lic5-step[data-active=true] .lic5-step-dot,.lic5-loading span{animation:none}
+  .licenses .license-indicators .license-stat,.lic5-card,.lic5-donut-arc{animation:none}
+  .licenses .license-indicators .license-stat:hover,.licenses .licenses-actions>button:hover{transform:none}
+}

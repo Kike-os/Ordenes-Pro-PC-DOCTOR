@@ -4,6 +4,24 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.19.0 — 2026-12-02 11:19 (UTC-05:00)
+
+Licencias Pro 5.0 (Entrega A): resumen Enterprise con ADI License Intelligence 5.0 y Smart Renewal Center
+
+### Nuevas funcionalidades
+
+- Licencias Pro 5.0: nuevo encabezado Enterprise, indicadores con icono y porcentaje, y pestañas renovadas
+- Resumen de licencias: distribución sin doble conteo, control de vigencias, alertas y recomendaciones con acción directa y Smart Renewal Center (30/15/7/1/0 según la configuración)
+- ADI License Intelligence 5.0: resumen ejecutivo y recomendaciones de reposición, renovación e inconsistencias con datos reales
+
+### Mejoras realizadas
+
+- Ctrl + K dentro de Licencias enfoca el buscador de licencias sin afectar al buscador general
+
+### Errores corregidos
+
+- Panel de vigencias: las filas de próximas renovaciones ya no se enciman ni cortan el estado
+
 ## v1.18.0 — 2026-12-02 08:53 (UTC-05:00)
 
 Smart Link Center 4.1: seguimiento en la dirección limpia /seguimiento
