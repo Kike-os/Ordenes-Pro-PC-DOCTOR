@@ -183,7 +183,7 @@ class AutoCareProTests(AutoCareTests):
             for index, item in enumerate(started['plan']):
                 out = self.request('/api/autocare/diagnose/step', {'id': started['id'], 'code': item['code']}, cookie=cookie, csrf=csrf)['body']
                 self.assertIn(out['result']['status'], ('ok', 'warning', 'error', 'not_checked', 'unavailable'))
-                self.assertEqual(out['done'], index == 18)
+                self.assertEqual(out['done'], index == 27)
         self.assertEqual(out["entry"]["total"], 28)
         with app.connect() as c:
             runs = stability._load(c, 'stability_runs', [])

@@ -1,6 +1,11 @@
 {
   "unreleased": {
-    "features": [],
+    "features": [
+      "ADI AutoCare Pro 6.0: índice de salud ponderado por gravedad y antigüedad, con umbrales configurables; una incidencia crítica siempre deja el sistema en Crítico y nunca marca 100 % con comprobaciones críticas pendientes o antiguas.",
+      "AutoCare: nueve comprobaciones nuevas de solo lectura (anticipos, notas de crédito, caja, DATAFAST, portal del cliente, Smart Link Center, batería, Privacy Guard e integridad de archivos).",
+      "AutoCare: tipos de diagnóstico (completo, rápido, seguridad, financiero, base de datos, integraciones, rendimiento y personalizado) con progreso real y uno a la vez.",
+      "AutoCare: mantenimiento predictivo con el historial real («Datos insuficientes para análisis predictivo» si falta historial) y guardianes de respaldos, versiones y seguridad, sin afirmaciones sin evidencia."
+    ],
     "improvements": [],
     "fixes": [],
     "security": [],
