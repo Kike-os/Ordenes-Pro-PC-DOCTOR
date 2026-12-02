@@ -1823,6 +1823,9 @@ class Handler(BaseHTTPRequestHandler):
                     import barcode128
                     return self.reply(200,barcode128.svg(found['code']),'image/svg+xml')
                 portal_on=bool(found) and __import__('client_portal').installed(c) and __import__('client_portal').settings(c)['enabled']
+                if found and portal_on:
+                    try:found['public_battery']=__import__('customer_device').public_battery(c,found['id'],__import__('client_portal').settings(c))
+                    except Exception as error:print('public-battery',type(error).__name__,flush=True)
                 if found:
                     try:found['cancellation']=__import__('order_cancellations').public_state(c,found['id']) if __import__('order_cancellations').installed(c) else None
                     except Exception:found['cancellation']=None

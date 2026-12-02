@@ -10266,7 +10266,7 @@ async function portalSettingsCard(){const card=invoiceCard('Portal seguro del cl
  device.append(el('legend','Customer Device Intelligence 4.0'));
  const groups=[
   ['Identidad del equipo',['device','photo','hardware']],
-  ['Battery Intelligence',['health','wear','date','pending','cycles','capacity','physical','electrical','history']],
+  ['Battery Intelligence',['health','wear','public_battery','date','pending','cycles','capacity','physical','electrical','history']],
   ['Replacement Intelligence',['replacement','comparison','warranty']],
   ['ADI Intelligence',['advisor','recommendation']],
   ['Documentación',['report','print']],

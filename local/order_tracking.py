@@ -115,7 +115,7 @@ def public_page(data,token='',notice='',tone='ok',portal=False):
     # Con un aviso (resultado de una solicitud del cliente) no se recarga sola: así se puede leer con calma.
     import customer_device
     verified='customer_device' in data
-    page=CARD_HEAD%('' if notice or verified else '<noscript><meta http-equiv="refresh" content="180"></noscript>',html.escape(data['code']),A4_CSS + (customer_device.ASSETS if verified else customer_device.STYLE) + '<link rel="stylesheet" href="/static/cre7.css?v=%s">'%ASSET_V)
+    page=CARD_HEAD%('' if notice or verified else '<noscript><meta http-equiv="refresh" content="180"></noscript>',html.escape(data['code']),A4_CSS + (customer_device.ASSETS if verified or data.get('public_battery') else customer_device.STYLE) + '<link rel="stylesheet" href="/static/cre7.css?v=%s">'%ASSET_V)
     banner='<p class="tw-notice" data-tone="%s" role="%s">%s</p>'%(tone,'status' if tone=='ok' else 'alert',html.escape(notice)) if notice else ''
     cancel=data.get('cancellation')
     if cancel:banner+='<p class="tw-notice" data-tone="error" role="status">Reparación cancelada a solicitud del cliente · %s. %s</p>'%(html.escape(cancel['label']),'Su equipo está disponible para retiro en nuestro local.' if cancel['state'] in ('pendiente_retiro','pendiente_liquidacion','cancelada') else '')
@@ -127,7 +127,7 @@ def public_page(data,token='',notice='',tone='ok',portal=False):
 STAGES=(('Recepción',('pendiente',)),('Diagnóstico y reparación',('diagnostico','reparacion','esperando_cliente','presupuesto','esperando_repuesto','revision_recurrente','pruebas')),('Listo para retiro',('listo','espera_entrega')),('Entrega',('entregado',)))
 A4_CSS='<link rel="stylesheet" href="/static/seguimiento-a4.css">'
 # Cache bust compartido con la ficha verificada (Customer Repair Experience 7.0).
-ASSET_V = 'cre-7.0.3'
+ASSET_V = 'cre-7.0.4'
 CARD_HEAD = (
     '<!doctype html><html lang="es"><head><meta charset="utf-8">'
     '<meta name="viewport" content="width=device-width,initial-scale=1">'
@@ -365,7 +365,7 @@ def public_card(data,qr_src):
           cre7.adi_html(data,_when,verified)+live+_parts_section(data)+_evidence_section(data)+timeline)
     device=('<section class="c7-card c7-public-device" aria-label="Datos de recepción"><dl class="ticket-facts tw-facts">%s</dl>%s</section>'%(rows,budget)) if rows or budget else ''
     import order_battery
-    battery_hint=('<section class="c7-card c7-battery-hint" aria-label="Salud de batería"><h2>Salud de batería</h2><p>Disponible al verificar tu identidad con los últimos 4 dígitos en «Ver mi seguimiento completo».</p></section>'
+    battery_hint=data.get('public_battery') or ('<section class="c7-card c7-battery-hint" aria-label="Salud de batería"><h2>Salud de batería</h2><p>Disponible al verificar tu identidad con los últimos 4 dígitos en «Ver mi seguimiento completo».</p></section>'
                   if verified is None and data.get('portal') and data.get('kind_code') in order_battery.TYPES else '')
     side=cre7.notices_panel(notices)+side_live+device+battery_hint+account+sync
     return ('<article class="ticket tw c7" data-status="%s" data-cre="7.0"><header class="tw-head c7-head"><span class="tw-logo"><img class="ticket-logo" src="/static/logo-original.png" alt="PC-DOCTOR S.A." width="2826" height="2049"></span>'

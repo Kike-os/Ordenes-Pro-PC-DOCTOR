@@ -17,8 +17,9 @@ LABELS = {
     'recommendation': 'Mostrar recomendaciones técnicas', 'advisor': 'Mostrar explicaciones de ADI',
     'history': 'Mostrar historial de batería', 'report': 'Mostrar informe técnico autorizado',
     'print': 'Incluir ficha técnica e informe en seguimiento A4',
+    'public_battery': 'Mostrar salud de batería en el seguimiento público (sin los 4 dígitos)',
 }
-DEFAULTS = {'cdi_' + key: key in ('health', 'wear', 'date', 'pending', 'cycles', 'capacity', 'replacement',
+DEFAULTS = {'cdi_' + key: key in ('health', 'wear', 'date', 'pending', 'public_battery', 'cycles', 'capacity', 'replacement',
                                   'comparison', 'warranty', 'advisor') for key in LABELS}
 HARDWARE = {'processor': 'Procesador', 'memory': 'Memoria RAM', 'storage': 'Almacenamiento', 'system': 'Sistema operativo', 'graphics': 'Tarjeta gráfica',
             'printing': 'Tecnología de impresión', 'connectivity': 'Conectividad', 'screen': 'Pantalla', 'firmware': 'Versión del sistema'}
@@ -53,7 +54,7 @@ REPLACEMENT = {'new': 'Batería nueva instalada', 'used': 'Batería usada instal
 EDITION = 'CUSTOMER REPAIR EXPERIENCE 7.0'
 BATTERY_EDITION = 'Battery Health Premium 7.0'
 # Query de estáticos: fuerza recarga tras publicar sin alterar rutas históricas.
-ASSET_V = 'cre-7.0.3'
+ASSET_V = 'cre-7.0.4'
 STYLE = f'<link rel="stylesheet" href="/static/customer-device.css?v={ASSET_V}">'
 ASSETS = (STYLE + f'<link rel="stylesheet" href="/static/battery-widget.css?v={ASSET_V}">'
           f'<script defer src="/static/battery-widget.js?v={ASSET_V}"></script>'
@@ -416,6 +417,30 @@ def battery_view(record, cfg):
     return {'percent': percent if health else None, 'wear': wear, 'evaluation': evaluation,
             'rows': rows, 'installation': installation, 'comparison': comparison, 'show_health': health, 'advisor': advisory, 'recommendation': recommendation,
             'hazards': hazards, 'auxiliary': auxiliary}
+
+
+def public_battery(c, oid, cfg):
+    """v1.17.3: salud y desgaste en el seguimiento público, sin verificar identidad. Solo el indicador y la advertencia de seguridad:
+    mediciones, historial, ficha, pagos y documentos siguen exigiendo los 4 dígitos. '' si no corresponde."""
+    if not cfg.get('cdi_public_battery') or not cfg['enabled']:
+        return ''
+    row = c.execute("SELECT COALESCE(NULLIF(d.kind,''),d.category) kind FROM orders o JOIN devices d ON d.id=o.device_id WHERE o.id=?", (oid,)).fetchone()
+    if not row or row['kind'] not in order_battery.TYPES:
+        return ''
+    narrow = {**{key: False for key in DEFAULTS}, 'cdi_health': cfg['cdi_health'], 'cdi_wear': cfg['cdi_wear'], 'cdi_pending': cfg['cdi_pending']}
+    record = order_battery.current_assessment(c, oid)
+    battery = battery_view(record, narrow) if record else {}
+    if battery:
+        battery = dict(battery, rows=[], history=[], recommendation='', advisor='', installation=[], comparison=[], auxiliary=[])
+    waiting = narrow['cdi_pending'] and (not record or record['status'] == 'pendiente') and not (battery or {}).get('hazards')
+    if battery.get('percent') is not None or battery.get('hazards'):
+        content = _battery_content(battery, False)
+    elif waiting or battery.get('evaluation'):
+        content = _pending_widget() if waiting else '<p class="cdi-evaluation">' + html.escape(battery['evaluation']) + '</p>'
+    else:
+        return ''
+    return ('<section class="c7-card cdi-panel cre-diagnosis c7-public-battery" aria-label="Salud de batería"><header class="cdi-panel-heading"><h2>Salud de batería</h2>'
+            f'<span class="cdi-version">{html.escape(BATTERY_EDITION)}</span></header>{content}</section>')
 
 
 def _list(rows):

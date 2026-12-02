@@ -235,7 +235,7 @@ def account_page(token, info, cfg, *, expires_at=None, verified=False):
 
 
 def tracking_callout(token, verified=False):
-    note = 'Tu identidad está comprobada. Allí también puedes descargar recibos y cerrar el acceso.' if verified else 'Verifica tu identidad para ver la salud de la batería, la ficha técnica, los pagos y los documentos. El acceso dura %d minutos.' % MINUTES
+    note = 'Tu identidad está comprobada. Allí también puedes descargar recibos y cerrar el acceso.' if verified else 'Verifica tu identidad para ver la ficha técnica, el informe, los pagos y los documentos. El acceso dura %d minutos.' % MINUTES
     href = smart_links.path_for('estado-de-cuenta', token) + ('' if verified else '?ir=seguimiento')
     return ('<section class="portal-callout"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h16v14H3z M3 6l12-3v3 M19 10h3v6h-6v-6z"/></svg>'
             '<strong>Acceso protegido</strong><a class="portal-callout-link" href="%s">%s</a>'

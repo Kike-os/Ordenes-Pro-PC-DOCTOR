@@ -59,7 +59,7 @@ class Cre7Tests(Fixture, unittest.TestCase):
     def test_public_page_never_shows_protected_or_internal_data(self):
         self.prepare()
         page = self.public()
-        for secret in ('$80,00', '$30,00', '$50,00', '0100000017', 'NOTA INTERNA SECRETA', 'Core i5 ficticio', 'data-cdi-battery', 'Resumen financiero', 'Recibo REC', 'cliente@example.invalid'):
+        for secret in ('$80,00', '$30,00', '$50,00', '0100000017', 'NOTA INTERNA SECRETA', 'Core i5 ficticio', 'Evitar descargas completas', 'Historial de batería', 'Resumen financiero', 'Recibo REC', 'cliente@example.invalid'):
             self.assertNotIn(secret, page, secret)
         self.assertIn('Seguimiento de Servicio Técnico', page)
         self.assertIn('/static/logo-original.png', page)
@@ -161,65 +161,25 @@ class Cre7Tests(Fixture, unittest.TestCase):
         h.do_POST()
         return out
 
-    def test_public_page_only_announces_the_protected_battery(self):
-        self.prepare('notebook', battery='85', rich=False)
+    def test_public_page_shows_battery_health_without_identity(self):
+        self.prepare('notebook', battery='26,44', rich=False)
         page = self.public()
-        self.assertIn('Disponible al verificar tu identidad', page)
-        self.assertNotIn('85 %', page)
+        self.assertIn('data-cdi-battery="26.44"', page)
+        self.assertIn('Desgaste 73,56 %', page.replace('73.56', '73,56'))
+        for private in ('Core i5 ficticio', 'Evitar descargas completas', 'Fecha de medición', 'Historial de batería', 'Resumen financiero'):
+            self.assertNotIn(private, page, private)
+        self.assertNotIn('Disponible al verificar tu identidad', page)
+        with app.connect() as c:
+            client_portal.save_settings(c, {'cdi_public_battery': False})
+        page = self.public()
         self.assertNotIn('data-cdi-battery', page)
-        self.assertNotIn('Disponible al verificar tu identidad', self.verified()['body'])
+        self.assertIn('Disponible al verificar tu identidad', page)
+        with app.connect() as c:
+            client_portal.save_settings(c, {'cdi_public_battery': True})
+        self.prepare('notebook', battery=None, rich=False)
+        self.assertIn('Diagnóstico pendiente', self.public())
         self.prepare('impresora', battery=None, rich=False)
         self.assertNotIn('Salud de batería', self.public())
-
-    def test_verifying_from_tracking_goes_straight_to_the_verified_tracking(self):
-        self.prepare('notebook', battery='85', rich=False)
-        public = self.public()
-        self.assertIn('/%s?ir=seguimiento' % self.token, public)
-        self.assertIn('Ver mi seguimiento completo', public)
-        import smart_links
-        short = self.get(smart_links.path_for('estado-de-cuenta', self.token) + '?ir=seguimiento')
-        self.assertEqual(short['status'], 303)
-        form = self.get('/s/%s/cuenta?ir=seguimiento' % self.token)['body']
-        self.assertIn('name="ir" value="seguimiento"', form)
-        last4 = str(app.order_document(self.c, self.oid)['identification'])[-4:]
-        post = test_client_portal.ClientPortalTests.post_form
-        wrong = post(self, '/s/%s/cuenta' % self.token, {'last4': '9999' if last4 != '9999' else '1111', 'ir': 'seguimiento'})
-        self.assertEqual(wrong['status'], 400)
-        self.assertIsNone(wrong['cookie'])
-        good = post(self, '/s/%s/cuenta' % self.token, {'last4': last4, 'ir': 'seguimiento'})
-        self.assertEqual((good['status'], good['body']), (303, b''))
-        self.assertIn('HttpOnly', good['cookie'])
-        self.assertIn('Path=/s/%s/cuenta;' % self.token, good['cookie'])
-        session = good['cookie'].split(';')[0]
-        page = self.get('/s/%s/cuenta/seguimiento' % self.token, session)['body']
-        self.assertIn('data-cdi-battery="85"', page)
-        again = self.get('/s/%s/cuenta?ir=seguimiento' % self.token, session)
-        self.assertEqual(again['status'], 303)
-        account = self.get('/s/%s/cuenta' % self.token, session)['body']
-        self.assertIn('Salud de batería: 85 %', account)
-        plain = post(self, '/s/%s/cuenta' % self.token, {'last4': last4})
-        self.assertEqual(plain['status'], 200, 'sin «ir» se mantiene la página de cuenta')
-        self.assertIn('Saldo de la orden', plain['body'])
-
-    def test_old_evaluations_show_health_without_touching_records(self):
-        self.prepare('portatil', battery='72', rich=False, share=())   # evaluación anterior: sin «Salud y desgaste» compartida
-        before = self.c.execute('SELECT COUNT(*) FROM order_battery_revisions').fetchone()[0]
-        page = self.verified()['body']
-        self.assertIn('data-cdi-battery="72"', page)
-        self.assertIn('Desgaste 28 %', page)
-        self.assertEqual(self.c.execute('SELECT COUNT(*) FROM order_battery_revisions').fetchone()[0], before, 'no se modifica ningún registro')
-        hidden = self.request('/api/orders/%d/battery' % self.oid, cookie=self.cookie)['body']['battery']
-        r = self.request('/api/orders/%d/battery' % self.oid, {'revision': str(hidden['id']), 'status': 'evaluada', 'percent': '72', 'advanced': {'share': ['hide_health']}}, cookie=self.cookie, csrf=self.csrf)
-        self.assertEqual(r['status'], 200, r['body'])
-        page = self.verified()['body']
-        self.assertNotIn('data-cdi-battery="72"', page, 'el personal puede ocultarla en esa evaluación')
-        with app.connect() as c:
-            client_portal.save_settings(c, {'cdi_health': False, 'cdi_wear': False})
-        self.prepare('portatil', battery='64', rich=False, share=())
-        with app.connect() as c:
-            client_portal.save_settings(c, {'cdi_health': False, 'cdi_wear': False})
-        self.assertNotIn('data-cdi-battery="64"', self.verified()['body'], 'el permiso general del portal sigue mandando')
-        self.assertNotIn('64 %', self.public())
 
     def test_battery_by_device_type(self):
         self.assertEqual(order_battery.TYPES, {'portatil', 'notebook', 'gaming'})

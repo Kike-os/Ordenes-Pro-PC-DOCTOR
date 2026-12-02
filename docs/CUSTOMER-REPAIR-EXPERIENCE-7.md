@@ -31,3 +31,8 @@ Revertir los commits de la rama. No hay datos que migrar; los campos nuevos vive
 - En un portátil evaluado, la salud y el desgaste se muestran al cliente **verificado** siempre que «Mostrar salud de batería» esté activo en el portal. Ya no depende de una casilla por evaluación, así que las órdenes anteriores se corrigen solas, **sin modificar ningún registro**.
 - El personal puede ocultarla en una evaluación concreta con «Ocultar salud y desgaste al cliente».
 - La página pública sigue sin mostrar el porcentaje.
+
+## v1.17.3 · Salud de batería en el seguimiento público
+- El seguimiento público muestra la batería animada con salud y desgaste, y la advertencia de seguridad si existe, **sin los 4 dígitos**.
+- Siguen protegidos con los 4 dígitos: mediciones, historial, recomendaciones, ficha técnica, informe, pagos y documentos.
+- Se controla en Configuración → Portal del cliente → «Mostrar salud de batería en el seguimiento público», activada por defecto. «Ocultar salud y desgaste al cliente» en una evaluación también la oculta aquí.
