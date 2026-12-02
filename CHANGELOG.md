@@ -4,6 +4,17 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.21.0 — 2026-12-02 14:18 (UTC-05:00)
+
+ADI AutoCare Pro 6.0: índice de salud, comprobaciones nuevas, tipos de diagnóstico, mantenimiento predictivo y guardianes
+
+### Nuevas funcionalidades
+
+- ADI AutoCare Pro 6.0: índice de salud ponderado por gravedad y antigüedad, con umbrales configurables; una incidencia crítica siempre deja el sistema en Crítico y nunca marca 100 % con comprobaciones críticas pendientes o antiguas.
+- AutoCare: nueve comprobaciones nuevas de solo lectura (anticipos, notas de crédito, caja, DATAFAST, portal del cliente, Smart Link Center, batería, Privacy Guard e integridad de archivos).
+- AutoCare: tipos de diagnóstico (completo, rápido, seguridad, financiero, base de datos, integraciones, rendimiento y personalizado) con progreso real y uno a la vez.
+- AutoCare: mantenimiento predictivo con el historial real («Datos insuficientes para análisis predictivo» si falta historial) y guardianes de respaldos, versiones y seguridad, sin afirmaciones sin evidencia.
+
 ## v1.20.0 — 2026-12-02 12:08 (UTC-05:00)
 
 Licencias Pro 5.0 (Entregas B, C y D): Smart Renewal Center, License Analytics, WhatsApp de licencias y License Vault

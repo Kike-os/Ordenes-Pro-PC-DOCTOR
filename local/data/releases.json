@@ -1,17 +1,33 @@
 {
   "unreleased": {
-    "features": [
-      "ADI AutoCare Pro 6.0: índice de salud ponderado por gravedad y antigüedad, con umbrales configurables; una incidencia crítica siempre deja el sistema en Crítico y nunca marca 100 % con comprobaciones críticas pendientes o antiguas.",
-      "AutoCare: nueve comprobaciones nuevas de solo lectura (anticipos, notas de crédito, caja, DATAFAST, portal del cliente, Smart Link Center, batería, Privacy Guard e integridad de archivos).",
-      "AutoCare: tipos de diagnóstico (completo, rápido, seguridad, financiero, base de datos, integraciones, rendimiento y personalizado) con progreso real y uno a la vez.",
-      "AutoCare: mantenimiento predictivo con el historial real («Datos insuficientes para análisis predictivo» si falta historial) y guardianes de respaldos, versiones y seguridad, sin afirmaciones sin evidencia."
-    ],
+    "features": [],
     "improvements": [],
     "fixes": [],
     "security": [],
     "performance": []
   },
   "releases": [
+    {
+      "version": "1.21.0",
+      "date": "2026-12-02T14:18:11-05:00",
+      "type": "minor",
+      "status": "publicada",
+      "summary": "ADI AutoCare Pro 6.0: índice de salud, comprobaciones nuevas, tipos de diagnóstico, mantenimiento predictivo y guardianes",
+      "changes": {
+        "features": [
+          "ADI AutoCare Pro 6.0: índice de salud ponderado por gravedad y antigüedad, con umbrales configurables; una incidencia crítica siempre deja el sistema en Crítico y nunca marca 100 % con comprobaciones críticas pendientes o antiguas.",
+          "AutoCare: nueve comprobaciones nuevas de solo lectura (anticipos, notas de crédito, caja, DATAFAST, portal del cliente, Smart Link Center, batería, Privacy Guard e integridad de archivos).",
+          "AutoCare: tipos de diagnóstico (completo, rápido, seguridad, financiero, base de datos, integraciones, rendimiento y personalizado) con progreso real y uno a la vez.",
+          "AutoCare: mantenimiento predictivo con el historial real («Datos insuficientes para análisis predictivo» si falta historial) y guardianes de respaldos, versiones y seguridad, sin afirmaciones sin evidencia."
+        ],
+        "improvements": [],
+        "fixes": [],
+        "security": [],
+        "performance": []
+      },
+      "published_by": "Kike-os",
+      "authorized_by": "Kike-os"
+    },
     {
       "version": "1.20.0",
       "date": "2026-12-02T12:08:02-05:00",
