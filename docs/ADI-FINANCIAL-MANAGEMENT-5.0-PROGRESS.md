@@ -1,0 +1,55 @@
+# ADI Financial Management 5.0 — Enterprise Premium Edition · Seguimiento
+
+Rama `fin-50`, creada desde la v1.19.0 (`3d155ed`); se rebasa sobre la v1.20.0 cuando se publique Licencias Pro 5.0 (Entregas B a D).
+**No se publica sin autorización administrativa.** Pruebas con base temporal y transportes simulados de AZUR, SRI, DATAFAST y WhatsApp.
+
+**Imágenes de referencia:** el pedido menciona «imágenes adjuntas» (interfaz y cierre de caja), pero **no llegaron**. La Fase 2 y el
+rediseño de Caja las necesitan; mientras tanto se trabaja en lo funcional y se sigue la identidad visual vigente (`docs/IDENTIDAD-VISUAL.md`).
+
+## Fase 1 — Auditoría (02/12/2026)
+
+Versión activa: **1.19.0** en producción (verificada). La 1.20.0 está en su suite final. Git: `main` limpio salvo guiones locales sin
+seguimiento (`local/_*`, `local/run_*`), que no se tocan. Ambiente tributario del servidor: **pruebas** (la emisión real sigue desactivada).
+
+### Ya existe: se conserva y se amplía (no se duplica)
+
+| Área del pedido | Existente | Dónde |
+|---|---|---|
+| Menú de Facturación agrupado | Ventas, Cartera ADI, Administración y Configuración (20 secciones) | `static/app.js` `invoiceGroups` |
+| Panel general | Panel de facturación con indicadores e informes | `invoice_reports.py`, `adi_exec.py` |
+| Facturación electrónica con AZUR | Borrador, emisión, envío a AZUR, consulta, PDF/XML, anulación y reproceso con idempotencia; defensa contra ambiente distinto | `invoicing.py`, `azur_invoicing.py`, `azur_client.py` |
+| Anticipos | Tabla `advances` (código, cliente, proforma, método, cuenta, referencia, importe, sesión de caja, clave de solicitud única, anulación con motivo; no se modifica ni se borra por disparadores). Se aplican a la factura de su proforma sin cobrarse dos veces. Recibo PDF | migración 077, `invoicing.py`, `app.py` |
+| Anticipo exigido en órdenes | Condiciones de pago por presupuesto y anticipo requerido | `payment_delivery.py` |
+| Notas de crédito | Total o parcial por partida, motivo obligatorio, límite acreditable (no se acredita dos veces), devolución al inventario, numeración tipo 04 y XML sin firmar. **Solo ambiente de pruebas; no se envía a AZUR** | `credit_notes.py`, migración 077 |
+| Caja por sesiones | Apertura con conteo por denominaciones, ingresos y egresos, arqueo, cierre definitivo, fondo del siguiente turno, revisión de diferencias, ajustes posteriores, anulación, historial y reportes A4 y térmico 80 mm. Una sola sesión abierta por caja | `cash_sessions.py`, `cash_report.py` |
+| Cierre diario y depósitos | Foto de cobros, depósitos pendiente → depositado → conciliado | `cash.py` |
+| Cuentas bancarias y transferencias | Catálogo (se desactivan, no se borran) y transferencias con confirmación administrativa | `banking.py` |
+| DATAFAST | Factores de diferido, recargo comercial, simulador de cuotas; comprobantes con lote, autorización, liquidación y comisión real; duplicados advertidos | `card_finance.py`, `card_vouchers.py` |
+| Cartera | Smart Collections, expediente económico, equipos por retirar, compromisos de pago | `collections_center.py`, `payment_commitments.py` |
+| Compras y proveedores | Ingreso por XML del SRI, Kardex, correcciones auditadas | `purchase_intake.py` |
+| Cálculos exactos | Centavos enteros y micros en partidas; `Decimal` donde hay porcentajes | varios |
+
+### Falta (lo que agrega la 5.0)
+
+| Fase | Falta | Riesgo o condición |
+|---|---|---|
+| 2 | Panel financiero con filtros de período (hoy, ayer, semana, mes, mes anterior, año, personalizado) separado de lo acumulado; facturas autorizadas/pendientes/rechazadas; estado real de AZUR y última verificación; menú lateral contraíble con la nueva estructura | Sin las imágenes, se conserva la identidad actual |
+| 3 | Centro de anticipos: anticipos sin proforma (orden, presupuesto, importación de repuestos, licencias), varios por operación, aplicación parcial y total con movimientos auditables, saldo disponible, devoluciones autorizadas, estados (pendiente, confirmado, disponible, aplicado parcial/total, devuelto parcial/total, revertido), pago mixto, ticket 80 mm, avisos | **Migración** (tablas de aplicaciones y devoluciones; ampliar métodos). **Tratamiento tributario del anticipo: debe confirmarlo el contador** (ya anotado como pendiente en `docs/FACTURACION.md`); no se inventa |
+| 4 | Emisión de notas de crédito por AZUR, estados del proveedor, XML/RIDE, envío, reintentos sin duplicar, autorización interna, reembolso como operación aparte | **El cliente de AZUR solo tiene rutas de factura.** Falta confirmar en la documentación de AZUR la ruta de emisión de notas de crédito; no se inventa |
+| 4 | Notas de débito | No existen. Mismo requisito de AZUR |
+| 5 | Corte parcial X, reapertura autorizada y auditada, semáforo, autorización según política, Excel y envío al correo administrativo | Ampliar `cash_sessions`, sin rehacerlo |
+| 6 | Importación de extractos bancarios (CSV), conciliación con facturas/anticipos/abonos, no identificados; conciliación de liquidaciones DATAFAST (bruto, comisión, neto, lote) | Sin conexión bancaria real: solo importación y conciliación manual controlada |
+| 7 | ADI Fiscal / Cash / Advance / Credit Note / Executive Financial Intelligence y Audit Guard | Reutilizar ADI Executive, Smart Collections y Privacy Guard |
+| Adm. | Cuentas por pagar, gastos operativos | No existen; Compras sí |
+
+### Plan
+
+Cada fase en commits separados, con pruebas, capturas y su informe aquí. Orden: 2 → 3 → 5 → 6 → 7 → 4 (la 4 depende de la ruta de
+AZUR) → 8 → 9 → 10. Antes de cada migración: respaldo y prueba de la migración sobre una copia; las migraciones toleran tablas ausentes
+porque Vercel no las aplica solas (se aplican desde Sistema).
+
+### Decisiones que necesita administración
+
+1. Enviar las imágenes de referencia (interfaz y cierre de caja).
+2. Tratamiento tributario de los anticipos según el contador (¿se factura el anticipo al recibirlo o al aplicarlo?).
+3. Documentación de AZUR para notas de crédito y de débito (o confirmación de que el plan contratado las incluye).
