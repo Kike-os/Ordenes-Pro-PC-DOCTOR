@@ -78,15 +78,117 @@ def settings(c):
     legacy = {'critical': saved.get('incidents'), 'unavailable': saved.get('incidents'), 'recurrent': saved.get('incidents'), 'connection': saved.get('recoveries'), 'updates': saved.get('versions')}
     clean = {key: bool(saved[key]) if key in saved else (bool(legacy[key]) if legacy.get(key) is not None else DEFAULTS[key]) for key in NOTICE_KEYS}
     clean['min_severity'] = saved.get('min_severity') if saved.get('min_severity') in SEVERITY_ORDER else DEFAULTS['min_severity']
+    clean['health'] = clean_thresholds(saved.get('health') or {}) or dict(HEALTH_DEFAULTS)
     return clean
 
 
 def save_settings(c, data):
     clean = {key: data.get(key) is True for key in NOTICE_KEYS}
     clean['min_severity'] = data.get('min_severity') if data.get('min_severity') in SEVERITY_ORDER else DEFAULTS['min_severity']
+    previous = _load(c, 'autocare_settings', {}) or {}
+    if 'health' in data:
+        thresholds = clean_thresholds(data.get('health') or {})
+        if thresholds is None:
+            raise ValueError('Los umbrales deben ser números entre 1 y 100, de mayor a menor (Óptimo > Estable > Requiere atención > Degradado).')
+        clean['health'] = thresholds
+    elif clean_thresholds(previous.get('health') or {}):
+        clean['health'] = clean_thresholds(previous['health'])
     _save(c, 'autocare_settings', clean)
     return clean
 
+
+
+# ---- AutoCare 6.0 · Índice de salud del sistema ----
+# Umbrales configurables (porcentaje mínimo de cada nivel). Por debajo del último: Crítico.
+HEALTH_DEFAULTS = {'optimal': 95, 'stable': 80, 'attention': 60, 'degraded': 40}
+HEALTH_LABELS = {'optimal': 'Óptimo', 'stable': 'Estable', 'attention': 'Requiere atención', 'degraded': 'Degradado', 'critical': 'Crítico',
+                 'unverified': 'Sin comprobar'}
+HEALTH_WEIGHTS = {'crítica': 4, 'alta': 3, 'media': 2, 'baja': 1}
+# Valor de cada resultado. «No disponible» en servicios de gravedad media o baja significa «no configurado»: no cuenta como operativo ni
+# como fallo y queda fuera del cálculo. En servicios críticos o altos cuenta como no operativo.
+HEALTH_SCORE = {'ok': 1.0, 'warning': 0.6, 'not_checked': 0.0, 'error': 0.0, 'unavailable': 0.0}
+STALE_HOURS = 24  # una comprobación más antigua ya no es evidencia actual
+
+
+def health_thresholds(c):
+    saved = (_load(c, 'autocare_settings', {}) or {}).get('health') or {}
+    return clean_thresholds(saved) or dict(HEALTH_DEFAULTS)
+
+
+def clean_thresholds(raw):
+    """Umbrales enteros entre 1 y 100, estrictamente descendentes (óptimo > estable > atención > degradado). None si no son válidos."""
+    try:
+        values = {key: int(raw[key]) for key in HEALTH_DEFAULTS}
+    except (KeyError, TypeError, ValueError):
+        return None
+    order = [values[key] for key in HEALTH_DEFAULTS]
+    if not all(1 <= v <= 100 for v in order) or any(a <= b for a, b in zip(order, order[1:])):
+        return None
+    return values
+
+
+def _age_hours(at, now):
+    try:
+        then = datetime.fromisoformat(str(at))
+    except ValueError:
+        return None
+    if then.tzinfo and not now.tzinfo:
+        then = then.replace(tzinfo=None)
+    elif now.tzinfo and not then.tzinfo:
+        then = then.replace(tzinfo=now.tzinfo)
+    return max((now - then).total_seconds() / 3600, 0)
+
+
+def health(services, open_items, last_check, now, thresholds=None):
+    """Índice de salud ponderado por gravedad y antigüedad del resultado. Reglas que prevalecen sobre el porcentaje:
+    una incidencia crítica abierta o un error en un servicio crítico → Crítico; una incidencia alta abierta → como máximo «Requiere atención»;
+    nunca 100 % (ni Óptimo) con comprobaciones críticas fallidas, pendientes, con advertencia o antiguas."""
+    limits = thresholds or dict(HEALTH_DEFAULTS)
+    base = {'percent': None, 'level': 'unverified', 'label': HEALTH_LABELS['unverified'], 'thresholds': limits, 'reasons': [],
+            'operational': 0, 'degraded': 0, 'down': 0, 'unchecked': 0, 'not_configured': 0, 'stale': False, 'age_hours': None,
+            'open_incidents': len(open_items), 'stale_hours': STALE_HOURS}
+    if not services or not last_check:
+        base['reasons'].append('Todavía no hay una verificación completa de esta versión.')
+        return base
+    age = _age_hours(last_check, now)
+    stale = age is None or age > STALE_HOURS
+    total = weight_sum = 0.0
+    critical_gap = False
+    for s in services:
+        severity, state = s.get('severity', 'media'), s.get('status', 'error')
+        high = SEVERITY_ORDER.get(severity, 2) <= SEVERITY_ORDER['alta']
+        if state == 'unavailable' and not high:
+            base['not_configured'] += 1
+            continue
+        key = {'ok': 'operational', 'warning': 'degraded', 'not_checked': 'unchecked'}.get(state, 'down')
+        base[key] += 1
+        weight = HEALTH_WEIGHTS.get(severity, 2)
+        total += weight * HEALTH_SCORE.get(state, 0.0) * (0.5 if stale else 1.0)
+        weight_sum += weight
+        if severity == 'crítica' and state != 'ok':
+            critical_gap = True
+    percent = int(total * 100 // weight_sum) if weight_sum else 0
+    reasons = base['reasons']
+    if stale:
+        reasons.append('La última verificación completa tiene más de %d horas: el resultado se considera antiguo.' % STALE_HOURS)
+    worst = min((SEVERITY_ORDER.get(item['severity'], 9) for item in open_items), default=9)
+    critical = worst == 0 or any(s.get('status') == 'error' and s.get('severity') == 'crítica' for s in services)
+    if critical:
+        percent = min(percent, limits['degraded'] - 1)
+        reasons.append('Hay una incidencia crítica abierta o un servicio crítico con error.')
+    elif worst == 1:
+        percent = min(percent, limits['stable'] - 1)
+        reasons.append('Hay una incidencia de gravedad alta abierta.')
+    if critical_gap or stale:
+        percent = min(percent, limits['optimal'] - 1)
+        if critical_gap and not critical:
+            reasons.append('Un servicio crítico no tiene un resultado correcto (advertencia, sin comprobar o no disponible).')
+    if open_items and percent == 100:
+        percent = 99
+    percent = max(percent, 0)
+    level = 'critical' if critical else next((key for key in ('optimal', 'stable', 'attention', 'degraded') if percent >= limits[key]), 'critical')
+    base.update(percent=percent, level=level, label=HEALTH_LABELS[level], stale=stale, age_hours=round(age, 1) if age is not None else None)
+    return base
 
 # ---- Incidencias: código, servicio, descripción, gravedad, fecha, causa, acción recomendada y estado de resolución ----
 def _incident_code(c, now):
@@ -623,7 +725,8 @@ def overview(c, now):
     recoveries = [event for event in events if event['kind'] == 'recovery']
     resolved = [event for event in events if event['kind'] == 'resolved']
     by_severity = {level: sum(1 for item in open_items if item['severity'] == level) for level in SEVERITY_ORDER}
-    return {'general': general, 'stability': status, 'explanation': _explain(status), 'last_check': last['at'] if last else '', 'last_source': last.get('source', '') if last else '',
+    score = health(services, open_items, last['at'] if last else '', now, health_thresholds(c))
+    return {'general': general, 'health': score, 'stability': status, 'explanation': _explain(status), 'last_check': last['at'] if last else '', 'last_source': last.get('source', '') if last else '',
             'last_by': last.get('by', '') if last else '', 'duration_ms': last.get('ms') if last else None, 'services': services, 'counts': counts, 'status_labels': stability.STATUS_LABELS,
             'incidents': sorted(items, key=lambda item: (item['status'] == 'resuelta', SEVERITY_ORDER.get(item['severity'], 9), item['last_at']), reverse=False)[:120],
             'active': [{'code': item['code'], 'module': item['service'], 'severity': item['severity'], 'diagnosis': item['description'], 'at': item['last_at'], 'source': item['source']} for item in open_items],

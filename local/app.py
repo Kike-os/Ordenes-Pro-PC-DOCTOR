@@ -5182,7 +5182,9 @@ class Handler(BaseHTTPRequestHandler):
                     try:raw=json.loads(str(data.get('settings') or '{}'))
                     except ValueError:raw=None
                     if not isinstance(raw,dict):return self.reply(400,{'error':'Configuración no válida.'})
-                    clean=autocare.save_settings(c,raw);audit(c,user['id'],'autocare_settings')
+                    try:clean=autocare.save_settings(c,raw)
+                    except ValueError as error:return self.reply(400,{'error':str(error)})
+                    audit(c,user['id'],'autocare_settings')
                     return self.reply(200,{'ok':True,'settings':clean})
                 if path=='/api/system/check':
                     # Solo consulta y compara; no descarga, instala ni modifica archivos.
