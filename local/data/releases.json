@@ -8,6 +8,30 @@
   },
   "releases": [
     {
+      "version": "1.20.0",
+      "date": "2026-12-02T12:08:02-05:00",
+      "type": "minor",
+      "status": "publicada",
+      "summary": "Licencias Pro 5.0 (Entregas B, C y D): Smart Renewal Center, License Analytics, WhatsApp de licencias y License Vault",
+      "changes": {
+        "features": [
+          "Smart Renewal Center: estado real de los recordatorios por etapa y canal y próximos avisos de 30 días",
+          "Reportes de licencias con filtros por cliente, producto, proveedor y estado, con totales recalculados",
+          "WhatsApp Business para licencias: compra, depósito, entrega, activación, recordatorio y vencimiento con plantilla asignada, vista previa, confirmación y consentimiento"
+        ],
+        "improvements": [],
+        "fixes": [
+          "Costos y márgenes: la ganancia neta ya no cuenta como cero los costos que faltan"
+        ],
+        "security": [
+          "La búsqueda del inventario de licencias ya no envía el texto buscado (posible clave) en la dirección web"
+        ],
+        "performance": []
+      },
+      "published_by": "Kike-os",
+      "authorized_by": "Kike-os"
+    },
+    {
       "version": "1.19.0",
       "date": "2026-12-02T11:19:44-05:00",
       "type": "minor",

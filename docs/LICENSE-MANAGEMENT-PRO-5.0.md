@@ -173,3 +173,20 @@ licencias vinculadas a una orden:
 
 - `test_license_whatsapp_50` (6) y `test_license_vault_50` (2): correctas. Ningún envío real: la API de Meta está simulada.
 - Capturas del expediente en 1440, 390 y 320 px sin errores de JavaScript: `respaldos-ordenes-pro/lic50/entrega-c/`.
+
+## Entrega D — Auditoría integral (Fase 7)
+
+| Área | Resultado |
+|---|---|
+| Funcional | Pruebas de licencias (98), WhatsApp (89, incluidas las 6 nuevas de licencias) y Vault y permisos (3): correctas |
+| Seguridad | Rutas nuevas solo para administración (401 sin sesión, 403 para técnicos); CSRF y sesión de las rutas existentes; costos ocultos también en la nueva búsqueda; sin claves en respuestas, notificaciones ni URL; números de teléfono enmascarados |
+| Visual | Chromium y Firefox en 1440, 1024, 820, 390 y 320 px: sin desbordamiento horizontal ni errores de JavaScript (`respaldos-ordenes-pro/lic50/despues3`, `entrega-b`, `entrega-c`, `firefox/`) |
+| Compatibilidad | Sin migraciones. Las rutas y los datos existentes se conservan (la consulta GET del inventario sigue disponible) |
+| Movimiento reducido | Las animaciones del módulo se desactivan con `prefers-reduced-motion` |
+| Regresión | Suite completa de la versión antes de publicar |
+
+### Pendientes de administración (no se pueden hacer desde el código)
+
+- Crear y aprobar en Meta una plantilla para cada aviso nuevo de licencias y asignarla en Configuración → Integraciones → WhatsApp
+  Business. Sin plantilla asignada, el aviso no se envía.
+- Activar «Enviar avisos automáticos de renovación» en Notificaciones si se desea el envío por correo (viene desactivado).

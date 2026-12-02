@@ -4,6 +4,24 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.20.0 — 2026-12-02 12:08 (UTC-05:00)
+
+Licencias Pro 5.0 (Entregas B, C y D): Smart Renewal Center, License Analytics, WhatsApp de licencias y License Vault
+
+### Nuevas funcionalidades
+
+- Smart Renewal Center: estado real de los recordatorios por etapa y canal y próximos avisos de 30 días
+- Reportes de licencias con filtros por cliente, producto, proveedor y estado, con totales recalculados
+- WhatsApp Business para licencias: compra, depósito, entrega, activación, recordatorio y vencimiento con plantilla asignada, vista previa, confirmación y consentimiento
+
+### Errores corregidos
+
+- Costos y márgenes: la ganancia neta ya no cuenta como cero los costos que faltan
+
+### Actualizaciones de seguridad
+
+- La búsqueda del inventario de licencias ya no envía el texto buscado (posible clave) en la dirección web
+
 ## v1.19.0 — 2026-12-02 11:19 (UTC-05:00)
 
 Licencias Pro 5.0 (Entrega A): resumen Enterprise con ADI License Intelligence 5.0 y Smart Renewal Center
