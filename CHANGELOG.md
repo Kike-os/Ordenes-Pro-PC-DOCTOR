@@ -15,6 +15,10 @@ ADI AutoCare Pro 6.0: índice de salud, comprobaciones nuevas, tipos de diagnós
 - AutoCare: tipos de diagnóstico (completo, rápido, seguridad, financiero, base de datos, integraciones, rendimiento y personalizado) con progreso real y uno a la vez.
 - AutoCare: mantenimiento predictivo con el historial real («Datos insuficientes para análisis predictivo» si falta historial) y guardianes de respaldos, versiones y seguridad, sin afirmaciones sin evidencia.
 
+### Mejoras realizadas
+
+- AutoCare: nuevo diseño según la imagen de referencia (columna principal y panel lateral ADI Update Intelligence con anillo de salud, estado predictivo, seguridad, versiones, notas y tiempo de respuesta), con textos basados en evidencia real.
+
 ## v1.20.0 — 2026-12-02 12:08 (UTC-05:00)
 
 Licencias Pro 5.0 (Entregas B, C y D): Smart Renewal Center, License Analytics, WhatsApp de licencias y License Vault

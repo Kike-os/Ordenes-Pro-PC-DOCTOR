@@ -126,7 +126,21 @@ Solo administración (como el resto de AutoCare).
 
 ## Pendiente
 
-- Fase 2 (rediseño 76/24 con 12 pestañas): necesita la imagen de referencia, que no llegó.
 - Fase 8: exportar la línea de tiempo a PDF y Excel, agrupar alertas y programación configurable (hoy existen CSV, avisos y las tareas
   de Vercel).
 - Fase 4: niveles de recuperación 1 a 4 con límite de intentos.
+
+## Fase 2 — Diseño según la imagen de referencia (recibida el 02/12/2026)
+
+Columna principal (76 %) y panel lateral **ADI Update Intelligence** (24 %) desde 1280 px; por debajo, el panel pasa debajo.
+Tarjeta principal con estado general, «Salud del sistema» con segmentos de 10 % y «Ejecutar diagnóstico»; seis indicadores (una fila
+cuando el panel mide 1100 px o más, si no 3 o 2 columnas); cada servicio con su minigráfica de tiempos reales. Panel lateral: anillo de
+salud con su nivel, filas de mantenimiento predictivo, seguridad y versiones (abren su pestaña), notas de la última versión y gráfico de
+tiempo de respuesta de las últimas 24 h.
+
+**Diferencias con la imagen, a propósito:** la imagen muestra «Sin riesgos en los próximos 7 días» y «Sin vulnerabilidades detectadas»;
+el pedido prohíbe esas afirmaciones sin evidencia. Se muestran los datos reales («Datos insuficientes para análisis predictivo»,
+«sin escáner de vulnerabilidades»). El porcentaje y los conteos son los reales de la base (en la imagen eran de ejemplo).
+
+Verificado con Chromium en 1440, 1024, 820, 390 y 320 px: sin desbordamiento horizontal, Escape cierra el diálogo, sin errores de
+JavaScript; respeta `prefers-reduced-motion`. **No verificado** en Firefox ni Edge.

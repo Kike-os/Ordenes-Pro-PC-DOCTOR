@@ -568,6 +568,21 @@ def _explain(status):
 SLOW_FLOOR_MS = 1500
 
 
+def series(history, code, limit=20):
+    """Tiempos reales de un servicio en las últimas verificaciones, de la más antigua a la más reciente (para la minigráfica)."""
+    return [r['ms'] for run in history[-limit:] for r in run['results'] if r['code'] == code and isinstance(r.get('ms'), (int, float))]
+
+
+def response_times(history, now, hours=24):
+    """Duración total de cada verificación de las últimas `hours` horas (gráfico «Tiempo de respuesta»)."""
+    points = []
+    for run in history:
+        age = _age_hours(run['at'], now)
+        if age is not None and age <= hours and isinstance(run.get('ms'), (int, float)):
+            points.append({'at': run['at'], 'ms': run['ms']})
+    return points
+
+
 def timing(history, code, ms=None):
     """Tiempos reales de un servicio (últimas 30 ejecuciones): mediana, p90 y umbral de advertencia (doble de la mediana, mínimo 1,5 s).
     El tiempo nunca convierte un servicio en Error: solo se señala como lento."""
@@ -686,7 +701,7 @@ def overview(c, now):
     history = stability._load(c, 'stability_runs', [])
     last = next((item for item in reversed(history) if item['version'] == status['version']), None)
     services = [{'code': r['code'], 'name': r['name'], 'severity': r.get('severity', 'crítica' if r['critical'] else 'media'), 'ok': r['ok'], 'status': r.get('status', 'ok' if r['ok'] else 'error'),
-                 'detail': r['detail'], 'ms': r['ms'], 'recovered': r.get('recovered', False), 'timing': timing(history, r['code'], r['ms'])} for r in (last['results'] if last else [])]
+                 'detail': r['detail'], 'ms': r['ms'], 'recovered': r.get('recovered', False), 'timing': timing(history, r['code'], r['ms']), 'series': series(history, r['code'])} for r in (last['results'] if last else [])]
     # Un reintento individual posterior a la última verificación completa sustituye el estado de ese servicio (con quién y cuándo).
     latest = {}
     for item in stability._load(c, 'stability_rechecks', []):
@@ -727,7 +742,7 @@ def overview(c, now):
     resolved = [event for event in events if event['kind'] == 'resolved']
     by_severity = {level: sum(1 for item in open_items if item['severity'] == level) for level in SEVERITY_ORDER}
     score = health(services, open_items, last['at'] if last else '', now, health_thresholds(c))
-    return {'general': general, 'health': score, 'predictive': predictive(history, now), 'guardians': __import__('autocare_guardians').overview(c, now, build_info()), 'diagnostic_types': stability.diagnostic_types(), 'partial_runs': _load(c, 'autocare_partial_runs', [])[-10:][::-1], 'stability': status, 'explanation': _explain(status), 'last_check': last['at'] if last else '', 'last_source': last.get('source', '') if last else '',
+    return {'general': general, 'health': score, 'predictive': predictive(history, now), 'guardians': __import__('autocare_guardians').overview(c, now, build_info()), 'diagnostic_types': stability.diagnostic_types(), 'partial_runs': _load(c, 'autocare_partial_runs', [])[-10:][::-1], 'response_times': response_times(history, now), 'stability': status, 'explanation': _explain(status), 'last_check': last['at'] if last else '', 'last_source': last.get('source', '') if last else '',
             'last_by': last.get('by', '') if last else '', 'duration_ms': last.get('ms') if last else None, 'services': services, 'counts': counts, 'status_labels': stability.STATUS_LABELS,
             'incidents': sorted(items, key=lambda item: (item['status'] == 'resuelta', SEVERITY_ORDER.get(item['severity'], 9), item['last_at']), reverse=False)[:120],
             'active': [{'code': item['code'], 'module': item['service'], 'severity': item['severity'], 'diagnosis': item['description'], 'at': item['last_at'], 'source': item['source']} for item in open_items],

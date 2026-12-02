@@ -20,7 +20,9 @@
           "AutoCare: tipos de diagnóstico (completo, rápido, seguridad, financiero, base de datos, integraciones, rendimiento y personalizado) con progreso real y uno a la vez.",
           "AutoCare: mantenimiento predictivo con el historial real («Datos insuficientes para análisis predictivo» si falta historial) y guardianes de respaldos, versiones y seguridad, sin afirmaciones sin evidencia."
         ],
-        "improvements": [],
+        "improvements": [
+          "AutoCare: nuevo diseño según la imagen de referencia (columna principal y panel lateral ADI Update Intelligence con anillo de salud, estado predictivo, seguridad, versiones, notas y tiempo de respuesta), con textos basados en evidencia real."
+        ],
         "fixes": [],
         "security": [],
         "performance": []

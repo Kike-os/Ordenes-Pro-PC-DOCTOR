@@ -15103,3 +15103,67 @@ dialog .pay4 label{margin:0}.pay4-account label{display:flex;align-items:center;
 .ac-choose-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
 .ac-guard .autocare-chip{white-space:normal;max-width:100%;height:auto;min-width:0;overflow-wrap:anywhere}
 .ac-guard .autocare-chip span{min-width:0}
+/* ADI AutoCare Pro 6.0 · Fase 2: disposición 76/24, tarjeta principal y panel ADI Update Intelligence */
+.autocare-pro.ac-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start}
+@media(min-width:1280px){.autocare-pro.ac-layout{grid-template-columns:minmax(0,76fr) minmax(280px,24fr)}}
+.autocare-pro .ac-main{display:grid;gap:10px;min-width:0}
+.autocare-pro .ac-hero{grid-template-columns:minmax(0,1fr) auto auto;gap:16px;padding:14px 16px;border:1px solid #22406a;border-radius:14px;background:radial-gradient(120% 140% at 0% 0%,rgba(46,140,255,.16),transparent 55%),linear-gradient(180deg,#0f1f38,#0a1526)}
+.autocare-pro .ac-hero-id{display:flex;align-items:center;gap:14px;min-width:0}
+.autocare-pro .ac-hero-logo{display:grid;place-items:center;flex:0 0 auto;width:58px;height:58px;border-radius:14px;background:linear-gradient(145deg,#1d6fd6,#0e3f86);box-shadow:0 0 18px rgba(46,140,255,.35);color:#e9f3ff}
+.autocare-pro .ac-hero-logo svg{width:30px;height:30px}
+.autocare-pro .ac-hero-id>div{display:grid;gap:4px;justify-items:start;min-width:0}
+.autocare-pro .ac-hero-id h2{font-size:20px}
+.autocare-pro .ac-hero .autocare-sub{margin:0;overflow-wrap:anywhere}
+.autocare-pro .ac-hero-health{display:grid;gap:3px;padding-left:16px;border-left:1px solid #22406a;min-width:150px}
+.autocare-pro .ac-hero-health small{font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:#9fb3d3}
+.autocare-pro .ac-hero-health strong{font-size:28px;line-height:1.1;color:#f2f6ff}
+.autocare-pro .ac-segments{display:grid;grid-template-columns:repeat(10,1fr);gap:3px;width:150px}
+.autocare-pro .ac-segments i{height:7px;border-radius:2px;background:#1b2d4a}
+.autocare-pro .ac-hero-health .ac-segments i[data-on]{background:var(--tone,var(--ok))}
+.autocare-pro .ac-hero-health[data-level=attention],.autocare-pro .ac-ring-box[data-level=attention]{--tone:var(--warn)}
+.autocare-pro .ac-hero-health[data-level=degraded],.autocare-pro .ac-hero-health[data-level=critical],.autocare-pro .ac-ring-box[data-level=degraded],.autocare-pro .ac-ring-box[data-level=critical]{--tone:var(--err)}
+.autocare-pro .ac-hero-health[data-level=unverified],.autocare-pro .ac-ring-box[data-level=unverified]{--tone:var(--nc)}
+.autocare-pro .ac-spark{display:block;width:100%;max-width:160px;height:30px;margin:2px 0 0;justify-self:end}
+.autocare-pro .ac-spark polyline,.autocare-pro .ac-chart polyline{fill:none;stroke:var(--ok);stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.autocare-pro .ac-spark circle,.autocare-pro .ac-chart circle{fill:var(--ok)}
+.autocare-pro .ac-svc[data-status=warning] .ac-spark polyline{stroke:var(--warn)}.autocare-pro .ac-svc[data-status=error] .ac-spark polyline{stroke:var(--err)}
+.autocare-pro .ac-aside{display:grid;gap:12px;align-content:start;min-width:0;padding:14px;border:1px solid #22406a;border-radius:14px;background:linear-gradient(180deg,#0f1f38,#0a1526)}
+@media(min-width:1280px){.autocare-pro .ac-aside{position:sticky;top:12px}}
+.autocare-pro .ac-aside-head{display:flex;gap:10px;align-items:center;min-width:0}
+.autocare-pro .ac-aside-head h3{margin:0;font-size:16px;color:#f2f6ff}.autocare-pro .ac-aside-head p{margin:2px 0 0;font-size:12px;color:#9fb3d3}
+.autocare-pro .ac-aside-icon{color:var(--ok)}.autocare-pro .ac-aside-icon svg{width:26px;height:26px}
+.autocare-pro .ac-ring-box{--tone:var(--ok);display:flex;align-items:center;gap:14px;min-width:0}
+.autocare-pro .ac-ring-wrap{position:relative;flex:0 0 auto;width:108px;height:108px}
+.autocare-pro .ac-ring{width:108px;height:108px;transform:rotate(-90deg)}
+.autocare-pro .ac-ring circle{fill:none;stroke-width:10}
+.autocare-pro .ac-ring-bg{stroke:#1b2d4a}.autocare-pro .ac-ring-fg{stroke:var(--tone);stroke-linecap:round;filter:drop-shadow(0 0 5px color-mix(in srgb,var(--tone) 55%,transparent));transition:stroke-dasharray .8s ease}
+.autocare-pro .ac-ring-value{position:absolute;inset:0;display:grid;place-items:center;font-size:22px;color:#f2f6ff}
+.autocare-pro .ac-ring-box>div:last-child{display:grid;gap:6px;justify-items:start;min-width:0}
+.autocare-pro .ac-ring-box b{font-size:14px;color:#e6eefc}.autocare-pro .ac-ring-box small{font-size:11.5px;color:#9fb3d3;overflow-wrap:anywhere}
+.autocare-pro .ac-aside-rows{display:grid;gap:6px}
+.autocare-pro .ac-aside-row{--tone:var(--ok);display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;width:100%;margin:0;padding:9px 10px;border:1px solid #1f3352;border-radius:10px;background:#0b1628;color:#e6eefc;text-align:left;cursor:pointer}
+.autocare-pro .ac-aside-row[data-tone=warning]{--tone:var(--warn)}.autocare-pro .ac-aside-row[data-tone=error]{--tone:var(--err)}
+.autocare-pro .ac-aside-row:hover,.autocare-pro .ac-aside-row:focus-visible{border-color:color-mix(in srgb,var(--tone) 55%,#1f3352);outline:0}
+.autocare-pro .ac-aside-row>span:nth-child(2){display:grid;min-width:0}.autocare-pro .ac-aside-row strong{font-size:13px}.autocare-pro .ac-aside-row small{font-size:11.5px;color:#9fb3d3;overflow-wrap:anywhere}
+.autocare-pro .ac-aside-row-icon{color:#7fb6ff}.autocare-pro .ac-aside-mark{color:var(--tone)}
+.autocare-pro .ac-aside-notes-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.autocare-pro .ac-aside h4{margin:0;font-size:13.5px;color:#e6eefc}
+.autocare-pro .ac-link{margin:0;padding:0;border:0;background:none;color:#5aa9ff;text-decoration:underline;font-size:12px;cursor:pointer}
+.autocare-pro .ac-aside-notes ul{margin:6px 0 0;padding:0;list-style:none;display:grid;gap:6px}
+.autocare-pro .ac-aside-notes li{position:relative;padding-left:16px;font-size:12px;color:#c7d4ea;overflow-wrap:anywhere}
+.autocare-pro .ac-aside-notes li::before{content:'';position:absolute;left:2px;top:6px;width:7px;height:7px;border-radius:50%;background:var(--ok)}
+.autocare-pro .ac-aside-chart{display:grid;gap:6px;padding:10px;border:1px solid #1f3352;border-radius:10px;background:#0b1628;min-width:0}
+.autocare-pro .ac-chart{width:100%;height:90px;display:block}
+.autocare-pro .ac-chart-now{margin:0;font-size:11.5px;color:#9fb3d3}.autocare-pro .ac-chart-now strong{color:#e6eefc}
+@media(max-width:900px){.autocare-pro .ac-hero{grid-template-columns:minmax(0,1fr) auto}.autocare-pro .ac-hero .autocare-run{grid-column:1/-1;justify-content:center}}
+@media(max-width:560px){.autocare-pro .ac-hero{grid-template-columns:minmax(0,1fr)}.autocare-pro .ac-hero-health{padding-left:0;border-left:0;border-top:1px solid #22406a;padding-top:8px}.autocare-pro .ac-hero-logo{width:46px;height:46px}.autocare-pro .ac-hero-id h2{font-size:17px}}
+@media(prefers-reduced-motion:reduce){.autocare-pro .ac-ring-fg{transition:none}}
+.autocare.autocare-pro.ac-layout{padding:0;border:0;background:none}
+.autocare-pro .ac-main .autocare-stats{grid-template-columns:repeat(3,minmax(0,1fr))}
+.autocare-pro .ac-main{container-type:inline-size}
+@container (min-width:1100px){.autocare-pro .ac-main .autocare-stats{grid-template-columns:repeat(6,minmax(0,1fr))}}
+@media(max-width:620px){.autocare-pro .ac-main .autocare-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:360px){.autocare-pro .ac-main .autocare-stats{grid-template-columns:minmax(0,1fr)}}
+.autocare-pro .ac-main .ac-svc-list{grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr))}
+.autocare-pro .ac-svc-meta .ac-spark{flex:1 1 70px;max-width:120px;min-width:50px;height:24px;margin:0 0 0 auto}
+.autocare-pro .ac-aside-head h3{overflow-wrap:anywhere}
