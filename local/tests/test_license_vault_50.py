@@ -31,3 +31,16 @@ class LicenseVaultTests(Fixture, unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class LicenseNewRoutesPermissionTests(Fixture, unittest.TestCase):
+    """Auditoría (Fase 7): las rutas nuevas de la 5.0 son solo de administración."""
+    technician = test_license_enterprise.LicenseEnterpriseTests.technician
+
+    def test_technician_cannot_use_new_routes(self):
+        self.seed()
+        tech = self.technician()
+        for path in ('/api/licenses/intelligence', '/api/licenses/renewal-center', '/api/licenses/whatsapp?licencia=%d' % self.units[1],
+                     '/api/licenses/reports/asignadas?cliente=ana'):
+            self.assertEqual(self.request(path, cookie=tech)['status'], 403, path)
+        self.assertEqual(self.request('/api/licenses/units/search', {'q': 'FICT'}, cookie=tech)['status'], 403)
