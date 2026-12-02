@@ -100,7 +100,7 @@
 @media(max-width:959px){
  /* Una columna: primero el estado, luego avisos y ficha, después el detalle. */
  .c7-body{display:flex;flex-direction:column}.c7-main,.c7-side{display:contents}
- .c7-body>*>*{order:30}.c7-body .cdi-budget-alert{order:1;margin:0}.c7-body .c7-slot{order:2}.c7-body .c7-progress{order:3}.c7-body .c7-notify{order:4}.c7-body .c7-adi{order:5}.c7-body [data-cdi-side]{order:6}.c7-body .c7-public-device{order:7}.c7-body .portal-callout{order:8}.c7-body [data-cdi-refresh]{order:9}.c7-body :is(.cdi-checked,.cdi-sync){order:40}
+ .c7-body>*>*{order:30}.c7-body .cdi-budget-alert{order:1;margin:0}.c7-body .c7-slot{order:2}.c7-body .c7-progress{order:3}.c7-body .c7-notify{order:4}.c7-body .c7-adi{order:5}.c7-body [data-cdi-side]{order:6}.c7-body .c7-public-device,.c7-body .c7-battery-hint{order:7}.c7-body .portal-callout{order:8}.c7-body [data-cdi-refresh]{order:9}.c7-body :is(.cdi-checked,.cdi-sync){order:40}
 }
 @media(max-width:760px){
  .c7-rail{grid-auto-flow:row;gap:8px}.c7-step{grid-template-columns:30px minmax(0,1fr);justify-items:start;gap:10px;padding:0;text-align:left}.c7-node{width:30px;height:30px}
