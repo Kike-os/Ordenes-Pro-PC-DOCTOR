@@ -15167,3 +15167,24 @@ dialog .pay4 label{margin:0}.pay4-account label{display:flex;align-items:center;
 .autocare-pro .ac-main .ac-svc-list{grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr))}
 .autocare-pro .ac-svc-meta .ac-spark{flex:1 1 70px;max-width:120px;min-width:50px;height:24px;margin:0 0 0 auto}
 .autocare-pro .ac-aside-head h3{overflow-wrap:anywhere}
+/* ADI Financial Management 5.0 · Fase 2: panel financiero (período y acumulado) */
+.fx-fin{display:grid;gap:12px;min-width:0}
+.fx-fin-sec{display:grid;gap:6px;min-width:0}
+.fx-fin-sec h4{margin:0;font-size:13.5px;color:var(--inv-text,#E6EEFC)}
+.fx-fin-sec>p{margin:0;font-size:12px}
+.fx-kpi[data-tone=slate]{--tone:#94A3B8}
+.fx-kpi[data-tone=blue]{--tone:var(--inv-blue)}
+.fx-fiscal{--lv:#94A3B8;display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;min-width:0;padding:8px 12px;border:1px solid color-mix(in srgb,var(--lv) 40%,var(--inv-line,#1E2D45));border-radius:10px;background:color-mix(in srgb,var(--lv) 8%,transparent);font-size:12.5px}
+.fx-fiscal[data-level=verde]{--lv:#34D399}.fx-fiscal[data-level=amarillo]{--lv:#FBBF24}.fx-fiscal[data-level=rojo]{--lv:#F87171}
+.fx-fiscal .inv-icon{width:18px;height:18px;color:var(--lv)}
+.fx-fiscal strong{color:var(--inv-text,#E6EEFC)}.fx-fiscal span{min-width:0;overflow-wrap:anywhere;color:#C7D4EA}.fx-fiscal small{color:var(--inv-muted,#94A3B8)}
+.fx-month-bars{display:grid;gap:6px;min-width:0}
+.fx-month{display:grid;grid-template-columns:56px minmax(0,1fr) auto;align-items:center;gap:8px;min-width:0;font-size:12px}
+.fx-month b{color:#C7D4EA;font-weight:600}.fx-month small{color:var(--inv-muted,#94A3B8);white-space:nowrap}
+.fx-month-bars-pair{display:grid;gap:2px;min-width:0}
+.fx-month-bars-pair i{display:block;height:7px;width:var(--w);min-width:2px;border-radius:3px;background:var(--inv-blue,#3B82F6);transition:width .2s ease}
+.fx-month-bars-pair i.fx-bar-adv{background:#D946EF}
+@media(max-width:560px){.fx-month{grid-template-columns:48px minmax(0,1fr)}.fx-month small{grid-column:1/-1;white-space:normal}}
+@media(prefers-reduced-motion:reduce){.fx-month-bars-pair i{transition:none}}
+.fx-legend{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:0}
+.fx-legend i{display:inline-block;width:14px;height:7px;border-radius:3px;background:var(--inv-blue,#3B82F6)}.fx-legend i.fx-bar-adv{background:#D946EF}

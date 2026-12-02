@@ -10278,22 +10278,54 @@ function invoicePeriodBlock(panel,settings){const box=el('section',undefined,'fx
  const custom=el('div',undefined,'fxb-dates');custom.hidden=true;const fromI=el('input'),toI=el('input');fromI.type=toI.type='date';fromI.value=iso(first);toI.value=iso(today);fromI.setAttribute('aria-label','Desde');toI.setAttribute('aria-label','Hasta');
  for(const[i,l]of [[fromI,'Desde'],[toI,'Hasta']]){const w=el('label',undefined,'fxb-date');w.append(el('span',l),i);custom.append(w);i.addEventListener('change',()=>load(fromI.value,toI.value));}
  const grid=el('div',undefined,'fxb-kpis');grid.setAttribute('aria-live','polite');
- const periods=[['hoy','Hoy',()=>[iso(today),iso(today)]],['mes','Este mes',()=>[iso(first),iso(today)]],['anterior','Mes anterior',()=>[iso(prevFirst),iso(prevLast)]],['rango','Personalizado',null]];let current='mes';
+ const yest=new Date(today.getFullYear(),today.getMonth(),today.getDate()-1),monday=new Date(today.getFullYear(),today.getMonth(),today.getDate()-((today.getDay()+6)%7)),jan=new Date(today.getFullYear(),0,1);
+ const periods=[['hoy','Hoy',()=>[iso(today),iso(today)]],['ayer','Ayer',()=>[iso(yest),iso(yest)]],['semana','Esta semana',()=>[iso(monday),iso(today)]],['mes','Este mes',()=>[iso(first),iso(today)]],['anterior','Mes anterior',()=>[iso(prevFirst),iso(prevLast)]],['anio','Este año',()=>[iso(jan),iso(today)]],['rango','Personalizado',null]];let current='mes';
+ const fin=el('div',undefined,'fx-fin');fin.setAttribute('aria-live','polite');
  const paintChips=()=>chips.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.key===current)));
  for(const[key,label,range]of periods){const b=button(label,()=>{current=key;paintChips();custom.hidden=key!=='rango';if(range)load(...range());else load(fromI.value,toI.value);},'inv-filter');b.dataset.key=key;chips.append(b);}
- head.append(h,chips);box.append(head,custom,grid);
+ head.append(h,chips);box.append(head,custom,grid,fin);
  async function load(from,to){grid.setAttribute('aria-busy','true');try{const d=await api('/api/invoicing/stats?'+new URLSearchParams({from,to}));const r=d.range,c=r.counts;
-   const label=current==='hoy'?'Facturado hoy':current==='mes'?'Facturado este mes':'Facturado en el período';
-   grid.replaceChildren(invoiceKpis([['circle-dollar-sign','Facturado hoy',quoteMoney(d.today.billed_cents),d.today.documents===1?'1 documento':d.today.documents+' documentos','teal'],
-    ['coins','Facturado del mes',quoteMoney(d.month.billed_cents),d.month.documents===1?'1 documento':d.month.documents+' documentos','blue'],
-    ...(current==='hoy'||current==='mes'?[]:[['calendar',label,quoteMoney(r.billed_cents),dashboardDate(r.from)+' – '+dashboardDate(r.to),'blue']]),
-    ['badge-check','Autorizadas',String(c.autorizado||0),'Autorizadas por el SRI','green',()=>invoiceShowStatus('autorizado',r)],
+   // Lo facturado del período se muestra una sola vez («Ventas brutas» en Finanzas del período).
+   grid.replaceChildren(invoiceKpis([['badge-check','Autorizadas',String(c.autorizado||0),'Autorizadas por el SRI','green',()=>invoiceShowStatus('autorizado',r)],
     ['clock','Pendientes',String((c.pendiente||0)+(c.enviado||0)),'Por enviar o en espera del SRI','amber',()=>invoiceShowStatus('pendiente',r)],
     ['circle-x','Rechazadas',String(c.rechazado||0),c.rechazado?'Revisa y corrige los datos':'Ningún rechazo','red',()=>invoiceShowStatus('rechazado',r)],
     ['file-pen-line','Borradores',String(c.borrador||0),'Sin número asignado','amber',()=>invoiceShowStatus('borrador',r)]]));
-   grid.append(el('p','Ambiente: '+d.environment_label+' · solo lo registrado, sin estimaciones.','fxb-muted fxb-note'));}
+   grid.append(el('p','Ambiente: '+d.environment_label+' · solo lo registrado, sin estimaciones.','fxb-muted fxb-note'));
+   invoiceFinancialBlock(fin,current,from,to);}
   catch(error){grid.replaceChildren(el('p',error.message,'empty-module'));}finally{grid.removeAttribute('aria-busy');}}
  paintChips();load(iso(first),iso(today));panel.append(box);}
+for(const[k,v]of Object.entries({'arrow-down-left':'<path d="M17 7 7 17"/><path d="M17 17H7V7"/>','arrow-up-right':'<path d="M7 7h10v10"/><path d="M7 17 17 7"/>',
+ 'file-minus':'<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M9 15h6"/>',
+ 'landmark':'<path d="M3 22h18"/><path d="M6 18v-7"/><path d="M10 18v-7"/><path d="M14 18v-7"/><path d="M18 18v-7"/><path d="M12 2 20 7H4z"/>',
+ 'trending-up':'<path d="M22 7 13.5 15.5 8.5 10.5 2 17"/><path d="M16 7h6v6"/>'}))invIcons[k]??=v;
+// ADI Financial Management 5.0 · Fase 2: indicadores financieros del período y acumulados a la fecha (datos reales; lo que el sistema no
+// registra se muestra como «No disponible» con su motivo, nunca como cero).
+async function invoiceFinancialBlock(box,period,from,to){box.setAttribute('aria-busy','true');let d;
+ try{d=await api('/api/invoicing/financial?'+new URLSearchParams({period,from,to}));}catch(error){box.replaceChildren(el('p',error.message,'empty-module'));box.removeAttribute('aria-busy');return;}
+ const ip=d.in_period,td=d.to_date,na=(reason)=>['No disponible',reason],count=(n,one,many)=>n===1?'1 '+one:n+' '+many;
+ const kp=[['trending-up','Ventas brutas',quoteMoney(ip.gross_sales_cents),count(ip.documents,'factura emitida','facturas emitidas'),'blue'],
+  ['scale','Ventas netas',quoteMoney(ip.net_sales_cents),'Brutas menos notas de crédito autorizadas','teal'],
+  ['file-x-2','Notas de crédito autorizadas',...(ip.credit_notes.available?[quoteMoney(ip.credit_notes.cents),'Autorizadas por el SRI']:na(ip.credit_notes.reason)),'amber'],
+  ['coins','Anticipos recibidos',...(ip.advances_received?[quoteMoney(ip.advances_received.cents),count(ip.advances_received.count,'anticipo','anticipos')]:na('Tabla de anticipos sin aplicar en esta base.')),'magenta'],
+  ['arrow-down-left','Ingresos de caja',...(ip.cash_flow?[quoteMoney(ip.cash_flow.income_cents),count(ip.cash_flow.income_count,'movimiento','movimientos')]:na('Caja sin aplicar en esta base.')),'green'],
+  ['arrow-up-right','Egresos de caja',...(ip.cash_flow?[quoteMoney(ip.cash_flow.outgo_cents),count(ip.cash_flow.outgo_count,'movimiento','movimientos')]:na('Caja sin aplicar en esta base.')),'red']];
+ const adv=td.advances,acc=[['wallet','Anticipos disponibles',...(adv?[quoteMoney(adv.available.cents),count(adv.available.count,'anticipo sin aplicar','anticipos sin aplicar')]:na('Sin datos de anticipos.')),'magenta'],
+  ['badge-check','Anticipos aplicados',...(adv?[quoteMoney(adv.applied.cents),'Aplicados a una factura emitida']:na('Sin datos de anticipos.')),'green'],
+  ['receipt-text','Cuentas por cobrar',...(td.receivable_cents!==null&&td.receivable_cents!==undefined?[quoteMoney(td.receivable_cents),'Saldo pendiente de las órdenes']:na('Sin datos de órdenes.')),'amber'],
+  ['file-minus','Cuentas por pagar',...na(td.payable.reason),'slate'],
+  ['banknote','Efectivo disponible',...(td.cash_available_cents!==null&&td.cash_available_cents!==undefined?[quoteMoney(td.cash_available_cents),td.open_registers?count(td.open_registers,'caja abierta','cajas abiertas'):'Ninguna caja abierta']:na('Caja sin aplicar en esta base.')),'teal'],
+  ['landmark','Por conciliar',...(td.pending_transfers?[String(td.pending_transfers.count+(td.pending_vouchers?.count||0)),quoteMoney(td.pending_transfers.cents)+' en transferencias'+(td.pending_vouchers?.count?' · '+count(td.pending_vouchers.count,'voucher','vouchers'):'')]:na('Sin datos bancarios.')),'blue']];
+ const fiscal=el('div',undefined,'fx-fiscal');fiscal.dataset.level=d.fiscal.level;fiscal.setAttribute('role','status');
+ fiscal.append(invIcon('plug-zap'),el('strong','Ambiente tributario: '+d.environment_label),el('span',d.fiscal.configured?('AZUR · '+(d.fiscal.reason||'Sin novedades')):'AZUR no está configurado en el servidor'),el('small',d.fiscal.checked_at?'Última verificación real: '+formatOrderDate(d.fiscal.checked_at):'Sin verificación registrada'));
+ const sec=(title,note,rows)=>{const s=el('section',undefined,'fx-fin-sec');s.append(el('h4',title),el('p',note,'fxb-muted'),invoiceKpis(rows));return s;};
+ const label=d.period.label+' · '+dashboardDate(d.period.from)+(d.period.to!==d.period.from?' – '+dashboardDate(d.period.to):'');
+ const months=el('section',undefined,'fx-fin-sec fx-months');const legend=el('p',undefined,'fx-legend fxb-muted');legend.append(el('i',undefined,'fx-bar-sales'),el('span','Ventas emitidas sin rechazo'),el('i',undefined,'fx-bar-adv'),el('span','Anticipos recibidos'));months.append(el('h4','Comparativa mensual · últimos 6 meses'),legend);
+ const max=Math.max(1,...d.monthly.map(m=>Math.max(m.sales_cents,m.advances_cents||0))),tbl=el('div',undefined,'fx-month-bars');tbl.setAttribute('role','list');
+ for(const m of d.monthly){const row=el('div',undefined,'fx-month');row.setAttribute('role','listitem');const[y,mo]=m.month.split('-');const name=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'][Number(mo)-1]+' '+y.slice(2);
+  const bars=el('span',undefined,'fx-month-bars-pair'),b1=el('i',undefined,'fx-bar-sales'),b2=el('i',undefined,'fx-bar-adv');b1.style.setProperty('--w',(m.sales_cents/max*100).toFixed(1)+'%');b2.style.setProperty('--w',((m.advances_cents||0)/max*100).toFixed(1)+'%');bars.append(b1,b2);
+  row.append(el('b',name),bars,el('small',quoteMoney(m.sales_cents)+' · anticipos '+quoteMoney(m.advances_cents||0)));row.setAttribute('aria-label',name+': ventas '+quoteMoney(m.sales_cents)+', anticipos '+quoteMoney(m.advances_cents||0));tbl.append(row);}
+ months.append(tbl);
+ box.replaceChildren(fiscal,sec('Finanzas del período',label,kp),sec('Acumulado a la fecha','No depende del período elegido',acc),months);box.removeAttribute('aria-busy');}
 async function invoiceSettingsForm(panel){panel.replaceChildren(el('p','Cargando…','empty-module'));let data;try{data=await api('/api/invoicing/settings');}catch(error){panel.replaceChildren(el('p',error.message,'empty-module'));return;}
  const s=data.settings,{form,msg,field,fail,clear}=invForm('inv-settings');
  const group=(icon,title)=>{const box=el('fieldset',undefined,'inv-group'),legend=el('legend');legend.append(invIcon(icon),el('span',title));box.append(legend);form.append(box);return box;};

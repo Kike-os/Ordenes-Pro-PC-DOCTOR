@@ -53,3 +53,27 @@ porque Vercel no las aplica solas (se aplican desde Sistema).
 1. Enviar las imágenes de referencia (interfaz y cierre de caja).
 2. Tratamiento tributario de los anticipos según el contador (¿se factura el anticipo al recibirlo o al aplicarlo?).
 3. Documentación de AZUR para notas de crédito y de débito (o confirmación de que el plan contratado las incluye).
+
+## Fase 2 — Panel financiero ejecutivo (02/12/2026, parcial)
+
+**Hecho** (`local/financial_dashboard.py`, `GET /api/invoicing/financial`, solo administración, solo lectura):
+
+- Filtros Hoy, Ayer, Esta semana (desde el lunes), Este mes, Mes anterior, Este año y Personalizado, en el selector de período existente
+  (sin duplicarlo).
+- **Finanzas del período:** ventas brutas (emitidas sin rechazo, ambiente vigente), ventas netas, notas de crédito autorizadas, anticipos
+  recibidos (sin anulados), ingresos y egresos de caja (sin anulados ni retenciones). Facturas autorizadas, pendientes, rechazadas y
+  borradores.
+- **Acumulado a la fecha** (no depende del período): anticipos disponibles y aplicados (aplicado = su proforma ya tiene factura emitida,
+  como hoy lo aplica la facturación), cuentas por cobrar (saldo de órdenes), efectivo disponible en cajas abiertas, transferencias y
+  vouchers por conciliar.
+- Estado fiscal: ambiente tributario, estado de AZUR y última verificación real registrada (sin consultar a AZUR).
+- Comparativa mensual de 6 meses (ventas y anticipos) con leyenda.
+- **Sin cifras inventadas:** notas de crédito autorizadas y cuentas por pagar se muestran «No disponible» con su motivo (la emisión por
+  AZUR no está habilitada; el sistema no registra cuentas por pagar). Una tabla ausente deja su indicador como no disponible.
+- Se quitaron «Facturado hoy» y «Facturado del mes» del bloque de período porque duplicaban «Ventas brutas».
+
+**Pruebas:** `tests/test_financial_dashboard.py` (5): períodos, rango inválido, cifras con datos ficticios, solo lectura, 403 para técnico,
+tabla ausente. Capturas Chromium 1440/1024/820/390/320 px sin desbordes ni errores de JavaScript.
+
+**Pendiente de la Fase 2:** menú lateral contraíble con la nueva estructura del pedido (hoy existen 4 grupos con 20 secciones; se
+reorganiza después de auditar rutas y permisos) y el diseño de las imágenes de referencia, que no llegaron.

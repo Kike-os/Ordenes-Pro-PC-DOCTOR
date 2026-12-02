@@ -3198,6 +3198,9 @@ class Handler(BaseHTTPRequestHandler):
                         try:page=int(arg('page') or 0);per=int(arg('per') or 25)
                         except ValueError:page,per=0,25
                         return self.reply(200,{**invoicing.listing(c,arg('status') if arg('status') in invoicing.STATUS else '',arg('q'),arg('from'),arg('to'),arg('sort'),arg('dir'),page,per,arg('env'),arg('method')),'inventory_alerts':inventory.alert_count(c)})
+                    if path=='/api/invoicing/financial':
+                        import financial_dashboard
+                        return self.reply(200,financial_dashboard.dashboard(c,reception_now(),arg('period'),arg('from'),arg('to')))
                     if path=='/api/invoicing/stats':
                         # Indicadores por período (solo lectura): hoy, mes en curso y el rango elegido. No genera documentos tributarios.
                         return self.reply(200,invoicing.stats(c,reception_now(),arg('from'),arg('to')))
