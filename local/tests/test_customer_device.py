@@ -46,7 +46,7 @@ class CustomerDeviceTests(unittest.TestCase):
         self.assertEqual(pending['evaluation'], 'En evaluación')
         self.assertIsNone(pending['percent'])
         saved = device.battery_view(assessment(
-            85, share=['explanation', 'replacement', 'electrical'],
+            85, share=['explanation', 'replacement', 'electrical', 'hide_health'],
             readings={'battery_nominal': reading('97.543', 'V')},
             findings={'bms': {'status': 'resuelto', 'notes': 'NOTA INTERNA FICTICIA'}},
             installation={'kind': 'new', 'date': '2026-11-28', 'warranty': 'GARANTÍA OCULTA'},
@@ -75,7 +75,7 @@ class CustomerDeviceTests(unittest.TestCase):
         cfg = {**device.DEFAULTS, 'cdi_pending': True, 'cdi_physical': True}
         self.assertEqual(device.battery_view(assessment(in_review=True, percent=None, share=['health']), device.DEFAULTS)['evaluation'], 'En evaluación')
         self.assertFalse(device.battery_view(assessment(in_review=True, percent=None, share=['health']), {**device.DEFAULTS, 'cdi_pending': False}))
-        self.assertFalse(device.battery_view(assessment(None, condition='absent', share=['physical']), device.DEFAULTS))
+        self.assertFalse(device.battery_view(assessment(None, condition='absent', share=['physical', 'hide_health']), device.DEFAULTS))
         absent = device.battery_view(assessment(None, condition='absent', share=['physical']), cfg)
         self.assertEqual(absent['evaluation'], 'Batería ausente')
         self.assertIsNone(absent['percent'])

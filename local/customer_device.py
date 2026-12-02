@@ -224,7 +224,7 @@ def _battery_history(c, oid, cfg, record):
     rows = order_battery.read(c, oid)['history']
     output = []
     for row in rows:
-        if not {'health', 'history'} <= set(row.get('advanced', {}).get('share', [])) or row['percent'] is None:
+        if 'history' not in row.get('advanced', {}).get('share', []) or not order_battery.health_shared(row.get('advanced', {})) or row['percent'] is None:
             continue
         label = row['created_at'][:10] if cfg['cdi_date'] else 'Evaluación registrada'
         pieces = []
@@ -297,8 +297,8 @@ def battery_view(record, cfg):
     advanced = record.get('advanced', {})
     share = set(advanced.get('share', []))
     percent = record['percent'] if record['status'] == 'evaluada' else None
-    health = 'health' in share and cfg['cdi_health']
-    wear = 'health' in share and cfg['cdi_wear']
+    health = order_battery.health_shared(advanced) and cfg['cdi_health']
+    wear = order_battery.health_shared(advanced) and cfg['cdi_wear']
     condition = advanced.get('condition', '')
     readings = advanced.get('readings', {})
     rows = []

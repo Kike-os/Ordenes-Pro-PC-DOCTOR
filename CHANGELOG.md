@@ -4,6 +4,18 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.17.2 — 2026-12-01 22:07 (UTC-05:00)
+
+Salud de batería visible en todos los portátiles
+
+### Mejoras realizadas
+
+- El personal puede ocultar la salud y el desgaste en una evaluación concreta
+
+### Errores corregidos
+
+- La salud y el desgaste de batería se muestran al cliente verificado en todos los portátiles evaluados, también en órdenes anteriores, sin modificar registros
+
 ## v1.17.1 — 2026-12-01 20:51 (UTC-05:00)
 
 Seguimiento verificado directo y salud de batería en la cuenta

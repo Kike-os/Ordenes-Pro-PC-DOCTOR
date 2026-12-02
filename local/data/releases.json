@@ -8,6 +8,26 @@
   },
   "releases": [
     {
+      "version": "1.17.2",
+      "date": "2026-12-01T22:07:42-05:00",
+      "type": "patch",
+      "status": "publicada",
+      "summary": "Salud de batería visible en todos los portátiles",
+      "changes": {
+        "features": [],
+        "improvements": [
+          "El personal puede ocultar la salud y el desgaste en una evaluación concreta"
+        ],
+        "fixes": [
+          "La salud y el desgaste de batería se muestran al cliente verificado en todos los portátiles evaluados, también en órdenes anteriores, sin modificar registros"
+        ],
+        "security": [],
+        "performance": []
+      },
+      "published_by": "Kike-os",
+      "authorized_by": "Kike-os"
+    },
+    {
       "version": "1.17.1",
       "date": "2026-12-01T20:51:01-05:00",
       "type": "patch",

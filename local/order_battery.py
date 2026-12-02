@@ -352,22 +352,28 @@ def image(c, oid, image_id):
     raise BatteryError('Fotografía no disponible.', 404)
 
 
+def health_shared(advanced):
+    """v1.17.2: en un portátil evaluado, la salud y el desgaste se muestran al cliente verificado salvo que el personal los oculte
+    en esa evaluación. El permiso general sigue siendo «Mostrar salud de batería» del portal. No cambia ningún registro guardado."""
+    return 'hide_health' not in (advanced or {}).get('share', [])
+
+
 def customer_assessment(c, oid):
     record = current_assessment(c, oid)
     if not record:
         return []
     advanced = record.get('advanced', {})
     share = advanced.get('share', [])
-    if not share:
+    if not share and not health_shared(advanced):
         return []
     from adi_order import battery_explanation
     rows = [('Diagnóstico', {'pendiente': 'Pendiente de evaluación', 'evaluada': 'Evaluada',
                              'no_evaluada': 'No evaluada'}[record['status']])]
     percent = record['percent']
-    if 'health' in share and percent is not None:
+    if health_shared(advanced) and percent is not None:
         rows.extend((('Salud', f'{percent:g} %'), ('Desgaste', f'{round(100-percent, 2):g} %'),
                      ('Fecha de evaluación', record['created_at'][:10])))
-    if advanced.get('hazards') and ('safety' in share or 'health' in share):
+    if advanced.get('hazards') and ('safety' in share or health_shared(advanced)):
         rows.append(('Advertencia de seguridad', 'No utilice ni cargue la batería.'))
     for key, title in PUBLIC_MEASUREMENTS.items():
         reading = advanced.get('readings', {}).get(key, {})

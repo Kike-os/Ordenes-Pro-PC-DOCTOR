@@ -201,6 +201,26 @@ class Cre7Tests(Fixture, unittest.TestCase):
         self.assertEqual(plain['status'], 200, 'sin «ir» se mantiene la página de cuenta')
         self.assertIn('Saldo de la orden', plain['body'])
 
+    def test_old_evaluations_show_health_without_touching_records(self):
+        self.prepare('portatil', battery='72', rich=False, share=())   # evaluación anterior: sin «Salud y desgaste» compartida
+        before = self.c.execute('SELECT COUNT(*) FROM order_battery_revisions').fetchone()[0]
+        page = self.verified()['body']
+        self.assertIn('data-cdi-battery="72"', page)
+        self.assertIn('Desgaste 28 %', page)
+        self.assertEqual(self.c.execute('SELECT COUNT(*) FROM order_battery_revisions').fetchone()[0], before, 'no se modifica ningún registro')
+        hidden = self.request('/api/orders/%d/battery' % self.oid, cookie=self.cookie)['body']['battery']
+        r = self.request('/api/orders/%d/battery' % self.oid, {'revision': str(hidden['id']), 'status': 'evaluada', 'percent': '72', 'advanced': {'share': ['hide_health']}}, cookie=self.cookie, csrf=self.csrf)
+        self.assertEqual(r['status'], 200, r['body'])
+        page = self.verified()['body']
+        self.assertNotIn('data-cdi-battery="72"', page, 'el personal puede ocultarla en esa evaluación')
+        with app.connect() as c:
+            client_portal.save_settings(c, {'cdi_health': False, 'cdi_wear': False})
+        self.prepare('portatil', battery='64', rich=False, share=())
+        with app.connect() as c:
+            client_portal.save_settings(c, {'cdi_health': False, 'cdi_wear': False})
+        self.assertNotIn('data-cdi-battery="64"', self.verified()['body'], 'el permiso general del portal sigue mandando')
+        self.assertNotIn('64 %', self.public())
+
     def test_battery_by_device_type(self):
         self.assertEqual(order_battery.TYPES, {'portatil', 'notebook', 'gaming'})
         for kind in ('portatil', 'notebook', 'gaming'):

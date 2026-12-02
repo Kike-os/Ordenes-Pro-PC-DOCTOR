@@ -26,3 +26,8 @@ Revertir los commits de la rama. No hay datos que migrar; los campos nuevos vive
 ## v1.16.1
 - **Informe técnico:** «Componentes reemplazados» exige que el repuesto conste como instalado. Los seguimientos «Esperando repuesto» aparecen en «Repuestos en gestión» y las novedades en «Novedades informadas».
 - **Pago desde el seguimiento verificado:** si el presupuesto aprobado admite comprobantes, el resumen financiero abre `/s/<enlace>/cuenta/pago/<presupuesto>` con las cuentas autorizadas y el formulario. Exige la sesión de esa orden, el permiso de saldo y las reglas de Smart Payment Delivery; recibir un comprobante no acredita el pago.
+
+## v1.17.2 · Salud de batería visible en todos los portátiles
+- En un portátil evaluado, la salud y el desgaste se muestran al cliente **verificado** siempre que «Mostrar salud de batería» esté activo en el portal. Ya no depende de una casilla por evaluación, así que las órdenes anteriores se corrigen solas, **sin modificar ningún registro**.
+- El personal puede ocultarla en una evaluación concreta con «Ocultar salud y desgaste al cliente».
+- La página pública sigue sin mostrar el porcentaje.

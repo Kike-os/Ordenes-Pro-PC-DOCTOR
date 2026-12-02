@@ -4913,9 +4913,9 @@ function batteryAdvanced(form, methodFields, record, editable, endpoint, feedbac
  }
  identification.append(el('p','Campos que el cliente podrá consultar tras verificar su acceso.','system-muted'));
  const shareGrid=el('div',undefined,'battery-grid');identification.append(shareGrid);
- const shareLabels={history:'Autorizar esta evaluación en el historial del cliente',physical:'Diagnóstico físico',electrical:'Diagnóstico eléctrico',recommendation:'Recomendación técnica',measurement_source:'Fuente de medición',health:'Salud y desgaste',safety:'Advertencias de seguridad',replacement:'Reemplazo y garantía',explanation:'Explicación de ADI',...Object.fromEntries(Object.entries(batteryReadings).map(([k,v])=>[k,v[0]]))};
- // v1.17.0: en una evaluación nueva «Salud y desgaste» viene marcada (se puede desmarcar); lo ya guardado no cambia.
- for(const [key,title] of Object.entries(shareLabels))sharing[key]=batteryCheckbox(shareGrid,title,saved.share?saved.share.includes(key):key==='health',!editable);
+ const shareLabels={history:'Autorizar esta evaluación en el historial del cliente',physical:'Diagnóstico físico',electrical:'Diagnóstico eléctrico',recommendation:'Recomendación técnica',measurement_source:'Fuente de medición',hide_health:'Ocultar salud y desgaste al cliente',safety:'Advertencias de seguridad',replacement:'Reemplazo y garantía',explanation:'Explicación de ADI',...Object.fromEntries(Object.entries(batteryReadings).map(([k,v])=>[k,v[0]]))};
+ // v1.17.2: la salud y el desgaste de un portátil evaluado se muestran al cliente verificado; esta casilla permite ocultarlos en esta evaluación.
+ for(const [key,title] of Object.entries(shareLabels))sharing[key]=batteryCheckbox(shareGrid,title,!!saved.share?.includes(key),!editable);
  const hazardGrid=el('div',undefined,'battery-grid');safety.append(hazardGrid);
  const condition=CorporateSmartSelect(safety,'Condición física registrada','battery_condition',{'':'Sin registro',wear:'Desgaste natural',undetected:'Batería no detectada',not_charging:'Batería no carga',drain:'Descarga acelerada',absent:'Batería ausente'},saved.condition,!editable);
  condition.control.addEventListener('change',()=>{if(condition.control.value==='absent')form.dispatchEvent(new Event('battery-absent'));});
