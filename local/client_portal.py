@@ -123,7 +123,18 @@ def data(c, order_id, now):
         reasons = order_cancellations.REASONS
     except Exception:
         reasons = {}
-    return {'cancellation': cancel, 'reasons': reasons, 'order': dict(o), 'money': money, 'payments': [{'id': p['id'], 'receipt': p['receipt'], 'at': p['created_at'], 'kind': p['kind'], 'method': p['method_label'],
+    battery = None
+    try:   # resumen de la batería con los mismos permisos del seguimiento verificado
+        import customer_device
+        view = customer_device.view(c, order_id, '', settings(c)).get('battery') or {}
+        pending = customer_device.view(c, order_id, '', settings(c)).get('battery_pending')
+        if view.get('percent') is not None:
+            battery = {'percent': view['percent'], 'wear': view['wear']}
+        elif view.get('evaluation') or pending:
+            battery = {'percent': None, 'label': view.get('evaluation') or 'Diagnóstico pendiente'}
+    except Exception as error:
+        print('portal-battery', type(error).__name__, flush=True)
+    return {'battery': battery, 'cancellation': cancel, 'reasons': reasons, 'order': dict(o), 'money': money, 'payments': [{'id': p['id'], 'receipt': p['receipt'], 'at': p['created_at'], 'kind': p['kind'], 'method': p['method_label'],
                                                             'amount_cents': p['amount_cents']} for p in pays],
             'delivered': o['status'] == 'entregado' or bool(o['delivered_at']), 'invoices': invoices, 'checked_at': now}
 
@@ -153,13 +164,14 @@ def unavailable_page():
     return _page('Consulta no disponible', '<section class="portal-card"><p>El portal de consulta no está disponible en este momento. Comunícate con PC-DOCTOR S.A.</p></section>')
 
 
-def form_page(token, code, message='', tone='info', *, document_kind=''):
+def form_page(token, code, message='', tone='info', *, document_kind='', follow=False):
     e = html.escape
     notice = '<p class="portal-notice" data-tone="%s" role="%s">%s</p>' % (tone, 'alert' if tone == 'error' else 'status', e(message)) if message else ''
     body = ('<section class="portal-card portal-entry">%s<h2>Estado de cuenta y comprobantes</h2>'
-            '<form method="post" action="/s/%s/cuenta" class="portal-form" autocomplete="off">%s'
-            '<small id="last4-hint">El acceso dura %d minutos y solo vale para esta orden.</small><button type="submit">Ver mi estado de cuenta</button></form>'
-            '<p class="portal-back"><a href="/s/%s">Volver al seguimiento de la orden</a></p></section>') % (notice, e(token), public_identity.fields(document_kind, connection=False), MINUTES, e(token))
+            '<form method="post" action="/s/%s/cuenta" class="portal-form" autocomplete="off">%s%s'
+            '<small id="last4-hint">El acceso dura %d minutos y solo vale para esta orden.</small><button type="submit">%s</button></form>'
+            '<p class="portal-back"><a href="/s/%s">Volver al seguimiento de la orden</a></p></section>') % (notice, e(token), public_identity.fields(document_kind, connection=False), '<input type="hidden" name="ir" value="seguimiento">' if follow else '', MINUTES,
+                 'Ver mi seguimiento completo' if follow else 'Ver mi estado de cuenta', e(token))
     return _page('Orden ' + code, body)
 
 
@@ -168,8 +180,12 @@ def account_page(token, info, cfg, *, expires_at=None, verified=False):
     base = '/s/%s/cuenta' % e(token)
     parts = ['<section class="portal-card"><p class="portal-who">%s · Orden <strong>%s</strong> · %s</p><p class="portal-status">Estado: <strong>%s</strong></p></section>'
              % (e(o['client']), e(o['code']), e(' '.join(x for x in (o['brand'], o['model']) if x) or 'Equipo'), e(o['status_label']))]
-    parts.append('<section class="portal-card"><h2>Seguimiento verificado</h2><p>Consulta el equipo y el diagnóstico autorizado.</p>'
-                 '<a class="portal-callout-link" href="%s">Abrir seguimiento verificado</a></section>' % e(smart_links.path_for('diagnostico-tecnico', token)))
+    battery = info.get('battery') or {}
+    health = ('<p class="portal-battery"><strong>Salud de batería: %s</strong>%s</p>' % (
+        e(('%g %%' % battery['percent']).replace('.', ',')) if battery.get('percent') is not None else e(battery.get('label', '')),
+        e(' · Desgaste %g %%' % round(100 - battery['percent'], 2)).replace('.', ',') if battery.get('percent') is not None and battery.get('wear') else '')) if battery else ''
+    parts.append('<section class="portal-card"><h2>Seguimiento verificado</h2><p>Salud de batería, ficha técnica, informe, historial y avance del servicio.</p>%s'
+                 '<a class="portal-callout-link" href="%s">Abrir seguimiento verificado</a></section>' % (health, e(smart_links.path_for('diagnostico-tecnico', token))))
     if cfg['balance']:
         label = 'Saldo a tu favor' if m['credit_cents'] else 'Saldo pendiente'
         parts.append('<section class="portal-card"><h2>Saldo de la orden</h2><dl class="portal-money"><div><dt>Total</dt><dd>%s</dd></div><div><dt>Pagado</dt><dd>%s</dd></div>'
@@ -219,7 +235,8 @@ def account_page(token, info, cfg, *, expires_at=None, verified=False):
 
 
 def tracking_callout(token, verified=False):
-    note = 'Tu identidad está comprobada. Desde aquí también puedes cerrar el acceso.' if verified else 'Verifica tu identidad para consultar la ficha técnica, la batería, los pagos y los documentos. El acceso dura %d minutos.' % MINUTES
+    note = 'Tu identidad está comprobada. Allí también puedes descargar recibos y cerrar el acceso.' if verified else 'Verifica tu identidad para ver la salud de la batería, la ficha técnica, los pagos y los documentos. El acceso dura %d minutos.' % MINUTES
+    href = smart_links.path_for('estado-de-cuenta', token) + ('' if verified else '?ir=seguimiento')
     return ('<section class="portal-callout"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h16v14H3z M3 6l12-3v3 M19 10h3v6h-6v-6z"/></svg>'
-            '<strong>Acceso protegido</strong><a class="portal-callout-link" href="%s">Acceder a mi estado de cuenta</a>'
-            '<small>%s</small></section>') % (html.escape(smart_links.path_for('estado-de-cuenta', token)), note)
+            '<strong>Acceso protegido</strong><a class="portal-callout-link" href="%s">%s</a>'
+            '<small>%s</small></section>') % (html.escape(href), 'Ver pagos y documentos' if verified else 'Ver mi seguimiento completo', note)

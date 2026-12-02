@@ -53,7 +53,7 @@ REPLACEMENT = {'new': 'Batería nueva instalada', 'used': 'Batería usada instal
 EDITION = 'CUSTOMER REPAIR EXPERIENCE 7.0'
 BATTERY_EDITION = 'Battery Health Premium 7.0'
 # Query de estáticos: fuerza recarga tras publicar sin alterar rutas históricas.
-ASSET_V = 'cre-7.0.2'
+ASSET_V = 'cre-7.0.3'
 STYLE = f'<link rel="stylesheet" href="/static/customer-device.css?v={ASSET_V}">'
 ASSETS = (STYLE + f'<link rel="stylesheet" href="/static/battery-widget.css?v={ASSET_V}">'
           f'<script defer src="/static/battery-widget.js?v={ASSET_V}"></script>'

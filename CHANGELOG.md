@@ -4,6 +4,19 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.17.1 — 2026-12-01 20:51 (UTC-05:00)
+
+Seguimiento verificado directo y salud de batería en la cuenta
+
+### Mejoras realizadas
+
+- Al verificar la identidad desde el seguimiento, el cliente llega directo al seguimiento verificado con la salud de batería
+- La página de cuenta muestra la salud de batería y explica qué contiene el seguimiento verificado
+
+### Errores corregidos
+
+- Los enlaces cortos conservan sus parámetros al redirigir
+
 ## v1.17.0 — 2026-12-01 19:08 (UTC-05:00)
 
 WhatsApp Business en citas, pagos y licencias

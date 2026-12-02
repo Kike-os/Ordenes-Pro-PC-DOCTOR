@@ -64,6 +64,27 @@ class Cre7UiTests(Fixture, unittest.TestCase):
                 page.context.close()
             browser.close()
 
+    def test_client_flow_from_tracking_to_battery(self):
+        self.prepare('notebook', battery='85', rich=False)
+        self.serve()
+        import app
+        last4 = str(app.order_document(self.c, self.oid)['identification'])[-4:]
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch()
+            page = browser.new_context(viewport={'width': 390, 'height': 844}).new_page()
+            errors = []
+            page.on('pageerror', lambda e: errors.append(str(e)))
+            page.goto(self.url + '/s/' + self.token)
+            page.get_by_role('link', name='Ver mi seguimiento completo').click()
+            page.locator('.public-identity-panel input:visible').first.click()
+            page.keyboard.type(last4)
+            page.get_by_role('button', name='Ver mi seguimiento completo').click()
+            page.wait_for_url('**/cuenta/seguimiento')
+            expect(page.locator('.c7-body .equip-battery-percent')).to_have_text('85 %')
+            self.assertTrue(page.evaluate('()=>document.documentElement.scrollWidth<=innerWidth+1'))
+            self.assertEqual(errors, [])
+            browser.close()
+
     def test_only_active_stage_is_animated(self):
         self.prepare()
         self.serve()

@@ -171,6 +171,36 @@ class Cre7Tests(Fixture, unittest.TestCase):
         self.prepare('impresora', battery=None, rich=False)
         self.assertNotIn('Salud de batería', self.public())
 
+    def test_verifying_from_tracking_goes_straight_to_the_verified_tracking(self):
+        self.prepare('notebook', battery='85', rich=False)
+        public = self.public()
+        self.assertIn('/%s?ir=seguimiento' % self.token, public)
+        self.assertIn('Ver mi seguimiento completo', public)
+        import smart_links
+        short = self.get(smart_links.path_for('estado-de-cuenta', self.token) + '?ir=seguimiento')
+        self.assertEqual(short['status'], 303)
+        form = self.get('/s/%s/cuenta?ir=seguimiento' % self.token)['body']
+        self.assertIn('name="ir" value="seguimiento"', form)
+        last4 = str(app.order_document(self.c, self.oid)['identification'])[-4:]
+        post = test_client_portal.ClientPortalTests.post_form
+        wrong = post(self, '/s/%s/cuenta' % self.token, {'last4': '9999' if last4 != '9999' else '1111', 'ir': 'seguimiento'})
+        self.assertEqual(wrong['status'], 400)
+        self.assertIsNone(wrong['cookie'])
+        good = post(self, '/s/%s/cuenta' % self.token, {'last4': last4, 'ir': 'seguimiento'})
+        self.assertEqual((good['status'], good['body']), (303, b''))
+        self.assertIn('HttpOnly', good['cookie'])
+        self.assertIn('Path=/s/%s/cuenta;' % self.token, good['cookie'])
+        session = good['cookie'].split(';')[0]
+        page = self.get('/s/%s/cuenta/seguimiento' % self.token, session)['body']
+        self.assertIn('data-cdi-battery="85"', page)
+        again = self.get('/s/%s/cuenta?ir=seguimiento' % self.token, session)
+        self.assertEqual(again['status'], 303)
+        account = self.get('/s/%s/cuenta' % self.token, session)['body']
+        self.assertIn('Salud de batería: 85 %', account)
+        plain = post(self, '/s/%s/cuenta' % self.token, {'last4': last4})
+        self.assertEqual(plain['status'], 200, 'sin «ir» se mantiene la página de cuenta')
+        self.assertIn('Saldo de la orden', plain['body'])
+
     def test_battery_by_device_type(self):
         self.assertEqual(order_battery.TYPES, {'portatil', 'notebook', 'gaming'})
         for kind in ('portatil', 'notebook', 'gaming'):

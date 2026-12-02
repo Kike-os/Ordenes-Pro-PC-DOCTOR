@@ -1262,7 +1262,9 @@ class Handler(BaseHTTPRequestHandler):
         self.smart_link_service = service
         self.smart_link_location = ''
         if redirect:
-            self.smart_link_location = path
+            query = urlsplit(self.path).query
+            # Conserva los parámetros (p. ej. ?ir=seguimiento) al pasar de la ruta corta a la canónica; sin saltos de línea.
+            self.smart_link_location = path + ('?' + query if query and not re.search(r'[\r\n]', query) else '')
             return self.reply(303, b'', 'text/plain; charset=utf-8')
         # Vista previa pública genérica (OG) para slugs canónicos cortos y largos, sin token.
         bare = path.removeprefix('/').rstrip('/')
@@ -1740,7 +1742,9 @@ class Handler(BaseHTTPRequestHandler):
                         expired=client_portal.COOKIE in jar or parse_qs(urlsplit(self.path).query).get('sesion')==['vencida']
                         notice='Tu acceso venció. Vuelve a comprobar tu identidad.' if expired else ''
                         return self.reply(200,client_portal.form_page(token,code,notice,'error' if expired else 'info',
-                                                                    document_kind=client_portal.document_kind(c,oid)),'text/html; charset=utf-8')
+                                                                    document_kind=client_portal.document_kind(c,oid),follow=parse_qs(urlsplit(self.path).query).get('ir')==['seguimiento']),'text/html; charset=utf-8')
+                    if parse_qs(urlsplit(self.path).query).get('ir')==['seguimiento']:
+                        self.smart_link_location='/s/%s/cuenta/seguimiento'%token;return self.reply(303,b'','text/plain; charset=utf-8')   # sesión vigente: directo al seguimiento
                     audit(c,None,'portal_view',oid);c.commit()
                     return self.reply(200,client_portal.account_page(token,client_portal.data(c,oid,now),cfg,expires_at=expiry),'text/html; charset=utf-8')
                 if not expiry:return self.reply(403,client_portal.form_page(token,code,'Tu acceso venció. Confirma de nuevo los últimos cuatro dígitos.','error',document_kind=client_portal.document_kind(c,oid)),'text/html; charset=utf-8')
@@ -3924,6 +3928,10 @@ class Handler(BaseHTTPRequestHandler):
                 expiry=client_portal.session_expiry(c,session,oid,token,now)
                 if not expiry:
                     return self.reply(503,client_portal.unavailable_page(),'text/html; charset=utf-8')
+                if form.get('ir')=='seguimiento':
+                    # Verificado desde el seguimiento: va directo a la ficha con la batería, con la misma sesión de 15 minutos.
+                    self.smart_link_location='/s/%s/cuenta/seguimiento'%token
+                    return self.reply(303,b'','text/plain; charset=utf-8',cookie=cookie)
                 return self.reply(200,client_portal.account_page(token,client_portal.data(c,oid,now),cfg,expires_at=expiry,verified=True),'text/html; charset=utf-8',cookie=cookie)
         part_cancel=re.fullmatch(r'/s/([A-Za-z0-9_-]{1,64})/repuestos/([0-9]{1,9})/cancelar',urlsplit(self.path).path)
         if part_cancel:

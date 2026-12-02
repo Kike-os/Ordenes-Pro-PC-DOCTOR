@@ -127,7 +127,7 @@ def public_page(data,token='',notice='',tone='ok',portal=False):
 STAGES=(('Recepción',('pendiente',)),('Diagnóstico y reparación',('diagnostico','reparacion','esperando_cliente','presupuesto','esperando_repuesto','revision_recurrente','pruebas')),('Listo para retiro',('listo','espera_entrega')),('Entrega',('entregado',)))
 A4_CSS='<link rel="stylesheet" href="/static/seguimiento-a4.css">'
 # Cache bust compartido con la ficha verificada (Customer Repair Experience 7.0).
-ASSET_V = 'cre-7.0.2'
+ASSET_V = 'cre-7.0.3'
 CARD_HEAD = (
     '<!doctype html><html lang="es"><head><meta charset="utf-8">'
     '<meta name="viewport" content="width=device-width,initial-scale=1">'
@@ -365,7 +365,7 @@ def public_card(data,qr_src):
           cre7.adi_html(data,_when,verified)+live+_parts_section(data)+_evidence_section(data)+timeline)
     device=('<section class="c7-card c7-public-device" aria-label="Datos de recepción"><dl class="ticket-facts tw-facts">%s</dl>%s</section>'%(rows,budget)) if rows or budget else ''
     import order_battery
-    battery_hint=('<section class="c7-card c7-battery-hint" aria-label="Salud de batería"><h2>Salud de batería</h2><p>Disponible al verificar tu identidad con los últimos 4 dígitos.</p></section>'
+    battery_hint=('<section class="c7-card c7-battery-hint" aria-label="Salud de batería"><h2>Salud de batería</h2><p>Disponible al verificar tu identidad con los últimos 4 dígitos en «Ver mi seguimiento completo».</p></section>'
                   if verified is None and data.get('portal') and data.get('kind_code') in order_battery.TYPES else '')
     side=cre7.notices_panel(notices)+side_live+device+battery_hint+account+sync
     return ('<article class="ticket tw c7" data-status="%s" data-cre="7.0"><header class="tw-head c7-head"><span class="tw-logo"><img class="ticket-logo" src="/static/logo-original.png" alt="PC-DOCTOR S.A." width="2826" height="2049"></span>'
