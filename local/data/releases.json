@@ -8,6 +8,27 @@
   },
   "releases": [
     {
+      "version": "1.17.0",
+      "date": "2026-12-01T19:08:54-05:00",
+      "type": "minor",
+      "status": "publicada",
+      "summary": "WhatsApp Business en citas, pagos y licencias",
+      "changes": {
+        "features": [
+          "Textos propuestos de plantillas de anticipo, pago y licencias para presentarlos a Meta"
+        ],
+        "improvements": [
+          "Citas, recibos de pago y licencias vinculadas a una orden abren la ventana de WhatsApp Business con la plantilla aprobada",
+          "Los accesos que abren wa.me se identifican como «Abrir chat manual»: solo abren la conversación y no cuentan como envío"
+        ],
+        "fixes": [],
+        "security": [],
+        "performance": []
+      },
+      "published_by": "Kike-os",
+      "authorized_by": "Kike-os"
+    },
+    {
       "version": "1.16.1",
       "date": "2026-12-01T14:39:54-05:00",
       "type": "patch",

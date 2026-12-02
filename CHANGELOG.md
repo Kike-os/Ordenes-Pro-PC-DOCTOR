@@ -4,6 +4,19 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.17.0 — 2026-12-01 19:08 (UTC-05:00)
+
+WhatsApp Business en citas, pagos y licencias
+
+### Nuevas funcionalidades
+
+- Textos propuestos de plantillas de anticipo, pago y licencias para presentarlos a Meta
+
+### Mejoras realizadas
+
+- Citas, recibos de pago y licencias vinculadas a una orden abren la ventana de WhatsApp Business con la plantilla aprobada
+- Los accesos que abren wa.me se identifican como «Abrir chat manual»: solo abren la conversación y no cuentan como envío
+
 ## v1.16.1 — 2026-12-01 14:39 (UTC-05:00)
 
 Informe técnico exacto y comprobante desde el seguimiento
