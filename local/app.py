@@ -3613,7 +3613,8 @@ class Handler(BaseHTTPRequestHandler):
                         if unit.isdigit() and c.execute('SELECT 1 FROM license_units WHERE id=? AND client_id IS NOT NULL',(int(unit),)).fetchone():return send(200,license_whatsapp.options(c,license_whatsapp.UNIT,int(unit),now))
                         return self.reply(404,{'error':'Venta o licencia no disponible.'})
                     if path=='/api/licenses/renewal-center':
-                        import license_intelligence;return send(200,license_intelligence.renewal_center(c,now))
+                        import license_intelligence
+                        return send(200,license_intelligence.renewal_center(c,now))
                     if path=='/api/licenses/intelligence':
                         # License Management Pro 5.0 · ADI License Intelligence: resumen ejecutivo de solo lectura con datos reales.
                         import license_intelligence
