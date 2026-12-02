@@ -64,7 +64,8 @@ document.addEventListener('click',event=>{if(event.target.closest('[data-print]'
 // escribe o tiene una ventana abierta (lo hace al terminar). Sin JavaScript, la página se recarga sola cada 3 minutos.
 // Slugs cortos canónicos (seguimiento, ticket, repuestos) y rutas largas legadas; el endpoint de huella sigue en /s/<token>/estado.
 (()=>{const box=document.querySelector('.tw-progress[data-sig]');
- const m=location.pathname.match(/^\/(?:s|seguimiento|seguimiento-reparacion|ticket|ticket-digital|repuestos|seguimiento-repuestos)\/([A-Za-z0-9_-]{1,64})(?:\/cuenta\/seguimiento)?$/);
+ // Smart Link Center 4.1: en /seguimiento la dirección no lleva el enlace; la huella se consulta en la ruta que publica la propia página.
+ const m=(box?.dataset.state||'').match(/^\/s\/([A-Za-z0-9_-]{1,64})\/estado$/)||location.pathname.match(/^\/(?:s|seguimiento|seguimiento-reparacion|ticket|ticket-digital|repuestos|seguimiento-repuestos)\/([A-Za-z0-9_-]{1,64})(?:\/cuenta\/seguimiento)?$/);
  if(!box||!m)return;
  const token=m[1];
  if(!/^[A-Za-z0-9_-]{8,64}$/.test(token))return;

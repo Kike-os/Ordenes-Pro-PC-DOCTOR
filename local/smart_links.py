@@ -209,6 +209,18 @@ def resolve(path):
     return '', raw, False
 
 
+# Smart Link Center 4.1 — dirección limpia del seguimiento. Los enlaces con token (QR, WhatsApp, correo, PDF) se canjean por una
+# sesión protegida y el navegador queda exactamente en CLEAN_PATH. Los enlaces históricos siguen funcionando.
+CLEAN_PATH = '/seguimiento'
+CLEAN_COOKIE = 'pcdoctor_seg'
+CLEAN_DAYS = 30
+
+
+def clean_url():
+    """Dirección visible del seguimiento (sin códigos): https://<dominio>/seguimiento."""
+    return public_base_url() + CLEAN_PATH
+
+
 def path_for(service, token, document=None):
     part = str(token)
     if not re.fullmatch(TOKEN_PART, part):

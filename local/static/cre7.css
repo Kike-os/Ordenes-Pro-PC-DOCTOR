@@ -113,3 +113,7 @@
  .c7 .c7-band{margin:0 12px;grid-template-columns:repeat(2,minmax(0,1fr))}.c7 .c7-actions{margin:8px 12px 0}.c7-body{padding:10px 12px 14px}
 }
 @media(max-width:360px){.c7 .c7-band{grid-template-columns:minmax(0,1fr)}.c7 .tw-codes{grid-template-columns:minmax(0,1fr);justify-items:center}}
+/* Smart Link Center 4.1: la verificación se pide con un formulario en /seguimiento; el botón conserva el aspecto del enlace anterior. */
+.portal-callout-form{grid-column:1/-1;margin:0}
+.portal-callout-form button.portal-callout-link{width:100%;border:0;font:inherit;font-weight:600;cursor:pointer}
+.portal-callout-form button.portal-callout-link:focus-visible{outline:2px solid var(--op-focus);outline-offset:2px}

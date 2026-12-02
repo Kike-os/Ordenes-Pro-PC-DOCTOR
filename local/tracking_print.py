@@ -387,7 +387,7 @@ def staff_document(c, oid):
 
 HEAD = ('<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer">'
         '<meta name="robots" content="noindex,nofollow"><title>Seguimiento A4 %s | PC-DOCTOR S.A.</title><link rel="icon" href="/favicon.ico?v=2" sizes="48x48">'
-        '<link rel="stylesheet" href="/static/ticket.css"><link rel="stylesheet" href="/static/seguimiento-a4.css"><script defer src="/static/ticket.js"></script></head>')
+        '<link rel="stylesheet" href="/static/ticket.css"><link rel="stylesheet" href="/static/seguimiento-a4.css"><script defer src="/static/ticket.js?v=slc-4.1"></script></head>')
 
 
 def staff_page(c, oid, qr_src):

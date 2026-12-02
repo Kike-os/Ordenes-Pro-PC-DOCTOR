@@ -1255,6 +1255,147 @@ class Handler(BaseHTTPRequestHandler):
         code=c.execute("SELECT COALESCE(code,'OP-'||printf('%05d',id)) FROM orders WHERE id=?",(oid,)).fetchone()[0]
         return None,cfg,None,(403,client_portal.form_page(token,code,'Tu acceso venció. Confirma de nuevo los últimos cuatro dígitos.','error',document_kind=client_portal.document_kind(c,oid)),html_type)
 
+    # Smart Link Center 4.1 — dirección limpia /seguimiento. El enlace seguro del cliente (QR, WhatsApp, correo, PDF) se canjea por una
+    # sesión de seguimiento (cookie HttpOnly, SameSite=Lax, ruta /seguimiento) y el navegador queda en /seguimiento sin códigos visibles.
+    # La verificación de identidad abre la misma sesión protegida de 15 minutos del portal, también válida en /seguimiento.
+    def browser_navigation(self):
+        """Navegación de nivel superior de un navegador (no fetch, imágenes ni clientes de prueba)."""
+        mode=self.headers.get('Sec-Fetch-Mode','')
+        if mode:return mode=='navigate'
+        return 'text/html' in (self.headers.get('Accept','') or '')
+
+    def request_cookies(self):
+        jar=SimpleCookie()
+        try:jar.load(self.headers.get('Cookie',''))
+        except Exception:pass
+        return jar
+
+    def clean_cookies(self,token=None,portal=None,portal_path=None):
+        """Cookies de la sesión limpia: token=None no toca el seguimiento, ''/vacío las borra."""
+        secure='; Secure' if self.secure_cookies() else ''
+        out=[]
+        if token is not None:
+            out.append('%s=%s; Path=%s; HttpOnly; SameSite=Lax; Max-Age=%d%s'%(smart_links.CLEAN_COOKIE,token,smart_links.CLEAN_PATH,smart_links.CLEAN_DAYS*86400 if token else 0,secure))
+        if portal is not None:
+            import client_portal
+            age=client_portal.MINUTES*60 if portal else 0
+            for where in filter(None,(smart_links.CLEAN_PATH,portal_path)):
+                out.append('%s=%s; Path=%s; HttpOnly; SameSite=Strict; Max-Age=%d%s'%(client_portal.COOKIE,portal,where,age,secure))
+        return out
+
+    def tracking_public_html(self,c,found,token,clean=False):
+        import order_tracking,client_portal
+        portal_on=client_portal.installed(c) and client_portal.settings(c)['enabled']
+        if portal_on:
+            try:found['public_battery']=__import__('customer_device').public_battery(c,found['id'],client_portal.settings(c))
+            except Exception as error:print('public-battery',type(error).__name__,flush=True)
+        try:found['cancellation']=__import__('order_cancellations').public_state(c,found['id']) if __import__('order_cancellations').installed(c) else None
+        except Exception:found['cancellation']=None
+        return order_tracking.public_page(found,token,portal=portal_on,clean=clean)
+
+    def tracking_verified_html(self,c,token,oid,cfg,expiry,now,clean=False):
+        import order_tracking,customer_device,order_cancellations
+        found=order_tracking.lookup(c,token)
+        if not found:return None
+        found['cancellation']=order_cancellations.public_state(c,oid) if order_cancellations.installed(c) else None
+        found['customer_device']=customer_device.view(c,oid,token,cfg)
+        found['customer_device_print']=cfg['cdi_print']
+        found['customer_device_checked']=now.isoformat(timespec='seconds')
+        found['customer_device_expiry']=expiry.isoformat(timespec='seconds')
+        return order_tracking.public_page(found,token,portal=True,clean=clean)
+
+    def clean_tracking_get(self,c):
+        """GET /seguimiento: sesión de seguimiento → ficha (verificada si la sesión del portal sigue vigente); sin sesión → consulta."""
+        import order_tracking,client_portal
+        html_type='text/html; charset=utf-8'
+        self.smart_link_service='seguimiento-reparacion'
+        # Contador propio: las imágenes QR/código de barras de la página no deben agotar las aperturas de /seguimiento.
+        if limited(c,'seguimiento-ip:'+digest(self.client_address[0]),60,300):
+            c.commit();return self.reply(429,client_portal.lookup_page('Demasiadas consultas desde esta conexión. Espera unos minutos y vuelve a intentarlo.','error'),html_type)
+        jar=self.request_cookies()
+        token=jar[smart_links.CLEAN_COOKIE].value if smart_links.CLEAN_COOKIE in jar else ''
+        found=order_tracking.lookup(c,token) if token else None
+        if not found:
+            # Sin sesión (o enlace revocado): se pide el número de orden y la verificación de identidad. Una cookie inválida se borra.
+            return self.reply(200,client_portal.lookup_page(),html_type,cookie=self.clean_cookies('') if token else None)
+        cfg=client_portal.settings(c)
+        if client_portal.installed(c) and cfg['enabled']:
+            now=reception_now()
+            expiry=client_portal.session_expiry(c,jar[client_portal.COOKIE].value if client_portal.COOKIE in jar else '',found['id'],token,now)
+            if expiry:
+                page=self.tracking_verified_html(c,token,found['id'],cfg,expiry,now,clean=True)
+                if page:
+                    audit(c,None,'portal_tracking_view',found['id']);c.commit()
+                    return self.reply(200,page,html_type)
+        return self.reply(200,self.tracking_public_html(c,found,token,clean=True),html_type)
+
+    def clean_tracking_post(self):
+        """POST /seguimiento: consulta por número de orden + 4 dígitos, o verificación de identidad de la sesión de seguimiento."""
+        import order_tracking,client_portal
+        html_type='text/html; charset=utf-8'
+        self.smart_link_service='seguimiento-reparacion'
+        origin=self.headers.get('Origin')
+        # Formularios enviados desde sitios ajenos: rechazados. Con «no-referrer» el navegador envía Origin: null, por eso manda
+        # Sec-Fetch-Site cuando existe; si no, un Origin explícito debe ser el de la petición o el configurado.
+        fetch_site=self.headers.get('Sec-Fetch-Site','')
+        if fetch_site:
+            if fetch_site not in ('same-origin','none'):return self.reply(403,{'error':'Solicitud no autorizada.'})
+        elif origin and origin!='null' and not (urlsplit(origin).netloc==(self.headers.get('Host') or '') or allowed_request_origin(origin,os.getenv('APP_URL','http://127.0.0.1:8010').rstrip('/'))):
+            return self.reply(403,{'error':'Solicitud no autorizada.'})
+        try:length=int(self.headers.get('Content-Length','0') or 0)
+        except ValueError:length=0
+        if length<0 or length>2000:return self.reply(400,{'error':'Solicitud inválida.'})
+        form={key:values[0] for key,values in parse_qs(self.rfile.read(length).decode('utf-8','replace') if length else '',keep_blank_values=True).items()}
+        action=form.get('accion','')
+        jar=self.request_cookies()
+        with connect() as c:
+            cfg=client_portal.settings(c);portal_on=client_portal.installed(c) and cfg['enabled']
+            if action=='consultar':
+                if limited(c,'seguimiento-try-ip:'+digest(self.client_address[0]),20,3600):
+                    c.commit();return self.reply(429,client_portal.lookup_page('Demasiados intentos. Espera unos minutos o comunícate con PC-DOCTOR S.A.','error'),html_type)
+                oid,token=client_portal.find_link(c,form.get('orden',''))
+                if oid and limited(c,'portal-try:'+digest(token),6,900):
+                    c.commit();return self.reply(429,client_portal.lookup_page('Demasiados intentos. Espera unos minutos o comunícate con PC-DOCTOR S.A.','error'),html_type)
+                # Mensaje genérico: no revela si la orden existe, si tiene enlace activo o identificación registrada.
+                if not oid or client_portal.verify(c,oid,form.get('last4',''))!='ok':
+                    if oid:audit(c,None,'portal_failed',oid)
+                    c.commit();return self.reply(400,client_portal.lookup_page('No encontramos una orden con esos datos. Revisa el número de orden y los dígitos.','error'),html_type)
+            elif action in ('identidad','verificar'):
+                token=jar[smart_links.CLEAN_COOKIE].value if smart_links.CLEAN_COOKIE in jar else ''
+                oid=order_tracking.lookup_id(c,token)
+                if not oid:
+                    self.smart_link_location=smart_links.CLEAN_PATH
+                    return self.reply(303,b'','text/plain; charset=utf-8',cookie=self.clean_cookies('') if token else None)
+                if not portal_on:return self.reply(503,client_portal.unavailable_page(),html_type)
+                code=c.execute("SELECT COALESCE(code,'OP-'||printf('%05d',id)) FROM orders WHERE id=?",(oid,)).fetchone()[0]
+                kind=client_portal.document_kind(c,oid)
+                now=reception_now()
+                if client_portal.session_expiry(c,jar[client_portal.COOKIE].value if client_portal.COOKIE in jar else '',oid,token,now):
+                    self.smart_link_location=smart_links.CLEAN_PATH   # ya verificado: directo a la ficha
+                    return self.reply(303,b'','text/plain; charset=utf-8')
+                if action=='identidad':
+                    return self.reply(200,client_portal.form_page(token,code,document_kind=kind,clean=True),html_type)
+                if limited(c,'portal-try:'+digest(token),6,900) or limited(c,'portal-try-ip:'+digest(self.client_address[0]),20,3600):
+                    c.commit();return self.reply(429,client_portal.form_page(token,code,'Demasiados intentos. Espera unos minutos o comunícate con PC-DOCTOR S.A.','error',document_kind=kind,clean=True),html_type)
+                result=client_portal.verify(c,oid,form.get('last4',''))
+                if result!='ok':
+                    audit(c,None,'portal_failed',oid);c.commit()
+                    text=public_identity.MISMATCH + '.' if result=='no' else 'La orden no tiene una identificación registrada. Comunícate con PC-DOCTOR S.A.'
+                    return self.reply(400,client_portal.form_page(token,code,text,'error',document_kind=kind,clean=True),html_type)
+            else:
+                return self.reply(400,client_portal.lookup_page('Solicitud inválida.','error'),html_type)
+            # Identidad comprobada: sesión de seguimiento + sesión protegida del portal (si está activo) y vuelta a /seguimiento.
+            cookies=self.clean_cookies(token)
+            if portal_on:
+                now=reception_now();session=client_portal.open_session(c,oid,token,now,self.client_address[0])
+                cookies+=self.clean_cookies(portal=session,portal_path='/s/'+token+'/cuenta')
+                audit(c,None,'portal_verified',oid)
+            else:
+                audit(c,None,'tracking_lookup_verified',oid)
+            c.commit()
+            self.smart_link_location=smart_links.CLEAN_PATH
+            return self.reply(303,b'','text/plain; charset=utf-8',cookie=cookies)
+
     def do_GET(self):
         self.hide_costs=False   # 1.5.291: se decide en cada petición (una conexión puede atender varias)
         path = urlsplit(self.path).path
@@ -1266,6 +1407,8 @@ class Handler(BaseHTTPRequestHandler):
             # Conserva los parámetros (p. ej. ?ir=seguimiento) al pasar de la ruta corta a la canónica; sin saltos de línea.
             self.smart_link_location = path + ('?' + query if query and not re.search(r'[\r\n]', query) else '')
             return self.reply(303, b'', 'text/plain; charset=utf-8')
+        if path in (smart_links.CLEAN_PATH,smart_links.CLEAN_PATH+'/'):
+            with connect() as c:return self.clean_tracking_get(c)
         # Vista previa pública genérica (OG) para slugs canónicos cortos y largos, sin token.
         bare = path.removeprefix('/').rstrip('/')
         service_key = smart_links.service_for_slug(bare)
@@ -1744,6 +1887,8 @@ class Handler(BaseHTTPRequestHandler):
                         return self.reply(200,client_portal.form_page(token,code,notice,'error' if expired else 'info',
                                                                     document_kind=client_portal.document_kind(c,oid),follow=parse_qs(urlsplit(self.path).query).get('ir')==['seguimiento']),'text/html; charset=utf-8')
                     if parse_qs(urlsplit(self.path).query).get('ir')==['seguimiento']:
+                        if self.browser_navigation():
+                            self.smart_link_location=smart_links.CLEAN_PATH;return self.reply(303,b'','text/plain; charset=utf-8',cookie=self.clean_cookies(token,jar[client_portal.COOKIE].value))
                         self.smart_link_location='/s/%s/cuenta/seguimiento'%token;return self.reply(303,b'','text/plain; charset=utf-8')   # sesión vigente: directo al seguimiento
                     audit(c,None,'portal_view',oid);c.commit()
                     return self.reply(200,client_portal.account_page(token,client_portal.data(c,oid,now),cfg,expires_at=expiry),'text/html; charset=utf-8')
@@ -1761,15 +1906,12 @@ class Handler(BaseHTTPRequestHandler):
                         return self.reply(200,{'html':rendered,'side':side,'print':printed,'snapshot':digest(rendered+side+printed),
                                                'quote_pending':(info.get('quote') or {}).get('status')=='enviado',
                                                'checked_at':now.isoformat(timespec='seconds')})
-                    found=order_tracking.lookup(c,token)
-                    if not found:return self.reply(404,order_tracking.missing_page(),'text/html; charset=utf-8')
-                    import order_cancellations
-                    found['cancellation']=order_cancellations.public_state(c,oid) if order_cancellations.installed(c) else None
-                    found['customer_device']=info
-                    found['customer_device_print']=cfg['cdi_print']
-                    found['customer_device_checked']=now.isoformat(timespec='seconds')
-                    found['customer_device_expiry']=expiry.isoformat(timespec='seconds')
-                    return self.reply(200,order_tracking.public_page(found,token,portal=True),'text/html; charset=utf-8')
+                    if self.browser_navigation():
+                        self.smart_link_service='seguimiento-reparacion';self.smart_link_location=smart_links.CLEAN_PATH
+                        return self.reply(303,b'','text/plain; charset=utf-8',cookie=self.clean_cookies(token,jar[client_portal.COOKIE].value))
+                    page=self.tracking_verified_html(c,token,oid,cfg,expiry,now)
+                    if not page:return self.reply(404,order_tracking.missing_page(),'text/html; charset=utf-8')
+                    return self.reply(200,page,'text/html; charset=utf-8')
                 doc=portal_route[2]
                 import vouchers
                 if doc.startswith('recibo/'):
@@ -1816,20 +1958,17 @@ class Handler(BaseHTTPRequestHandler):
                 import order_tracking
                 if limited(c,'tracking-ip:'+digest(self.client_address[0]),120 if tracking_page[2] else 40,300):return self.reply(429,{'error':'Demasiadas consultas. Intenta más tarde.'})
                 found=order_tracking.lookup(c,tracking_page[1])
+                if found and not tracking_page[2] and self.browser_navigation():
+                    # Enlaces del QR, WhatsApp, correo y PDF (cortos o históricos): el navegador queda en /seguimiento, sin el código en la dirección.
+                    self.smart_link_service='seguimiento-reparacion';self.smart_link_location=smart_links.CLEAN_PATH
+                    return self.reply(303,b'','text/plain; charset=utf-8',cookie=self.clean_cookies(tracking_page[1]))
                 if tracking_page[2]:
                     # Códigos reales de la tarjeta pública: el QR lleva al propio enlace de seguimiento y el de barras al número de la orden.
                     if not found:return self.reply(404,{'error':'Enlace no disponible.'})
                     if tracking_page[2]=='/qr.svg':return self.reply(200,qr_image(order_tracking.legacy_url(tracking_page[1])+'#'+found['code'],'svg'),'image/svg+xml')
                     import barcode128
                     return self.reply(200,barcode128.svg(found['code']),'image/svg+xml')
-                portal_on=bool(found) and __import__('client_portal').installed(c) and __import__('client_portal').settings(c)['enabled']
-                if found and portal_on:
-                    try:found['public_battery']=__import__('customer_device').public_battery(c,found['id'],__import__('client_portal').settings(c))
-                    except Exception as error:print('public-battery',type(error).__name__,flush=True)
-                if found:
-                    try:found['cancellation']=__import__('order_cancellations').public_state(c,found['id']) if __import__('order_cancellations').installed(c) else None
-                    except Exception:found['cancellation']=None
-                return self.reply(200 if found else 404,order_tracking.public_page(found,tracking_page[1],portal=portal_on) if found else order_tracking.missing_page(),'text/html; charset=utf-8')
+                return self.reply(200 if found else 404,self.tracking_public_html(c,found,tracking_page[1]) if found else order_tracking.missing_page(),'text/html; charset=utf-8')
             if path == '/conditions':
                 active=service_terms.current(c,reception_now())
                 if not active:return self.reply(404,{'error':'Las condiciones vigentes aún no han sido publicadas.'})
@@ -3881,6 +4020,7 @@ class Handler(BaseHTTPRequestHandler):
                     audit(c,None,'payment_proof_received',proof)
                 c.commit()
             return self.reply(200,page,'text/html; charset=utf-8')
+        if urlsplit(self.path).path in (smart_links.CLEAN_PATH,smart_links.CLEAN_PATH+'/'):return self.clean_tracking_post()
         portal_post=re.fullmatch(r'/s/([A-Za-z0-9_-]{1,64})/cuenta(/salir|/cancelar)?',urlsplit(self.path).path)
         if portal_post:
             # Portal seguro del cliente: verificación con los últimos 4 dígitos (intentos limitados) o cierre del acceso.
@@ -3918,7 +4058,7 @@ class Handler(BaseHTTPRequestHandler):
                     except Exception:pass
                     client_portal.close_session(c,jar[client_portal.COOKIE].value if client_portal.COOKIE in jar else '');c.commit()
                     return self.reply(200,client_portal.form_page(token,code,'Cerraste el acceso. Para volver a consultar, confirma de nuevo tus datos.',document_kind=client_portal.document_kind(c,oid)),'text/html; charset=utf-8',
-                                      cookie='%s=; Path=%s; HttpOnly; SameSite=Strict; Max-Age=0%s'%(client_portal.COOKIE,path_cookie,secure))
+                                      cookie=self.clean_cookies(portal='',portal_path=path_cookie))
                 if limited(c,'portal-try:'+digest(token),6,900) or limited(c,'portal-try-ip:'+digest(self.client_address[0]),20,3600):
                     c.commit();return self.reply(429,client_portal.form_page(token,code,'Demasiados intentos. Espera unos minutos o comunícate con PC-DOCTOR S.A.','error',document_kind=client_portal.document_kind(c,oid)),'text/html; charset=utf-8')
                 result=client_portal.verify(c,oid,form.get('last4',''))
@@ -3933,8 +4073,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self.reply(503,client_portal.unavailable_page(),'text/html; charset=utf-8')
                 if form.get('ir')=='seguimiento':
                     # Verificado desde el seguimiento: va directo a la ficha con la batería, con la misma sesión de 15 minutos.
-                    self.smart_link_location='/s/%s/cuenta/seguimiento'%token
-                    return self.reply(303,b'','text/plain; charset=utf-8',cookie=cookie)
+                    self.smart_link_location=smart_links.CLEAN_PATH
+                    return self.reply(303,b'','text/plain; charset=utf-8',cookie=[cookie]+self.clean_cookies(token,session))
                 return self.reply(200,client_portal.account_page(token,client_portal.data(c,oid,now),cfg,expires_at=expiry,verified=True),'text/html; charset=utf-8',cookie=cookie)
         part_cancel=re.fullmatch(r'/s/([A-Za-z0-9_-]{1,64})/repuestos/([0-9]{1,9})/cancelar',urlsplit(self.path).path)
         if part_cancel:

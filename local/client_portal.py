@@ -14,6 +14,8 @@ Solo lectura: nada de lo que hace el cliente cambia pagos, órdenes ni facturas.
 import hashlib
 import hmac
 import html
+import re
+from reception import ORDER_CODE_PATTERN
 import smart_links
 import json
 import public_identity
@@ -155,7 +157,7 @@ def _date(value):
 
 def _page(title, body, fallback=''):
     return ('<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer">'
-            '<meta name="robots" content="noindex,nofollow"><title>%s | PC-DOCTOR S.A.</title><link rel="icon" href="/favicon.ico?v=2" sizes="48x48"><link rel="stylesheet" href="/static/portal.css">%s%s</head>'
+            '<meta name="robots" content="noindex,nofollow"><title>%s | PC-DOCTOR S.A.</title><link rel="icon" href="/favicon.ico?v=2" sizes="48x48"><link rel="stylesheet" href="/static/portal.css?v=slc-4.1">%s%s</head>'
             '<body><main class="portal"><header class="portal-head"><img src="/static/logo-original.png" alt="PC-DOCTOR S.A." width="132"><div><p class="portal-kicker">Portal seguro del cliente</p>'
             '<h1>%s</h1></div>%s</header>%s<footer class="portal-foot"><p>PC-DOCTOR S.A. · Servicio técnico especializado</p></footer></main></body></html>') % (html.escape(title), public_identity.ASSETS, fallback, html.escape(title).replace('-', '\u2011'), public_identity.connection_badge(), body)   # guion que no corta el número de orden
 
@@ -164,15 +166,49 @@ def unavailable_page():
     return _page('Consulta no disponible', '<section class="portal-card"><p>El portal de consulta no está disponible en este momento. Comunícate con PC-DOCTOR S.A.</p></section>')
 
 
-def form_page(token, code, message='', tone='info', *, document_kind='', follow=False):
+def form_page(token, code, message='', tone='info', *, document_kind='', follow=False, clean=False):
     e = html.escape
     notice = '<p class="portal-notice" data-tone="%s" role="%s">%s</p>' % (tone, 'alert' if tone == 'error' else 'status', e(message)) if message else ''
-    body = ('<section class="portal-card portal-entry">%s<h2>Estado de cuenta y comprobantes</h2>'
-            '<form method="post" action="/s/%s/cuenta" class="portal-form" autocomplete="off">%s%s'
+    if clean:
+        # Smart Link Center 4.1: verificación en la dirección limpia /seguimiento; el enlace sale de la sesión protegida, no de la URL.
+        action, hidden, back, button = CLEAN_PATH, '<input type="hidden" name="accion" value="verificar">', CLEAN_PATH, 'Ver mi seguimiento completo'
+    else:
+        action, back = '/s/%s/cuenta' % e(token), '/s/%s' % e(token)
+        hidden, button = '<input type="hidden" name="ir" value="seguimiento">' if follow else '', 'Ver mi seguimiento completo' if follow else 'Ver mi estado de cuenta'
+    body = ('<section class="portal-card portal-entry">%s<h2>%s</h2>'
+            '<form method="post" action="%s" class="portal-form" autocomplete="off">%s%s'
             '<small id="last4-hint">El acceso dura %d minutos y solo vale para esta orden.</small><button type="submit">%s</button></form>'
-            '<p class="portal-back"><a href="/s/%s">Volver al seguimiento de la orden</a></p></section>') % (notice, e(token), public_identity.fields(document_kind, connection=False), '<input type="hidden" name="ir" value="seguimiento">' if follow else '', MINUTES,
-                 'Ver mi seguimiento completo' if follow else 'Ver mi estado de cuenta', e(token))
+            '<p class="portal-back"><a href="%s">Volver al seguimiento de la orden</a></p></section>') % (
+        notice, 'Verifica tu identidad' if clean else 'Estado de cuenta y comprobantes', action, public_identity.fields(document_kind, connection=False), hidden, MINUTES, button, back)
     return _page('Orden ' + code, body)
+
+
+CLEAN_PATH = smart_links.CLEAN_PATH
+
+
+def lookup_page(message='', tone='info'):
+    """Consulta sin sesión en /seguimiento: número de orden + últimos 4 dígitos (errores genéricos, intentos limitados)."""
+    e = html.escape
+    notice = '<p class="portal-notice" data-tone="%s" role="%s">%s</p>' % (tone, 'alert' if tone == 'error' else 'status', e(message)) if message else ''
+    body = ('<section class="portal-card portal-entry">%s<h2>Consulta tu reparación</h2>'
+            '<p class="portal-soft">Abre el enlace que te enviamos por WhatsApp o correo, escanea el QR de tu comprobante o ingresa tus datos.</p>'
+            '<form method="post" action="%s" class="portal-form" autocomplete="off"><input type="hidden" name="accion" value="consultar">'
+            '<label class="portal-order"><span>Número de orden</span><input name="orden" maxlength="24" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="PCD-20261202-0001" required></label>%s'
+            '<small>Por seguridad, el acceso queda protegido en este navegador y la dirección no muestra códigos.</small><button type="submit">Consultar seguimiento</button></form></section>') % (
+        notice, CLEAN_PATH, public_identity.fields('', connection=False))
+    return _page('Seguimiento de reparación', body)
+
+
+def find_link(c, code):
+    """(orden, enlace de seguimiento activo) por el número visible de la orden, o (None, '')."""
+    value = re.sub(r'\s+', '', str(code or '')).upper()
+    if not re.fullmatch(ORDER_CODE_PATTERN, value):
+        return None, ''
+    row = c.execute("SELECT id FROM orders WHERE code=? OR ((code IS NULL OR code='') AND 'OP-'||printf('%05d',id)=?) LIMIT 1", (value, value)).fetchone()
+    if not row:
+        return None, ''
+    link = c.execute("SELECT token FROM order_tracking_links WHERE order_id=? AND revoked_at='' ORDER BY id DESC LIMIT 1", (row[0],)).fetchone()
+    return (row[0], link[0]) if link else (None, '')
 
 
 def account_page(token, info, cfg, *, expires_at=None, verified=False):
@@ -234,9 +270,15 @@ def account_page(token, info, cfg, *, expires_at=None, verified=False):
     return _page('Orden ' + o['code'], content, fallback)
 
 
-def tracking_callout(token, verified=False):
+def tracking_callout(token, verified=False, clean=False):
     note = 'Tu identidad está comprobada. Allí también puedes descargar recibos y cerrar el acceso.' if verified else 'Verifica tu identidad para ver la ficha técnica, el informe, los pagos y los documentos. El acceso dura %d minutos.' % MINUTES
+    icon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h16v14H3z M3 6l12-3v3 M19 10h3v6h-6v-6z"/></svg>'
+    if clean and not verified:
+        # En /seguimiento la verificación se pide sin salir de la dirección limpia (formulario POST, sin token en la URL).
+        return ('<section class="portal-callout">%s<strong>Acceso protegido</strong><form method="post" action="%s" class="portal-callout-form">'
+                '<input type="hidden" name="accion" value="identidad"><button type="submit" class="portal-callout-link">Ver mi seguimiento completo</button></form>'
+                '<small>%s</small></section>') % (icon, CLEAN_PATH, note)
     href = smart_links.path_for('estado-de-cuenta', token) + ('' if verified else '?ir=seguimiento')
-    return ('<section class="portal-callout"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h16v14H3z M3 6l12-3v3 M19 10h3v6h-6v-6z"/></svg>'
+    return ('<section class="portal-callout">%s'
             '<strong>Acceso protegido</strong><a class="portal-callout-link" href="%s">%s</a>'
-            '<small>%s</small></section>') % (html.escape(href), 'Ver pagos y documentos' if verified else 'Ver mi seguimiento completo', note)
+            '<small>%s</small></section>') % (icon, html.escape(href), 'Ver pagos y documentos' if verified else 'Ver mi seguimiento completo', note)

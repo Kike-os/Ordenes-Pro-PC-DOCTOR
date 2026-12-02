@@ -52,3 +52,7 @@ body{margin:0;background:var(--op-bg);color:var(--op-text);font:15px/1.5 var(--o
 @media(max-width:420px){.portal-head .public-identity-connection{flex-basis:100%}}
 @media(prefers-reduced-motion:reduce){.portal-session:not([hidden]),.portal-notice[data-tone=error]{animation:none}}
 .portal-battery{margin:0 0 10px;padding:8px 10px;border:1px solid var(--op-line);border-radius:8px;background:var(--op-field)}.portal-battery strong{color:var(--op-ok)}
+/* Smart Link Center 4.1: consulta en /seguimiento con número de orden (mismos tokens que el campo de identidad). */
+.portal-order{display:grid;gap:6px}
+.portal-order input{box-sizing:border-box;width:100%;min-width:0;min-height:48px;padding:10px 12px;border:1px solid var(--op-control-line,var(--op-line));border-radius:var(--op-field-radius);background:var(--op-field);color:var(--op-text);font:inherit;font-size:1.1rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+.portal-order input:focus-visible{outline:2px solid var(--op-focus);outline-offset:2px}

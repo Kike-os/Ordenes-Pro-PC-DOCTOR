@@ -86,7 +86,9 @@ class ClientPortalTests(unittest.TestCase):
         for action in ('portal_failed', 'portal_verified', 'portal_view', 'portal_download_recibo', 'portal_download_estado'):
             self.assertIn(action, actions)
         out = self.post_form(base + '/salir', {}, session)
-        self.assertIn('Max-Age=0', out['cookie'])
+        cleared = out['cookie'] if isinstance(out['cookie'], list) else [out['cookie']]
+        self.assertTrue(cleared and all('Max-Age=0' in value for value in cleared), 'cierra la sesión en el enlace y en /seguimiento')
+        self.assertEqual({value.split('Path=')[1].split(';')[0] for value in cleared}, {base, '/seguimiento'})
         self.assertEqual(self.get(base + '/recibo/%d.pdf' % pid, session)['status'], 403)   # la sesión ya no vale
         # Enlace revocado: el portal deja de existir para ese QR.
         again = self.post_form(base, {'last4': '0017'})['cookie'].split(';')[0]

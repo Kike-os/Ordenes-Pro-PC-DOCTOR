@@ -8,6 +8,29 @@
   },
   "releases": [
     {
+      "version": "1.18.0",
+      "date": "2026-12-02T08:53:10-05:00",
+      "type": "minor",
+      "status": "publicada",
+      "summary": "Smart Link Center 4.1: seguimiento en la dirección limpia /seguimiento",
+      "changes": {
+        "features": [
+          "Smart Link Center 4.1: el seguimiento se abre en la dirección limpia /seguimiento, sin códigos en la barra del navegador; los enlaces de WhatsApp, correo, QR y PDF se canjean por una sesión protegida.",
+          "Consulta del seguimiento sin enlace: número de orden y últimos 4 dígitos, con mensaje genérico y límite de intentos."
+        ],
+        "improvements": [
+          "La verificación de identidad desde el seguimiento ya no cambia la dirección: la ficha verificada con salud de batería se muestra en /seguimiento."
+        ],
+        "fixes": [],
+        "security": [
+          "Sesión de seguimiento en cookie HttpOnly, Secure y de ruta limitada; formularios de otros sitios rechazados; los enlaces históricos y QR impresos siguen funcionando."
+        ],
+        "performance": []
+      },
+      "published_by": "Kike-os",
+      "authorized_by": "Kike-os"
+    },
+    {
       "version": "1.17.3",
       "date": "2026-12-01T23:11:31-05:00",
       "type": "patch",

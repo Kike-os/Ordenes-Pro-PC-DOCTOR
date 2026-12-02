@@ -111,7 +111,7 @@ def lookup(c,token):
 HEAD='<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow"><title>%s | PC-DOCTOR S.A.</title><link rel="icon" href="/favicon.ico?v=2" sizes="48x48"><link rel="stylesheet" href="/static/tracking.css">' + public_identity.ASSETS + '</head><body><main class="tracking-page"><header><img src="/static/logo-original.png" alt="PC-DOCTOR S.A." width="150"><p>%s</p></header>'
 
 
-def public_page(data,token='',notice='',tone='ok',portal=False):
+def public_page(data,token='',notice='',tone='ok',portal=False,clean=False):
     # Con un aviso (resultado de una solicitud del cliente) no se recarga sola: así se puede leer con calma.
     import customer_device
     verified='customer_device' in data
@@ -119,7 +119,7 @@ def public_page(data,token='',notice='',tone='ok',portal=False):
     banner='<p class="tw-notice" data-tone="%s" role="%s">%s</p>'%(tone,'status' if tone=='ok' else 'alert',html.escape(notice)) if notice else ''
     cancel=data.get('cancellation')
     if cancel:banner+='<p class="tw-notice" data-tone="error" role="status">Reparación cancelada a solicitud del cliente · %s. %s</p>'%(html.escape(cancel['label']),'Su equipo está disponible para retiro en nuestro local.' if cancel['state'] in ('pendiente_retiro','pendiente_liquidacion','cancelada') else '')
-    return page.replace('<body class="ticket-page">','<body class="ticket-page ticket-public">',1)+banner+public_card(dict(data,token=token,portal=portal),'/s/'+token+'/qr.svg' if token else '')+__import__('tracking_print').document(data,'public','/s/'+token+'/qr.svg' if token else '')+'</main></body></html>'
+    return page.replace('<body class="ticket-page">','<body class="ticket-page ticket-public">',1)+banner+public_card(dict(data,token=token,portal=portal,clean=clean),'/s/'+token+'/qr.svg' if token else '')+__import__('tracking_print').document(data,'public','/s/'+token+'/qr.svg' if token else '')+'</main></body></html>'
 
 
 # Tarjeta Digital de Seguimiento Técnico: ticket de dos secciones (datos de la orden arriba; QR y código de barras abajo).
@@ -127,7 +127,7 @@ def public_page(data,token='',notice='',tone='ok',portal=False):
 STAGES=(('Recepción',('pendiente',)),('Diagnóstico y reparación',('diagnostico','reparacion','esperando_cliente','presupuesto','esperando_repuesto','revision_recurrente','pruebas')),('Listo para retiro',('listo','espera_entrega')),('Entrega',('entregado',)))
 A4_CSS='<link rel="stylesheet" href="/static/seguimiento-a4.css">'
 # Cache bust compartido con la ficha verificada (Customer Repair Experience 7.0).
-ASSET_V = 'cre-7.0.4'
+ASSET_V = 'cre-7.0.5'
 CARD_HEAD = (
     '<!doctype html><html lang="es"><head><meta charset="utf-8">'
     '<meta name="viewport" content="width=device-width,initial-scale=1">'
@@ -354,14 +354,14 @@ def public_card(data,qr_src):
         side_live='<div class="c7-live" data-cdi-side>%s</div>'%parts['side']
         sync=('<p class="cdi-checked">Información consultada el <time data-cdi-checked datetime="%s">%s</time></p><p class="cdi-sync" data-cdi-sync role="status" hidden></p>'
               %(e(data['customer_device_checked']),e(_when(data['customer_device_checked']))))
-    account=__import__('client_portal').tracking_callout(data['token'],verified=verified is not None) if data.get('portal') and data.get('token') else ''
+    account=__import__('client_portal').tracking_callout(data['token'],verified=verified is not None,clean=bool(data.get('clean'))) if data.get('portal') and data.get('token') else ''
     history_action='<a class="cdi-history-action" href="#tw-service-history">Ver historial</a>' if entries else ''
     try:bars=barcode128.svg(code,color='#0b1526',background='#ffffff')
     except barcode128.BarcodeError:bars=''
     qr='<img class="ticket-qr" src="%s" width="132" height="132" alt="Código QR del seguimiento de la orden %s">'%(e(qr_src),e(code)) if qr_src else ''
     now=datetime.now(ECUADOR_TZ).strftime('%d/%m/%Y %H:%M')
     main=(pending+'<div class="c7-slot" data-slot="state">%s</div>'%state_html+
-          '<section class="c7-card c7-progress" aria-label="Progreso del servicio"><h2>Progreso del servicio</h2><div class="tw-progress" data-sig="%s">%s%s%s</div></section>'%(e(data.get('signature','')),rail,flags,stages)+
+          '<section class="c7-card c7-progress" aria-label="Progreso del servicio"><h2>Progreso del servicio</h2><div class="tw-progress" data-sig="%s"%s>%s%s%s</div></section>'%(e(data.get('signature','')),(' data-state="/s/%s/estado"'%e(data['token'])) if data.get('token') else '',rail,flags,stages)+
           cre7.adi_html(data,_when,verified)+live+_parts_section(data)+_evidence_section(data)+timeline)
     device=('<section class="c7-card c7-public-device" aria-label="Datos de recepción"><dl class="ticket-facts tw-facts">%s</dl>%s</section>'%(rows,budget)) if rows or budget else ''
     import order_battery

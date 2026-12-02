@@ -4,6 +4,23 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.18.0 — 2026-12-02 08:53 (UTC-05:00)
+
+Smart Link Center 4.1: seguimiento en la dirección limpia /seguimiento
+
+### Nuevas funcionalidades
+
+- Smart Link Center 4.1: el seguimiento se abre en la dirección limpia /seguimiento, sin códigos en la barra del navegador; los enlaces de WhatsApp, correo, QR y PDF se canjean por una sesión protegida.
+- Consulta del seguimiento sin enlace: número de orden y últimos 4 dígitos, con mensaje genérico y límite de intentos.
+
+### Mejoras realizadas
+
+- La verificación de identidad desde el seguimiento ya no cambia la dirección: la ficha verificada con salud de batería se muestra en /seguimiento.
+
+### Actualizaciones de seguridad
+
+- Sesión de seguimiento en cookie HttpOnly, Secure y de ruta limitada; formularios de otros sitios rechazados; los enlaces históricos y QR impresos siguen funcionando.
+
 ## v1.17.3 — 2026-12-01 23:11 (UTC-05:00)
 
 Salud de batería en el seguimiento público
