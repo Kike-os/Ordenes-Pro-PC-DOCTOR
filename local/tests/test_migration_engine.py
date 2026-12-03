@@ -178,6 +178,18 @@ class MigrationEngineTests(unittest.TestCase):
         finally:
             stability.ROOT = saved
 
+    def test_confirmacion_tolera_copiar_y_pegar_pero_exige_el_numero(self):
+        n = '145_financial_delete_guards.sql'
+        for ok in ('APLICAR 145', 'aplicar 145', ' `APLICAR 145_financial_delete_guards.sql` ', '«APLICAR 145_financial_delete_guards.sql»', 'APLICAR  145_financial_delete_guards'):
+            self.assertTrue(engine.confirmed(ok, n), ok)
+        for bad in ('APLICAR', 'APLICAR 144', '145', 'borrar 145', ''):
+            self.assertFalse(engine.confirmed(bad, n), bad)
+        import autocare
+        cause, action = autocare.guide('database', '143 de 144 migraciones verificadas · requieren aprobación de administración en Sistema: 145_financial_delete_guards.sql')
+        self.assertIn('responde bien', cause)
+        self.assertIn('APLICAR 145', action)
+        self.assertIn('no responde', autocare.guide('database', 'Sin conexión')[0])
+
     # ---- Fallos, reintentos, simultaneidad e interrupciones --------------------------------------------------------------------------
 
     def test_fallo_en_simulacion_no_toca_la_base_y_limita_reintentos(self):

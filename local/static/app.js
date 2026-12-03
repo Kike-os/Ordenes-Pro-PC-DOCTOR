@@ -1626,7 +1626,7 @@ function systemMigrationsCard(){
   field('mode','Modo',{options:Object.entries(d.modes),value:d.mode.mode,required:true});field('reason','Motivo del cambio (queda en la auditoría)',{area:true,max:300,required:true});
   const save=el('button',undefined,'primary inv-btn');save.type='submit';save.append(invIcon('circle-check'),el('span','Guardar modo'));form.append(msg,invDialogActions(dialog,save));
   form.addEventListener('submit',async e=>{e.preventDefault();clear();save.disabled=true;try{const r=await api('/api/system/migrations/mode',{mode:form.elements.mode.value,reason:form.elements.reason.value});dialog.close();paint(r.engine);toast('Modo: '+r.engine.mode.label+'.','success');}catch(error){save.disabled=false;fail(error);}});};
- const approve=async m=>{const typed=await askText('Aprobar '+m.name,'Riesgo '+m.risk_label.toLowerCase()+(m.financial?' · toca tablas financieras':'')+'. '+m.reason+' Se simula, se exige respaldo verificado y se comprueban los datos financieros. Escribe «APLICAR '+m.name+'» para continuar.','','Aprobar y aplicar',80);
+ const approve=async m=>{const typed=await askText('Aprobar '+m.name,'Riesgo '+m.risk_label.toLowerCase()+(m.financial?' · toca tablas financieras':'')+'. '+m.reason+' Se simula, se exige respaldo verificado y se comprueban los datos financieros. Escribe APLICAR '+m.name.slice(0,3)+' para continuar.','','Aprobar y aplicar',80);
   if(typed)call('/api/system/migrations/approve',{name:m.name,confirm:String(typed)},summary);};
  const paint=d=>{if(!d)return;body.replaceChildren();modeChip.textContent='Modo: '+d.mode.label;modeChip.dataset.mode=d.mode.mode;
   const pend=d.queue.length,auto=d.automatic.length,last=d.last_run,lr=last?(dg5Results[last.result]||[last.result,'muted']):null;

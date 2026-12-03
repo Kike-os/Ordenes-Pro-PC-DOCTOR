@@ -51,6 +51,14 @@ GUIDE = {
  'errors': ('Se produjeron errores de ejecución recientes.', 'Revisar las incidencias de ejecución (ruta y punto del código) y preparar la corrección en una rama de pruebas.'),
 }
 GUIDE.update(__import__('autocare_checks').GUIDE)
+
+
+def guide(code, detail=''):
+    """Causa y acción según el resultado real: una migración que espera la aprobación de administración no es una base de datos caída."""
+    if code == 'database' and 'aprobación de administración' in str(detail or ''):
+        return ('Hay una migración que solo se aplica con la aprobación de administración (protege tablas existentes). La base de datos responde bien.',
+                'Abrir Sistema → Migraciones, pulsar «Aprobar…» en la migración indicada y escribir APLICAR seguido de su número (por ejemplo, APLICAR 145).')
+    return GUIDE.get(code, ('Fallo en la verificación del servicio.', 'Revisar el detalle de la verificación.'))
 MODULES = (('/api/login', 'Autenticación'), ('/api/session', 'Autenticación'), ('/api/password', 'Autenticación'), ('/api/second-step', 'Autenticación'),
            ('/api/clients', 'Clientes'), ('/api/orders', 'Órdenes'), ('/api/order-status', 'Órdenes'), ('/api/tracking', 'Seguimiento'),
            ('/api/quotes', 'Presupuestos'), ('/presupuesto', 'Presupuestos'), ('/api/appointments', 'Agenda'), ('/api/public/appointments', 'Agenda'),
@@ -392,7 +400,7 @@ def after_recheck(c, result, by, now, version=''):
         if was_open:
             log(c, 'resolved', result.get('severity', 'media'), result['name'], 'Incidencia resuelta en «' + result['name'] + '» tras repetir la comprobación.', result['detail'], now, version, by)
     elif status in ('error', 'warning'):
-        cause, action = GUIDE.get(result['code'], ('Fallo en la verificación del servicio.', 'Revisar el detalle de la verificación.'))
+        cause, action = guide(result['code'], result.get('detail', ''))
         open_incident(c, key, result['name'], result.get('severity', 'media') if status == 'error' else 'baja', result['detail'], cause, action, now, 'verificación')
     log(c, 'review', result.get('severity', 'media') if status == 'error' else 'baja', result['name'], 'Comprobación repetida: ' + {'ok': 'correcta', 'warning': 'con advertencia', 'error': 'con error', 'not_checked': 'sin comprobar', 'unavailable': 'no disponible'}.get(status, status) + '.', result['detail'], now, version, by)
 
@@ -523,7 +531,7 @@ def after_run(c, entry, summary, previous_history, now):
     failed_before = {result['code'] for result in (before['results'] if before else []) if not result['ok']}
     for result in entry['results']:
         status = result.get('status', 'ok' if result['ok'] else 'error')
-        cause, action = GUIDE.get(result['code'], ('Fallo en la verificación del servicio.', 'Revisar el detalle de la verificación.'))
+        cause, action = guide(result['code'], result.get('detail', ''))
         if status in ('error', 'warning'):
             open_incident(c, 'check:' + result['code'], result['name'], result.get('severity', 'media') if status == 'error' else 'baja', result['detail'], cause, action, now, 'verificación')
         elif status == 'ok':
@@ -714,7 +722,7 @@ def overview(c, now):
             service.update({'ok': r['ok'], 'status': r.get('status', 'ok' if r['ok'] else 'error'), 'detail': r['detail'], 'ms': r['ms'], 'recovered': r.get('recovered', False),
                             'rechecked_at': again['at'], 'rechecked_by': again.get('by', '')})
         if service['status'] in ('error', 'warning'):
-            service['cause'], service['action'] = GUIDE.get(service['code'], ('Fallo en la verificación del servicio.', 'Revisar el detalle de la verificación.'))
+            service['cause'], service['action'] = guide(service['code'], service.get('detail', ''))
         service['limit_ms'] = stability.MAX_MS.get(service['code'], stability.DEFAULT_MAX_MS)
     counts = {key: sum(1 for s in services if s['status'] == key) for key in stability.STATUS_LABELS}
     items = incidents(c)

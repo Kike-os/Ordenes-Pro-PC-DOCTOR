@@ -393,6 +393,13 @@ def scheduled(c, now, origin):
         return {'result': 'error', 'detail': type(error).__name__}
 
 
+def confirmed(text, name):
+    """Confirmación escrita tolerante a lo que agrega el copiar y pegar (comillas, acentos graves, espacios, mayúsculas) pero exigente con el
+    contenido: «APLICAR» y el número de 3 cifras de ESTA migración (o su nombre completo)."""
+    clean = re.sub(r'\s+', ' ', re.sub(r'[`\'"«»“”‘’]', ' ', str(text or ''))).strip().upper()
+    return clean in ('APLICAR ' + name.upper(), 'APLICAR ' + name[:3], 'APLICAR ' + name.upper().rsplit('.', 1)[0])
+
+
 def approve(c, user, data, now):
     """Aprobación supervisada de UNA migración de riesgo medio o alto: confirmación escrita con su nombre, simulación y respaldo."""
     if not user or user['role'] != 'administrador':
@@ -408,8 +415,8 @@ def approve(c, user, data, now):
         raise EngineError('Aplica antes las anteriores: %s va primero (el orden respeta las dependencias).' % q['items'][0]['name'], 409)
     if item['blockers']:
         raise EngineError(item['blockers'][0], 409)
-    if str(data.get('confirm', '')).strip() != 'APLICAR ' + name:
-        raise EngineError('Escribe exactamente «APLICAR %s» para confirmar.' % name)
+    if not confirmed(data.get('confirm', ''), name):
+        raise EngineError('Escribe APLICAR seguido del número de la migración (por ejemplo, APLICAR %s) para confirmar.' % name[:3])
     if current_running(c):
         raise EngineError('Hay una ejecución en curso: espera a que termine.', 409)
     return run(c, now, 'supervisada' if item['risk'] != 'bajo' else 'manual', user=user, names=[name], risks=(item['risk'],))
