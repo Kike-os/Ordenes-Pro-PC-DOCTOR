@@ -42,6 +42,14 @@ class DbMigrationsTests(unittest.TestCase):
         cookie, csrf = self.login()
         return cookie, csrf
 
+    def test_new_migrations_since_114_apply_from_system(self):
+        # Desde la 114 toda migración debe poder aplicarse desde Sistema (Vercel no las aplica). La 142 de v1.22.0 traía un disparador con
+        # subconsultas: AutoCare quedó en Error y no se podía aplicar. Si una futura migración necesita algo más, debe decidirse a propósito.
+        import pathlib
+        folder = pathlib.Path(db_migrations.__file__).parent / 'migrations'
+        bad = [(p.name, db_migrations.check(p)[1]) for p in sorted(folder.glob('*.sql')) if int(p.name[:3]) >= 114 and not db_migrations.check(p)[0]]
+        self.assertEqual(bad, [])
+
     def test_only_additive_migrations_are_accepted(self):
         self.assertTrue(db_migrations.check(app.ROOT / 'migrations' / M115)[0])
         with tempfile.TemporaryDirectory() as folder:
