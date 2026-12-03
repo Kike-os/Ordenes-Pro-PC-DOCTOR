@@ -290,7 +290,9 @@ RULES = {'ordenes_vencidas': ('alta', 'Operaciones técnicas'), 'ordenes_sin_mov
          'facturas_rechazadas': ('alta', 'Facturación electrónica'), 'facturas_sin_autorizar': ('media', 'Facturación electrónica'),
          'caja_abierta_prolongada': ('alta', 'Caja'), 'caja_en_revision': ('media', 'Caja'), 'caja_faltantes_recurrentes': ('media', 'Auditoría financiera'),
          'anticipos_sin_aplicar': ('media', 'Finanzas y contabilidad'), 'datafast_sin_liquidar': ('media', 'Finanzas y contabilidad'),
-         'extracto_sin_conciliar': ('media', 'Finanzas y contabilidad'), 'auditoria_financiera': ('informativa', 'Auditoría financiera')}
+         'extracto_sin_conciliar': ('media', 'Finanzas y contabilidad'), 'auditoria_financiera': ('informativa', 'Auditoría financiera'),
+         'transferencias_duplicadas': ('alta', 'Auditoría financiera'), 'anticipos_posible_duplicado': ('media', 'Auditoría financiera'),
+         'notas_credito_pendientes': ('informativa', 'Facturación electrónica')}
 
 
 def insights(c, now):
@@ -458,20 +460,20 @@ def insights(c, now):
         if 'invoices' in tables:
             rows = c.execute("SELECT id,establishment,emission_point,sequential FROM invoices WHERE status='rechazado' AND updated_at>=? ORDER BY id DESC", (ago(days=30),)).fetchall()
             if rows:
-                add('facturas_rechazadas', 'Facturas rechazadas por el SRI', 'alta', '%d facturas fueron rechazadas en los últimos 30 días.' % len(rows), [number(r) for r in rows],
+                add('facturas_rechazadas', 'Facturas rechazadas por el SRI', 'alta', 'Facturas rechazadas en los últimos 30 días: %d.' % len(rows), [number(r) for r in rows],
                     'Estado real de cada factura (respuesta del SRI a través de AZUR).', 'Revisa el motivo del rechazo, corrige los datos y vuelve a emitir.', '#invoicing')
             rows = c.execute("SELECT id,establishment,emission_point,sequential FROM invoices WHERE status IN ('pendiente','enviado') AND emitted_at<>'' AND emitted_at<=? ORDER BY id", (ago(hours=24),)).fetchall()
             if rows:
-                add('facturas_sin_autorizar', 'Facturas sin autorización (más de 24 horas)', 'media', '%d facturas emitidas siguen sin autorización.' % len(rows), [number(r) for r in rows],
+                add('facturas_sin_autorizar', 'Facturas sin autorización (más de 24 horas)', 'media', 'Facturas emitidas que siguen sin autorización: %d.' % len(rows), [number(r) for r in rows],
                     'Estado de autorización registrado.', 'Consulta su estado en AZUR desde Facturación.', '#invoicing')
         if 'cash_sessions' in tables:
             rows = c.execute("SELECT code FROM cash_sessions WHERE status IN ('abierta','arqueo') AND opened_at<=? ORDER BY id", (ago(hours=16),)).fetchall()
             if rows:
-                add('caja_abierta_prolongada', 'Caja abierta por más de 16 horas', 'alta', '%d cajas siguen abiertas desde un turno anterior.' % len(rows), [r['code'] for r in rows],
+                add('caja_abierta_prolongada', 'Caja abierta por más de 16 horas', 'alta', 'Cajas abiertas desde un turno anterior: %d.' % len(rows), [r['code'] for r in rows],
                     'Fecha de apertura de cada sesión de caja.', 'Haz el arqueo y cierra la caja del turno anterior antes de seguir cobrando.', '#invoicing')
             rows = c.execute("SELECT code FROM cash_sessions WHERE status='revision' ORDER BY id").fetchall()
             if rows:
-                add('caja_en_revision', 'Cierres de caja con diferencia por revisar', 'media', '%d cierres superan la diferencia aceptada.' % len(rows), [r['code'] for r in rows],
+                add('caja_en_revision', 'Cierres de caja con diferencia por revisar', 'media', 'Cierres que superan la diferencia aceptada: %d.' % len(rows), [r['code'] for r in rows],
                     'Diferencia entre lo esperado y lo contado en cada cierre.', 'Revisa la explicación y aprueba o registra un ajuste posterior.', '#invoicing')
             rows = c.execute("SELECT u.name,COUNT(*) n,SUM(k.difference_cents) cents FROM cash_session_closings k JOIN cash_sessions s ON s.id=k.session_id JOIN users u ON u.id=s.cashier_id "
                              "WHERE k.difference_cents<0 AND k.closed_at>=? GROUP BY s.cashier_id HAVING COUNT(*)>=3", (ago(days=30),)).fetchall()
@@ -486,20 +488,36 @@ def insights(c, now):
             except Exception:
                 old = []
             if old:
-                add('anticipos_sin_aplicar', 'Anticipos sin aplicar (más de 30 días)', 'media', '%d anticipos con saldo disponible llevan más de 30 días.' % len(old),
+                add('anticipos_sin_aplicar', 'Anticipos sin aplicar (más de 30 días)', 'media', 'Anticipos con saldo disponible desde hace más de 30 días: %d.' % len(old),
                     ['%s · %s' % (i['code'], _usd(i['balance_cents'])) for i in old], 'Saldo de cada anticipo (recibido − devuelto, sin factura).',
                     'Contacta al cliente para completar la venta o registra la devolución autorizada.', '#invoicing')
         if 'card_vouchers' in tables:
             rows = c.execute("SELECT code FROM card_vouchers WHERE status IN ('registrada','autorizada','pendiente_liquidacion') AND paid_at<=? ORDER BY id", (ago(days=7),)).fetchall()
             if rows:
-                add('datafast_sin_liquidar', 'Vouchers DATAFAST sin liquidar (más de 7 días)', 'media', '%d vouchers siguen sin liquidación registrada.' % len(rows), [r['code'] for r in rows],
+                add('datafast_sin_liquidar', 'Vouchers DATAFAST sin liquidar (más de 7 días)', 'media', 'Vouchers sin liquidación registrada: %d.' % len(rows), [r['code'] for r in rows],
                     'Estado de cada voucher.', 'Registra la liquidación con la comisión real o revisa el lote con DATAFAST.', '#invoicing')
         if 'bank_statement_lines' in tables:
             rows = c.execute("SELECT s.code,COUNT(*) n FROM bank_statement_lines l JOIN bank_statements s ON s.id=l.statement_id WHERE l.status IN ('pendiente','no_identificada') "
                              "AND l.amount_cents>0 AND l.posted_on<=? GROUP BY s.id", (ago(days=7)[:10],)).fetchall()
             if rows:
-                add('extracto_sin_conciliar', 'Abonos del banco sin conciliar', 'media', '%d abonos importados llevan más de 7 días sin conciliar.' % sum(r['n'] for r in rows),
+                add('extracto_sin_conciliar', 'Abonos del banco sin conciliar', 'media', 'Abonos importados sin conciliar desde hace más de 7 días: %d.' % sum(r['n'] for r in rows),
                     ['%s: %d' % (r['code'], r['n']) for r in rows], 'Líneas de los extractos importados.', 'Abre Conciliación bancaria y concilia o identifica cada abono.', '#invoicing')
+        if 'bank_transfers' in tables:
+            rows = c.execute("SELECT reference,COUNT(*) n,GROUP_CONCAT(code,', ') codes FROM bank_transfers WHERE status<>'rechazado' GROUP BY bank_account_id,reference HAVING COUNT(*)>1").fetchall()
+            if rows:
+                add('transferencias_duplicadas', 'Posibles transferencias duplicadas', 'alta', 'Referencias bancarias repetidas en la misma cuenta: %d.' % len(rows),
+                    ['ref. %s: %s' % (r['reference'], r['codes']) for r in rows], 'Referencia y cuenta de cada transferencia registrada.',
+                    'Verifica con el extracto si es el mismo pago y rechaza el duplicado con su motivo.', '#invoicing')
+        if 'advances' in tables:
+            rows = c.execute("SELECT GROUP_CONCAT(code,', ') codes FROM advances WHERE voided_at='' AND client_id IS NOT NULL GROUP BY client_id,amount_cents,substr(paid_at,1,10) HAVING COUNT(*)>1").fetchall()
+            if rows:
+                add('anticipos_posible_duplicado', 'Posibles anticipos duplicados', 'media', 'Grupos de anticipos con el mismo cliente, importe y día: %d.' % len(rows), [r['codes'] for r in rows],
+                    'Cliente, importe y fecha de cada anticipo.', 'Confirma si son pagos distintos; si no, anula el duplicado con su motivo.', '#invoicing')
+        if 'credit_notes' in tables:
+            n = c.execute("SELECT COUNT(*) FROM credit_notes WHERE status='pendiente'").fetchone()[0]
+            if n:
+                add('notas_credito_pendientes', 'Notas de crédito sin enviar al SRI', 'informativa', 'Notas de crédito registradas solo en el sistema: %d.' % n, [],
+                    'Estado de cada nota de crédito.', 'La emisión por AZUR se habilita cuando se confirme su documentación; no se envían automáticamente.', '#invoicing')
         audit_items = []
         if 'cash_movements' in tables:
             n = c.execute("SELECT COUNT(*) FROM cash_movements WHERE voided_at<>'' AND voided_at>=?", (ago(days=7),)).fetchone()[0]

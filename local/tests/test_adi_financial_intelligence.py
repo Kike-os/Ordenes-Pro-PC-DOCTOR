@@ -8,7 +8,7 @@ import app
 import test_app
 
 KEYS = ('facturas_rechazadas', 'facturas_sin_autorizar', 'caja_abierta_prolongada', 'caja_en_revision', 'caja_faltantes_recurrentes',
-        'anticipos_sin_aplicar', 'datafast_sin_liquidar', 'auditoria_financiera')
+        'anticipos_sin_aplicar', 'datafast_sin_liquidar', 'auditoria_financiera', 'anticipos_posible_duplicado')
 
 
 class FinancialIntelligenceTests(unittest.TestCase):
@@ -42,6 +42,8 @@ class FinancialIntelligenceTests(unittest.TestCase):
                 c.execute("INSERT INTO cash_session_closings(session_id,closed_at,closed_by,confirmed_name,expected_cash_cents,counted_cash_cents,difference_cents) VALUES (?,?,?,'Persona de prueba',1000,900,-100)",
                           (sid, at(days=5 + n), uid))
             c.execute("INSERT INTO advances(code,client_id,method,amount_cents,paid_at,created_at) VALUES ('ANT-VIEJO',?,'efectivo',3000,?,?)", (cid, at(days=40), at(days=40)))
+            for code in ('ANT-DUP1', 'ANT-DUP2'):
+                c.execute("INSERT INTO advances(code,client_id,method,amount_cents,paid_at,created_at) VALUES (?,?,'efectivo',1500,?,?)", (code, cid, at(hours=3), at(hours=3)))
             c.execute("INSERT INTO card_vouchers(code,issuer_bank,brand,tx_type,lot,reference,approval_code,paid_at,amount_cents,last4,status,created_at,updated_at) "
                       "VALUES ('VC-VIEJO','Banco Ficticio','Visa','corriente','000777','R1','AP01',?,5000,'1234','autorizada',?,?)", (at(days=10), at(days=10), at(days=10)))
             mid = c.execute("INSERT INTO cash_movements(session_id,direction,kind,method,amount_cents,concept,created_by,created_at) VALUES (1,'egreso','gasto_operativo','efectivo',100,'Prueba ficticia',?,?)",
@@ -55,6 +57,7 @@ class FinancialIntelligenceTests(unittest.TestCase):
         self.assertEqual(found['caja_en_revision']['records'], ['CJ-900100'])
         self.assertIn('3 cierres', found['caja_faltantes_recurrentes']['records'][0])
         self.assertIn('ANT-VIEJO', found['anticipos_sin_aplicar']['records'][0])
+        self.assertEqual(found['anticipos_posible_duplicado']['records'], ['ANT-DUP1, ANT-DUP2'])
         self.assertEqual(found['caja_abierta_prolongada']['department'], 'Caja')
         self.assertEqual(found['facturas_rechazadas']['level_label'], 'Alta')
         with app.connect() as c:  # solo lectura: no cambia nada

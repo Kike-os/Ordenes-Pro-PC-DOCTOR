@@ -9634,9 +9634,13 @@ function invoiceTestBanner(settings){if(settings&&'test_mode' in settings)window
  const copy=el('div');copy.append(el('strong','MODO DE PRUEBAS — EMISIÓN REAL DESACTIVADA'),el('small',settings?.emission?.note||'Los comprobantes solo se preparan para el ambiente de pruebas del SRI.'));box.append(mark,copy,el('span','Ambiente: Pruebas','inv-banner-env'));return box;}
 // Navegación agrupada de Facturación (misma estructura que el Centro de Inventario). Las secciones marcadas con 1 están en desarrollo y se
 // presentan como tales: nunca como operativas. «@inventory» abre el Centro de Inventario existente (no se duplica dentro de Facturación).
-const invoiceGroups=[['Ventas',[['panel','Panel general','layout-dashboard'],['facturas','Facturación','receipt-text'],['simulador','Simulador de cuotas','credit-card'],['proformas','Cotización y proforma','file-check-2'],['notas','Notas de crédito','file-x-2'],['pagos','Pagos y anticipos','banknote']]],
- ['Cartera ADI',[['cartera','Smart Collections','coins'],['retiros','Equipos por retirar','package'],['seguimiento','Propuestas de seguimiento','activity'],['auditoria','Auditoría de comunicaciones','history']]],
- ['Administración',[['caja','Caja','wallet'],['compras','Compras','shopping-cart'],['proveedores','Proveedores','truck'],['cuentas','Cuentas bancarias','landmark'],['conciliacion','Conciliación bancaria','scale'],['@inventory','Centro de Inventario','package']]],
+// Menú financiero (Financial Management 5.0 · sección 10). Las claves de cada sección son las mismas de siempre: no cambian rutas, permisos
+// ni enlaces guardados. Solo aparece lo que existe (sin entradas vacías para notas de débito, cuentas por pagar o gastos operativos).
+const invoiceGroups=[['Gestión ejecutiva',[['panel','Panel financiero','layout-dashboard'],['inteligencia','Inteligencia financiera ADI','activity']]],
+ ['Ventas y facturación',[['facturas','Facturación electrónica','receipt-text'],['notas','Notas de crédito','file-x-2'],['proformas','Cotizaciones y proformas','file-check-2'],['simulador','Simulador de cuotas','credit-card']]],
+ ['Cobros y cartera',[['pagos','Pagos y anticipos','banknote'],['cartera','Smart Collections','coins'],['retiros','Equipos por retirar','package'],['seguimiento','Propuestas de seguimiento','activity'],['auditoria','Auditoría de comunicaciones','history']]],
+ ['Tesorería y caja',[['caja','Caja y cierres','wallet'],['cuentas','Cuentas bancarias','landmark'],['conciliacion','Conciliación y DATAFAST','scale']]],
+ ['Administración',[['compras','Compras','shopping-cart'],['proveedores','Proveedores','truck'],['@inventory','Centro de Inventario','package']]],
  ['Configuración',[['fiscal','Datos fiscales','building-2'],['firma','Firma electrónica','signature'],['sri','Integración SRI','plug-zap'],['tarjetas','Tarjetas y DATAFAST','badge-percent'],['config','Políticas comerciales','scroll-text'],['general','Configuración general','sliders-horizontal']]]];
 const invoiceTabs=invoiceGroups.flatMap(([,items])=>items).filter(t=>!t[0].startsWith('@'));
 function invoicePref(key,fallback){try{return JSON.parse(localStorage.getItem('fx-'+key))??fallback;}catch{return fallback;}}
@@ -9819,7 +9823,7 @@ async function renderInvoicing(){const root=$('module-content');const tab=invoic
  invoiceProduction=data.settings?.test_mode===false;
  const shell=el('div',undefined,'inv-module fx-module ic-shell'),main=el('div',undefined,'ic-main'),panel=el('div',undefined,'inv-panel');panel.id='fx-section';panel.setAttribute('aria-label',tab[1]);
  shell.dataset.collapsed=String(!!invoicePref('nav-collapsed',false));main.append(invoiceTestBanner(data.settings),panel);shell.append(invoiceNav(data),main);root.replaceChildren(shell);
- const run={panel:p=>invoiceDashboard(p,data),facturas:p=>invoicesPanel(p,data),fiscal:invoiceSettingsForm,config:invoicePoliciesPanel,cuentas:bankAccountsPanel,conciliacion:bankReconPanel,compras:purchasesPanel,proveedores:suppliersPanel,
+ const run={panel:p=>invoiceDashboard(p,data),facturas:p=>invoicesPanel(p,data),fiscal:invoiceSettingsForm,config:invoicePoliciesPanel,cuentas:bankAccountsPanel,conciliacion:bankReconPanel,inteligencia:invoiceIntelPanel,compras:purchasesPanel,proveedores:suppliersPanel,
   cartera:collectionsPanel,retiros:pickupsPanel,seguimiento:proposalsPanel,auditoria:commsAuditPanel,caja:renderCash,general:invoiceGeneralPanel,simulador:invoiceCardSimulator,tarjetas:invoiceCardSettings,proformas:proformasPanel,notas:creditNotesPanel,pagos:paymentsAllPanel,firma:invoiceSriPanel,sri:invoiceSriPanel}[tab[0]];
  try{await run(panel);}catch(error){panel.replaceChildren(el('p',error.message,'empty-module'));}}
 // Indicadores compactos. Con acción, la tarjeta es un botón que abre el detalle (por ejemplo, las facturas de ese estado).
@@ -9831,7 +9835,7 @@ function invoiceShowStatus(status,range){invoiceState.status=status;invoiceState
 function invoiceEnvTag(env){const t=el('span',env==='2'?'Real':'Prueba','fx-env');t.dataset.env=env==='2'?'real':'prueba';return t;}
 // Panel general: todo sale de lo registrado; los documentos de prueba se separan de los reales.
 async function invoiceDashboard(panel,data){const s=data.summary,test=data.environments['1'],real=data.environments['2'];panel.replaceChildren();
- panel.append(invSectionHead('Panel general',data.settings.test_mode===false?'Indicadores con lo registrado, sin estimaciones. La emisión real está activa: los documentos de producción tienen validez tributaria.':'Indicadores con lo registrado, sin estimaciones. Mientras la emisión real esté desactivada, todos los documentos son de prueba y no tienen validez tributaria.',invBtn('Ver comprobantes','receipt-text',()=>invoiceShowStatus(''))));
+ panel.append(invSectionHead('Panel financiero',data.settings.test_mode===false?'Indicadores con lo registrado, sin estimaciones. La emisión real está activa: los documentos de producción tienen validez tributaria.':'Indicadores con lo registrado, sin estimaciones. Mientras la emisión real esté desactivada, todos los documentos son de prueba y no tienen validez tributaria.',invBtn('Ver comprobantes','receipt-text',()=>invoiceShowStatus(''))));
  invoicePeriodBlock(panel,data.settings);
  if(data.settings.missing.length){const warn=el('div',undefined,'inv-warn inv-warn-action');warn.setAttribute('role','status');warn.append(invIcon('triangle-alert'),el('span','Faltan datos fiscales para emitir: '+data.settings.missing.join(', ')+'.'),button('Completar datos fiscales',()=>invoiceGo('fiscal'),'secondary'));panel.append(warn);}
  const envs=el('div',undefined,'fx-envs');envs.setAttribute('aria-label','Documentos por ambiente');
@@ -11621,6 +11625,19 @@ async function advanceDialog(d,done){const p=d.proforma,dialog=invDialog('Regist
 // ADI Financial Management 5.0 · Fase 6: conciliación bancaria por extractos CSV importados. Sin conexión con bancos: administración
 // descarga el extracto de su banca en línea y lo importa. El servidor lee el archivo, sugiere coincidencias y concilia con la verificación
 // existente de transferencias y depósitos. Aquí solo se muestra y se confirma.
+// ADI Financial Intelligence 5.0: las alertas financieras de ADI Executive (mismo motor, solo lectura), agrupadas por área.
+const FIN_DEPTS=['Facturación electrónica','Caja','Finanzas y contabilidad','Cartera y cobranzas','Auditoría financiera'];
+async function invoiceIntelPanel(panel){panel.replaceChildren(el('p','Consultando ADI…','empty-module'));let d;try{d=await api('/api/adi/admin/insights');}catch(error){panel.replaceChildren(el('p',error.message,'empty-module'));return;}
+ const items=d.items.filter(i=>FIN_DEPTS.includes(i.department));const count=p=>items.filter(i=>i.priority===p).length;
+ panel.replaceChildren(invSectionHead('Inteligencia financiera ADI','Alertas explicables calculadas con los datos registrados: facturación, caja, anticipos, DATAFAST, conciliación y auditoría. ADI no ejecuta operaciones: cada acción la decide administración.',invBtn('Actualizar','refresh-cw',()=>invoiceIntelPanel(panel))));
+ panel.append(invoiceKpis([['triangle-alert','Críticas y altas',String(count('critica')+count('alta')),'Requieren atención hoy',count('critica')+count('alta')?'red':'green'],['clock','Medias',String(count('media')),'Revisar esta semana',count('media')?'amber':'green'],
+  ['eye','Informativas',String(count('informativa')),'Seguimiento','slate'],['activity','Áreas con alertas',String(new Set(items.map(i=>i.department)).size)+' de '+FIN_DEPTS.length,'Calculado '+formatOrderDate(d.generated_at),'blue']]));
+ if(!items.length){panel.append(invEmpty('badge-check','Sin alertas financieras','No hay situaciones que requieran atención con los datos registrados.'));return;}
+ for(const dept of FIN_DEPTS){const list=items.filter(i=>i.department===dept);if(!list.length)continue;const sec=el('section',undefined,'fxi-sec');sec.append(el('h4',dept));
+  for(const it of list){const card=el('details',undefined,'fxi-card');card.dataset.priority=it.priority;const sum=el('summary');sum.append(el('span',it.level_label,'fxi-level'),el('strong',it.title));
+   const body=el('div',undefined,'fxi-body');body.append(el('p',it.reason),el('p','Información utilizada: '+it.data,'fxi-muted'));if(it.records.length)body.append(el('p','Registros: '+it.records.join(' · '),'fxi-records'));body.append(el('p','Acción sugerida: '+it.action));
+   card.append(sum,body);sec.append(card);}
+  panel.append(sec);}}
 let reconState={statement:null,status:'',kind:'',q:''};
 async function bankReconPanel(panel){panel.replaceChildren(el('p','Cargando conciliación…','empty-module'));if(reconState.statement){bankReconDetail(panel);return;}
  let d;try{d=await api('/api/bank/statements');}catch(error){panel.replaceChildren(el('p',error.message,'empty-module'));return;}

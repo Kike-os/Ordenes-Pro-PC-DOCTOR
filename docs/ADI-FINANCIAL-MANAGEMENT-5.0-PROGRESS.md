@@ -168,4 +168,18 @@ Cada alerta trae sus registros, la acción sugerida y el enlace al módulo; se v
 **Pruebas:** `tests/test_adi_financial_intelligence.py` (2): sin datos no aparece ninguna alerta financiera; cada situación ficticia
 produce su alerta con los registros correctos; la consulta no escribe nada. `test_adi_executive` y `test_executive_compact` siguen correctas.
 
+Además: **posibles transferencias duplicadas** (misma referencia y cuenta; alta), **posibles anticipos duplicados** (mismo cliente, importe
+y día; media) y **notas de crédito sin enviar al SRI** (informativa). Vista propia: **Gestión ejecutiva → Inteligencia financiera ADI**
+(alertas financieras agrupadas por área, con datos usados, registros y acción sugerida; ADI no ejecuta operaciones).
+
+## Menú financiero (sección 10, 03/12/2026)
+
+Grupos: **Gestión ejecutiva** (Panel financiero, Inteligencia financiera ADI) · **Ventas y facturación** (Facturación electrónica, Notas de
+crédito, Cotizaciones y proformas, Simulador de cuotas) · **Cobros y cartera** (Pagos y anticipos, Smart Collections, Equipos por retirar,
+Propuestas de seguimiento, Auditoría de comunicaciones) · **Tesorería y caja** (Caja y cierres —apertura, movimientos, arqueo, corte X,
+cierre Z e historial dentro de Caja—, Cuentas bancarias, Conciliación y DATAFAST) · **Administración** (Compras, Proveedores, Centro de
+Inventario) · **Configuración**. Las claves de cada sección no cambian (rutas, permisos y enlaces guardados intactos). No se agregan
+entradas sin función real: notas de débito (requieren AZUR), cuentas por pagar, gastos operativos como módulo y reportes financieros
+dedicados quedan pendientes.
+
 **Pendiente de la Fase 7:** pronósticos (flujo de caja proyectado) solo cuando exista historial suficiente; hoy no se muestran.
