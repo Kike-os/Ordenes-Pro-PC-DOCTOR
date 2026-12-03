@@ -8,6 +8,24 @@
   },
   "releases": [
     {
+      "version": "1.22.1",
+      "date": "2026-12-02T20:29:49-05:00",
+      "type": "patch",
+      "status": "publicada",
+      "summary": "Corrección: la migración 142 de devoluciones de anticipos se aplica desde Sistema.",
+      "changes": {
+        "features": [],
+        "improvements": [],
+        "fixes": [
+          "La migración 142 (devoluciones de anticipos) ya se puede aplicar desde Sistema: se quitó la protección que la marcaba como no aditiva y dejaba AutoCare en Error; el límite de devolución se mantiene al guardar."
+        ],
+        "security": [],
+        "performance": []
+      },
+      "published_by": "Kike-os",
+      "authorized_by": "Kike-os"
+    },
+    {
       "version": "1.22.0",
       "date": "2026-12-02T19:19:30-05:00",
       "type": "minor",

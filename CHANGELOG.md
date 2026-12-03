@@ -4,6 +4,14 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.22.1 — 2026-12-02 20:29 (UTC-05:00)
+
+Corrección: la migración 142 de devoluciones de anticipos se aplica desde Sistema.
+
+### Errores corregidos
+
+- La migración 142 (devoluciones de anticipos) ya se puede aplicar desde Sistema: se quitó la protección que la marcaba como no aditiva y dejaba AutoCare en Error; el límite de devolución se mantiene al guardar.
+
 ## v1.22.0 — 2026-12-02 19:19 (UTC-05:00)
 
 ADI Financial Management 5.0: panel financiero ejecutivo y anticipos de clientes con devoluciones autorizadas.
