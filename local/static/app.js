@@ -11083,7 +11083,7 @@ async function cashHistoryPanel(panel,state){panel.append(invSectionHead('Histor
  date('Desde','from');date('Hasta','to');
  const acts=el('div',undefined,'cjh-form-acts'),search=el('button',undefined,'primary inv-btn');search.type='submit';search.append(invIcon('search'),el('span','Buscar'));
  const clear=invBtn('Limpiar filtros','rotate-ccw',()=>{for(const key of Object.keys(f))f[key]='';for(const node of Object.values(inputs))node.value='';load();});
- const exp=invBtn('Exportar resultados','download',()=>cjBusy(exp,()=>downloadFile('/api/caja/history.csv?'+query(),'historial-caja.csv')));exp.title='Descarga en CSV los cierres filtrados';acts.append(search,clear,exp);
+ const exp=invBtn('Exportar CSV','download',()=>cjBusy(exp,()=>downloadFile('/api/caja/history.csv?'+query(),'historial-caja.csv')));exp.title='Descarga en CSV los cierres filtrados';const xls=invBtn('Excel','file-spreadsheet',()=>cjBusy(xls,()=>downloadFile('/api/caja/history.xlsx?'+query(),'historial-caja.xlsx')));xls.title='Descarga en Excel (.xlsx) los cierres filtrados';acts.append(search,clear,exp,xls);
  form.addEventListener('submit',e=>{e.preventDefault();for(const[key,node]of Object.entries(inputs))f[key]=node.value;load();});
  const query=()=>new URLSearchParams(Object.entries(f).filter(([,v])=>v));let meta=null;
  const paintKpis=t=>kpis.replaceChildren(invoiceKpis([['scroll-text','Cierres registrados',String(t.count),t.open?t.open+' en curso':'Con los filtros aplicados','blue'],

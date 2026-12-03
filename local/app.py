@@ -2964,6 +2964,7 @@ class Handler(BaseHTTPRequestHandler):
                 try:
                     if path=='/api/caja/state':return self.reply(200,cash_sessions.state(c,user,now))
                     if path=='/api/caja/history':return self.reply(200,cash_sessions.history(c,user,f))
+                    if path=='/api/caja/history.xlsx':return self.reply(200,cash_sessions.history_xlsx(cash_sessions.history(c,user,f)),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',filename='historial-caja-%s.xlsx'%now.date().isoformat())
                     if path=='/api/caja/history.csv':return self.reply(200,cash_sessions.history_csv(cash_sessions.history(c,user,f)).encode('utf-8'),'text/csv; charset=utf-8',filename='historial-caja-%s.csv'%now.date().isoformat())
                     if path=='/api/caja/denominations':return self.reply(200,{'rows':cash_sessions.denominations(c,False),'registers':cash_sessions.registers(c,False)})
                     if path=='/api/caja/config':

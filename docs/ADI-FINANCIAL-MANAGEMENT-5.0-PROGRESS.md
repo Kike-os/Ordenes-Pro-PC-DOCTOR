@@ -108,8 +108,14 @@ administración el tratamiento contable); la aplicación sigue siendo total al f
   «Informativo: la caja sigue abierta» y archivo `CORTE-X-CJ-…`. Antes decía «Cierre de caja» aunque no estuviera cerrada. No cambia cifras ni
   estado: solo lee. En la ventana de la caja, los botones dicen «Corte X (PDF)».
 
-**Pruebas:** `test_cash_rules` (6), incluida la nueva comprobación de que el corte no cierra la caja y de que el título cambia a «Cierre» al
+- **Semáforo:** ya existía como estado del cierre (Cerrada = verde, Cerrada con diferencia dentro del límite = ámbar, Pendiente de revisión =
+  rojo, según «Diferencia aceptada sin revisión» de la configuración de caja). No se duplica.
+- **Historial en Excel (.xlsx):** botón «Excel» junto a «Exportar CSV», con los mismos filtros y permisos (cada cajero ve solo sus cajas);
+  importes como números. Reutiliza el generador sin dependencias del Centro de Inventario.
+
+**Pruebas:** `test_cash_rules` (7), incluida la nueva comprobación de que el corte no cierra la caja y de que el título cambia a «Cierre» al
 cerrarla. Revisión visual del A4 y del ticket.
 
-**Pendiente:** semáforo de diferencias, reapertura autorizada y auditada, exportación a Excel y envío al correo administrativo (este último
+**Pendiente:** reapertura autorizada y auditada (choca con la regla actual «el cierre no se modifica; las correcciones son ajustes»:
+requiere decisión de administración) y envío al correo administrativo (este último
 solo con autorización y sin envíos en pruebas).

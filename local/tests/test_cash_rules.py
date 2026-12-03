@@ -206,6 +206,22 @@ class CashRulesTests(unittest.TestCase):
         pdf = self.request('/api/caja/sessions/%d/report.pdf' % sid, cookie=cookie)['body']
         self.assertIn(b'/Title (Cierre CJ-', pdf)
 
+    def test_historial_en_excel_con_importes_numericos(self):
+        import io, zipfile
+        cookie, csrf, post, order = self.paid_order(1000, pay=False)
+        reg = self.request('/api/caja/state', cookie=cookie)['body']['registers'][0]['id']
+        sid = post('/api/caja/open', register_id=str(reg), shift='Tarde', counts=self.counts(cookie, {('billete', 2000): 1}))['body']['session_id']
+        self.assertEqual(post('/api/caja/close', session_id=str(sid), counts=self.counts(cookie, {('billete', 2000): 1}), confirm='1', confirmed_name='Persona de prueba',
+                              reserved='0', delivered_to='Administración (ficticio)')['status'], 200)
+        book = self.request('/api/caja/history.xlsx', cookie=cookie)['body']
+        sheet = zipfile.ZipFile(io.BytesIO(book)).read('xl/worksheets/sheet1.xml').decode()
+        self.assertIn('Efectivo esperado', sheet)
+        self.assertIn('CJ-%06d' % sid, sheet)
+        self.assertIn('<v>20.00</v>', sheet)                           # fondo inicial como número, no como texto
+        tcookie, _ = self.tech()
+        other = self.request('/api/caja/history.xlsx', cookie=tcookie)['body']
+        self.assertNotIn('CJ-%06d' % sid, zipfile.ZipFile(io.BytesIO(other)).read('xl/worksheets/sheet1.xml').decode())  # un técnico solo ve sus cajas
+
     def test_configuration_cards_denominations_and_permissions(self):
         cookie, csrf, post, order = self.paid_order(1000, pay=False)
         cfg = self.request('/api/caja/config', cookie=cookie)['body']

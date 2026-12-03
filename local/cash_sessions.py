@@ -865,6 +865,18 @@ def history_csv(data):
     return '﻿' + out.getvalue()
 
 
+def history_xlsx(data):
+    """Las mismas filas filtradas del historial en Excel (.xlsx): importes como números con dos decimales; reutiliza el generador del Centro
+    de Inventario (sin dependencias, textos protegidos contra fórmulas)."""
+    import inventory_center
+    money = lambda cents: None if cents is None else cents / 100.0
+    rows = [[r['code'], _dt(r['opened_at']), _dt(r['closed_at']) if r['closed_at'] else '', r['cashier'], r['register'], r['shift'], money(r['opening_cents']),
+             money(r['income_cents']), money(r['cash_in_cents']), money(r['electronic_in_cents']), money(r['outgo_cents']), money(r['expected_cents']),
+             money(r['counted_cents']), money(r['difference_cents']), r['status_label'], money(r['adjusted_cents']) if r['adjustments'] else None, r['authorized_by']]
+            for r in data['rows']]
+    return inventory_center.xlsx('Historial de caja', list(HISTORY_COLUMNS), rows)
+
+
 # ---- Reporte oficial de cierre (A4 y térmico 80 mm) -----------------------------------------------------------------------------
 
 def report_pdf(c, user, session_id, link, thermal=False, now=None):
