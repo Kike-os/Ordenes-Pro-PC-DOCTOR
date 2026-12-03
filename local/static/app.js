@@ -10918,6 +10918,15 @@ function cashMovementsDialog(d,state,done){const dialog=invDialog('Movimientos d
     const last=tr.lastChild;if(r.source==='caja'&&r.has_file){const a=el('a','Comprobante','text-action');a.href='/api/caja/movements/'+r.source_id+'/file';a.target='_blank';a.rel='noopener';last.append(a);}
     if(r.source==='caja'&&!r.voided&&d.can_admin&&['abierta','arqueo'].includes(d.session.status))last.append(button('Anular',()=>{dialog.close();cashReasonAction('Anular movimiento '+r.ref,'El movimiento queda en el historial como anulado. Indica el motivo.','/api/caja/movement/void',{movement_id:String(r.source_id)},'reason',done);},'text-action'));return tr;}),'cj-moves'):invEmpty('scroll-text','Sin movimientos','No hay movimientos con estos filtros.'));};
  search.addEventListener('input',paint);filter.addEventListener('change',paint);paint();}
+// Reapertura autorizada (solo administración): el cierre original no cambia; la caja continúa en una sesión nueva vinculada.
+function cashReopenDialog(s,parent,target){const dialog=invDialog('Reabrir '+s.code),{form,msg,field,fail,clear}=invForm('bank-form inv-sheet-form');newRequestKey(form);dialog.append(form);
+ form.append(el('p','El cierre '+s.code+' queda guardado tal como está. La caja continúa en una sesión nueva con el mismo cajero y turno, y con el efectivo reservado en el cajón como fondo inicial. Queda registrado tu nombre, la fecha y el motivo.','inv-form-note'));
+ field('reason','Motivo de la reapertura (mínimo 15 caracteres)',{area:true,max:300,required:true});
+ const box=el('label',undefined,'inv-check cj-reopen-confirm'),ok=el('input');ok.type='checkbox';ok.name='confirm';box.append(ok,el('span','Confirmo que la reapertura es necesaria y está autorizada.'));form.append(box);
+ const save=el('button',undefined,'primary inv-btn');save.type='submit';save.append(invIcon('rotate-ccw'),el('span','Reabrir caja'));form.append(msg,invDialogActions(dialog,save));
+ form.addEventListener('submit',async event=>{event.preventDefault();clear();if(!ok.checked){fail({message:'Marca la confirmación antes de reabrir.'});return;}save.disabled=true;
+  try{const r=await api('/api/caja/reopen',{session_id:String(s.id),reason:form.elements.reason.value,confirm:'1',request_key:form.dataset.requestKey});dialog.close();parent?.close();toast('Caja reabierta en '+r.code+'.','success');renderCash(target);}
+  catch(error){save.disabled=false;fail(error);}});}
 function cashReasonAction(title,text,path,base,key,done){const dialog=invDialog(title),{form,msg,field,fail,clear}=invForm('bank-form inv-sheet-form');dialog.append(form);form.append(el('p',text,'inv-form-note'));field(key,'Motivo',{area:true,max:300,required:true});
  const save=el('button',undefined,'primary inv-btn');save.type='submit';save.append(invIcon('circle-check'),el('span','Confirmar'));form.append(msg,invDialogActions(dialog,save));
  form.addEventListener('submit',async event=>{event.preventDefault();clear();save.disabled=true;try{await api(path,{...base,[key]:form.elements[key].value});dialog.close();toast('Registrado.','success');done();}catch(error){save.disabled=false;fail(error);}});}
@@ -11009,6 +11018,9 @@ async function cashSessionDialog(sid,target,focus){const dialog=invDialog('Cierr
  const print=invBtn('Imprimir A4','printer',()=>cjOpenPdf('/api/caja/sessions/'+sid+'/report.pdf'));print.title='Abre el reporte A4 para imprimirlo';
  const thermal=invBtn('Imprimir ticket','printer',()=>cjThermal(sid));thermal.title='Abre el ticket de 80 mm para imprimirlo al 100 %';
  const moves=invBtn('Movimientos','scroll-text',()=>cashMovementsDialog(d,{methods:{}},()=>{}));moves.title='Todas las operaciones de la caja';acts.append(pdf,ticket,print,thermal,moves);
+ const ro=d.reopen||{};if(ro.reopened_to){const n=el('p',undefined,'cjd-reopen');n.append(cjChip('reabierta','Reabierta'),el('span',' Continúa en '+ro.reopened_to.code+' · '+formatOrderDate(ro.reopened_to.at)+' · autorizó '+ro.reopened_to.authorized+' · '+ro.reopened_to.reason));head.append(n);}
+ if(ro.reopened_from){const n=el('p',undefined,'cjd-reopen');n.append(cjChip('reapertura','Reapertura'),el('span',' De '+ro.reopened_from.code+' · autorizó '+ro.reopened_from.authorized+' · '+ro.reopened_from.reason));head.append(n);}
+ if(d.can_admin&&d.reopen_block==='')acts.append(invBtn('Reabrir caja','rotate-ccw',()=>cashReopenDialog(s,dialog,target)));
  if(d.can_admin&&s.status==='revision')acts.append(invBtn('Aprobar diferencia','badge-check',()=>{dialog.close();cashReasonAction('Revisar diferencia '+s.code,'La caja pasará a «Cerrada con diferencia». Indica la revisión realizada.','/api/caja/review',{session_id:String(sid)},'review_note',()=>renderCash(target));},'primary'));
  if(d.can_admin&&['revision','cerrada','cerrada_diferencia'].includes(s.status))acts.append(invBtn('Registrar ajuste posterior','sliders-horizontal',()=>{dialog.close();cashAdjustDialog(sid,target);}));
  body.append(head,acts);

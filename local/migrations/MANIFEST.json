@@ -139,5 +139,6 @@
  "139_license_warranty.sql": "7127831ab934931bddf8f5c28f6cff774abc4278eb2eb08da935f72ed6ec984a",
  "140_notification_alerts.sql": "ac25afbd95f975f05364d906bd4837a778defac87a31bd768a5a151b5e54f1bd",
  "141_payment_delivery.sql": "2e386b11c69d0306aeb63fa5bfafb605ac951550ce2cee7d7c8aa0d21982108b",
- "142_advance_refunds.sql": "c6fddbe08772041420219a7aafcbb6604fc99fb3a9eb06f07b64c4fdaf19d604"
+ "142_advance_refunds.sql": "c6fddbe08772041420219a7aafcbb6604fc99fb3a9eb06f07b64c4fdaf19d604",
+ "143_cash_reopenings.sql": "d9b4ad008d2841b859236315a98e046f915031f9297068b12543f52db1954a20"
 }

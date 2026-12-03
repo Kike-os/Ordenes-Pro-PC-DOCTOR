@@ -4729,6 +4729,7 @@ class Handler(BaseHTTPRequestHandler):
                         if path=='/api/caja/close':
                             result=cash_sessions.close(c,user,data,now);audit(c,user['id'],'cash_session_closed',int(data.get('session_id')));return self.reply(200,{'ok':True,**result})
                         if path=='/api/caja/review':cash_sessions.review(c,user,data,now);return self.reply(200,{'ok':True})
+                        if path=='/api/caja/reopen':return self.reply(200,{'ok':True,**cash_sessions.reopen(c,user,data,now)})
                         if path=='/api/caja/adjust':return self.reply(200,{'ok':True,'id':cash_sessions.adjust(c,user,data,now)})
                         if path=='/api/caja/void':cash_sessions.void_session(c,user,data,now);return self.reply(200,{'ok':True})
                         if path=='/api/caja/assign':cash_sessions.assign_incident(c,user,data,now);return self.reply(200,{'ok':True})

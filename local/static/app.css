@@ -15208,3 +15208,7 @@ dialog .pay4 label{margin:0}.pay4-account label{display:flex;align-items:center;
 .adv-dialog-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
 @media(max-width:480px){.adv-data{grid-template-columns:1fr}.adv-data dd{margin-bottom:4px}.adv-dialog-actions>*{flex:1 1 140px}}
 @media(max-width:720px){.pay-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}body[data-page=dashboard] .pay-tabs .inv-tab{white-space:normal;text-align:center;line-height:1.2;overflow-wrap:anywhere}}
+/* Caja · reapertura autorizada (acotado a .cjd-reopen y .cj-reopen-confirm) */
+.cj-chip[data-status=reabierta],.cj-chip[data-status=reapertura]{--c:#A78BFA}
+.cjd-reopen{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:6px 0 0;font-size:12.5px;line-height:1.45;overflow-wrap:anywhere;min-width:0}
+.cj-reopen-confirm{grid-column:1/-1;display:flex;align-items:flex-start;gap:8px;margin:4px 0 0;font-weight:500;line-height:1.45}.cj-reopen-confirm input{flex:0 0 auto;margin-top:2px}

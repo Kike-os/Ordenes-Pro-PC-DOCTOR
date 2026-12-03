@@ -323,6 +323,98 @@ def open_session(c, user, data, now):
     return sid
 
 
+REOPEN_WINDOW_HOURS = 48
+
+
+def _now():
+    import reception
+    return reception.reception_now()
+
+CLOSED = ('revision', 'cerrada', 'cerrada_diferencia')
+
+
+def reopen_ready(c):
+    return bool(c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='cash_session_reopenings'").fetchone())
+
+
+def reopen_info(c, session_id):
+    """Vínculos de reapertura de una sesión: «reopened_to» si su cierre se reabrió; «reopened_from» si es la continuación de otra."""
+    if not reopen_ready(c):
+        return {}
+    q = ("SELECT r.reason,r.created_at,COALESCE(u.name,'') authorized,o.code from_code,n.code to_code,r.session_id,r.new_session_id FROM cash_session_reopenings r "
+         "JOIN cash_sessions o ON o.id=r.session_id JOIN cash_sessions n ON n.id=r.new_session_id LEFT JOIN users u ON u.id=r.authorized_by WHERE r.%s=?")
+    out = {}
+    to = c.execute(q % 'session_id', (session_id,)).fetchone()
+    if to:
+        out['reopened_to'] = {'id': to['new_session_id'], 'code': to['to_code'], 'reason': to['reason'], 'at': to['created_at'], 'authorized': to['authorized']}
+    came = c.execute(q % 'new_session_id', (session_id,)).fetchone()
+    if came:
+        out['reopened_from'] = {'id': came['session_id'], 'code': came['from_code'], 'reason': came['reason'], 'at': came['created_at'], 'authorized': came['authorized']}
+    return out
+
+
+def reopen_check(c, s, now):
+    """Motivo por el que no se puede reabrir (texto) o '' si se puede. Solo el último cierre de su caja, reciente y una sola vez."""
+    if not reopen_ready(c):
+        return 'La reapertura se activa al aplicar la migración 143 desde Sistema (con respaldo previo).'
+    if s['status'] not in CLOSED:
+        return 'Solo se reabre una caja cerrada.'
+    if c.execute('SELECT 1 FROM cash_session_reopenings WHERE session_id=?', (s['id'],)).fetchone():
+        return 'Este cierre ya se reabrió una vez.'
+    later = c.execute("SELECT code FROM cash_sessions WHERE register_id=? AND id>? AND status!='anulada' ORDER BY id LIMIT 1", (s['register_id'], s['id'])).fetchone()
+    if later:
+        return 'Solo se reabre el último cierre de la caja: después se abrió %s.' % later['code']
+    closing = c.execute('SELECT closed_at FROM cash_session_closings WHERE session_id=?', (s['id'],)).fetchone()
+    try:
+        closed = datetime.fromisoformat(closing['closed_at']) if closing else None
+    except ValueError:
+        closed = None
+    if closed is None or (now.replace(tzinfo=None) - closed.replace(tzinfo=None)).total_seconds() > REOPEN_WINDOW_HOURS * 3600:
+        return 'Solo se reabre un cierre de las últimas %d horas; para uno anterior registra un ajuste posterior.' % REOPEN_WINDOW_HOURS
+    return ''
+
+
+def reopen(c, user, data, now):
+    """Reapertura autorizada: el cierre original queda intacto (la base impide cambiarlo) y la caja continúa en una sesión nueva vinculada,
+    con el mismo cajero y turno y como fondo inicial el efectivo que se reservó en el cajón. Motivo, autorización y fecha quedan registrados."""
+    if not is_admin(user):
+        raise CashError('Solo administración reabre una caja cerrada.', 403)
+    key = str(data.get('request_key', '') or '').strip()
+    if key and not re.fullmatch(r'[A-Za-z0-9-]{16,64}', key):
+        raise CashError('Solicitud no válida. Recarga la página.', 400)
+    if key and reopen_ready(c):
+        same = c.execute('SELECT new_session_id FROM cash_session_reopenings WHERE request_key=?', (key,)).fetchone()
+        if same:
+            return {'session_id': same['new_session_id'], 'code': code_of(_session(c, same['new_session_id'])), 'repeated': True}
+    s = _session(c, data.get('session_id'))
+    why = reopen_check(c, s, now)
+    if why:
+        raise CashError(why, 409 if reopen_ready(c) else 503)
+    reason = _text(data, 'reason', 300, 15, 'El motivo de la reapertura', 'reason')
+    if str(data.get('confirm', '')) not in ('1', 'true', 'on'):
+        raise CashError('Confirma expresamente la reapertura.', 400, {'confirm': 'Confirmación obligatoria.'})
+    if c.execute("SELECT 1 FROM cash_sessions WHERE register_id=? AND status IN ('abierta','arqueo')", (s['register_id'],)).fetchone():
+        raise CashError('Esa caja ya tiene una sesión abierta: continúa con ella.', 409)
+    closing = c.execute('SELECT reserved_cents FROM cash_session_closings WHERE session_id=?', (s['id'],)).fetchone()
+    fund = closing['reserved_cents'] if closing else 0
+    sid = next_id(c, 'cash_sessions')
+    code = 'CJ-%06d' % sid
+    note = ('Reapertura de %s: %s' % (s['code'], reason))[:300]
+    try:
+        c.execute('INSERT INTO cash_sessions(id,code,register_id,shift,cashier_id,opened_by,opened_at,opening_cents,opening_note,fund_from_session_id,fund_expected_cents,fund_received_by,status,request_key) '
+                  "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'abierta',NULL)",
+                  (sid, code, s['register_id'], s['shift'], s['cashier_id'], user['id'], stamp(now), fund, note, s['id'] if fund else None, fund, user['name'] if fund else ''))
+        c.execute('INSERT INTO cash_session_reopenings(session_id,new_session_id,reason,authorized_by,request_key,created_at) VALUES (?,?,?,?,?,?)',
+                  (s['id'], sid, reason, user['id'], key or None, stamp(now)))
+    except sqlite3.IntegrityError:
+        raise CashError('La caja cambió mientras se reabría (otra apertura o reapertura). Recarga la página.', 409)
+    c.execute('INSERT INTO cash_counts(session_id,stage,counts,coins_cents,bills_cents,total_cents,final,updated_at,updated_by) VALUES (?,?,?,?,?,?,1,?,?)',
+              (sid, 'apertura', '[]', 0, 0, fund, stamp(now), user['id']))
+    event(c, 'sesion', s['id'], 'reapertura', 'Cierre reabierto por %s: continúa en %s. Motivo: %s' % (user['name'], code, reason), user, now)
+    event(c, 'sesion', sid, 'apertura', 'Reapertura de %s autorizada por %s, con fondo inicial %s (reservado en el cierre). Motivo: %s' % (s['code'], user['name'], usd(fund), reason), user, now)
+    return {'session_id': sid, 'code': code}
+
+
 def next_id(c, table):
     """Siguiente identificador de una tabla con AUTOINCREMENT (para numerar el documento al crearlo; las filas no se eliminan)."""
     seq = c.execute('SELECT seq FROM sqlite_sequence WHERE name=?', (table,)).fetchone()
@@ -527,7 +619,8 @@ def view(c, user, session_id):
         fund_next = {'reserved_cents': closing['reserved_cents'], 'received': bool(taken), 'received_by': taken['fund_received_by'] if taken else '', 'session': ('CJ-%06d' % taken['id']) if taken else ''}
     return {'session': dict(s, code=code_of(s), register=reg['name'] if reg else '', cashier=names.get(s['cashier_id'], ''), opened_by_name=names.get(s['opened_by'], ''),
                             status_label=STATUS[s['status']], reviewed_by_name=names.get(s['reviewed_by'], ''), voided_by_name=names.get(s['voided_by'], '')),
-            'summary': data, 'counts': counts, 'closing': closing, 'events': events, 'fund_next': fund_next, 'can_admin': is_admin(user), 'is_cashier': s['cashier_id'] == user['id']}
+            'summary': data, 'counts': counts, 'closing': closing, 'events': events, 'fund_next': fund_next, 'can_admin': is_admin(user), 'is_cashier': s['cashier_id'] == user['id'],
+            'reopen': reopen_info(c, s['id']), 'reopen_block': reopen_check(c, s, _now()) if is_admin(user) and s['status'] in CLOSED else None}
 
 
 def state(c, user, now):

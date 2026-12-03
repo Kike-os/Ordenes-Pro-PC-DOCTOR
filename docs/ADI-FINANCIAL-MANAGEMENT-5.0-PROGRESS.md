@@ -116,6 +116,10 @@ administración el tratamiento contable); la aplicación sigue siendo total al f
 **Pruebas:** `test_cash_rules` (7), incluida la nueva comprobación de que el corte no cierra la caja y de que el título cambia a «Cierre» al
 cerrarla. Revisión visual del A4 y del ticket.
 
-**Pendiente:** reapertura autorizada y auditada (choca con la regla actual «el cierre no se modifica; las correcciones son ajustes»:
-requiere decisión de administración) y envío al correo administrativo (este último
+- **Reapertura autorizada** (decisión de administración del 02/12/2026; migración 143, aditiva): solo administración, motivo de 15+
+  caracteres, confirmación expresa e idempotencia. El cierre original no se modifica (la base lo impide): la caja continúa en una sesión nueva
+  vinculada con el mismo cajero y turno y el efectivo reservado como fondo. Solo el último cierre de la caja, de las últimas 48 horas y una
+  vez. Se ve como «Reabierta → CJ-…» y «Reapertura de CJ-…». Pruebas: `test_cash_reopen` (2); capturas 1440/390/320 px.
+
+**Pendiente:** envío al correo administrativo (este último
 solo con autorización y sin envíos en pruebas).
