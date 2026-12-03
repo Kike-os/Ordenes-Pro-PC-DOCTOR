@@ -183,3 +183,19 @@ entradas sin función real: notas de débito (requieren AZUR), cuentas por pagar
 dedicados quedan pendientes.
 
 **Pendiente de la Fase 7:** pronósticos (flujo de caja proyectado) solo cuando exista historial suficiente; hoy no se muestran.
+
+## Fase 8 — Reportes, impresión y notificaciones (03/12/2026, parcial)
+
+**Hecho:**
+
+- **Cierre o corte X en Excel** (`GET /api/caja/sessions/<id>/report.xlsx`): datos de la caja, resumen del efectivo calculado en el servidor,
+  contado y diferencia (si está cerrada), totales por forma de pago y cada operación; importes como números. Mismos permisos que la vista.
+  Se suma al PDF A4 y al ticket de 80 mm que ya existían.
+- **Envío al correo administrativo** (`POST /api/caja/sessions/<id>/email`): PDF y Excel al buzón configurado en Mail Pro; solo
+  administración, con confirmación y a pedido (nunca automático). Sin Mail Pro configurado no se envía nada y se avisa. Queda en la auditoría.
+- **Extracto conciliado en Excel** (`GET /api/bank/statements/<id>.xlsx`): cada línea con su conciliación o motivo, quién y cuándo.
+
+**Pruebas:** `tests/test_cash_reports_phase8.py` (3) con transporte de correo SIMULADO (no sale ningún correo). Capturas 1440/320 px.
+
+**Pendiente de la Fase 8:** confirmaciones de anticipos por WhatsApp Business y correo (requieren plantillas aprobadas por Meta y la
+autorización de administración para enviar), XML/RIDE y envío de notas de crédito (dependen de AZUR).

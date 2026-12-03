@@ -2978,6 +2978,10 @@ class Handler(BaseHTTPRequestHandler):
                     if path=='/api/caja/status':
                         # Para las ventanas de cobro: si la apertura es obligatoria y no hay caja abierta, se avisa antes de intentar el cobro.
                         return self.reply(200,{'require_open':cash_sessions.settings(c)['require_open'],'open':cash_sessions.current_for(c,user) is not None,'can_open':user['role'] in ('administrador','tecnico'),'message':cash_sessions.CLOSED_MESSAGE})
+                    found_x=re.fullmatch(r'/api/caja/sessions/([0-9]{1,9})/report\.xlsx',path)
+                    if found_x:
+                        sid=int(found_x[1]);closed=c.execute('SELECT 1 FROM cash_session_closings WHERE session_id=?',(sid,)).fetchone()
+                        return self.reply(200,cash_sessions.session_xlsx(c,user,sid),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',filename='%s-CJ-%06d.xlsx'%('CIERRE' if closed else 'CORTE-X',sid))
                     found=re.fullmatch(r'/api/caja/sessions/([0-9]{1,9})(/report\.pdf)?',path)
                     if found:
                         if found[2]:
@@ -2992,6 +2996,11 @@ class Handler(BaseHTTPRequestHandler):
                         return self.reply(200,raw,mime,filename=name)
                     if path=='/api/bank/overview':return self.reply(200,{'accounts':banking.listing(c),'indicators':banking.indicators(c,f),'types':banking.TYPES,'statuses':banking.TRANSFER_STATUS})
                     if path=='/api/bank/transfers':return self.reply(200,{'rows':banking.transfers(c,f),'statuses':banking.TRANSFER_STATUS})
+                    found_s=re.fullmatch(r'/api/bank/statements/([0-9]{1,9})\.xlsx',path)
+                    if found_s:
+                        import bank_reconciliation as recon
+                        try:return self.reply(200,recon.statement_xlsx(c,found_s[1]),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',filename='extracto-conciliacion-%s.xlsx'%found_s[1])
+                        except recon.ReconError as error:return self.reply(error.status,{'error':str(error)})
                     if path=='/api/bank/statements' or re.fullmatch(r'/api/bank/statements/[0-9]{1,9}',path):
                         # Fase 6 · conciliación bancaria por extractos importados (solo administración; sin conexión con bancos).
                         import bank_reconciliation as recon
@@ -4744,6 +4753,10 @@ class Handler(BaseHTTPRequestHandler):
                         if path=='/api/caja/close':
                             result=cash_sessions.close(c,user,data,now);audit(c,user['id'],'cash_session_closed',int(data.get('session_id')));return self.reply(200,{'ok':True,**result})
                         if path=='/api/caja/review':cash_sessions.review(c,user,data,now);return self.reply(200,{'ok':True})
+                        found_m=re.fullmatch(r'/api/caja/sessions/([0-9]{1,9})/email',path)
+                        if found_m:
+                            sender=lambda conn,kind,title,to,subject,body,files:send_institutional(conn,kind,title,to,subject,body,None,user['id'],attachments=files,review=False)
+                            result=cash_sessions.email_report(c,user,int(found_m[1]),data,now,sender);audit(c,user['id'],'cash_report_email');return self.reply(200,result)
                         if path=='/api/caja/reopen':return self.reply(200,{'ok':True,**cash_sessions.reopen(c,user,data,now)})
                         if path=='/api/caja/adjust':return self.reply(200,{'ok':True,'id':cash_sessions.adjust(c,user,data,now)})
                         if path=='/api/caja/void':cash_sessions.void_session(c,user,data,now);return self.reply(200,{'ok':True})

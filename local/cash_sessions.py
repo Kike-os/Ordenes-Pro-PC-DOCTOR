@@ -970,6 +970,69 @@ def history_xlsx(data):
     return inventory_center.xlsx('Historial de caja', list(HISTORY_COLUMNS), rows)
 
 
+def session_xlsx(c, user, session_id):
+    """Reporte de UN cierre (o corte X) en Excel: resumen calculado en el servidor y cada operación. Mismos permisos que la vista."""
+    import inventory_center
+    d = view(c, user, session_id)
+    s, k, live = d['session'], d['closing'], d['summary']
+    snap = k['summary'] if k and isinstance(k.get('summary'), dict) and 'by_method' in k['summary'] else live
+    money = lambda cents: None if cents is None else cents / 100.0
+    title = ('Cierre ' if k else 'Corte X ') + s['code']
+    rows = [['Reporte', title, '', '', '', '', None, s['status_label']], ['Caja', s['register'] + ' · ' + (s['shift'] or ''), '', '', '', '', None, ''],
+            ['Cajero', s['cashier'], '', '', '', '', None, ''], ['Apertura', _dt(s['opened_at']), '', '', '', '', None, ''],
+            ['Cierre', _dt(k['closed_at']) if k else 'Caja abierta (corte parcial informativo)', '', '', '', '', None, '']]
+    cb = snap.get('cash_breakdown') or live['cash_breakdown']
+    for label, key in (('Fondo inicial', 'opening_cents'), ('Ventas y cobros en efectivo', 'sales_cents'), ('Otras entradas de efectivo', 'other_in_cents'),
+                       ('Salidas de efectivo', 'out_cents'), ('Devoluciones en efectivo', 'refunds_cents'), ('Efectivo esperado', 'expected_cents')):
+        rows.append(['Resumen', label, '', '', '', '', money(cb.get(key)), ''])
+    if k:
+        rows += [['Resumen', 'Efectivo contado', '', '', '', '', money(k['counted_cash_cents']), ''], ['Resumen', 'Diferencia', '', '', '', '', money(k['difference_cents']), difference_type(k['difference_cents'])]]
+    for m, v in (snap.get('by_method') or {}).items():
+        if v['in_cents'] or v['out_cents']:
+            rows.append(['Por forma de pago', METHODS.get(m, m), '', '', '', '', money(v['in_cents'] - v['out_cents']), '%d operación(es)' % v['count']])
+    rows.append(['', '', '', '', '', '', None, ''])
+    rows.append(['Operaciones', 'Fecha', 'Referencia', 'Concepto', 'Forma de pago', 'Tipo', None, 'Estado'])
+    for r in live['rows']:
+        rows.append(['Operación', _dt(r['at']), r['ref'], r.get('kind_label', ''), r.get('method_label', ''), 'Ingreso' if r['direction'] == 'ingreso' else 'Egreso',
+                     money(r['amount_cents'] if r['direction'] == 'ingreso' else -r['amount_cents']), 'Anulada' if r['voided'] else r.get('state_label', '')])
+    return inventory_center.xlsx(title, ['Sección', 'Detalle', 'Referencia', 'Concepto', 'Forma de pago', 'Tipo', 'Importe (USD)', 'Estado'], rows)
+
+
+def email_report(c, user, session_id, data, now, send):
+    """Envía el reporte (PDF A4 y Excel) al correo administrativo configurado. Solo administración, con confirmación expresa y a pedido
+    (nunca automático). «send» es el envío institucional (en las pruebas, un transporte simulado). Cada envío queda en la auditoría."""
+    import base64
+    import mail_pro
+    if not is_admin(user):
+        raise CashError('Solo administración envía el reporte por correo.', 403)
+    if str(data.get('confirm', '')) != '1':
+        raise CashError('Confirma el envío del reporte.', 400, {'confirm': 'Confirmación obligatoria.'})
+    s = _session(c, session_id)
+    try:
+        ready = mail_pro.configured()
+    except mail_pro.MailError:
+        ready = False
+    if not ready:
+        raise CashError('El correo institucional no está configurado (Configuración → Mail Pro): no se envió nada.', 409)
+    recipient = mail_pro.settings()['username']
+    closed = c.execute('SELECT 1 FROM cash_session_closings WHERE session_id=?', (s['id'],)).fetchone()
+    name = ('CIERRE-' if closed else 'CORTE-X-') + s['code']
+    pdf = report_pdf(c, user, s['id'], None, False, now)
+    book = session_xlsx(c, user, s['id'])
+    files = [{'name': name + '.pdf', 'type': 'application/pdf', 'data': base64.b64encode(pdf).decode()},
+             {'name': name + '.xlsx', 'type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'data': base64.b64encode(book).decode()}]
+    title = ('Cierre de caja ' if closed else 'Corte parcial X ') + s['code']
+    body = '\n'.join(['PC-DOCTOR S.A. — ' + title, '', 'Adjuntos: reporte en PDF y en Excel.', 'Generado el %s (hora de Ecuador) por %s.' % (now.strftime('%d/%m/%Y %H:%M'), user['name']),
+                      '', 'Las cifras salen de las operaciones registradas en Órdenes Pro.'])
+    try:
+        send(c, 'cash_report', title, recipient, 'PC-DOCTOR S.A. | ' + title, body, files)
+    except mail_pro.MailError as error:
+        event(c, 'sesion', s['id'], 'envio_correo_fallido', 'No se pudo enviar el reporte al correo administrativo: %s' % str(error)[:200], user, now)
+        raise CashError('El servidor de correo no aceptó el mensaje: %s' % str(error)[:200], 502)
+    event(c, 'sesion', s['id'], 'envio_correo', 'Reporte %s enviado al correo administrativo (%s).' % (name, recipient), user, now)
+    return {'sent': True, 'recipient': recipient}
+
+
 # ---- Reporte oficial de cierre (A4 y térmico 80 mm) -----------------------------------------------------------------------------
 
 def report_pdf(c, user, session_id, link, thermal=False, now=None):

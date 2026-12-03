@@ -457,3 +457,13 @@ def reconcile_safe(c, user, data, now):
             _reconcile(c, user, _line(c, line['id']), safe[0]['kind'], safe[0]['id'], now)
             done.append(line['id'])
     return {'reconciled': len(done)}
+
+
+def statement_xlsx(c, statement_id):
+    """Extracto con la resolución de cada línea (conciliada con qué, o el motivo), para el archivo contable."""
+    import inventory_center
+    d = detail(c, statement_id, {})
+    s = d['statement']
+    rows = [[l['posted_on'], l['description'], l['reference'], l['amount_cents'] / 100.0, l['status_label'], l.get('matched') or (l['note'] if l['status'] != 'pendiente' else ''),
+             l.get('resolved_name') or '', l['resolved_at'][:16].replace('T', ' ') if l['resolved_at'] else ''] for l in d['lines']]
+    return inventory_center.xlsx('Extracto ' + s['code'], ['Fecha', 'Descripción', 'Referencia', 'Importe (USD)', 'Estado', 'Conciliación o motivo', 'Resolvió', 'Fecha de resolución'], rows)
