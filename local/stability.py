@@ -106,8 +106,16 @@ def checks(c, deep=False, now=None):
             first = mig['problems'][0]
             raise RuntimeError('Esquema inconsistente: ' + first['name'] + ' · ' + first['problems'][0]['detail'])
         pending = mig['pending']
-        if any(not item['additive'] for item in pending):
-            raise RuntimeError('Migración no aditiva pendiente: ' + ', '.join(i['name'] for i in pending if not i['additive'])[:200])
+        # ADI SQL Intelligence (v1.23.0): solo una migración de riesgo CRÍTICO pendiente es un fallo; las de riesgo medio o alto esperan
+        # la aprobación de administración (advertencia), y las de riesgo bajo las aplica sola el motor automático.
+        import db_migrations
+        risks = {i['name']: db_migrations.classify(ROOT / 'migrations' / i['name'])['risk'] for i in pending}
+        critical = [n for n, r in risks.items() if r == 'critico']
+        if critical:
+            raise RuntimeError('Migración de riesgo crítico pendiente (procedimiento manual con respaldo): ' + ', '.join(critical)[:200])
+        review = [n for n, r in risks.items() if r in ('medio', 'alto')]
+        if review:
+            return ('warning', str(mig['verified']) + ' de ' + str(mig['total']) + ' migraciones verificadas · requieren aprobación de administración en Sistema: ' + ', '.join(review[:3]))
         detail = str(mig['verified']) + ' de ' + str(mig['total']) + ' migraciones verificadas · respuesta en ' + str(ms) + ' ms'
         if pending:
             return ('warning', detail + ' · pendientes de aplicar (aditivas, el código las tolera): ' + ', '.join(i['name'] for i in pending[:3]))

@@ -65,15 +65,18 @@ class DbMigrationsTests(unittest.TestCase):
         table = 'CREATE TABLE IF NOT EXISTS t(a TEXT);'
         ok = ("CREATE TRIGGER IF NOT EXISTS g BEFORE DELETE ON t BEGIN SELECT RAISE(ABORT,'No; se elimina'); END;",
               "CREATE TRIGGER IF NOT EXISTS g BEFORE UPDATE OF a ON t BEGIN SELECT RAISE(ABORT,'x'); END;",
-              "CREATE TRIGGER IF NOT EXISTS g BEFORE UPDATE ON t WHEN OLD.a IN ('select','b') BEGIN SELECT RAISE(ABORT,'x'); END;")
+              "CREATE TRIGGER IF NOT EXISTS g BEFORE UPDATE ON t WHEN OLD.a IN ('select','b') BEGIN SELECT RAISE(ABORT,'x'); END;",
+              # ADI SQL Intelligence 3.0 (v1.23.0): una validación que solo RECHAZA, con condición de solo lectura, sobre la tabla nueva,
+              # es de riesgo bajo aunque sea BEFORE INSERT o consulte otras tablas (la 142 original de v1.22.0 era así).
+              "CREATE TRIGGER IF NOT EXISTS g BEFORE INSERT ON t BEGIN SELECT RAISE(ABORT,'x'); END;",
+              "CREATE TRIGGER IF NOT EXISTS g BEFORE DELETE ON t WHEN (SELECT 1 FROM users) BEGIN SELECT RAISE(ABORT,'x'); END;")
         bad = ("CREATE TRIGGER g BEFORE DELETE ON t BEGIN SELECT RAISE(ABORT,'x'); END;",
                "CREATE TRIGGER IF NOT EXISTS g BEFORE DELETE ON orders BEGIN SELECT RAISE(ABORT,'x'); END;",
                "CREATE TRIGGER IF NOT EXISTS g AFTER DELETE ON t BEGIN SELECT RAISE(ABORT,'x'); END;",
-               "CREATE TRIGGER IF NOT EXISTS g BEFORE INSERT ON t BEGIN SELECT RAISE(ABORT,'x'); END;",
                "CREATE TRIGGER IF NOT EXISTS g BEFORE DELETE ON t BEGIN DELETE FROM clients; END;",
                "CREATE TRIGGER IF NOT EXISTS g BEFORE DELETE ON t BEGIN SELECT RAISE(ABORT,'x'); DELETE FROM clients; END;",
                "CREATE TRIGGER IF NOT EXISTS g BEFORE DELETE ON t BEGIN SELECT RAISE(IGNORE); END;",
-               "CREATE TRIGGER IF NOT EXISTS g BEFORE DELETE ON t WHEN (SELECT 1 FROM users) BEGIN SELECT RAISE(ABORT,'x'); END;",
+               "CREATE TRIGGER IF NOT EXISTS g BEFORE DELETE ON t WHEN (SELECT load_extension('x')) BEGIN SELECT RAISE(ABORT,'x'); END;",
                "CREATE TRIGGER IF NOT EXISTS g BEFORE DELETE ON t BEGIN SELECT RAISE(ABORT,'x');")
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / '999_prueba.sql'

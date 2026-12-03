@@ -41,7 +41,8 @@ LEVELS = {'verde': 'Operativo', 'amarillo': 'Advertencia', 'rojo': 'Incidencia c
 INCIDENT_STATES = {'activa': 'Activa', 'diagnostico': 'En diagnóstico', 'recuperacion': 'En recuperación', 'resuelta': 'Resuelta', 'intervencion': 'Requiere intervención'}
 TYPES = {'DB-CONN': ('Conexión', 'Base de datos'), 'DB-SLOW': ('Latencia elevada', 'Base de datos'), 'MIG-PEND': ('Migraciones pendientes', 'Migraciones'),
          'MIG-PARTIAL': ('Migración incompleta', 'Esquema'), 'MIG-NOREC': ('Estructura sin registro', 'Esquema'), 'MIG-MOD': ('Migración modificada', 'Migraciones'),
-         'MIG-DUP': ('Migración duplicada', 'Migraciones'), 'MIG-NONADD': ('Migración no aditiva pendiente', 'Migraciones'), 'MIG-LOCK': ('Bloqueo de migración caducado', 'Migraciones')}
+         'MIG-DUP': ('Migración duplicada', 'Migraciones'), 'MIG-NONADD': ('Migración no aditiva pendiente', 'Migraciones'), 'MIG-LOCK': ('Bloqueo de migración caducado', 'Migraciones'),
+         'MIG-AUTO': ('Motor automático de migraciones', 'Migraciones'), 'MIG-FIN': ('Cambio en datos financieros tras una migración', 'Financial Guardian')}
 CREATE_TABLE = re.compile(r'^CREATE\s+TABLE\s+IF\s+NOT\s+EXISTS\s+([A-Za-z_][A-Za-z0-9_]*)\s*\((.*)\)\s*$', re.I | re.S)
 CREATE_INDEX = re.compile(r'^CREATE\s+(?:UNIQUE\s+)?INDEX\s+IF\s+NOT\s+EXISTS\s+([A-Za-z_][A-Za-z0-9_]*)\s+ON\s+([A-Za-z_][A-Za-z0-9_]*)', re.I | re.S)
 CONSTRAINTS = ('PRIMARY', 'UNIQUE', 'CHECK', 'FOREIGN', 'CONSTRAINT')
@@ -321,7 +322,7 @@ def incident(c, code, cause, now, status='activa', action='', version=''):
 
 def resolve_absent(c, active_codes, now):
     for i in _get(c, INC_KEY, []):
-        if i['status'] != 'resuelta' and i['code'] not in active_codes and i['code'] in TYPES and i['code'] != 'MIG-LOCK':
+        if i['status'] != 'resuelta' and i['code'] not in active_codes and i['code'] in TYPES and i['code'] not in ('MIG-LOCK', 'MIG-AUTO', 'MIG-FIN'):  # las del motor las cierra el propio motor
             incident(c, i['code'], i['cause'], now, status='resuelta', action='Comprobación posterior correcta: resuelta y verificada.')
 
 
@@ -501,7 +502,7 @@ def notifications(c, now):
         if i['status'] == 'intervencion':
             out.append({'key': 'guardian:inc:%s:%s' % (i['id'], i['count']), 'kind': 'danger', 'icon': 'status', 'title': 'Base de datos: ' + i['type'] + ' requiere intervención',
                         'detail': i['cause'][:200], 'at': i['last_at'], 'href': '#system', 'group': 'alert'})
-        elif i['status'] == 'resuelta' and i.get('resolved_at') and not i.get('historical') and i['code'] in ('DB-CONN', 'MIG-PARTIAL', 'MIG-NOREC', 'MIG-MOD', 'MIG-NONADD', 'MIG-PEND'):
+        elif i['status'] == 'resuelta' and i.get('resolved_at') and not i.get('historical') and i['code'] in ('DB-CONN', 'MIG-PARTIAL', 'MIG-NOREC', 'MIG-MOD', 'MIG-NONADD', 'MIG-PEND', 'MIG-AUTO'):
             try:
                 recent = now - datetime.fromisoformat(i['resolved_at']) < timedelta(hours=24)
             except ValueError:

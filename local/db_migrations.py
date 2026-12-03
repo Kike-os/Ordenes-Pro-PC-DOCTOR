@@ -66,28 +66,137 @@ def _statements(sql):
     return [part for part in out if part]
 
 
-def check(path):
-    """(es_aditiva, motivo)."""
-    if not NAME.fullmatch(path.name):
-        return False, 'Nombre de archivo no reconocido.'
-    parts = _statements(path.read_text(encoding='utf-8'))
-    if not parts:
-        return False, 'No se pudo leer la migración de forma segura.' if parts is None else 'La migración está vacía.'
-    created, guards, i = set(), 0, 0
+# ---- ADI SQL Intelligence 3.0 · clasificación por riesgo real -------------------------------------------------------------------------
+# bajo: solo crea objetos nuevos (tablas, índices, vistas) o protecciones que únicamente RECHAZAN escrituras en una tabla creada por la
+#   misma migración, con condiciones de solo lectura. No puede cambiar ni borrar datos existentes: se aplica sola (modo automático).
+# medio: cambia la estructura existente sin borrar (ADD COLUMN, triggers sobre tablas existentes, datos iniciales en tablas no financieras,
+#   CREATE sin IF NOT EXISTS): requiere aprobación de administración, simulación y respaldo.
+# alto: escribe datos financieros o modifica comportamiento con triggers que escriben, o quita índices/vistas/triggers: aprobación expresa.
+# crítico: borra o renombra (DROP TABLE, DELETE, DROP/RENAME COLUMN), PRAGMA, ATTACH, VACUUM, transacciones propias: nunca desde la
+#   aplicación; procedimiento manual con respaldo.
+RISK_ORDER = ('bajo', 'medio', 'alto', 'critico')
+RISK_LABELS = {'bajo': 'Bajo', 'medio': 'Medio', 'alto': 'Alto', 'critico': 'Crítico'}
+FINANCIAL = {'cash_sessions', 'cash_movements', 'cash_session_closings', 'cash_counts', 'cash_adjustments', 'cash_session_reopenings', 'cash_settings',
+             'advances', 'advance_refunds', 'credit_notes', 'credit_note_items', 'invoices', 'invoice_items', 'invoice_payments', 'invoice_sequences',
+             'order_payments', 'payment_commitments', 'bank_transfers', 'bank_accounts', 'card_vouchers', 'financial_rates', 'financial_movements',
+             'proformas', 'quotes', 'license_sales'}
+WRITES = re.compile(r'\b(INSERT|UPDATE|DELETE|REPLACE|DROP|ALTER|CREATE|ATTACH|DETACH|PRAGMA|VACUUM|REINDEX|load_extension)\b', re.I)
+TRIGGER = re.compile(r"^CREATE\s+TRIGGER\s+(IF\s+NOT\s+EXISTS\s+)?([A-Za-z_][A-Za-z0-9_]*)\s+(BEFORE|AFTER|INSTEAD\s+OF)\s+(INSERT|DELETE|UPDATE(?:\s+OF\s+[A-Za-z0-9_, ]+?)?)"
+                     r"\s+ON\s+([A-Za-z_][A-Za-z0-9_]*)(?:\s+FOR\s+EACH\s+ROW)?(?:\s+WHEN\s+(.+?))?\s+BEGIN\s+(.*)\s+END$", re.I | re.S)
+RAISE_ONLY = re.compile(r"^SELECT\s+RAISE\s*\(\s*(ABORT|FAIL)\s*,\s*'(?:[^']|'')*'\s*\)$", re.I)
+VIEW = re.compile(r'^CREATE\s+(?:TEMP(?:ORARY)?\s+)?VIEW\s+(IF\s+NOT\s+EXISTS\s+)?([A-Za-z_][A-Za-z0-9_]*)\s+AS\s+(SELECT\b.*)$', re.I | re.S)
+ADD_COLUMN = re.compile(r'^ALTER\s+TABLE\s+([A-Za-z_][A-Za-z0-9_]*)\s+ADD\s+(?:COLUMN\s+)?([A-Za-z_][A-Za-z0-9_]*)\b(.*)$', re.I | re.S)
+INSERT = re.compile(r'^INSERT\s+(?:OR\s+(IGNORE|REPLACE|ABORT|FAIL|ROLLBACK)\s+)?INTO\s+([A-Za-z_][A-Za-z0-9_]*)\b', re.I)
+UPDATE = re.compile(r'^UPDATE\s+(?:OR\s+\w+\s+)?([A-Za-z_][A-Za-z0-9_]*)\b', re.I)
+DROP_SOFT = re.compile(r'^DROP\s+(INDEX|VIEW|TRIGGER)\s+(?:IF\s+EXISTS\s+)?([A-Za-z_][A-Za-z0-9_]*)', re.I)
+
+
+def _strip_strings(text):
+    return re.sub(r"'(?:[^']|'')*'", "''", text or '')
+
+
+def _grouped(parts):
+    """Une las sentencias internas de cada CREATE TRIGGER … BEGIN …; …; END (el separador «;» las había partido)."""
+    out, i = [], 0
     while i < len(parts):
         stmt = parts[i]
+        if re.match(r'^CREATE\s+(?:TEMP(?:ORARY)?\s+)?TRIGGER\b', stmt, re.I):
+            body = [stmt]
+            while body[-1].upper() != 'END' and not re.search(r'\bEND$', body[-1], re.I) and i + 1 < len(parts):
+                i += 1
+                body.append(parts[i])
+            out.append(' ; '.join(body) if body[-1].upper() != 'END' else ' ; '.join(body[:-1]) + ' ; END')
+        else:
+            out.append(stmt)
         i += 1
-        guard = GUARD.match(' '.join(stmt.split()))
-        if guard and i < len(parts) and parts[i].upper() == 'END' and guard[1].lower() in created and not re.search(r'\bSELECT\b', re.sub(r"'[^']*'", '', guard[2] or ''), re.I):
-            guards += 1
-            i += 1
-            continue
-        table = TABLE.match(stmt)
-        if table:
-            created.add(table[1].lower())
-        if not ALLOWED.match(stmt):
-            return False, 'Contiene «' + ' '.join(stmt.split()[:3]) + '…»: no es solo creación de tablas o índices nuevos. Debe aplicarse a mano con respaldo.'
-    return True, '%d sentencia(s): solo crea tablas o índices nuevos%s.' % (len(parts) - guards, (' y %d protección(es) contra cambios' % guards) if guards else '')
+    return out
+
+
+def _statement_risk(stmt, created):
+    """(riesgo, motivo) de una sentencia. «created» = tablas creadas antes en la misma migración."""
+    flat = ' '.join(stmt.split())
+    words = ' '.join(flat.split()[:3])
+    table = TABLE.match(flat)
+    if table:
+        created.add(table[1].lower())
+        return 'bajo', 'crea la tabla %s si no existe' % table[1]
+    if ALLOWED.match(flat):
+        return 'bajo', 'crea un índice si no existe'
+    if re.match(r'^CREATE\s+(?:TABLE|(?:UNIQUE\s+)?INDEX)\b', flat, re.I):
+        return 'medio', '«%s…» sin IF NOT EXISTS: falla si el objeto ya existe' % words
+    view = VIEW.match(flat)
+    if view:
+        if WRITES.search(_strip_strings(view[3])):
+            return 'critico', 'la vista %s contiene instrucciones que no son de lectura' % view[2]
+        return ('bajo', 'crea la vista de solo lectura %s' % view[2]) if view[1] else ('medio', 'vista %s sin IF NOT EXISTS' % view[2])
+    trig = TRIGGER.match(' '.join(stmt.replace(' ; ', '; ').split()))
+    if re.match(r'^CREATE\s+(?:TEMP(?:ORARY)?\s+)?TRIGGER\b', flat, re.I):
+        if not trig:
+            return 'critico', 'trigger incompleto o con una forma que no se puede analizar con seguridad'
+        exists, name, when, event, target, cond, body = trig[1], trig[2], trig[3].upper(), trig[4].upper(), trig[5].lower(), trig[6] or '', trig[7]
+        actions = _statements(body) or []  # «;» dentro de un texto entre comillas no separa acciones
+        reads_only = not WRITES.search(_strip_strings(cond))
+        if all(RAISE_ONLY.match(' '.join(a.split())) for a in actions) and actions and when == 'BEFORE' and reads_only:
+            if not exists:
+                return 'medio', 'trigger %s sin IF NOT EXISTS' % name
+            if target in created:
+                return 'bajo', 'protección %s: solo rechaza %s inválidos en la tabla nueva %s (condición de solo lectura)' % (name, event.split()[0].lower(), target)
+            return 'medio', 'protección %s sobre la tabla existente %s: puede bloquear operaciones actuales' % (name, target)
+        if any(WRITES.search(_strip_strings(a)) for a in actions) or not reads_only:
+            return 'alto', 'el trigger %s escribe datos o contiene instrucciones que no son de lectura' % name
+        return 'medio', 'trigger %s (%s %s) con acciones distintas de rechazar' % (name, when.lower(), event.split()[0].lower())
+    add = ADD_COLUMN.match(flat)
+    if add:
+        tail = add[3].upper()
+        if 'PRIMARY KEY' in tail or 'UNIQUE' in tail:
+            return 'critico', 'ADD COLUMN %s.%s con PRIMARY KEY o UNIQUE no es compatible con SQLite' % (add[1], add[2])
+        return ('alto' if add[1].lower() in FINANCIAL else 'medio'), 'agrega la columna %s.%s (no borra datos)' % (add[1], add[2])
+    ins = INSERT.match(flat)
+    if ins:
+        target = ins[2].lower()
+        if target in created and (ins[1] or '').upper() in ('', 'IGNORE'):
+            return 'bajo', 'datos iniciales en la tabla nueva %s' % ins[2]
+        if (ins[1] or '').upper() == 'REPLACE':
+            return 'alto', 'INSERT OR REPLACE en %s puede sustituir filas existentes' % ins[2]
+        return ('alto' if target in FINANCIAL else 'medio'), 'inserta filas en la tabla existente %s' % ins[2]
+    upd = UPDATE.match(flat)
+    if upd:
+        if not re.search(r'\bWHERE\b', _strip_strings(flat), re.I):
+            return 'critico', 'UPDATE sin WHERE en %s: cambia todas las filas' % upd[1]
+        return ('alto' if upd[1].lower() in FINANCIAL else 'medio'), 'actualiza filas de %s' % upd[1]
+    drop = DROP_SOFT.match(flat)
+    if drop:
+        return 'alto', 'quita %s %s' % (drop[1].lower(), drop[2])
+    return 'critico', 'contiene «%s…»: puede borrar, renombrar o alterar datos o el motor (DROP TABLE, DELETE, RENAME, PRAGMA, ATTACH…)' % words
+
+
+def classify(path):
+    """ADI SQL Intelligence: riesgo de la migración = el mayor de sus sentencias, con el detalle de cada una."""
+    if not NAME.fullmatch(path.name):
+        return {'risk': 'critico', 'reason': 'Nombre de archivo no reconocido.', 'statements': [], 'financial': False}
+    parts = _statements(path.read_text(encoding='utf-8'))
+    if not parts:
+        return {'risk': 'critico', 'reason': 'No se pudo leer la migración de forma segura.' if parts is None else 'La migración está vacía.', 'statements': [], 'financial': False}
+    created, items = set(), []
+    for stmt in _grouped(parts):
+        risk, why = _statement_risk(stmt, created)
+        items.append({'risk': risk, 'reason': why, 'sql': ' '.join(stmt.split())[:160]})
+    worst = max(items, key=lambda x: RISK_ORDER.index(x['risk']))
+    touched = {t.lower() for t in re.findall(r'\b(?:ON|INTO|UPDATE|TABLE|FROM)\s+([A-Za-z_][A-Za-z0-9_]*)', ' '.join(i['sql'] for i in items), re.I)}
+    guards = sum(1 for i in items if i['reason'].startswith('protección'))
+    if worst['risk'] == 'bajo':
+        reason = '%d sentencia(s): solo crea tablas o índices nuevos%s.' % (len(items) - guards, (' y %d protección(es) contra cambios' % guards) if guards else '')
+    else:
+        reason = worst['reason'][:1].upper() + worst['reason'][1:] + '.'
+    return {'risk': worst['risk'], 'reason': reason, 'statements': items, 'financial': bool(touched & FINANCIAL)}
+
+
+def check(path):
+    """(es_aditiva, motivo): aditiva = riesgo bajo según ADI SQL Intelligence (se aplica sola o desde Sistema sin más trámite)."""
+    info = classify(path)
+    if info['risk'] == 'bajo':
+        return True, info['reason']
+    return False, info['reason'] + (' Requiere aprobación de administración.' if info['risk'] in ('medio', 'alto') else ' Debe aplicarse a mano con respaldo.')
 
 
 def pending(c):
@@ -168,25 +277,31 @@ def apply(c, user, now, confirm):
     if not info['applicable']:
         blocked = next((i for i in info['pending'] if not i['additive']), None)
         raise MigrationError(('No hay migraciones aplicables desde aquí. ' + blocked['name'] + ': ' + blocked['reason']) if blocked else 'No hay migraciones pendientes.', 409)
+    info_user = {k: user[k] for k in user.keys()} if hasattr(user, 'keys') else {}
+    owner = str(info_user.get('username') or info_user.get('name') or 'administración')
+    return apply_names(c, info['applicable'], owner, now)
+
+
+def apply_names(c, names, owner, now, risks=('bajo',)):
+    """Núcleo único (panel, aprobación supervisada y motor automático): bloqueo distribuido, una transacción por migración con su
+    registro, verificación posterior de la estructura, libro de migraciones y recuento de filas antes y después. Se detiene en la primera
+    que falle o no quede verificada. «risks»: niveles de ADI SQL Intelligence permitidos en esta ejecución (se re-evalúa justo antes)."""
     import sqlite3
     import time
     import db_guardian as guard
     import versioning
     c.commit()  # libera la transacción de la petición: el recuento y las migraciones no retienen la base
-    # Database Guardian (1.5.331): una sola ejecución a la vez entre instancias (bloqueo distribuido con caducidad).
-    info_user = {k: user[k] for k in user.keys()} if hasattr(user, 'keys') else {}
-    owner = str(info_user.get('username') or info_user.get('name') or 'administración')
     before = _counts(c)  # antes del bloqueo: la fila del bloqueo no cuenta como dato perdido
     if not guard.acquire(c, str(owner), now):
         held = guard.lock_info(c) or {}
         raise MigrationError('Ya hay una aplicación de migraciones en curso (%s, desde %s). Espera a que termine; no se ejecuta dos veces.' % (held.get('owner', '—'), held.get('at', '—')), 409)
+    timings = {}
     try:
         done, verified = [], []
         version = versioning.load()['releases'][0]['version']
-        for name in info['applicable']:
+        for name in names:
             path = ROOT / 'migrations' / name
-            ok, why = check(path)  # se vuelve a comprobar justo antes de aplicar
-            if not ok:
+            if classify(path)['risk'] not in risks:  # se vuelve a comprobar justo antes de aplicar
                 break
             if c.execute('SELECT 1 FROM migrations WHERE name=?', (name,)).fetchone():
                 continue
@@ -203,9 +318,12 @@ def apply(c, user, now, confirm):
                     continue
                 # La transacción se descarta entera: la migración no queda a medias. Se informa el motivo real (sin datos ni credenciales).
                 detail = re.sub(r'\s+', ' ', str(error))[:220]
-                raise MigrationError('La base de datos no aceptó ' + name + ' (' + type(error).__name__ + ': ' + detail + '). No se aplicó nada de esa migración.'
-                                     + (' Antes se aplicaron: ' + ', '.join(done) + '.' if done else ''), 502) from None
+                failure = MigrationError('La base de datos no aceptó ' + name + ' (' + type(error).__name__ + ': ' + detail + '). No se aplicó nada de esa migración.'
+                                         + (' Antes se aplicaron: ' + ', '.join(done) + '.' if done else ''), 502)
+                failure.migration, failure.done = name, list(done)
+                raise failure from None
             ms = round((time.monotonic() - started) * 1000)
+            timings[name] = ms
             # Verificación posterior: cada tabla, columna e índice declarado debe existir.
             item = next(i for i in guard.migrations(c)['items'] if i['name'] == name)
             good = item['state'] == 'verificada'
@@ -226,4 +344,5 @@ def apply(c, user, now, confirm):
     after = _counts(c)
     skipped = sorted(set(before.pop('__unreadable__', [])) | set(after.pop('__unreadable__', [])))
     lost = [t for t, n in before.items() if t not in VOLATILE and (t not in after or after[t] < n)]
-    return {'applied': done, 'verified': verified, 'lost': lost, 'unreadable': skipped, 'tables_before': len(before), 'tables_after': len(after), 'status': status(c, now)}
+    return {'applied': done, 'verified': verified, 'lost': lost, 'unreadable': skipped, 'tables_before': len(before), 'tables_after': len(after),
+            'timings': timings, 'status': status(c, now)}

@@ -1565,8 +1565,10 @@ class Handler(BaseHTTPRequestHandler):
                 # Solo responde a la llamada autenticada de la plataforma (CRON_SECRET); no devuelve detalles.
                 expected=os.getenv('CRON_SECRET','')
                 if not expected or not hmac.compare_digest(self.headers.get('Authorization',''),'Bearer '+expected):return self.reply(404,{'error':'No encontrado.'})
-                import stability
+                import stability,migration_engine
                 now=reception_now()
+                # ADI Auto Migration 5.0: reconciliación programada antes de verificar (solo si hay pendientes; nunca rompe esta tarea).
+                migration_engine.scheduled(c,now,path.rsplit('/',1)[-1])
                 stability.scheduled_run(c,now,path.rsplit('/',1)[-1])
                 try:
                     import support_sessions
@@ -1586,6 +1588,9 @@ class Handler(BaseHTTPRequestHandler):
                 if not expected or not hmac.compare_digest(self.headers.get('Authorization',''),'Bearer '+expected):return self.reply(404,{'error':'No encontrado.'})
                 import gdrive_backup
                 outcome=gdrive_backup.scheduled(c,1 if path=='/api/cron/backup' else int(path[-1])+1)
+                # ADI Auto Migration 5.0: justo después del respaldo verificado del día se aplican las migraciones pendientes autorizadas.
+                import migration_engine
+                migration_engine.scheduled(c,reception_now(),path.rsplit('/',1)[-1])
                 return self.reply(200,{'ok':outcome.get('status')!='error'})
             if path == '/api/cron/reminders':
                 # Con CRON_SECRET definido solo responde a la llamada autenticada de la plataforma. No envía nada si los avisos están apagados.
@@ -3355,11 +3360,16 @@ class Handler(BaseHTTPRequestHandler):
                     try:return self.reply(200,release_monitor_.laboratory_probe(c,user))
                     except adi_lab.LabError as error:return self.reply(error.status,{'error':str(error)})
                 return self.reply(200,release_monitor_.details(c,reception_now()))
-            if path == '/api/system/migrations':
-                # Migraciones pendientes de la base central (1.5.317): solo administración. Vercel no las aplica al desplegar.
-                import db_migrations
+            if path in ('/api/system/migrations','/api/system/migrations/engine','/api/system/migrations/report.txt'):
+                # Migraciones pendientes de la base central (1.5.317) y ADI Database Guardian 5.0 (v1.23.0): solo administración.
+                import db_migrations,migration_engine
                 if user['role']!='administrador':return self.reply(403,{'error':'Solo administración consulta las migraciones.'})
-                return self.reply(200,db_migrations.status(c,reception_now()))
+                now_m=reception_now()
+                if path.endswith('/engine'):return self.reply(200,migration_engine.overview(c,now_m))
+                if path.endswith('/report.txt'):
+                    audit(c,user['id'],'migrations_report');c.commit()
+                    return self.reply(200,migration_engine.report(c,now_m).encode('utf-8'),'text/plain; charset=utf-8',filename='informe-database-guardian-%s.txt'%now_m.strftime('%Y%m%d-%H%M'))
+                return self.reply(200,db_migrations.status(c,now_m))
             if path == '/api/system':
                 try:return self.reply(200, versioning.overview())
                 except versioning.RegistryError as error:return self.reply(500,{'error':str(error)})
@@ -6419,6 +6429,20 @@ class Handler(BaseHTTPRequestHandler):
                         db_guardian.acquire(c,'reparación controlada',now_g) and db_guardian.release(c);audit(c,user['id'],'db_guardian_release_lock');c.commit()
                         return self.reply(200,db_guardian.status(c,now_g))
                     return self.reply(400,{'error':'Acción no válida.'})
+                if path in ('/api/system/migrations/run','/api/system/migrations/approve','/api/system/migrations/mode','/api/system/migrations/retry'):
+                    # ADI Database Guardian 5.0: ejecutar ahora, aprobar una migración supervisada, cambiar el modo o habilitar un nuevo intento.
+                    import migration_engine
+                    if user['role']!='administrador':return self.reply(403,{'error':'Solo administración.'})
+                    now_m=reception_now()
+                    try:
+                        if path.endswith('/run'):result=migration_engine.run_now(c,user,data,now_m)
+                        elif path.endswith('/approve'):result=migration_engine.approve(c,user,data,now_m)
+                        elif path.endswith('/mode'):result=migration_engine.set_mode(c,user,data,now_m)
+                        else:result=migration_engine.reset_failures(c,user,str(data.get('name','')),now_m)
+                    except migration_engine.EngineError as error:
+                        c.rollback();return self.reply(error.status,{'error':str(error)})
+                    audit(c,user['id'],'migration_engine_'+path.rsplit('/',1)[-1]);c.commit()
+                    return self.reply(200,{'result':result,'engine':migration_engine.overview(c,now_m)})
                 if path=='/api/system/migrations/apply':
                     # Solo migraciones aditivas (crear tablas o índices nuevos), con respaldo verificado reciente y confirmación escrita.
                     import db_migrations

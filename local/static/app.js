@@ -1599,22 +1599,82 @@ function dbGuardianCard(){invIcons['circle-alert']??='<circle cx="12" cy="12" r=
  hero.dataset.level='gris';hero.append(el('i',undefined,'dbg-dot'),el('div','Consultando…'));
  api('/api/system/db-guardian').then(d=>{paint(d);if(d.level==='gris'||!d.checked_at)run('check','primera comprobación');}).catch(error=>hero.replaceChildren(el('p',error.message,'dbg-muted')));
  return card;}
+// ADI Database Guardian 5.0 · panel de migraciones (v1.23.0). Todo sale del servidor (/api/system/migrations/engine): no se muestra un
+// éxito, un respaldo verificado ni un modo que el backend no haya informado. Solo administración ve y opera este panel.
+const dg5Results={correcta:['Correcta','ok'],fallida:['Fallida','err'],revision:['Requiere revisión','err'],bloqueada:['Bloqueada','err'],sin_respaldo:['Sin respaldo','warn'],
+ requiere_aprobacion:['Requiere aprobación','warn'],pendiente_aprobacion:['Esperando aprobación','warn'],suspendida:['Suspendida (mantenimiento)','muted'],omitida:['Omitida (otra en curso)','muted'],
+ interrumpida:['Interrumpida','warn'],en_curso:['En curso','run']};
+const dg5Triggers={programada:'Tarea programada',manual:'Ejecutar ahora',supervisada:'Aprobación supervisada'};
 function systemMigrationsCard(){
- const card=el('section',undefined,'data-panel sysmig');card.setAttribute('aria-labelledby','sysmig-title');const h=el('h2','Migraciones de la base de datos');h.id='sysmig-title';
- const body=el('div',undefined,'sysmig-body');body.append(el('p','Consultando…','sysmig-note'));card.append(h,body);
- const when=v=>v?formatOrderDate(v):'—';
- const paint=d=>{body.replaceChildren();
-  const state=el('p',undefined,'sysmig-state');state.dataset.state=d.pending.length?'warn':'ok';state.setAttribute('role','status');
-  state.textContent=d.pending.length?d.pending.length+' migración(es) pendiente(s) · '+d.applied+' de '+d.total+' aplicadas':'Todas las migraciones están aplicadas ('+d.applied+' de '+d.total+').';body.append(state);
-  if(d.pending.length){const ul=el('ul',undefined,'sysmig-list');for(const m of d.pending){const li=el('li');li.dataset.state=m.additive?'ok':'err';li.append(el('strong',m.name),el('small',m.reason));ul.append(li);}body.append(ul);}
-  const b=d.backup;body.append(el('p',b?'Último respaldo verificado: '+when(b.finished_at)+' ('+({gdrive:'Google Drive',equipo:'copia de la oficina'}[b.destination]||b.destination||'respaldo')+').':'Sin respaldo verificado registrado.','sysmig-note'));
-  if(d.backup_problem)body.append(el('p',d.backup_problem+' Crea un respaldo completo en Configuración → Respaldos antes de aplicar.','sysmig-note sysmig-warn'));
-  if(d.pending.length){const go=button('Aplicar migraciones pendientes',async()=>{const typed=await askText('Aplicar migraciones','Se aplicarán '+d.applicable.join(', ')+' en la base central. Solo crean tablas o índices nuevos y no modifican datos. Escribe APLICAR para continuar.','','Aplicar',10);if(typed===null||typed===undefined)return;
-    go.disabled=true;go.setAttribute('aria-busy','true');try{const r=await api('/api/system/migrations/apply',{confirm:String(typed)});toast(r.applied.length?'Migraciones aplicadas: '+r.applied.join(', ')+(r.lost.length?'. Revisa: '+r.lost.join(', ')+' tiene(n) menos filas.':'. Ninguna tabla perdió datos.'):'No se aplicó ninguna migración.',r.lost.length?'warning':'success');paint(r.status);}
-    catch(error){toast(error.message,'error');try{paint(await api('/api/system/migrations'));}catch{go.disabled=false;go.removeAttribute('aria-busy');}}},'primary');
-   go.disabled=!d.ready;if(!d.ready)go.title=d.backup_problem||'No hay migraciones aplicables desde aquí.';body.append(go);}
-  body.append(el('p','Solo se aplican desde aquí las migraciones que crean tablas, índices o protecciones nuevas. Las demás requieren un procedimiento manual con respaldo.','sysmig-note'));};
- api('/api/system/migrations').then(paint).catch(error=>body.replaceChildren(el('p',error.message,'sysmig-note')));
+ for(const[k,v]of Object.entries({'database':'<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/>','play':'<polygon points="6 3 20 12 6 21 6 3"/>'}))invIcons[k]??=v;
+ const card=el('section',undefined,'data-panel sysmig dg5');card.setAttribute('aria-labelledby','sysmig-title');
+ const head=el('div',undefined,'dg5-head'),h=el('h2','Migraciones de la base de datos');h.id='sysmig-title';const sub=el('p','ADI Database Guardian 5.0 · motor autónomo con simulación, respaldo verificado y protección financiera','dg5-sub');
+ const modeChip=el('span','—','dg5-mode');head.append(h,modeChip,sub);
+ const bar=el('div',undefined,'dg5-progress');bar.hidden=true;bar.setAttribute('role','progressbar');bar.setAttribute('aria-label','Ejecución en curso');bar.append(el('i'));
+ const body=el('div',undefined,'dg5-body');body.append(el('p','Consultando…','dg5-muted'));card.append(head,bar,body);
+ const when=v=>v?formatOrderDate(v):'—',ms=v=>v==null?'—':v<1000?v+' ms':(v/1000).toFixed(1).replace('.',',')+' s';
+ const chip=(text,tone,cls)=>{const c=el('span',text,'dg5-chip'+(cls?' '+cls:''));c.dataset.tone=tone;return c;};
+ let busy=false;
+ const call=async(path,payload,ok)=>{if(busy)return;busy=true;bar.hidden=false;card.setAttribute('aria-busy','true');
+  try{const r=await api(path,payload);paint(r.engine);const res=r.result&&r.result.result;
+   if(ok)toast(ok(r.result),res&&['fallida','revision','bloqueada'].includes(res)?'error':res&&['sin_respaldo','requiere_aprobacion','pendiente_aprobacion'].includes(res)?'warning':'success');}
+  catch(error){toast(error.message,'error');load();}finally{busy=false;bar.hidden=true;card.removeAttribute('aria-busy');}};
+ const summary=r=>(dg5Results[r.result]||[r.result])[0]+(r.applied&&r.applied.length?': '+r.applied.join(', '):'')+(r.detail?' · '+r.detail:'');
+ const kpi=(icon,label,value,note,tone)=>{const k=el('div',undefined,'dg5-kpi');k.dataset.tone=tone||'muted';const top=el('span',undefined,'dg5-kpi-top');top.append(invIcon(icon),el('span',label));k.append(top,el('strong',value),el('small',note||''));return k;};
+ const askMode=d=>{const dialog=invDialog('Modo del motor de migraciones'),{form,msg,field,fail,clear}=invForm('bank-form inv-sheet-form');dialog.append(form);
+  form.append(el('p','Automático inteligente aplica solo las migraciones de riesgo bajo que superan todas las validaciones. Supervisado espera tu aprobación. Mantenimiento suspende nuevas ejecuciones sin interrumpir una en curso.','inv-form-note'));
+  field('mode','Modo',{options:Object.entries(d.modes),value:d.mode.mode,required:true});field('reason','Motivo del cambio (queda en la auditoría)',{area:true,max:300,required:true});
+  const save=el('button',undefined,'primary inv-btn');save.type='submit';save.append(invIcon('circle-check'),el('span','Guardar modo'));form.append(msg,invDialogActions(dialog,save));
+  form.addEventListener('submit',async e=>{e.preventDefault();clear();save.disabled=true;try{const r=await api('/api/system/migrations/mode',{mode:form.elements.mode.value,reason:form.elements.reason.value});dialog.close();paint(r.engine);toast('Modo: '+r.engine.mode.label+'.','success');}catch(error){save.disabled=false;fail(error);}});};
+ const approve=async m=>{const typed=await askText('Aprobar '+m.name,'Riesgo '+m.risk_label.toLowerCase()+(m.financial?' · toca tablas financieras':'')+'. '+m.reason+' Se simula, se exige respaldo verificado y se comprueban los datos financieros. Escribe «APLICAR '+m.name+'» para continuar.','','Aprobar y aplicar',80);
+  if(typed)call('/api/system/migrations/approve',{name:m.name,confirm:String(typed)},summary);};
+ const paint=d=>{if(!d)return;body.replaceChildren();modeChip.textContent='Modo: '+d.mode.label;modeChip.dataset.mode=d.mode.mode;
+  const pend=d.queue.length,auto=d.automatic.length,last=d.last_run,lr=last?(dg5Results[last.result]||[last.result,'muted']):null;
+  const measured=d.runs.find(r=>r.integrity)||null,fin=d.runs.find(r=>r.financial)||null;  // última ejecución que sí midió
+  const k=el('div',undefined,'dg5-kpis');
+  k.append(kpi('server','Motor automático',d.mode.label,d.mode.by?'Cambiado por '+d.mode.by+' · '+when(d.mode.at):'Predeterminado',d.mode.mode==='automatico'?'ok':d.mode.mode==='supervisado'?'warn':'muted'),
+   kpi('layers','Migraciones',d.applied+' de '+d.total,pend?pend+' pendiente(s) · '+auto+' automática(s)':'Todas registradas',pend?'warn':'ok'),
+   kpi('database','Respaldo verificado',d.backup?when(d.backup.finished_at):'Sin respaldo',d.backup_problem||('Vigencia requerida: '+d.backup_hours+' h'),d.backup_problem?'err':'ok'),
+   kpi('history','Última ejecución',last?lr[0]:'Sin ejecuciones',last?when(last.finished_at||last.started_at)+' · '+ms(last.duration_ms)+' · '+(dg5Triggers[last.trigger]||last.trigger):'El motor registra aquí cada ejecución',last?lr[1]:'muted'),
+   kpi('shield-check','Integridad',measured?(measured.integrity.ok?'Correcta':'Revisar'):'Sin medir',measured?'quick_check '+measured.integrity.quick_check+' · '+when(measured.finished_at):'Se mide tras cada aplicación',measured?(measured.integrity.ok?'ok':'err'):'muted'),
+   kpi('coins','Financial Guardian',fin?(fin.financial.changes.length?'Cambios detectados':'Sin cambios'):'Sin medir',fin?fin.financial.tables+' tablas comparadas · '+when(fin.finished_at):'Conteos y totales antes y después',fin?(fin.financial.changes.length?'err':'ok'):'muted'));
+  body.append(k);
+  const acts=el('div',undefined,'dg5-actions');
+  const runBtn=invBtn('Ejecutar ahora','play',async()=>{const typed=await askText('Ejecutar el motor ahora','Se aplican las migraciones de riesgo bajo pendientes, con respaldo verificado, simulación aislada y protección financiera. Escribe APLICAR para continuar.','','Ejecutar',10);if(typed)call('/api/system/migrations/run',{confirm:String(typed)},summary);},'primary');
+  runBtn.disabled=!auto||d.mode.mode==='mantenimiento'||!!d.running;runBtn.title=!auto?'No hay migraciones de riesgo bajo pendientes.':d.mode.mode==='mantenimiento'?'Modo mantenimiento.':'';
+  const rep=el('a',undefined,'secondary inv-btn');rep.href='/api/system/migrations/report.txt';rep.setAttribute('download','');rep.append(invIcon('download'),el('span','Informe técnico'));
+  acts.append(runBtn,invBtn('Modo y configuración','sliders-horizontal',()=>askMode(d)),rep,invBtn('Actualizar','refresh-cw',load));body.append(acts);
+  // Cola con clasificación de riesgo.
+  const qs=el('section',undefined,'dg5-sec');qs.append(el('h3','Cola de migraciones'));
+  if(!pend)qs.append(el('p','Sin migraciones pendientes: '+d.applied+' de '+d.total+' registradas y verificadas por el Schema Guardian.','dg5-muted'));
+  else{const ul=el('ul',undefined,'dg5-queue');d.queue.forEach((m,idx)=>{const li=el('li');li.dataset.risk=m.risk;const top=el('div',undefined,'dg5-q-top');top.append(el('strong',m.name),chip('Riesgo '+m.risk_label.toLowerCase(),m.risk,'dg5-risk'));
+    if(m.financial)top.append(chip('Financiera','fin'));top.append(chip(m.auto?'Automática':m.supervised?'Requiere aprobación':'Bloqueada',m.auto?'ok':m.supervised?'warn':'err'));li.append(top,el('small',m.reason));
+    for(const b of m.blockers)li.append(el('small',b,'dg5-block'));
+    const det=el('details',undefined,'dg5-det');det.append(el('summary','Sentencias ('+m.statements.length+')'));const sl=el('ul');for(const st of m.statements){const x=el('li');x.append(chip(d.risk_labels[st.risk],st.risk,'dg5-risk'),el('span',' '+st.reason),el('code',st.sql));sl.append(x);}det.append(sl);li.append(det);
+    const la=el('div',undefined,'dg5-q-acts');if(m.supervised&&idx===0)la.append(invBtn('Aprobar…','badge-check',()=>approve(m)));
+    if(m.attempts>=d.max_attempts)la.append(invBtn('Habilitar nuevo intento','rotate-ccw',async()=>{if(await askConfirm('¿Habilitar un nuevo intento?','Revisaste el error: '+(m.last_error||'—')+'. El motor volverá a intentarlo en su próxima ejecución.','Habilitar'))call('/api/system/migrations/retry',{name:m.name},()=>'Nuevo intento habilitado para '+m.name+'.');}));
+    if(la.children.length)li.append(la);ul.append(li);});qs.append(ul);}
+  body.append(qs);
+  // Historial de ejecuciones.
+  const hs=el('section',undefined,'dg5-sec');hs.append(el('h3','Historial de ejecuciones'));
+  if(!d.runs.length)hs.append(el('p','Sin ejecuciones registradas todavía.','dg5-muted'));
+  else{const ul=el('ul',undefined,'dg5-runs');for(const r of d.runs.slice(0,10)){const t=dg5Results[r.result]||[r.result,'muted'];const li=el('li');li.dataset.tone=t[1];const top=el('div',undefined,'dg5-q-top');
+    top.append(chip(t[0],t[1]),el('span',when(r.finished_at||r.started_at)+' · '+(dg5Triggers[r.trigger]||r.trigger)+' · '+ms(r.duration_ms)+(r.repeats>1?' · ×'+r.repeats:''),'dg5-muted'));li.append(top);
+    if(r.applied&&r.applied.length)li.append(el('small','Aplicadas: '+r.applied.join(', ')));if(r.detail)li.append(el('small',r.detail));
+    if(r.steps&&r.steps.length){const det=el('details',undefined,'dg5-det');det.append(el('summary','Pasos ('+r.steps.length+')'));const ol=el('ol',undefined,'dg5-steps');for(const st of r.steps){const x=el('li');x.dataset.ok=String(st.ok);x.append(el('strong',st.step),el('span',st.detail));ol.append(x);}det.append(ol);li.append(det);}
+    ul.append(li);}hs.append(ul);}
+  body.append(hs);
+  // Centro de recuperación.
+  const rs=el('section',undefined,'dg5-sec');rs.append(el('h3','Centro de recuperación'));const fails=Object.entries(d.failures||{});
+  rs.append(el('p',d.lock?'Bloqueo de ejecución activo: '+(d.lock.owner||'—')+' desde '+when(d.lock.at)+(d.lock.expired?' (caducado: se libera en Database Guardian → Solicitar reparación controlada).':'.'):'Sin bloqueos activos.','dg5-muted'));
+  rs.append(el('p',fails.length?fails.map(([n,f])=>n+': '+f.count+' fallo(s) · '+f.error).join(' · '):'Sin fallos registrados.','dg5-muted'));
+  rs.append(el('p','Cada migración es una transacción: un fallo no deja cambios a medias. El motor nunca restaura una copia completa por su cuenta; si hiciera falta, la restauración es supervisada en Configuración → Respaldos.','dg5-muted'));
+  body.append(rs);
+  // Componentes y horario.
+  const cs=el('details',undefined,'dg5-sec dg5-det');cs.append(el('summary','Componentes y ejecución programada'));const cl=el('ul',undefined,'dg5-comps');for(const x of d.components){const li=el('li');li.append(el('strong',x.name+' '+x.version),el('small',x.role));cl.append(li);}
+  cs.append(cl,el('p','Ejecución automática (hora de Ecuador): '+d.schedule.join(' · ')+'. Comprobado: '+when(d.checked_at)+'.','dg5-muted'));body.append(cs);};
+ const load=()=>api('/api/system/migrations/engine').then(paint).catch(error=>body.replaceChildren(el('p',error.message,'dg5-muted')));
+ load();
  return card;}
 
 function renderSystem(data){
