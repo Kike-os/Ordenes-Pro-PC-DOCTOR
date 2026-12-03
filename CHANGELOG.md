@@ -4,6 +4,24 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.24.0 — 2026-12-03 09:06 (UTC-05:00)
+
+ADI Financial Management 5.0: conciliación bancaria y DATAFAST, inteligencia financiera, reportes de caja e integridad financiera.
+
+### Nuevas funcionalidades
+
+- Conciliación bancaria: importa el extracto CSV de la banca en línea; el sistema sugiere la transferencia, el depósito o el lote DATAFAST que coincide y lo concilia con la verificación existente. Movimientos no identificados o ignorados con motivo (migración 144, se aplica sola).
+- Inteligencia financiera ADI: alertas explicables de facturación, caja, anticipos, DATAFAST, conciliación, posibles duplicados y operaciones sensibles, más una validación de integridad financiera de solo lectura.
+- Caja: reporte del cierre o corte X en Excel y envío del PDF y el Excel al correo administrativo, solo a pedido y con confirmación.
+
+### Mejoras realizadas
+
+- Menú de Facturación reorganizado: Gestión ejecutiva, Ventas y facturación, Cobros y cartera, Tesorería y caja, Administración y Configuración (rutas y permisos sin cambios).
+
+### Actualizaciones de seguridad
+
+- Protección contra el borrado de pagos de facturas emitidas, secuenciales tributarios, detalles de notas de crédito y compromisos de pago (migración 145, de riesgo medio: la aprueba administración en Sistema → Migraciones).
+
 ## v1.23.0 — 2026-12-03 08:05 (UTC-05:00)
 
 ADI Database Guardian 5.0 (migraciones automáticas y seguras) y mejoras de caja: corte X, Excel y reapertura autorizada.

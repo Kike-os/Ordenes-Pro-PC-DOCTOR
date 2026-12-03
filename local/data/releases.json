@@ -8,6 +8,30 @@
   },
   "releases": [
     {
+      "version": "1.24.0",
+      "date": "2026-12-03T09:06:15-05:00",
+      "type": "minor",
+      "status": "publicada",
+      "summary": "ADI Financial Management 5.0: conciliación bancaria y DATAFAST, inteligencia financiera, reportes de caja e integridad financiera.",
+      "changes": {
+        "features": [
+          "Conciliación bancaria: importa el extracto CSV de la banca en línea; el sistema sugiere la transferencia, el depósito o el lote DATAFAST que coincide y lo concilia con la verificación existente. Movimientos no identificados o ignorados con motivo (migración 144, se aplica sola).",
+          "Inteligencia financiera ADI: alertas explicables de facturación, caja, anticipos, DATAFAST, conciliación, posibles duplicados y operaciones sensibles, más una validación de integridad financiera de solo lectura.",
+          "Caja: reporte del cierre o corte X en Excel y envío del PDF y el Excel al correo administrativo, solo a pedido y con confirmación."
+        ],
+        "improvements": [
+          "Menú de Facturación reorganizado: Gestión ejecutiva, Ventas y facturación, Cobros y cartera, Tesorería y caja, Administración y Configuración (rutas y permisos sin cambios)."
+        ],
+        "fixes": [],
+        "security": [
+          "Protección contra el borrado de pagos de facturas emitidas, secuenciales tributarios, detalles de notas de crédito y compromisos de pago (migración 145, de riesgo medio: la aprueba administración en Sistema → Migraciones)."
+        ],
+        "performance": []
+      },
+      "published_by": "Kike-os",
+      "authorized_by": "Kike-os"
+    },
+    {
       "version": "1.23.0",
       "date": "2026-12-03T08:05:07-05:00",
       "type": "minor",
