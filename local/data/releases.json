@@ -8,6 +8,30 @@
   },
   "releases": [
     {
+      "version": "1.22.0",
+      "date": "2026-12-02T19:19:30-05:00",
+      "type": "minor",
+      "status": "publicada",
+      "summary": "ADI Financial Management 5.0: panel financiero ejecutivo y anticipos de clientes con devoluciones autorizadas.",
+      "changes": {
+        "features": [
+          "Panel financiero ejecutivo en Facturación: períodos Hoy, Ayer, Esta semana, Este mes, Mes anterior, Este año y personalizado, con ventas, anticipos, caja, cuentas por cobrar, estado fiscal y comparativa de 6 meses calculados con datos reales.",
+          "Anticipos de clientes: estado, saldo disponible y devoluciones autorizadas por administración (con confirmación, motivo y egreso de caja en efectivo). Requiere aplicar la migración 142 desde Sistema."
+        ],
+        "improvements": [
+          "La facturación, el límite de nuevos anticipos y el panel financiero descuentan lo devuelto; no se anula un anticipo con devoluciones.",
+          "AutoCare: la comprobación de Privacy Guard indica el tipo, la gravedad y el estado de cada alerta abierta y cómo resolverla."
+        ],
+        "fixes": [
+          "Las pestañas de Pagos y anticipos ya no se superponen en pantallas de celular."
+        ],
+        "security": [],
+        "performance": []
+      },
+      "published_by": "Kike-os",
+      "authorized_by": "Kike-os"
+    },
+    {
       "version": "1.21.0",
       "date": "2026-12-02T14:18:11-05:00",
       "type": "minor",

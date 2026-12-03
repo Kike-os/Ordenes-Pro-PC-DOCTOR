@@ -4,6 +4,24 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.22.0 — 2026-12-02 19:19 (UTC-05:00)
+
+ADI Financial Management 5.0: panel financiero ejecutivo y anticipos de clientes con devoluciones autorizadas.
+
+### Nuevas funcionalidades
+
+- Panel financiero ejecutivo en Facturación: períodos Hoy, Ayer, Esta semana, Este mes, Mes anterior, Este año y personalizado, con ventas, anticipos, caja, cuentas por cobrar, estado fiscal y comparativa de 6 meses calculados con datos reales.
+- Anticipos de clientes: estado, saldo disponible y devoluciones autorizadas por administración (con confirmación, motivo y egreso de caja en efectivo). Requiere aplicar la migración 142 desde Sistema.
+
+### Mejoras realizadas
+
+- La facturación, el límite de nuevos anticipos y el panel financiero descuentan lo devuelto; no se anula un anticipo con devoluciones.
+- AutoCare: la comprobación de Privacy Guard indica el tipo, la gravedad y el estado de cada alerta abierta y cómo resolverla.
+
+### Errores corregidos
+
+- Las pestañas de Pagos y anticipos ya no se superponen en pantallas de celular.
+
 ## v1.21.0 — 2026-12-02 14:18 (UTC-05:00)
 
 ADI AutoCare Pro 6.0: índice de salud, comprobaciones nuevas, tipos de diagnóstico, mantenimiento predictivo y guardianes
