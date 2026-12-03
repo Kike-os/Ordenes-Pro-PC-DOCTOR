@@ -193,6 +193,19 @@ class CashRulesTests(unittest.TestCase):
         self.assertEqual([cash_sessions.suggested_shift(datetime(2026, 11, 2, h, 0)) for h in (6, 11, 12, 17, 18, 20, 23, 3)],
                          ['Mañana', 'Mañana', 'Tarde', 'Tarde', 'Noche', 'Noche', 'Noche', 'Noche'])
 
+    def test_corte_x_con_caja_abierta_no_se_llama_cierre(self):
+        cookie, csrf, post, order = self.paid_order(1000, pay=False)
+        reg = self.request('/api/caja/state', cookie=cookie)['body']['registers'][0]['id']
+        sid = post('/api/caja/open', register_id=str(reg), shift='Tarde', counts='[]')['body']['session_id']
+        for query in ('', '?formato=termico'):
+            pdf = self.request('/api/caja/sessions/%d/report.pdf%s' % (sid, query), cookie=cookie)['body']
+            self.assertIn(b'/Title (Corte X CJ-', pdf)                 # informativo: la caja sigue abierta
+        with app.connect() as c:
+            self.assertEqual(c.execute('SELECT status FROM cash_sessions WHERE id=?', (sid,)).fetchone()[0], 'abierta')  # el corte no cierra nada
+        self.assertEqual(post('/api/caja/close', session_id=str(sid), counts='[]', confirm='1', confirmed_name='Persona de prueba', reserved='0')['status'], 200)
+        pdf = self.request('/api/caja/sessions/%d/report.pdf' % sid, cookie=cookie)['body']
+        self.assertIn(b'/Title (Cierre CJ-', pdf)
+
     def test_configuration_cards_denominations_and_permissions(self):
         cookie, csrf, post, order = self.paid_order(1000, pay=False)
         cfg = self.request('/api/caja/config', cookie=cookie)['body']

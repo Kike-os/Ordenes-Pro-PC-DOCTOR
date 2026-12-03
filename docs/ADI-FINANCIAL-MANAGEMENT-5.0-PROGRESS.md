@@ -99,3 +99,17 @@ cierra el diálogo limpio y pide confirmación si hay cambios.
 administración el tratamiento contable); la aplicación sigue siendo total al facturar la proforma.
 
 **Acción del usuario:** aplicar la migración 142 desde Sistema, con respaldo previo, después de publicar.
+
+## Fase 5 — Caja (02/12/2026, en curso)
+
+**Hecho:**
+
+- **Corte parcial X:** el reporte de una caja abierta (A4 y ticket de 80 mm) se titula «Corte parcial X · Caja abierta», con la nota
+  «Informativo: la caja sigue abierta» y archivo `CORTE-X-CJ-…`. Antes decía «Cierre de caja» aunque no estuviera cerrada. No cambia cifras ni
+  estado: solo lee. En la ventana de la caja, los botones dicen «Corte X (PDF)».
+
+**Pruebas:** `test_cash_rules` (6), incluida la nueva comprobación de que el corte no cierra la caja y de que el título cambia a «Cierre» al
+cerrarla. Revisión visual del A4 y del ticket.
+
+**Pendiente:** semáforo de diferencias, reapertura autorizada y auditada, exportación a Excel y envío al correo administrativo (este último
+solo con autorización y sin envíos en pruebas).

@@ -257,7 +257,8 @@ def a4(c, user, session_id, link, now):
     f.y = 34
     f.op('logo', L, 30, 104)
     co = data['company']
-    room = (R - 76 - f.width_of('REPORTE DE CIERRE DE CAJA', 9, True) - 14) - (L + 118)
+    heading = 'REPORTE DE CIERRE DE CAJA' if k else 'CORTE PARCIAL X · CAJA ABIERTA'  # con la caja abierta no es un cierre
+    room = (R - 76 - f.width_of(heading, 9, True) - 14) - (L + 118)
     size = 12.5
     while size > 9.5 and f.width_of(co['legal'], size, True) > room:
         size -= .5
@@ -282,7 +283,7 @@ def a4(c, user, session_id, link, now):
         f.op('qr', link, R - 70, 26, 70)
         right('Verificación interna', R - 76, 74, 7, True, NAVY)
         right('requiere sesión autorizada', R - 76, 84, 6.8, False, GRAY)
-    right('REPORTE DE CIERRE DE CAJA', R - 76, 32, 9, True, GRAY)
+    right(heading, R - 76, 32, 9, True, GRAY)
     right(s['code'], R - 76, 44, 19, True, NAVY)
     status = s['status_label'] + (' · con ajustes posteriores' if data['adjustments'] else '')
     right(status, R - 76, 64, 8.2, True, _tone(t['difference']) if t['difference'] is not None else BLUE)
@@ -304,7 +305,7 @@ def a4(c, user, session_id, link, now):
         text(f.wrap(value, cw4 - 16, fit, 1)[0], x, yy + 9, fit, True, INK)
     f.y += 60
     # Resumen ejecutivo: tres bloques que no se suman entre sí.
-    section('Resumen ejecutivo del cierre', 'Valores en USD')
+    section('Resumen ejecutivo del cierre' if k else 'Resumen ejecutivo del corte parcial', 'Valores en USD')
     gap = 10
     bw = (CW - 2 * gap) / 3
     blocks = [
@@ -424,7 +425,7 @@ def a4(c, user, session_id, link, now):
             text(name, x, f.y + 15, 7.6, False, GRAY)
     f.y += 26
     # Páginas: encabezado reducido desde la segunda y pie numerado en todas.
-    pdf = Canvas(W, H, 'Cierre ' + s['code'])
+    pdf = Canvas(W, H, ('Cierre ' if k else 'Corte X ') + s['code'])
     total_pages = len(f.pages)
     for number, ops in enumerate(f.pages, 1):
         pdf.page()
@@ -510,9 +511,11 @@ def thermal(c, user, session_id, link, now):
     if co['contact']:
         center(co['contact'], 7.5)
     rule()
-    center('CIERRE DE CAJA', 9, True)
+    center('CIERRE DE CAJA' if k else 'CORTE PARCIAL X', 9, True)
     center(s['code'], 15, True, 1.2)
     center(s['status_label'], 8.5, True)
+    if not k:
+        center('Informativo: la caja sigue abierta', 7.5)
     rule(True)
     for label, value in (('Caja', s['register']), ('Turno', s['shift'] or '—'), ('Cajero', s['cashier']), ('Apertura', _dt(s['opened_at'])),
                          ('Cierre', _dt(k['closed_at']) if k else 'En curso'), ('Confirmó', k['confirmed_name'] if k else '—')):
@@ -600,7 +603,7 @@ def thermal(c, user, session_id, link, now):
     f.y += 4
     center('Generado el %s (hora de Ecuador)' % now.strftime('%d/%m/%Y %H:%M'), 7.2)
     f.y += 8
-    pdf = Canvas(W, f.y, 'Cierre ' + s['code'], mono=True)
+    pdf = Canvas(W, f.y, ('Cierre ' if k else 'Corte X ') + s['code'], mono=True)
     pdf.page()
     for op in f.pages[0]:
         kind, args = op[0], op[1:]

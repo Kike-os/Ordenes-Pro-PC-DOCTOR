@@ -11001,11 +11001,11 @@ for(const[k,v]of Object.entries({'ellipsis-vertical':'<circle cx="12" cy="12" r=
 async function cashSessionDialog(sid,target,focus){const dialog=invDialog('Cierre de caja',true),body=el('div',undefined,'inv-body cjd');dialog.classList.add('cjd-dialog');dialog.append(body);body.append(el('p','Cargando…','empty-module'));let d;
  try{d=await api('/api/caja/sessions/'+sid);}catch(error){body.replaceChildren(el('p',error.message,'empty-module'));return;}
  const s=d.session,k=d.closing,live=d.summary,snap=k&&k.summary&&k.summary.by_method?k.summary:live,bm=snap.by_method,cb=snap.cash_breakdown||live.cash_breakdown,groups=snap.income_groups||{};
- dialog.querySelector('h2').textContent='Cierre '+s.code;body.replaceChildren();
+ dialog.querySelector('h2').textContent=(k?'Cierre ':'Caja abierta · ')+s.code;body.replaceChildren();
  const head=el('div',undefined,'cjd-head'),st=el('div',undefined,'cjh-status');st.append(cjChip(s.status,s.status_label));if(live.adjustments.length)st.append(cjChip('ajustada','Ajustada'));
  head.append(st,el('small',k?'Cifras guardadas al cerrar ('+formatOrderDate(k.closed_at)+'). No se modifican: las correcciones son ajustes aparte.':'Caja en curso: las cifras cambian con cada operación.'));
- const acts=el('div',undefined,'cjd-actions'),pdf=invBtn('Descargar PDF','download',()=>cjBusy(pdf,()=>downloadFile('/api/caja/sessions/'+sid+'/report.pdf','CIERRE-'+s.code+'.pdf')));pdf.title='Reporte oficial del cierre en A4';
- const ticket=invBtn('Descargar ticket 80 mm','download',()=>cjBusy(ticket,()=>downloadFile('/api/caja/sessions/'+sid+'/report.pdf?formato=termico','CIERRE-'+s.code+'-80MM.pdf')));ticket.title='Ticket de 72 mm útiles para la Epson TM-m30II';
+ const acts=el('div',undefined,'cjd-actions'),pre=k?'CIERRE-':'CORTE-X-',pdf=invBtn(k?'Descargar PDF':'Corte X (PDF)','download',()=>cjBusy(pdf,()=>downloadFile('/api/caja/sessions/'+sid+'/report.pdf',pre+s.code+'.pdf')));pdf.title=k?'Reporte oficial del cierre en A4':'Corte parcial X en A4: resumen informativo sin cerrar la caja';
+ const ticket=invBtn('Descargar ticket 80 mm','download',()=>cjBusy(ticket,()=>downloadFile('/api/caja/sessions/'+sid+'/report.pdf?formato=termico',pre+s.code+'-80MM.pdf')));ticket.title='Ticket de 72 mm útiles para la Epson TM-m30II';
  const print=invBtn('Imprimir A4','printer',()=>cjOpenPdf('/api/caja/sessions/'+sid+'/report.pdf'));print.title='Abre el reporte A4 para imprimirlo';
  const thermal=invBtn('Imprimir ticket','printer',()=>cjThermal(sid));thermal.title='Abre el ticket de 80 mm para imprimirlo al 100 %';
  const moves=invBtn('Movimientos','scroll-text',()=>cashMovementsDialog(d,{methods:{}},()=>{}));moves.title='Todas las operaciones de la caja';acts.append(pdf,ticket,print,thermal,moves);
