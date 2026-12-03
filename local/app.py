@@ -3226,6 +3226,10 @@ class Handler(BaseHTTPRequestHandler):
                     if found:
                         import advance_center
                         return self.reply(200,{'refunds':advance_center.refunds_of(c,int(found[1]))})
+                    if path=='/api/invoicing/integrity':
+                        # Fase 9 · validación de integridad financiera (solo lectura; solo administración, como todo /api/invoicing).
+                        import financial_integrity
+                        return self.reply(200,financial_integrity.run(c,reception_now()))
                     if path=='/api/invoicing/financial':
                         import financial_dashboard
                         return self.reply(200,financial_dashboard.dashboard(c,reception_now(),arg('period'),arg('from'),arg('to')))

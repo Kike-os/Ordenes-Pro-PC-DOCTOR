@@ -199,3 +199,24 @@ dedicados quedan pendientes.
 
 **Pendiente de la Fase 8:** confirmaciones de anticipos por WhatsApp Business y correo (requieren plantillas aprobadas por Meta y la
 autorización de administración para enviar), XML/RIDE y envío de notas de crédito (dependen de AZUR).
+
+## Fase 9 — Seguridad, auditoría e integridad financiera (03/12/2026, parcial)
+
+**Auditoría de lo existente (sección 11):** permisos en el servidor por rol y por operación (administración para devoluciones, reaperturas,
+reversiones y conciliaciones), CSRF, consultas parametrizadas, idempotencia con `request_key`, transacciones por operación, importes en
+centavos enteros, hora de Ecuador, auditoría de acciones sensibles y protecciones de la base contra cambios y borrados en 16 de 21 tablas
+financieras.
+
+**Hecho:**
+
+- **Migración 145** (riesgo MEDIO: se aplica con la aprobación de administración en Sistema → Migraciones): protege contra el borrado las 5
+  tablas financieras que faltaban, respetando los usos legítimos verificados en el código: los pagos de una factura se recalculan mientras
+  está en borrador, y el secuencial inicial de producción se corrige mientras no exista una factura numerada con él. Los secuenciales usados
+  no retroceden.
+- **Validación de integridad financiera** (`local/financial_integrity.py`, `GET /api/invoicing/integrity`, solo lectura): protección contra
+  borrado, devoluciones dentro del anticipo, sin devoluciones sobre anulados, formas de pago = total de cada factura, secuenciales sin
+  duplicados y contador al día, diferencia y reserva de cada cierre, movimientos con su sesión, neto de vouchers, conciliaciones coherentes y
+  referencias bancarias únicas. En **Inteligencia financiera ADI → Validar ahora**. Nunca corrige: informa con ejemplos.
+
+**Pruebas:** `tests/test_financial_integrity.py` (3): base limpia correcta y protegida; las protecciones permiten los usos legítimos y
+bloquean los demás; las inconsistencias se detectan sin escribir nada.

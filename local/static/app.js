@@ -11635,12 +11635,17 @@ async function invoiceIntelPanel(panel){panel.replaceChildren(el('p','Consultand
  panel.replaceChildren(invSectionHead('Inteligencia financiera ADI','Alertas explicables calculadas con los datos registrados: facturación, caja, anticipos, DATAFAST, conciliación y auditoría. ADI no ejecuta operaciones: cada acción la decide administración.',invBtn('Actualizar','refresh-cw',()=>invoiceIntelPanel(panel))));
  panel.append(invoiceKpis([['triangle-alert','Críticas y altas',String(count('critica')+count('alta')),'Requieren atención hoy',count('critica')+count('alta')?'red':'green'],['clock','Medias',String(count('media')),'Revisar esta semana',count('media')?'amber':'green'],
   ['eye','Informativas',String(count('informativa')),'Seguimiento','slate'],['activity','Áreas con alertas',String(new Set(items.map(i=>i.department)).size)+' de '+FIN_DEPTS.length,'Calculado '+formatOrderDate(d.generated_at),'blue']]));
- if(!items.length){panel.append(invEmpty('badge-check','Sin alertas financieras','No hay situaciones que requieran atención con los datos registrados.'));return;}
+ const integ=el('section',undefined,'fxi-sec fxi-integrity');const ih=el('div',undefined,'fxi-int-head');ih.append(el('h4','Validación de integridad financiera'),invBtn('Validar ahora','shield-check',async()=>{
+   out.replaceChildren(el('p','Validando…','fxi-muted'));try{const r=await api('/api/invoicing/integrity');out.replaceChildren(el('p',r.summary.correcto+' correctas · '+r.summary.revisar+' por revisar · '+r.summary.no_disponible+' no disponibles · '+formatOrderDate(r.checked_at),'fxi-muted'));
+    const ul=el('ul',undefined,'fxi-int');for(const x of r.checks){const li=el('li');li.dataset.status=x.status;li.append(el('span',{correcto:'Correcto',revisar:'Revisar',no_disponible:'No disponible'}[x.status],'fxi-level'),el('strong',x.title),el('small',x.detail+(x.examples.length?' Ejemplos: '+x.examples.join(' · '):'')));ul.append(li);}out.append(ul);}
+   catch(error){out.replaceChildren(el('p',error.message,'fxi-muted'));}}));const out=el('div');out.append(el('p','Comprueba con los datos registrados que anticipos, facturas, secuenciales, cierres, vouchers y conciliaciones cuadran. Solo lee: no corrige nada.','fxi-muted'));integ.append(ih,out);
+ if(!items.length){panel.append(invEmpty('badge-check','Sin alertas financieras','No hay situaciones que requieran atención con los datos registrados.'),integ);return;}
  for(const dept of FIN_DEPTS){const list=items.filter(i=>i.department===dept);if(!list.length)continue;const sec=el('section',undefined,'fxi-sec');sec.append(el('h4',dept));
   for(const it of list){const card=el('details',undefined,'fxi-card');card.dataset.priority=it.priority;const sum=el('summary');sum.append(el('span',it.level_label,'fxi-level'),el('strong',it.title));
    const body=el('div',undefined,'fxi-body');body.append(el('p',it.reason),el('p','Información utilizada: '+it.data,'fxi-muted'));if(it.records.length)body.append(el('p','Registros: '+it.records.join(' · '),'fxi-records'));body.append(el('p','Acción sugerida: '+it.action));
    card.append(sum,body);sec.append(card);}
-  panel.append(sec);}}
+  panel.append(sec);}
+ panel.append(integ);}
 let reconState={statement:null,status:'',kind:'',q:''};
 async function bankReconPanel(panel){panel.replaceChildren(el('p','Cargando conciliación…','empty-module'));if(reconState.statement){bankReconDetail(panel);return;}
  let d;try{d=await api('/api/bank/statements');}catch(error){panel.replaceChildren(el('p',error.message,'empty-module'));return;}

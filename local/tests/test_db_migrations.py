@@ -47,7 +47,10 @@ class DbMigrationsTests(unittest.TestCase):
         # subconsultas: AutoCare quedó en Error y no se podía aplicar. Si una futura migración necesita algo más, debe decidirse a propósito.
         import pathlib
         folder = pathlib.Path(db_migrations.__file__).parent / 'migrations'
-        bad = [(p.name, db_migrations.check(p)[1]) for p in sorted(folder.glob('*.sql')) if int(p.name[:3]) >= 114 and not db_migrations.check(p)[0]]
+        # Decididas a propósito como SUPERVISADAS (Database Guardian 5.0): protegen tablas existentes y requieren aprobación de administración.
+        supervised = {'145_financial_delete_guards.sql'}
+        bad = [(p.name, db_migrations.check(p)[1]) for p in sorted(folder.glob('*.sql')) if int(p.name[:3]) >= 114 and p.name not in supervised and not db_migrations.check(p)[0]]
+        self.assertEqual([db_migrations.classify(folder / n)['risk'] for n in sorted(supervised)], ['medio'])
         self.assertEqual(bad, [])
 
     def test_only_additive_migrations_are_accepted(self):
