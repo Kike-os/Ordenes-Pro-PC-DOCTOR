@@ -4,6 +4,25 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.23.0 — 2026-12-03 08:05 (UTC-05:00)
+
+ADI Database Guardian 5.0 (migraciones automáticas y seguras) y mejoras de caja: corte X, Excel y reapertura autorizada.
+
+### Nuevas funcionalidades
+
+- ADI Database Guardian 5.0: las migraciones de riesgo bajo se aplican solas en las tareas programadas (después del respaldo diario y en las verificaciones de estabilidad), con respaldo verificado, simulación aislada, verificación de integridad y protección de los datos financieros. Modos automático, supervisado y mantenimiento.
+- Nuevo panel de migraciones en Sistema: estado del motor, cola con nivel de riesgo, historial de ejecuciones con sus pasos, centro de recuperación, informe técnico descargable y aprobación supervisada de migraciones de riesgo medio o alto.
+- Caja: reapertura autorizada por administración, con motivo y registro; el cierre original no se modifica y la caja continúa en una sesión vinculada (migración 143, se aplica sola).
+- Caja: corte parcial X con la caja abierta y exportación del historial de cajas a Excel.
+
+### Mejoras realizadas
+
+- El análisis de migraciones ya no rechaza una migración solo por contener un trigger: evalúa qué hace cada sentencia (lo que bloqueó la 142 en v1.22.0).
+
+### Errores corregidos
+
+- El reporte de una caja abierta se titulaba «Cierre de caja»; ahora dice «Corte parcial X · Caja abierta».
+
 ## v1.22.1 — 2026-12-02 20:29 (UTC-05:00)
 
 Corrección: la migración 142 de devoluciones de anticipos se aplica desde Sistema.

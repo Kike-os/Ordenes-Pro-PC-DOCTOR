@@ -8,6 +8,31 @@
   },
   "releases": [
     {
+      "version": "1.23.0",
+      "date": "2026-12-03T08:05:07-05:00",
+      "type": "minor",
+      "status": "publicada",
+      "summary": "ADI Database Guardian 5.0 (migraciones automáticas y seguras) y mejoras de caja: corte X, Excel y reapertura autorizada.",
+      "changes": {
+        "features": [
+          "ADI Database Guardian 5.0: las migraciones de riesgo bajo se aplican solas en las tareas programadas (después del respaldo diario y en las verificaciones de estabilidad), con respaldo verificado, simulación aislada, verificación de integridad y protección de los datos financieros. Modos automático, supervisado y mantenimiento.",
+          "Nuevo panel de migraciones en Sistema: estado del motor, cola con nivel de riesgo, historial de ejecuciones con sus pasos, centro de recuperación, informe técnico descargable y aprobación supervisada de migraciones de riesgo medio o alto.",
+          "Caja: reapertura autorizada por administración, con motivo y registro; el cierre original no se modifica y la caja continúa en una sesión vinculada (migración 143, se aplica sola).",
+          "Caja: corte parcial X con la caja abierta y exportación del historial de cajas a Excel."
+        ],
+        "improvements": [
+          "El análisis de migraciones ya no rechaza una migración solo por contener un trigger: evalúa qué hace cada sentencia (lo que bloqueó la 142 en v1.22.0)."
+        ],
+        "fixes": [
+          "El reporte de una caja abierta se titulaba «Cierre de caja»; ahora dice «Corte parcial X · Caja abierta»."
+        ],
+        "security": [],
+        "performance": []
+      },
+      "published_by": "Kike-os",
+      "authorized_by": "Kike-os"
+    },
+    {
       "version": "1.22.1",
       "date": "2026-12-02T20:29:49-05:00",
       "type": "patch",
