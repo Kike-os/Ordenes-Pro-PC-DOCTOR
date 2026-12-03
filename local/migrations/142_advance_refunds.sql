@@ -1,6 +1,7 @@
 -- ADI Financial Management 5.0 · Advance Payments: devoluciones autorizadas de anticipos.
--- Aditiva: no modifica anticipos existentes. Una devolución no se modifica ni se elimina, y la base impide devolver más que el anticipo
--- (también con solicitudes simultáneas) o devolver un anticipo anulado.
+-- Aditiva: no modifica anticipos existentes. Una devolución no se modifica ni se elimina. El límite (no devolver más que el saldo ni un
+-- anticipo anulado) se aplica en la misma sentencia INSERT … SELECT … WHERE de advance_center.refund, también con solicitudes simultáneas;
+-- no se usa un disparador con subconsultas porque la aplicación automática solo admite protecciones simples.
 CREATE TABLE IF NOT EXISTS advance_refunds (
  id INTEGER PRIMARY KEY,
  code TEXT NOT NULL UNIQUE,
@@ -18,8 +19,3 @@ CREATE TABLE IF NOT EXISTS advance_refunds (
 CREATE INDEX IF NOT EXISTS advance_refunds_advance ON advance_refunds(advance_id);
 CREATE TRIGGER IF NOT EXISTS advance_refunds_fixed BEFORE UPDATE ON advance_refunds BEGIN SELECT RAISE(ABORT,'Una devolución de anticipo no se modifica'); END;
 CREATE TRIGGER IF NOT EXISTS advance_refunds_no_delete BEFORE DELETE ON advance_refunds BEGIN SELECT RAISE(ABORT,'Una devolución de anticipo no se elimina'); END;
-CREATE TRIGGER IF NOT EXISTS advance_refunds_limit BEFORE INSERT ON advance_refunds
- WHEN (SELECT voided_at FROM advances WHERE id=NEW.advance_id)!=''
-   OR NEW.amount_cents > (SELECT amount_cents FROM advances WHERE id=NEW.advance_id)
-                         - (SELECT COALESCE(SUM(amount_cents),0) FROM advance_refunds WHERE advance_id=NEW.advance_id)
- BEGIN SELECT RAISE(ABORT,'La devolución supera el saldo del anticipo'); END;

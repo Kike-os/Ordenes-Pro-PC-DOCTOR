@@ -57,10 +57,36 @@ class AdvancePaymentsTests(unittest.TestCase):
         self.assertEqual((adv['state'], adv['balance_cents'], adv['can_refund']), ('devuelto_total', 0, False))
         self.assertEqual(refund(amount='1', method='efectivo', reason='Una más no debe pasar (ficticio)', confirm='1')['status'], 400)
         with app.connect() as c:
-            with self.assertRaises(Exception):  # la base también impide superar el saldo y modificar devoluciones
-                c.execute("INSERT INTO advance_refunds(code,advance_id,amount_cents,method,reason,authorized_by,created_at) VALUES ('DA-X',?,1,'efectivo','Prueba directa ficticia',1,'2026-12-02')", (adv['id'],))
+            with self.assertRaises(Exception):  # la base impide modificar y eliminar devoluciones
+                c.execute('UPDATE advance_refunds SET amount_cents=1')
             with self.assertRaises(Exception):
                 c.execute('DELETE FROM advance_refunds')
+
+    def test_migracion_142_es_aditiva_y_se_aplica_sola(self):
+        # Una migración no aditiva deja AutoCare en «Error» y no se puede aplicar desde Sistema (v1.22.0).
+        import pathlib, db_migrations
+        ok, why = db_migrations.check(pathlib.Path(app.__file__).parent / 'migrations' / '142_advance_refunds.sql')
+        self.assertTrue(ok, why)
+
+    def test_limite_en_la_misma_sentencia_aunque_el_saldo_cambie_antes(self):
+        # Otra devolución ya consumió 15 de los 20, pero la validación previa ve el saldo viejo (simula dos solicitudes simultáneas):
+        # la sentencia que guarda vuelve a medir el saldo real, no registra nada y deshace el egreso de caja.
+        import advance_center
+        cookie, csrf, post, pid, sid = self.setup_case()
+        aid = self.advances(cookie)['items'][0]['id']
+        with app.connect() as c:
+            c.execute("INSERT INTO advance_refunds(code,advance_id,amount_cents,method,reason,authorized_by,created_at) VALUES ('DA-OTRA',?,1500,'efectivo','Devolución simultánea ficticia',1,'2026-12-02')", (aid,))
+            c.commit()
+        original = advance_center.refunded_sql
+        advance_center.refunded_sql = lambda c, alias='a': '0'
+        try:
+            r = post('/api/invoicing/advances/refund', advance_id=str(aid), amount='10', method='efectivo', reason='Devolución que ya no cabe (ficticio)', confirm='1')
+        finally:
+            advance_center.refunded_sql = original
+        self.assertEqual(r['status'], 409, r['body'])
+        with app.connect() as c:
+            self.assertEqual(c.execute('SELECT COALESCE(SUM(amount_cents),0) FROM advance_refunds WHERE advance_id=?', (aid,)).fetchone()[0], 1500)
+            self.assertEqual(c.execute("SELECT COUNT(*) FROM cash_movements WHERE kind='devolucion' AND amount_cents=1000").fetchone()[0], 0)  # sin egreso huérfano
 
     def test_aplicado_a_factura_no_se_devuelve_y_factura_descuenta_lo_devuelto(self):
         cookie, csrf, post, pid, sid = self.setup_case()

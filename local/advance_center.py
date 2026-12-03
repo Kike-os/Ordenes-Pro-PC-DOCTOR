@@ -149,13 +149,16 @@ def refund(c, user, data, now):
         except cash_sessions.CashError as error:
             raise AdvanceError(str(error), error.status, error.fields)
     try:
-        c.execute('INSERT INTO advance_refunds(id,code,advance_id,amount_cents,method,bank_account_id,reference,reason,cash_movement_id,authorized_by,request_key,created_at) '
-                  'VALUES (?,?,?,?,?,?,?,?,?,?,?,?)', (nid, code, row['id'], amount, method, account_id, reference, reason, movement, user['id'], key or None,
-                                                       now.isoformat(timespec='seconds')))
-    except sqlite3.IntegrityError as error:
-        if 'saldo' in str(error):
-            raise AdvanceError('La devolución supera el saldo del anticipo.', 409)
-        raise
+        # Una sola sentencia: inserta solo si el anticipo sigue vigente y el importe cabe en su saldo en ese instante (dos solicitudes
+        # simultáneas no pueden devolver juntas más que el anticipo). Si no inserta, se deshace todo, incluido el egreso de caja.
+        done = c.execute('INSERT INTO advance_refunds(id,code,advance_id,amount_cents,method,bank_account_id,reference,reason,cash_movement_id,authorized_by,request_key,created_at) '
+                         "SELECT ?,?,a.id,?,?,?,?,?,?,?,?,? FROM advances a WHERE a.id=? AND a.voided_at='' "
+                         'AND ? <= a.amount_cents-(SELECT COALESCE(SUM(r.amount_cents),0) FROM advance_refunds r WHERE r.advance_id=a.id)',
+                         (nid, code, amount, method, account_id, reference, reason, movement, user['id'], key or None, now.isoformat(timespec='seconds'), row['id'], amount)).rowcount
+    except sqlite3.IntegrityError:
+        raise AdvanceError('Esta devolución ya se registró o cambió mientras se guardaba. Recarga la página.', 409)
+    if done != 1:
+        raise AdvanceError('La devolución supera el saldo del anticipo.', 409)
     if row['proforma_id']:
         import proformas
         proformas.event(c, row['proforma_id'], 'anticipo_devuelto', 'Devolución %s del anticipo %s: %s en %s. Motivo: %s' % (
