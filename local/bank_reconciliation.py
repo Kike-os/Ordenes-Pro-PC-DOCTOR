@@ -265,12 +265,39 @@ def suggestions(c, line, account_id):
         score = (2 if len(ref) >= 4 and ref in text else 0) + (1 if _near(r['deposit_date'], line['posted_on']) == 0 else 0)
         out.append({'kind': 'deposito', 'id': r['id'], 'code': 'DEP-%06d' % r['id'], 'label': 'Depósito de caja DEP-%06d · comprobante %s' % (r['id'], r['voucher_number'] or '—'),
                     'date': str(r['deposit_date'])[:10], 'score': score})
+    for lot in _datafast_lots(c, line).values():
+        if lot['net_cents'] != line['amount_cents']:
+            continue
+        score = (2 if len(_digits(lot['lot'])) >= 3 and _digits(lot['lot']) in text else 0) + 1  # el neto exacto de un lote ya es una señal fuerte
+        out.append({'kind': 'datafast', 'id': lot['lot'], 'code': 'Lote ' + lot['lot'], 'label': 'Liquidación DATAFAST · lote %s · %d voucher(s) · bruto %s · comisiones y retenciones %s' % (
+            lot['lot'], len(lot['ids']), _usd(lot['gross_cents']), _usd(lot['gross_cents'] - lot['net_cents'])), 'date': lot['last_paid'][:10], 'score': score})
     out.sort(key=lambda x: (-x['score'], _near(x['date'], line['posted_on'])))
     waiting = c.execute("SELECT COUNT(*) FROM bank_transfers WHERE bank_account_id=? AND status='pendiente' AND amount_cents=? AND paid_at>=? AND paid_at<=?",
                         (account_id, line['amount_cents'], low, high)).fetchone()[0]
     for item in out:
         item['safe'] = len(out) == 1 and item['score'] >= 2
     return {'items': out[:5], 'waiting': waiting}
+
+
+def _usd(cents):
+    import banking
+    return banking.money(cents)
+
+
+def _datafast_lots(c, line):
+    """Vouchers LIQUIDADOS (con neto registrado) y sin conciliar, agrupados por lote, pagados hasta 10 días antes del abono."""
+    if not c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='bank_line_vouchers'").fetchone():
+        return {}
+    low = (date.fromisoformat(line['posted_on']) - timedelta(days=10)).isoformat()
+    lots = {}
+    for r in c.execute("SELECT id,lot,amount_cents,net_cents,paid_at FROM card_vouchers v WHERE status='liquidada' AND net_cents IS NOT NULL AND paid_at>=? AND paid_at<=? "
+                       "AND NOT EXISTS (SELECT 1 FROM bank_line_vouchers b WHERE b.voucher_id=v.id) ORDER BY id", (low, line['posted_on'] + 'T99')):
+        g = lots.setdefault(r['lot'], {'lot': r['lot'], 'ids': [], 'net_cents': 0, 'gross_cents': 0, 'last_paid': ''})
+        g['ids'].append(r['id'])
+        g['net_cents'] += r['net_cents']
+        g['gross_cents'] += r['amount_cents']
+        g['last_paid'] = max(g['last_paid'], str(r['paid_at']))
+    return lots
 
 
 # ---- Consultas ---------------------------------------------------------------------------------------------------------------------
@@ -321,6 +348,8 @@ def detail(c, statement_id, f):
             item['matched'] = ('%s · ref. %s' % (t['code'], t['reference'])) if t else '—'
         elif r['match_kind'] == 'deposito':
             item['matched'] = 'Depósito de caja DEP-%06d' % r['match_id']
+        elif r['match_kind'] == 'datafast':
+            item['matched'] = 'Liquidación DATAFAST · ' + r['note']
         lines.append(item)
     totals = {k: c.execute('SELECT COUNT(*),COALESCE(SUM(amount_cents),0) FROM bank_statement_lines WHERE statement_id=? AND status=?', (s['id'], k)).fetchone() for k in STATUS}
     return {'statement': dict({k: s[k] for k in s.keys() if k not in ('file_sha256', 'request_key', 'number')}, account=s['bank'] + ' · ' + banking.mask(s['number'])),
@@ -361,6 +390,23 @@ def _reconcile(c, user, line, kind, target_id, now):
             cash.reconcile(c, user, d['id'], now)
         except cash.CashError as error:
             raise ReconError(str(error), error.status)
+    elif kind == 'datafast':
+        lot = _datafast_lots(c, line).get(str(target_id or ''))
+        if not lot or lot['net_cents'] != line['amount_cents']:
+            raise ReconError('El neto del lote no coincide con el abono (o el lote ya se concilió).', 409)
+        import card_vouchers
+        import sqlite3
+        try:
+            for vid in lot['ids']:
+                c.execute('INSERT INTO bank_line_vouchers(line_id,voucher_id) VALUES (?,?)', (line['id'], vid))
+                card_vouchers._event(c, vid, 'conciliado', 'Liquidación del lote %s conciliada con el extracto bancario (línea %d del %s).' % (lot['lot'], line['line_no'], line['posted_on']), user, now)
+        except sqlite3.IntegrityError:
+            raise ReconError('Algún voucher del lote ya se concilió con otra línea.', 409)
+        done = c.execute("UPDATE bank_statement_lines SET status='conciliada',match_kind='datafast',match_id=NULL,note=?,resolved_by=?,resolved_at=? WHERE id=? AND status='pendiente'",
+                         ('Lote %s · %d voucher(s) DATAFAST' % (lot['lot'], len(lot['ids'])), user['id'], now.isoformat(timespec='seconds'), line['id'])).rowcount
+        if done != 1:
+            raise ReconError('La línea cambió mientras se conciliaba. Recarga la página.', 409)
+        return
     else:
         raise ReconError('Elige con qué se concilia.')
     import sqlite3

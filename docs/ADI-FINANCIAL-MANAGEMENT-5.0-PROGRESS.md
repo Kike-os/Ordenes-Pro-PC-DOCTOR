@@ -138,7 +138,11 @@ solo con autorización y sin envíos en pruebas).
   Cada transferencia o depósito se concilia con una sola línea (índice único).
 - «Conciliar coincidencias seguras» con confirmación; líneas «no identificadas» o «ignoradas» (cargos bancarios) con motivo; reabrir.
 
-**Pruebas:** `tests/test_bank_reconciliation.py` (3). Capturas Chromium 1440/1024/820/390/320 px sin desbordes ni errores.
+- **Liquidaciones DATAFAST:** un abono se sugiere con un lote cuando su importe es igual a la suma de los NETOS de los vouchers liquidados
+  del lote (bruto − comisión − IVA de la comisión − retenciones) pagados hasta 10 días antes. Cada voucher se concilia una sola vez
+  (`bank_line_vouchers`) y queda el evento en su historial.
 
-**Pendiente de la Fase 6:** conciliación de liquidaciones DATAFAST (bruto, comisión, neto, lote) con el extracto y cruce con anticipos y
-abonos de cartera sin transferencia registrada.
+**Pruebas:** `tests/test_bank_reconciliation.py` (4). Capturas Chromium 1440/1024/820/390/320 px sin desbordes ni errores.
+
+**Pendiente de la Fase 6:** cruce con anticipos y abonos de cartera que no tengan transferencia registrada (hoy se marcan «no
+identificados» con su motivo).

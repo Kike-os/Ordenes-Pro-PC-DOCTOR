@@ -141,5 +141,5 @@
  "141_payment_delivery.sql": "2e386b11c69d0306aeb63fa5bfafb605ac951550ce2cee7d7c8aa0d21982108b",
  "142_advance_refunds.sql": "c6fddbe08772041420219a7aafcbb6604fc99fb3a9eb06f07b64c4fdaf19d604",
  "143_cash_reopenings.sql": "d9b4ad008d2841b859236315a98e046f915031f9297068b12543f52db1954a20",
- "144_bank_reconciliation.sql": "70eaee3ab3126f27ca184e81518cfdc2f5ef9a396dacd3179b2046017c7e465e"
+ "144_bank_reconciliation.sql": "293c1bab1b0ab10c46e971f65bce3826e8f5f925beb627423c6399a7e76b4f6b"
 }

@@ -84,6 +84,29 @@ class BankReconciliationTests(unittest.TestCase):
         self.assertEqual(line2['suggestions']['items'], [])
         self.assertEqual(post('/api/bank/statements/resolve', line_id=str(line2['id']), action='conciliar', kind='transferencia', target_id=str(tid))['status'], 409)
 
+    def test_liquidacion_datafast_por_lote_neto(self):
+        cookie, csrf, post, acc, tid = self.setup_transfer()
+        with app.connect() as c:
+            for n, (gross, net) in enumerate(((10000, 9530), (5000, 4765))):
+                c.execute("INSERT INTO card_vouchers(code,issuer_bank,brand,tx_type,lot,reference,approval_code,paid_at,amount_cents,last4,status,commission_cents,net_cents,settled_at,created_at,updated_at) "
+                          "VALUES (?,'Banco Ficticio','Visa','corriente','000123',?,'AP01','2026-11-29T10:00',?,'1234','liquidada',?,?,'2026-11-30','2026-11-29','2026-11-30')",
+                          ('VC-F%d' % n, 'R%d' % n, gross, gross - net, net))
+            c.commit()
+        text = 'Fecha;Descripción;Documento;Crédito\n01/12/2026;DATAFAST LIQ LOTE 000123;55;142,95\n'
+        sid = post('/api/bank/statements/import', bank_account_id=str(acc), content=text)['body']['id']
+        line = self.request('/api/bank/statements/%d' % sid, cookie=cookie)['body']['lines'][0]
+        self.assertEqual([(i['kind'], i['id'], i['safe']) for i in line['suggestions']['items']], [('datafast', '000123', True)])
+        ok = post('/api/bank/statements/resolve', line_id=str(line['id']), action='conciliar', kind='datafast', target_id='000123')
+        self.assertEqual(ok['status'], 200, ok['body'])
+        with app.connect() as c:
+            self.assertEqual(c.execute('SELECT COUNT(*) FROM bank_line_vouchers').fetchone()[0], 2)
+            self.assertEqual(c.execute("SELECT COUNT(*) FROM payment_events WHERE event='conciliado'").fetchone()[0], 2)
+        # Otro extracto con el mismo abono: el lote ya no se sugiere ni se concilia dos veces.
+        sid2 = post('/api/bank/statements/import', bank_account_id=str(acc), content=text + '02/12/2026;OTRO;1;1,00\n')['body']['id']
+        line2 = next(l for l in self.request('/api/bank/statements/%d' % sid2, cookie=cookie)['body']['lines'] if l['amount_cents'] == 14295)
+        self.assertEqual(line2['suggestions']['items'], [])
+        self.assertEqual(post('/api/bank/statements/resolve', line_id=str(line2['id']), action='conciliar', kind='datafast', target_id='000123')['status'], 409)
+
     def test_columnas_manuales_permisos_y_errores(self):
         cookie, csrf, post, acc, tid = self.setup_transfer()
         plain = 'A,B,C\n2026-12-01,Pago ficticio,"1,234.56"\n'
