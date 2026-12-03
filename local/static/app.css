@@ -15188,3 +15188,23 @@ dialog .pay4 label{margin:0}.pay4-account label{display:flex;align-items:center;
 @media(prefers-reduced-motion:reduce){.fx-month-bars-pair i{transition:none}}
 .fx-legend{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:0}
 .fx-legend i{display:inline-block;width:14px;height:7px;border-radius:3px;background:var(--inv-blue,#3B82F6)}.fx-legend i.fx-bar-adv{background:#D946EF}
+/* ADI Advance Payments 5.0 · Anticipos de clientes (acotado a .adv-*) */
+.adv-rule{margin:0 0 10px;font-size:12.5px;line-height:1.5}
+.adv-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr));gap:12px;margin-top:12px;min-width:0}
+.adv-card{--st:#94A3B8;display:grid;gap:10px;align-content:start;min-width:0;padding:14px;border:1px solid var(--inv-line,#1E2D45);border-left:3px solid var(--st);border-radius:12px;background:var(--inv-panel,#0E1828)}
+.adv-card[data-state=disponible]{--st:#D946EF}.adv-card[data-state=pendiente]{--st:#FBBF24}.adv-card[data-state=aplicado]{--st:#34D399}
+.adv-card[data-state=devuelto_parcial],.adv-card[data-state=devuelto_total]{--st:#60A5FA}.adv-card[data-state=revertido]{--st:#F87171}
+.adv-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 10px;min-width:0}
+.adv-head strong{color:var(--inv-text,#E6EEFC);font-size:14px;overflow-wrap:anywhere}
+.adv-tag{padding:3px 9px;border:1px solid color-mix(in srgb,var(--st) 45%,transparent);border-radius:999px;background:color-mix(in srgb,var(--st) 14%,transparent);color:var(--st);font-size:11px;font-weight:700;white-space:nowrap}
+.adv-data{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);gap:4px 12px;margin:0;font-size:12.5px}
+.adv-data dt{color:var(--inv-muted,#94A3B8)}.adv-data dd{margin:0;min-width:0;color:#C7D4EA;overflow-wrap:anywhere}
+.adv-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;min-width:0}
+.adv-refunds{display:grid;gap:8px;margin:12px 0 0;padding-left:18px;font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+.adv-refund{display:grid;gap:10px;margin-top:12px;min-width:0}
+.adv-refund .adv-field{margin:0}.adv-refund .adv-field>span{display:block}
+.adv-bank{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:10px}
+.adv-confirm{display:flex;align-items:flex-start;gap:8px;margin:0;font-weight:500;line-height:1.45}.adv-confirm input{flex:0 0 auto;margin-top:2px}
+.adv-dialog-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
+@media(max-width:480px){.adv-data{grid-template-columns:1fr}.adv-data dd{margin-bottom:4px}.adv-dialog-actions>*{flex:1 1 140px}}
+@media(max-width:720px){.pay-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}body[data-page=dashboard] .pay-tabs .inv-tab{white-space:normal;text-align:center;line-height:1.2;overflow-wrap:anywhere}}

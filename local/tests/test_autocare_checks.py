@@ -88,5 +88,14 @@ class AutoCareChecksTests(unittest.TestCase):
             c.commit()
 
 
+    def test_privacy_indica_tipo_y_gravedad_de_la_alerta(self):
+        with app.connect() as c:
+            c.execute("INSERT INTO privacy_security_alerts(alert_type,severity,status,title,created_at,updated_at) VALUES ('consent_link_locked','high','open','x','2026-12-02T10:00:00','2026-12-02T10:00:00')")
+            c.commit()
+        result = self.run_all()['privacy']
+        self.assertEqual(result['status'], 'warning')
+        self.assertIn('1 alta: Enlace de consentimiento bloqueado por intentos fallidos', result['detail'])
+
+
 if __name__ == '__main__':
     unittest.main()

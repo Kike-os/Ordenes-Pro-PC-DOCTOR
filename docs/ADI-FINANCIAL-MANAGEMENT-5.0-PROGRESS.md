@@ -51,7 +51,9 @@ porque Vercel no las aplica solas (se aplican desde Sistema).
 ### Decisiones que necesita administración
 
 1. Enviar las imágenes de referencia (interfaz y cierre de caja).
-2. Tratamiento tributario de los anticipos según el contador (¿se factura el anticipo al recibirlo o al aplicarlo?).
+2. ~~Tratamiento de los anticipos~~ — **decidido (02/12/2026):** el anticipo se cruza con la factura cuando el cliente completa el pago
+   (ej.: venta de 50, abono de 20; al pagar los 30 restantes se emite la factura por 50 con el anticipo aplicado). Conviene confirmarlo con el
+   contador conforme a la normativa vigente del SRI.
 3. Documentación de AZUR para notas de crédito y de débito (o confirmación de que el plan contratado las incluye).
 
 ## Fase 2 — Panel financiero ejecutivo (02/12/2026, parcial)
@@ -77,3 +79,23 @@ tabla ausente. Capturas Chromium 1440/1024/820/390/320 px sin desbordes ni error
 
 **Pendiente de la Fase 2:** menú lateral contraíble con la nueva estructura del pedido (hoy existen 4 grupos con 20 secciones; se
 reorganiza después de auditar rutas y permisos) y el diseño de las imágenes de referencia, que no llegaron.
+
+## Fase 3 — Anticipos de clientes (02/12/2026, parcial)
+
+**Hecho** (`local/advance_center.py`, migración `142_advance_refunds.sql`):
+
+- Vista **Pagos y anticipos → Anticipos de clientes**: estado (pendiente, disponible, aplicado, devuelto parcial o total, revertido),
+  importe recibido, devuelto y saldo disponible; búsqueda y filtro por estado; recibo PDF y ticket 80 mm existentes.
+- **Devoluciones autorizadas** (solo administración): confirmación expresa, motivo de 10 caracteres o más, cuenta y referencia para
+  transferencia o depósito, código `DA-` propio, protección contra doble clic (`request_key`). En efectivo se registra como egreso de la caja
+  abierta del usuario. La base impide modificar o eliminar devoluciones y superar el saldo del anticipo.
+- La facturación, el límite de nuevos anticipos y el panel financiero descuentan lo devuelto. No se anula un anticipo con devoluciones.
+- Sin la migración 142 la vista funciona y muestra que las devoluciones se activan al aplicarla.
+
+**Pruebas:** `tests/test_advance_payments.py` (3). Capturas Chromium y Firefox 1440/1024/820/390/320 px: sin desbordes ni errores, Escape
+cierra el diálogo limpio y pide confirmación si hay cambios.
+
+**Pendiente de la Fase 3:** aplicación parcial de un anticipo a varias facturas y conversión a crédito a favor (requiere definir con
+administración el tratamiento contable); la aplicación sigue siendo total al facturar la proforma.
+
+**Acción del usuario:** aplicar la migración 142 desde Sistema, con respaldo previo, después de publicar.

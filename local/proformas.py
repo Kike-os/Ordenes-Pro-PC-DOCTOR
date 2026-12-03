@@ -600,8 +600,9 @@ def add_advance(c, pid, data, user, now, file_id=None, operation=''):
     except banking.BankError as error:
         raise ProformaError(str(error), 400, error.fields)
     items = items_of(c, row['id'])
+    import advance_center
     limit = totals(items, row['tax_rate_bp'], only_approved=row['status'] in ('aprobada', 'parcial', 'convertida'))['total_cents'] - c.execute(
-        "SELECT COALESCE(SUM(amount_cents),0) FROM advances WHERE proforma_id=? AND voided_at=''", (row['id'],)).fetchone()[0]
+        "SELECT COALESCE(SUM(a.amount_cents-" + advance_center.refunded_sql(c) + "),0) FROM advances a WHERE a.proforma_id=? AND a.voided_at=''", (row['id'],)).fetchone()[0]
     if row['invoice_id'] and c.execute("SELECT status FROM invoices WHERE id=?", (row['invoice_id'],)).fetchone()['status'] != 'borrador':
         raise ProformaError('La factura de esta proforma ya fue emitida: registra el cobro de la factura.', 409)
     if amount > limit:
@@ -640,6 +641,9 @@ def void_advance(c, advance_id, data, user, now):
     row = get(c, a['proforma_id'])
     if row['invoice_id'] and c.execute('SELECT status FROM invoices WHERE id=?', (row['invoice_id'],)).fetchone()['status'] != 'borrador':
         raise ProformaError('El anticipo ya se aplicó a una factura emitida: corrígelo con una nota de crédito.', 409)
+    import advance_center
+    if advance_center.refunds_of(c, a['id']):
+        raise ProformaError('El anticipo tiene devoluciones registradas: no se anula (revisa su historial en Anticipos).', 409)
     reason = re.sub(r'\s+', ' ', str(data.get('reason', '') or '')).strip()
     if len(reason) < 10:
         raise ProformaError('Indica el motivo de la anulación.', 400, {'reason': 'Motivo obligatorio (10 caracteres).'})

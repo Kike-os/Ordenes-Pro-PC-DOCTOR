@@ -222,7 +222,8 @@ def _proforma_source(c, proforma_id):
     if not lines:
         blockers.append('La proforma no tiene partidas aprobadas.')
     payments = {}
-    for a in c.execute("SELECT method,SUM(amount_cents) total FROM advances WHERE proforma_id=? AND voided_at='' GROUP BY method", (proforma_id,)):
+    import advance_center
+    for a in c.execute("SELECT a.method,SUM(a.amount_cents-" + advance_center.refunded_sql(c) + ") total FROM advances a WHERE a.proforma_id=? AND a.voided_at='' GROUP BY a.method", (proforma_id,)):
         method = {'debito': 'tarjeta', 'credito': 'tarjeta'}.get(a['method'], a['method'])
         payments[method] = payments.get(method, 0) + a['total']
     return {'kind': 'proforma', 'id': proforma_id, 'order_id': row['order_id'], 'quote_id': None, 'license_sale_id': None, 'client_id': row['client_id'], 'reference': row['code'],

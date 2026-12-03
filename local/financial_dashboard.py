@@ -69,7 +69,9 @@ def _advances_balance(c):
     """Un anticipo se considera aplicado cuando la proforma a la que pertenece ya tiene una factura emitida sin rechazo (así lo aplica hoy
     la facturación); el resto está disponible. Los anulados no cuentan."""
     applied = "EXISTS (SELECT 1 FROM invoices i WHERE i.source_kind='proforma' AND i.source_id=a.proforma_id AND i.status IN ('pendiente','enviado','autorizado'))"
-    rows = c.execute("SELECT (" + applied + ") applied,COUNT(*) n,COALESCE(SUM(a.amount_cents),0) t FROM advances a WHERE a.voided_at='' GROUP BY 1").fetchall()
+    import advance_center
+    rows = c.execute("SELECT (" + applied + ") applied,COUNT(*) n,COALESCE(SUM(a.amount_cents-" + advance_center.refunded_sql(c) + "),0) t FROM advances a WHERE a.voided_at='' "
+                     "AND a.amount_cents>" + advance_center.refunded_sql(c) + " GROUP BY 1").fetchall()
     out = {'available': {'count': 0, 'cents': 0}, 'applied': {'count': 0, 'cents': 0}}
     for r in rows:
         out['applied' if r['applied'] else 'available'] = {'count': r['n'], 'cents': r['t']}

@@ -3198,6 +3198,13 @@ class Handler(BaseHTTPRequestHandler):
                         try:page=int(arg('page') or 0);per=int(arg('per') or 25)
                         except ValueError:page,per=0,25
                         return self.reply(200,{**invoicing.listing(c,arg('status') if arg('status') in invoicing.STATUS else '',arg('q'),arg('from'),arg('to'),arg('sort'),arg('dir'),page,per,arg('env'),arg('method')),'inventory_alerts':inventory.alert_count(c)})
+                    if path=='/api/invoicing/advances':
+                        import advance_center
+                        return self.reply(200,advance_center.listing(c,{'q':arg('q'),'state':arg('state')}))
+                    found=re.fullmatch(r'/api/invoicing/advances/([0-9]{1,9})/refunds',path)
+                    if found:
+                        import advance_center
+                        return self.reply(200,{'refunds':advance_center.refunds_of(c,int(found[1]))})
                     if path=='/api/invoicing/financial':
                         import financial_dashboard
                         return self.reply(200,financial_dashboard.dashboard(c,reception_now(),arg('period'),arg('from'),arg('to')))
@@ -5043,6 +5050,13 @@ class Handler(BaseHTTPRequestHandler):
                     if user['role']!='administrador':return self.reply(403,{'error':'Solo administración puede usar la facturación electrónica.'})
                     import invoicing,invoice_documents as docs
                     now=reception_now()
+                    if path=='/api/invoicing/advances/refund':
+                        # ADI Advance Payments 5.0: devolución autorizada (solo administración, confirmada, atómica e idempotente).
+                        import advance_center
+                        try:out=advance_center.refund(c,user,data,now)
+                        except advance_center.AdvanceError as error:c.rollback();return self.reply(error.status,{'error':str(error),'fields':error.fields})
+                        if not out.get('repeated'):audit(c,user['id'],'advance_refund',out['id'])
+                        c.commit();return self.reply(200,out)
                     if path=='/api/invoicing/fiscal-status':
                         # Smart Fiscal Status 5.0: comprobación de SOLO LECTURA con AZUR (GET /secuenciales), como mucho una por minuto.
                         import fiscal_status

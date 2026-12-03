@@ -145,10 +145,19 @@ def battery(c, now, deep):
 
 def privacy(c, now, deep):
     _tables(c, 'privacy_security_alerts', 'privacy_rights_requests')
-    alerts = {r['severity']: r['n'] for r in c.execute("SELECT severity,COUNT(*) n FROM privacy_security_alerts WHERE status IN ('open','acknowledged') GROUP BY severity")}
+    import adi_privacy_guard as pg
+    rows = c.execute("SELECT severity,alert_type,status,COUNT(*) n FROM privacy_security_alerts WHERE status IN ('open','acknowledged') GROUP BY severity,alert_type,status").fetchall()
+    alerts = {}
+    for r in rows:
+        alerts[r['severity']] = alerts.get(r['severity'], 0) + r['n']
     overdue = c.execute("SELECT COUNT(*) FROM privacy_rights_requests WHERE status NOT IN ('answered','closed','rejected') AND due_at!='' AND due_at<?",
                         (now.isoformat(timespec='seconds'),)).fetchone()[0]
-    detail = _plural(sum(alerts.values()), 'alerta abierta', 'alertas abiertas') + ' · ' + _plural(overdue, 'solicitud de derechos vencida', 'solicitudes de derechos vencidas')
+    # Qué alerta es (tipo, gravedad y estado), sin datos personales: así se sabe qué atender en Privacy Guard → Alertas.
+    order = {'critical': 0, 'high': 1, 'medium': 2, 'low': 3, 'info': 4}
+    kinds = ['%d %s: %s%s' % (r['n'], pg.ALERT_SEVERITY.get(r['severity'], r['severity']).lower(), pg.ALERT_TYPES.get(r['alert_type'], r['alert_type']),
+                              ' (en revisión)' if r['status'] == 'acknowledged' else '') for r in sorted(rows, key=lambda r: order.get(r['severity'], 9))]
+    detail = (_plural(sum(alerts.values()), 'alerta abierta', 'alertas abiertas') + (' — ' + '; '.join(kinds[:3]) if kinds else '') + ' · '
+              + _plural(overdue, 'solicitud de derechos vencida', 'solicitudes de derechos vencidas'))
     if alerts.get('critical'):
         raise RuntimeError(_plural(alerts['critical'], 'alerta crítica de privacidad abierta', 'alertas críticas de privacidad abiertas') + '.')
     if alerts.get('high') or overdue:
@@ -194,7 +203,7 @@ GUIDE = {
     'portal': ('Los enlaces de seguimiento o el origen público no son válidos.', 'Revisar la configuración del dominio público y los enlaces de la orden.'),
     'smart_links': ('Una ruta pública no se genera o sus metadatos incluyen identificadores.', 'Revisar local/smart_links.py en una rama de pruebas.'),
     'battery': ('Falta el componente de batería o hay diagnósticos ilegibles.', 'Revisar el último despliegue y los diagnósticos de batería indicados.'),
-    'privacy': ('Hay alertas de privacidad abiertas o solicitudes de derechos vencidas.', 'Atenderlas en Privacy Guard dentro del plazo legal.'),
+    'privacy': ('Hay alertas de privacidad abiertas o solicitudes de derechos vencidas.', 'Abrir Privacy Guard → Alertas, revisar la indicada y marcarla Resuelta o Descartada con una nota; después, Reintentar aquí.'),
     'files': ('Una evidencia está incompleta o su huella no coincide.', 'No borrar nada; revisar la evidencia indicada y conservar un respaldo.'),
 }
 

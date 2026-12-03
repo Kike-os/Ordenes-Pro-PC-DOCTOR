@@ -11548,8 +11548,48 @@ async function advanceDialog(d,done){const p=d.proforma,dialog=invDialog('Regist
    await api('/api/proformas/'+p.id,body);dialog.close();toast('Anticipo registrado.','success');done();}catch(error){save.disabled=false;fail(error);}});}
 // Pagos y anticipos: cobros de órdenes y anticipos en una sola vista, y vouchers de tarjeta con su liquidación.
 let paysState={tab:'pagos',q:'',type:'',status:''};
-async function paymentsAllPanel(panel){panel.replaceChildren();const tabs=el('div',undefined,'inv-tabs cj-tabs');for(const[key,label,icon]of [['pagos','Cobros y anticipos','banknote'],['vouchers','Vouchers de tarjeta','credit-card']]){const t=button('',()=>{paysState.tab=key;paymentsAllPanel(panel);},'inv-tab');t.setAttribute('aria-selected',String(paysState.tab===key));t.append(invIcon(icon),el('span',label));tabs.append(t);}
+// ADI Advance Payments 5.0: anticipos con estado, saldo y devoluciones autorizadas. El anticipo no se factura al recibirlo: se cruza con la
+// factura cuando el cliente completa el pago. Todo se valida en el servidor; aquí solo se muestra y se confirma.
+let advState={q:'',state:''};
+async function advanceCenterPanel(slot){slot.replaceChildren(el('p','Cargando anticipos…','empty-module'));let d;
+ try{d=await api('/api/invoicing/advances?'+new URLSearchParams(advState));}catch(error){slot.replaceChildren(el('p',error.message,'empty-module'));return;}
+ const t=d.totals,count=(n,one,many)=>n===1?'1 '+one:n+' '+many;slot.replaceChildren();
+ slot.append(el('p',d.rule,'fxb-muted adv-rule'),invoiceKpis([['wallet','Saldo disponible',quoteMoney(d.available_cents),'Anticipos sin aplicar ni devolver','magenta'],
+  ['clock','Pendientes de confirmación',String(t.pendiente.count),'Transferencias sin verificar','amber'],
+  ['badge-check','Aplicados a factura',String(t.aplicado.count),quoteMoney(t.aplicado.cents),'green'],
+  ['arrow-up-right','Devueltos',String(t.devuelto_parcial.count+t.devuelto_total.count),count(t.devuelto_total.count,'total','totales')+' · '+count(t.devuelto_parcial.count,'parcial','parciales'),'red']]));
+ if(!d.refunds_ready)slot.append(el('p','Las devoluciones se activan al aplicar la migración 142 desde Sistema (con respaldo previo).','inv-warn'));
+ const bar=el('div',undefined,'inv-toolbar'),sb=el('label',undefined,'inv-search'),q=el('input');q.type='search';q.value=advState.q;q.placeholder='Buscar por cliente, anticipo o proforma';q.setAttribute('aria-label','Buscar anticipos');sb.append(invIcon('search'),q);
+ const st=el('select');st.setAttribute('aria-label','Estado');st.add(new Option('Todos los estados',''));for(const[k,v]of Object.entries(d.states))st.add(new Option(v,k));st.value=advState.state;
+ let timer;q.addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(()=>{advState.q=q.value.trim();advanceCenterPanel(slot);},350);});st.addEventListener('change',()=>{advState.state=st.value;advanceCenterPanel(slot);});
+ bar.append(sb,st);slot.append(bar);
+ if(!d.items.length){slot.append(invEmpty('wallet','Sin anticipos en esta vista','Los anticipos se registran desde la proforma del cliente.'));return;}
+ const list=el('div',undefined,'adv-list');
+ for(const a of d.items){const card=el('article',undefined,'adv-card');card.dataset.state=a.state;const head=el('div',undefined,'adv-head');const tag=el('b',a.state_label,'adv-tag');head.append(el('strong',a.code),tag);
+  const dl=el('dl',undefined,'adv-data');for(const[k,v]of [['Cliente',a.client||'—'],['Proforma',a.proforma||'—'],['Recibido',quoteMoney(a.amount_cents)+' · '+a.method+(a.reference?' · ref. '+a.reference:'')],['Fecha',formatOrderDate(a.paid_at)],
+   ...(a.refunded_cents?[['Devuelto',quoteMoney(a.refunded_cents)]]:[]),['Saldo disponible',quoteMoney(a.balance_cents)],...(a.void_reason?[['Motivo de anulación',a.void_reason]]:[])]){dl.append(el('dt',k),el('dd',v));}
+  const actions=el('div',undefined,'adv-actions');
+  if(a.proforma_id){const base='/api/proformas/'+a.proforma_id+'/advances/'+a.id+'/receipt.pdf';for(const[label,url,hint]of [['Recibo PDF',base,'Recibo interno del anticipo en PDF'],['Ticket 80 mm',base+'?formato=termico','Recibo interno en ticket de 80 mm']]){const link=el('a',label,'text-action');link.href=url;link.target='_blank';link.rel='noopener';link.title=hint;link.setAttribute('aria-label',hint+' · '+a.code);actions.append(link);}}
+  if(a.refunded_cents)actions.append(button('Ver devoluciones',async()=>{const r=await api('/api/invoicing/advances/'+a.id+'/refunds');const dlg=smallDialog('Devoluciones de '+a.code);const ul=el('ul',undefined,'adv-refunds');for(const x of r.refunds)ul.append(el('li',x.code+' · '+quoteMoney(x.amount_cents)+' · '+x.method+' · '+formatOrderDate(x.created_at)+' · autorizó '+x.authorized+' · '+x.reason));dlg.append(ul);},'text-action'));
+  if(a.can_refund)actions.append(invBtn('Devolver…','arrow-up-right',()=>advanceRefundDialog(a,slot)));
+  card.append(head,dl,actions);list.append(card);}
+ slot.append(list);}
+async function advanceRefundDialog(a,slot){const dialog=smallDialog('Devolver anticipo '+a.code);const {form,msg,field,fail,clear}=invForm('adv-refund');newRequestKey(form);
+ form.append(el('p','Saldo disponible: '+quoteMoney(a.balance_cents)+'. La devolución queda registrada con tu nombre y no se puede modificar ni eliminar. En efectivo sale de tu caja abierta.','fxb-muted'));
+ const amount=el('input');amount.inputMode='decimal';amount.required=true;amount.name='amount';const method=el('select');method.name='method';for(const[k,v]of [['efectivo','Efectivo'],['transferencia','Transferencia'],['deposito','Depósito']])method.add(new Option(v,k));
+ const account=el('select');account.name='bank_account_id';const reference=el('input');reference.name='reference';reference.maxLength=60;const reason=el('textarea');reason.name='reason';reason.maxLength=300;reason.required=true;reason.rows=2;
+ const lab=(text,input)=>{const l=el('label',undefined,'adv-field');l.append(el('span',text),input);return l;};const bankRow=el('div',undefined,'adv-bank');bankRow.hidden=true;bankRow.append(lab('Cuenta de origen',account),lab('Referencia',reference));
+ method.addEventListener('change',async()=>{bankRow.hidden=method.value==='efectivo';if(!bankRow.hidden&&!account.options.length){try{const r=await api('/api/bank-accounts'),rows=r.rows.filter(x=>x.active);account.add(new Option(rows.length?'Selecciona…':'No hay cuentas bancarias activas',''));for(const x of rows)account.add(new Option(x.bank+' · '+x.type_label+' · '+x.number,x.id));if(rows.length===1)account.value=String(rows[0].id);}catch(error){fail(error);}}});
+ const confirm=el('input');confirm.type='checkbox';const cl=el('label',undefined,'adv-confirm');cl.append(confirm,el('span','Revisé el importe, la forma y el motivo, y autorizo la devolución.'));
+ const go=el('button','Registrar devolución','primary');go.type='submit';const actions=el('div',undefined,'adv-dialog-actions');actions.append(button('Cancelar',()=>dialog.close(),'secondary'),go);
+ form.append(lab('Importe a devolver (USD)',amount),lab('Forma de devolución',method),bankRow,lab('Motivo (mínimo 10 caracteres)',reason),cl,msg,actions);dialog.append(form);amount.focus();
+ form.addEventListener('submit',async event=>{event.preventDefault();clear();if(!confirm.checked){fail({message:'Marca la confirmación antes de registrar.'});return;}go.disabled=true;
+  try{const out=await api('/api/invoicing/advances/refund',{advance_id:String(a.id),amount:amount.value,method:method.value,bank_account_id:bankRow.hidden?'':account.value,reference:bankRow.hidden?'':reference.value,reason:reason.value,confirm:'1',request_key:form.dataset.requestKey});
+   dialog.close();toast('Devolución '+out.code+' registrada. Saldo: '+quoteMoney(out.balance_cents)+'.','success');advanceCenterPanel(slot);}
+  catch(error){fail(error);go.disabled=false;}});}
+async function paymentsAllPanel(panel){panel.replaceChildren();const tabs=el('div',undefined,'inv-tabs cj-tabs pay-tabs');for(const[key,label,icon]of [['pagos','Cobros y anticipos','banknote'],['anticipos','Anticipos de clientes','wallet'],['vouchers','Vouchers de tarjeta','credit-card']]){const t=button('',()=>{paysState.tab=key;paymentsAllPanel(panel);},'inv-tab');t.setAttribute('aria-selected',String(paysState.tab===key));t.append(invIcon(icon),el('span',label));tabs.append(t);}
  panel.append(invSectionHead('Pagos y anticipos','Cobros de órdenes, anticipos de proformas y vouchers de tarjeta. Cada operación tiene su referencia única; la facturación es un proceso aparte.'),tabs);const slot=el('div');panel.append(slot);
+ if(paysState.tab==='anticipos'){advanceCenterPanel(slot);return;}
  const bar=el('div',undefined,'inv-toolbar'),sb=el('label',undefined,'inv-search'),q=el('input');q.type='search';q.value=paysState.q;q.placeholder=paysState.tab==='pagos'?'Buscar por recibo, documento, cliente o referencia':'Buscar por lote, referencia, aprobación, marca o cliente';q.setAttribute('aria-label','Buscar');sb.append(invIcon('search'),q);bar.append(sb);
  const sel=el('select');sel.setAttribute('aria-label','Filtrar');bar.append(sel);slot.append(bar);const list=el('div');slot.append(list);
  if(paysState.tab==='pagos'){for(const[v,t]of [['','Todos'],['pago','Cobros de órdenes'],['anticipo','Anticipos'],['devolucion','Devoluciones']])sel.add(new Option(t,v));sel.value=paysState.type;
