@@ -1,0 +1,67 @@
+"""ADI Financial Intelligence (Financial Management 5.0 · Fase 7): reglas de solo lectura en ADI Executive (base temporal, datos
+ficticios; nada se envía ni se emite)."""
+import unittest
+from datetime import timedelta
+
+import adi_exec
+import app
+import test_app
+
+KEYS = ('facturas_rechazadas', 'facturas_sin_autorizar', 'caja_abierta_prolongada', 'caja_en_revision', 'caja_faltantes_recurrentes',
+        'anticipos_sin_aplicar', 'datafast_sin_liquidar', 'auditoria_financiera')
+
+
+class FinancialIntelligenceTests(unittest.TestCase):
+    setUpClass = classmethod(test_app.SecurityTests.setUpClass.__func__)
+    setUp, tearDown, request, login = test_app.SecurityTests.setUp, test_app.SecurityTests.tearDown, test_app.SecurityTests.request, test_app.SecurityTests.login
+
+    def keys(self):
+        with app.connect() as c:
+            return {i['key']: i for i in adi_exec.insights(c, app.reception_now())['items']}
+
+    def test_sin_datos_no_inventa_alertas_financieras(self):
+        found = self.keys()
+        self.assertEqual([k for k in KEYS if k in found], [])
+
+    def test_detecta_cada_situacion_con_sus_registros(self):
+        now = app.reception_now()
+        at = lambda **kw: (now - timedelta(**kw)).isoformat(timespec='seconds')
+        with app.connect() as c:
+            uid = c.execute("SELECT id FROM users WHERE role='administrador' LIMIT 1").fetchone()[0]
+            reg = c.execute('SELECT id FROM cash_registers LIMIT 1').fetchone()[0]
+            cid = c.execute("INSERT INTO clients(name,phone) VALUES ('Cliente ficticio','0990000000')").lastrowid
+            c.execute("INSERT INTO invoices(source_kind,source_id,status,environment,total_cents,issue_date,created_at,updated_at,establishment,emission_point,sequential) "
+                      "VALUES ('orden',900001,'rechazado','1',1000,?,?,?,'001','001',15)", (at(days=1)[:10], at(days=1), at(days=1)))
+            c.execute("INSERT INTO invoices(source_kind,source_id,status,environment,total_cents,issue_date,created_at,updated_at,emitted_at,establishment,emission_point,sequential) "
+                      "VALUES ('orden',900002,'enviado','1',2000,?,?,?,?,'001','001',16)", (at(days=2)[:10], at(days=2), at(days=2), at(days=2)))
+            c.execute("INSERT INTO cash_sessions(code,register_id,shift,cashier_id,opened_by,opened_at,opening_cents,status) VALUES ('CJ-900001',?,'Mañana',?,?,?,0,'abierta')",
+                      (reg, uid, uid, at(hours=20)))
+            for n in range(3):
+                sid = c.execute("INSERT INTO cash_sessions(code,register_id,shift,cashier_id,opened_by,opened_at,opening_cents,status) VALUES (?,?,'Tarde',?,?,?,0,?)",
+                                ('CJ-90010%d' % n, reg, uid, uid, at(days=5 + n), 'revision' if n == 0 else 'cerrada_diferencia')).lastrowid
+                c.execute("INSERT INTO cash_session_closings(session_id,closed_at,closed_by,confirmed_name,expected_cash_cents,counted_cash_cents,difference_cents) VALUES (?,?,?,'Persona de prueba',1000,900,-100)",
+                          (sid, at(days=5 + n), uid))
+            c.execute("INSERT INTO advances(code,client_id,method,amount_cents,paid_at,created_at) VALUES ('ANT-VIEJO',?,'efectivo',3000,?,?)", (cid, at(days=40), at(days=40)))
+            c.execute("INSERT INTO card_vouchers(code,issuer_bank,brand,tx_type,lot,reference,approval_code,paid_at,amount_cents,last4,status,created_at,updated_at) "
+                      "VALUES ('VC-VIEJO','Banco Ficticio','Visa','corriente','000777','R1','AP01',?,5000,'1234','autorizada',?,?)", (at(days=10), at(days=10), at(days=10)))
+            mid = c.execute("INSERT INTO cash_movements(session_id,direction,kind,method,amount_cents,concept,created_by,created_at) VALUES (1,'egreso','gasto_operativo','efectivo',100,'Prueba ficticia',?,?)",
+                            (uid, at(days=1))).lastrowid
+            c.execute("UPDATE cash_movements SET voided_at=?,voided_by=?,void_reason='Anulación ficticia' WHERE id=?", (at(hours=2), uid, mid))
+            c.commit()
+        found = self.keys()
+        self.assertEqual([k for k in KEYS if k not in found], [])
+        self.assertEqual(found['facturas_rechazadas']['records'], ['001-001-000000015'])
+        self.assertEqual(found['caja_abierta_prolongada']['records'], ['CJ-900001'])
+        self.assertEqual(found['caja_en_revision']['records'], ['CJ-900100'])
+        self.assertIn('3 cierres', found['caja_faltantes_recurrentes']['records'][0])
+        self.assertIn('ANT-VIEJO', found['anticipos_sin_aplicar']['records'][0])
+        self.assertEqual(found['caja_abierta_prolongada']['department'], 'Caja')
+        self.assertEqual(found['facturas_rechazadas']['level_label'], 'Alta')
+        with app.connect() as c:  # solo lectura: no cambia nada
+            before = c.total_changes
+            adi_exec.insights(c, app.reception_now())
+            self.assertEqual(c.total_changes, before)
+
+
+if __name__ == '__main__':
+    unittest.main()

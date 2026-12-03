@@ -58,6 +58,11 @@ def _cents(v):
     return None if v is None else round(int(v) / 100, 2)
 
 
+def _usd(cents):
+    import banking
+    return banking.money(cents)
+
+
 def _safe(fn):
     def wrapper(c, now, *args):
         try:
@@ -280,7 +285,12 @@ RULES = {'ordenes_vencidas': ('alta', 'Operaciones técnicas'), 'ordenes_sin_mov
          'inventario_bajo': ('informativa', 'Inventario y logística'), 'infra_base': ('critica', 'Seguridad e infraestructura'),
          'migraciones_pendientes': ('media', 'Seguridad e infraestructura'), 'infra_fiscal': ('critica', 'Facturación electrónica'),
          'entregas_por_vencer': ('media', 'Operaciones técnicas'), 'presupuestos_por_vencer': ('informativa', 'Presupuestos y ventas'),
-         'cancelaciones_por_confirmar': ('alta', 'Operaciones técnicas'), 'cancelaciones_pendientes': ('media', 'Cartera y cobranzas')}
+         'cancelaciones_por_confirmar': ('alta', 'Operaciones técnicas'), 'cancelaciones_pendientes': ('media', 'Cartera y cobranzas'),
+         # ADI Financial Intelligence (Financial Management 5.0 · Fase 7): reglas de solo lectura sobre datos financieros reales.
+         'facturas_rechazadas': ('alta', 'Facturación electrónica'), 'facturas_sin_autorizar': ('media', 'Facturación electrónica'),
+         'caja_abierta_prolongada': ('alta', 'Caja'), 'caja_en_revision': ('media', 'Caja'), 'caja_faltantes_recurrentes': ('media', 'Auditoría financiera'),
+         'anticipos_sin_aplicar': ('media', 'Finanzas y contabilidad'), 'datafast_sin_liquidar': ('media', 'Finanzas y contabilidad'),
+         'extracto_sin_conciliar': ('media', 'Finanzas y contabilidad'), 'auditoria_financiera': ('informativa', 'Auditoría financiera')}
 
 
 def insights(c, now):
@@ -439,7 +449,75 @@ def insights(c, now):
             add('citas_contacto', 'Citas con contacto incompleto', 'baja', '%d citas sin celular válido o sin correo.' % len(found['contacto']), found['contacto'],
                 'Datos de la cita.', 'Completa el contacto con «Editar cita».', '#appointments')
 
-    for fn in (orders, parts, pickups, collections, support, stock, infra, mail_health, recurrent_equipment, deadlines, cancellations, agenda):
+    def finance():
+        """ADI Financial Intelligence: fiscal, caja, anticipos, DATAFAST, extractos y auditoría. Solo cuenta lo registrado; una tabla
+        ausente (migración sin aplicar) se omite sin inventar."""
+        tables = {r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        ago = lambda **kw: (now - timedelta(**kw)).isoformat(timespec='seconds')
+        number = lambda r: '%s-%s-%s' % (r['establishment'] or '000', r['emission_point'] or '000', str(r['sequential'] or '').zfill(9)) if r['sequential'] else 'borrador %d' % r['id']
+        if 'invoices' in tables:
+            rows = c.execute("SELECT id,establishment,emission_point,sequential FROM invoices WHERE status='rechazado' AND updated_at>=? ORDER BY id DESC", (ago(days=30),)).fetchall()
+            if rows:
+                add('facturas_rechazadas', 'Facturas rechazadas por el SRI', 'alta', '%d facturas fueron rechazadas en los últimos 30 días.' % len(rows), [number(r) for r in rows],
+                    'Estado real de cada factura (respuesta del SRI a través de AZUR).', 'Revisa el motivo del rechazo, corrige los datos y vuelve a emitir.', '#invoicing')
+            rows = c.execute("SELECT id,establishment,emission_point,sequential FROM invoices WHERE status IN ('pendiente','enviado') AND emitted_at<>'' AND emitted_at<=? ORDER BY id", (ago(hours=24),)).fetchall()
+            if rows:
+                add('facturas_sin_autorizar', 'Facturas sin autorización (más de 24 horas)', 'media', '%d facturas emitidas siguen sin autorización.' % len(rows), [number(r) for r in rows],
+                    'Estado de autorización registrado.', 'Consulta su estado en AZUR desde Facturación.', '#invoicing')
+        if 'cash_sessions' in tables:
+            rows = c.execute("SELECT code FROM cash_sessions WHERE status IN ('abierta','arqueo') AND opened_at<=? ORDER BY id", (ago(hours=16),)).fetchall()
+            if rows:
+                add('caja_abierta_prolongada', 'Caja abierta por más de 16 horas', 'alta', '%d cajas siguen abiertas desde un turno anterior.' % len(rows), [r['code'] for r in rows],
+                    'Fecha de apertura de cada sesión de caja.', 'Haz el arqueo y cierra la caja del turno anterior antes de seguir cobrando.', '#invoicing')
+            rows = c.execute("SELECT code FROM cash_sessions WHERE status='revision' ORDER BY id").fetchall()
+            if rows:
+                add('caja_en_revision', 'Cierres de caja con diferencia por revisar', 'media', '%d cierres superan la diferencia aceptada.' % len(rows), [r['code'] for r in rows],
+                    'Diferencia entre lo esperado y lo contado en cada cierre.', 'Revisa la explicación y aprueba o registra un ajuste posterior.', '#invoicing')
+            rows = c.execute("SELECT u.name,COUNT(*) n,SUM(k.difference_cents) cents FROM cash_session_closings k JOIN cash_sessions s ON s.id=k.session_id JOIN users u ON u.id=s.cashier_id "
+                             "WHERE k.difference_cents<0 AND k.closed_at>=? GROUP BY s.cashier_id HAVING COUNT(*)>=3", (ago(days=30),)).fetchall()
+            if rows:
+                add('caja_faltantes_recurrentes', 'Faltantes de caja recurrentes', 'media', '%d cajero(s) con 3 o más cierres con faltante en 30 días.' % len(rows),
+                    ['%s: %d cierres, %s' % (r['name'], r['n'], _usd(-r['cents'])) for r in rows], 'Diferencias registradas en los cierres de caja.',
+                    'Revisa el procedimiento de arqueo con cada cajero; no implica responsabilidad sin revisión.', '#invoicing')
+        if 'advances' in tables:
+            try:
+                import advance_center
+                old = [i for i in advance_center.listing(c, {'state': 'disponible'})['items'] if str(i.get('paid_at') or '') <= ago(days=30)]
+            except Exception:
+                old = []
+            if old:
+                add('anticipos_sin_aplicar', 'Anticipos sin aplicar (más de 30 días)', 'media', '%d anticipos con saldo disponible llevan más de 30 días.' % len(old),
+                    ['%s · %s' % (i['code'], _usd(i['balance_cents'])) for i in old], 'Saldo de cada anticipo (recibido − devuelto, sin factura).',
+                    'Contacta al cliente para completar la venta o registra la devolución autorizada.', '#invoicing')
+        if 'card_vouchers' in tables:
+            rows = c.execute("SELECT code FROM card_vouchers WHERE status IN ('registrada','autorizada','pendiente_liquidacion') AND paid_at<=? ORDER BY id", (ago(days=7),)).fetchall()
+            if rows:
+                add('datafast_sin_liquidar', 'Vouchers DATAFAST sin liquidar (más de 7 días)', 'media', '%d vouchers siguen sin liquidación registrada.' % len(rows), [r['code'] for r in rows],
+                    'Estado de cada voucher.', 'Registra la liquidación con la comisión real o revisa el lote con DATAFAST.', '#invoicing')
+        if 'bank_statement_lines' in tables:
+            rows = c.execute("SELECT s.code,COUNT(*) n FROM bank_statement_lines l JOIN bank_statements s ON s.id=l.statement_id WHERE l.status IN ('pendiente','no_identificada') "
+                             "AND l.amount_cents>0 AND l.posted_on<=? GROUP BY s.id", (ago(days=7)[:10],)).fetchall()
+            if rows:
+                add('extracto_sin_conciliar', 'Abonos del banco sin conciliar', 'media', '%d abonos importados llevan más de 7 días sin conciliar.' % sum(r['n'] for r in rows),
+                    ['%s: %d' % (r['code'], r['n']) for r in rows], 'Líneas de los extractos importados.', 'Abre Conciliación bancaria y concilia o identifica cada abono.', '#invoicing')
+        audit_items = []
+        if 'cash_movements' in tables:
+            n = c.execute("SELECT COUNT(*) FROM cash_movements WHERE voided_at<>'' AND voided_at>=?", (ago(days=7),)).fetchone()[0]
+            if n:
+                audit_items.append('%d movimiento(s) de caja anulado(s)' % n)
+        if 'cash_session_reopenings' in tables:
+            n = c.execute('SELECT COUNT(*) FROM cash_session_reopenings WHERE created_at>=?', (ago(days=7),)).fetchone()[0]
+            if n:
+                audit_items.append('%d reapertura(s) de caja' % n)
+        if 'advance_refunds' in tables:
+            n = c.execute('SELECT COUNT(*) FROM advance_refunds WHERE created_at>=?', (ago(days=7),)).fetchone()[0]
+            if n:
+                audit_items.append('%d devolución(es) de anticipo' % n)
+        if audit_items:
+            add('auditoria_financiera', 'Operaciones financieras sensibles (7 días)', 'informativa', 'En los últimos 7 días: ' + ', '.join(audit_items) + '.', audit_items,
+                'Registros de anulaciones, reaperturas y devoluciones (cada una con motivo y autorización).', 'Revísalas en Caja y en Pagos y anticipos; todas quedan en la auditoría.', '#invoicing')
+
+    for fn in (orders, parts, pickups, collections, support, stock, infra, mail_health, recurrent_equipment, deadlines, cancellations, agenda, finance):
         guard(fn)
     seen, unique = set(), []
     for it in items:

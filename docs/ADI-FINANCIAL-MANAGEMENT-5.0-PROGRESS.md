@@ -146,3 +146,26 @@ solo con autorización y sin envíos en pruebas).
 
 **Pendiente de la Fase 6:** cruce con anticipos y abonos de cartera que no tengan transferencia registrada (hoy se marcan «no
 identificados» con su motivo).
+
+## Fase 7 — ADI Financial Intelligence (03/12/2026, parcial)
+
+**Hecho** (integrado en ADI Executive, `local/adi_exec.py`, sin un motor nuevo; solo lectura; tablas ausentes se omiten):
+
+| Alerta | Nivel · departamento | Dato usado |
+|---|---|---|
+| Facturas rechazadas por el SRI (30 días) | Alta · Facturación electrónica | Estado real de cada factura |
+| Facturas sin autorización (> 24 h) | Media · Facturación electrónica | Estado de autorización |
+| Caja abierta por más de 16 horas | Alta · Caja | Apertura de cada sesión |
+| Cierres con diferencia por revisar | Media · Caja | Diferencia frente a la aceptada |
+| Faltantes recurrentes (≥ 3 en 30 días por cajero) | Media · Auditoría financiera | Diferencias de cierre (sin atribuir responsabilidad) |
+| Anticipos sin aplicar (> 30 días) | Media · Finanzas | Saldo de cada anticipo |
+| Vouchers DATAFAST sin liquidar (> 7 días) | Media · Finanzas | Estado de cada voucher |
+| Abonos del banco sin conciliar (> 7 días) | Media · Finanzas | Líneas de extractos importados |
+| Operaciones sensibles en 7 días (anulaciones, reaperturas, devoluciones) | Informativa · Auditoría financiera | Registros con motivo y autorización |
+
+Cada alerta trae sus registros, la acción sugerida y el enlace al módulo; se ven donde ya se ven las de ADI Executive.
+
+**Pruebas:** `tests/test_adi_financial_intelligence.py` (2): sin datos no aparece ninguna alerta financiera; cada situación ficticia
+produce su alerta con los registros correctos; la consulta no escribe nada. `test_adi_executive` y `test_executive_compact` siguen correctas.
+
+**Pendiente de la Fase 7:** pronósticos (flujo de caja proyectado) solo cuando exista historial suficiente; hoy no se muestran.
