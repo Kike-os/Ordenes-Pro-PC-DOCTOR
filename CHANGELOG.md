@@ -4,6 +4,15 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.24.1 — 2026-12-03 11:26 (UTC-05:00)
+
+Corrección: aprobación de migraciones más sencilla y mensaje correcto en AutoCare.
+
+### Errores corregidos
+
+- La aprobación de migraciones acepta «APLICAR» seguido del número (por ejemplo, APLICAR 145) y el texto pegado con comillas o espacios de más; antes exigía el nombre completo exacto.
+- AutoCare: cuando una migración espera la aprobación de administración, ya no indica que la base de datos no responde; explica cómo aprobarla.
+
 ## v1.24.0 — 2026-12-03 09:06 (UTC-05:00)
 
 ADI Financial Management 5.0: conciliación bancaria y DATAFAST, inteligencia financiera, reportes de caja e integridad financiera.
