@@ -15247,3 +15247,23 @@ dialog .pay4 label{margin:0}.pay4-account label{display:flex;align-items:center;
 .dg5-det code{display:block;margin-top:3px;padding:4px 6px;border-radius:6px;background:#060d19;color:#a5b4fc;font-size:11px;white-space:pre-wrap;overflow-wrap:anywhere}
 .dg5-steps li{display:grid;gap:1px;overflow-wrap:anywhere}.dg5-steps li[data-ok=false] strong{color:#fca5a5}.dg5-steps li[data-ok=true] strong{color:#6ee7b7}
 .dg5-comps li{display:grid;gap:1px;font-size:12px}.dg5-comps strong{color:#e6eefc}.dg5-comps small{color:#8fa9cc}
+/* ADI Financial Management 5.0 · conciliación bancaria (acotado a .bkr-*) */
+.bkr-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr));gap:12px;margin-top:12px;min-width:0}
+body[data-page=dashboard] .bkr-card{display:grid;gap:6px;justify-items:stretch;width:100%;min-width:0;margin:0;padding:14px;border:1px solid var(--inv-line,#1E2D45);border-radius:12px;background:var(--inv-panel,#0E1828);color:inherit;text-align:left;font:inherit;cursor:pointer}
+body[data-page=dashboard] .bkr-card:hover{border-color:#3B82F6}
+.bkr-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 10px;min-width:0}.bkr-head strong{color:var(--inv-text,#E6EEFC);font-size:14px}
+.bkr-muted{margin:0;font-size:12px;line-height:1.45;color:var(--inv-muted,#94A3B8);overflow-wrap:anywhere}
+.bkr-bar{height:6px;border-radius:999px;background:#13243d;overflow:hidden}.bkr-bar i{display:block;height:100%;background:#34D399;border-radius:inherit}
+.bkr-preview{display:grid;gap:8px;grid-column:1/-1;min-width:0}.bkr-preview h4{margin:4px 0 0;font-size:13px;color:var(--inv-text,#E6EEFC)}
+.bkr-map{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(170px,100%),1fr));gap:8px}.bkr-map .inv-field{margin:0}
+.bkr-import .inv-field:has(input[type=file]){grid-column:1/-1}
+.bkr-lines{display:grid;gap:8px;margin:12px 0 0;padding:0;list-style:none}
+.bkr-lines>li{--st:#94A3B8;display:grid;gap:6px;min-width:0;padding:12px 14px;border:1px solid var(--inv-line,#1E2D45);border-left:3px solid var(--st);border-radius:10px;background:var(--inv-panel,#0E1828)}
+.bkr-lines>li[data-status=conciliada]{--st:#34D399}.bkr-lines>li[data-status=pendiente]{--st:#FBBF24}.bkr-lines>li[data-status=no_identificada]{--st:#F87171}
+.bkr-line-top{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;min-width:0}
+.bkr-amt{font-size:14px}.bkr-amt[data-sign=in]{color:#6EE7B7}.bkr-amt[data-sign=out]{color:#FCA5A5}
+.bkr-chip{margin-left:auto;padding:2px 9px;border-radius:999px;border:1px solid color-mix(in srgb,var(--st) 45%,transparent);background:color-mix(in srgb,var(--st) 14%,transparent);color:var(--st);font-size:11px;font-weight:700;white-space:nowrap}
+.bkr-desc{margin:0;font-size:12.5px;color:#C7D4EA;overflow-wrap:anywhere}
+.bkr-sug{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 10px;padding:8px 10px;border:1px dashed #2A3D5E;border-radius:8px;min-width:0}
+.bkr-acts{display:flex;flex-wrap:wrap;gap:8px}
+@media(max-width:480px){.bkr-chip{margin-left:0}.bkr-sug>*{flex:1 1 100%}}

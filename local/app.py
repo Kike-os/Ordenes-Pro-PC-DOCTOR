@@ -2992,6 +2992,11 @@ class Handler(BaseHTTPRequestHandler):
                         return self.reply(200,raw,mime,filename=name)
                     if path=='/api/bank/overview':return self.reply(200,{'accounts':banking.listing(c),'indicators':banking.indicators(c,f),'types':banking.TYPES,'statuses':banking.TRANSFER_STATUS})
                     if path=='/api/bank/transfers':return self.reply(200,{'rows':banking.transfers(c,f),'statuses':banking.TRANSFER_STATUS})
+                    if path=='/api/bank/statements' or re.fullmatch(r'/api/bank/statements/[0-9]{1,9}',path):
+                        # Fase 6 · conciliación bancaria por extractos importados (solo administración; sin conexión con bancos).
+                        import bank_reconciliation as recon
+                        try:return self.reply(200,recon.listing(c) if path=='/api/bank/statements' else recon.detail(c,path.rsplit('/',1)[-1],f))
+                        except recon.ReconError as error:return self.reply(error.status,{'error':str(error),'fields':error.fields})
                     found=re.fullmatch(r'/api/bank/transfers\.(xlsx|pdf)',path)
                     if found:
                         import inventory_center
@@ -4229,7 +4234,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(403, {'error':'Solicitud no autorizada.'})
             path = urlsplit(self.path).path
             workspace_post=bool(re.fullmatch(r'/api/orders/[0-9]+/workspace',path));quote_json=bool(re.fullmatch(r'/api/quotes/[0-9]+',path))
-            max_body=6200000 if re.fullmatch(r'/api/orders/[0-9]+/cancellation',path) else 1700000 if re.fullmatch(r'/api/catalog/[0-9]+/gallery',path) else 3700000 if path=='/api/public/pqrs/upload/part' else 65536 if path in ('/api/public/pqrs','/api/public/pqrs/reply') or re.fullmatch(r'/api/pqrs/[0-9]+',path) else 4200000 if re.fullmatch(r'/api/conditions/[0-9a-f]{32}/signed',path) else 2900000 if path=='/api/business-signature' else 3900000 if re.fullmatch(r'/api/orders/[0-9]+/followups',path) else 3700000 if re.fullmatch(r'/api/orders/[0-9]+/uploads',path) else 1500000 if path in ('/api/inventory/purchases/xml','/api/inventory/purchases/from-xml') else 1700000 if path in ('/api/cash/upload','/api/files/upload') else 65536 if path.startswith('/api/proformas') or path.startswith('/api/caja/') or re.fullmatch(r'/api/orders/[0-9]+/payments',path) or path=='/api/credit-notes' else 9000000 if path in ('/api/clients/import/preview','/api/clients/import/commit','/api/inventory/import/preview','/api/inventory/import/commit') else 200000 if path in ('/api/inventory/register','/api/invoicing/policies') else 1700000 if path=='/api/public/adi/listen' else 6000000 if path in ('/api/mail/send','/api/mail/draft') else 100000 if path in ('/api/conditions','/api/order-draft','/api/conditions/draft','/api/conditions/compare') else 3200000 if path in ('/api/licenses/new','/api/licenses/units','/api/licenses/units/bulk','/api/licenses/check','/api/licenses/products','/api/licenses/products/duplicate','/api/licenses/sales') or re.fullmatch(r'/api/licenses/sales/[0-9]+',path) else 1700000 if re.fullmatch(r'/api/orders/[0-9]+/photos',path) or path in ('/api/profile/photo','/api/mail/signature') or re.fullmatch(r'/api/catalog/[0-9]+/image',path) else (65536 if workspace_post or quote_json or path=='/api/mail/subject' else 16384)
+            max_body=6200000 if re.fullmatch(r'/api/orders/[0-9]+/cancellation',path) else 1700000 if re.fullmatch(r'/api/catalog/[0-9]+/gallery',path) else 3700000 if path=='/api/public/pqrs/upload/part' else 65536 if path in ('/api/public/pqrs','/api/public/pqrs/reply') or re.fullmatch(r'/api/pqrs/[0-9]+',path) else 4200000 if re.fullmatch(r'/api/conditions/[0-9a-f]{32}/signed',path) else 2900000 if path=='/api/business-signature' else 3900000 if re.fullmatch(r'/api/orders/[0-9]+/followups',path) else 3700000 if re.fullmatch(r'/api/orders/[0-9]+/uploads',path) else 1600000 if path in ('/api/bank/statements/preview','/api/bank/statements/import') else 1500000 if path in ('/api/inventory/purchases/xml','/api/inventory/purchases/from-xml') else 1700000 if path in ('/api/cash/upload','/api/files/upload') else 65536 if path.startswith('/api/proformas') or path.startswith('/api/caja/') or re.fullmatch(r'/api/orders/[0-9]+/payments',path) or path=='/api/credit-notes' else 9000000 if path in ('/api/clients/import/preview','/api/clients/import/commit','/api/inventory/import/preview','/api/inventory/import/commit') else 200000 if path in ('/api/inventory/register','/api/invoicing/policies') else 1700000 if path=='/api/public/adi/listen' else 6000000 if path in ('/api/mail/send','/api/mail/draft') else 100000 if path in ('/api/conditions','/api/order-draft','/api/conditions/draft','/api/conditions/compare') else 3200000 if path in ('/api/licenses/new','/api/licenses/units','/api/licenses/units/bulk','/api/licenses/check','/api/licenses/products','/api/licenses/products/duplicate','/api/licenses/sales') or re.fullmatch(r'/api/licenses/sales/[0-9]+',path) else 1700000 if re.fullmatch(r'/api/orders/[0-9]+/photos',path) or path in ('/api/profile/photo','/api/mail/signature') or re.fullmatch(r'/api/catalog/[0-9]+/image',path) else (65536 if workspace_post or quote_json or path=='/api/mail/subject' else 16384)
             battery_post=re.fullmatch(r'/api/orders/([0-9]{1,9})/battery(/report)?',path)
             if battery_post:max_body=2_400_000 if not battery_post[2] else 1_350_000
             elif re.fullmatch(r'/api/orders/[0-9]{1,9}/adi-visual',path):max_body=1015000
@@ -4748,6 +4753,17 @@ class Handler(BaseHTTPRequestHandler):
                             if data.get('action')=='batch':return self.reply(200,{'ok':True,'changed':cash_sessions.set_denominations(c,data,user,now)})
                             cash_sessions.set_denomination(c,data,user,now);return self.reply(200,{'ok':True})
                         if path=='/api/caja/config':return self.reply(200,{'ok':True,'settings':cash_sessions.save_settings(c,data,user,now)})
+                        if path in ('/api/bank/statements/preview','/api/bank/statements/import','/api/bank/statements/resolve','/api/bank/statements/reconcile-safe'):
+                            import bank_reconciliation as recon
+                            try:
+                                if path.endswith('/preview'):return self.reply(200,recon.preview(c,user,data))
+                                if path.endswith('/import'):result=recon.import_statement(c,user,data,now)
+                                elif path.endswith('/resolve'):result=recon.resolve(c,user,data,now)
+                                else:result=recon.reconcile_safe(c,user,data,now)
+                            except recon.ReconError as error:
+                                c.rollback();return self.reply(error.status,{'error':str(error),'fields':error.fields})
+                            audit(c,user['id'],'bank_statement_'+path.rsplit('/',1)[-1].replace('-','_'));c.commit()
+                            return self.reply(200,result)
                         if path=='/api/bank/transfers':
                             tid=banking.register_transfer(c,data,user,now,file_id=attach('transferencia'));return self.reply(200,{'ok':True,'id':tid})
                         found=re.fullmatch(r'/api/bank/transfers/([0-9]{1,9})',path)

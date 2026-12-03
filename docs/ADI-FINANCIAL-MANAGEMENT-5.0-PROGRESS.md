@@ -123,3 +123,22 @@ cerrarla. Revisión visual del A4 y del ticket.
 
 **Pendiente:** envío al correo administrativo (este último
 solo con autorización y sin envíos en pruebas).
+
+## Fase 6 — Conciliación bancaria (03/12/2026, parcial)
+
+**Hecho** (`local/bank_reconciliation.py`, migración `144_bank_reconciliation.sql`, aditiva y aplicable por el motor automático):
+
+- Facturación → Administración → **Conciliación bancaria**. Importación del extracto **CSV** descargado de la banca en línea (sin conexión
+  con bancos ni simulación de una). Detecta columnas (fecha, descripción, referencia, débito, crédito, monto, saldo) y formatos de Ecuador
+  (1.234,56 / 1,234.56 / (12,50); dd/mm/aaaa / aaaa-mm-dd); omite encabezados y totales; vista previa con columnas editables.
+- El servidor vuelve a leer el archivo; el mismo archivo no se importa dos veces en la misma cuenta; extractos y líneas no se modifican ni
+  eliminan (la base lo impide) y una línea conciliada ya no cambia.
+- Sugerencias por importe exacto, cuenta, ±5 días y referencia; «coincidencia segura» = única y con referencia. Las transferencias aún
+  pendientes de verificar se avisan, no se sugieren. Conciliar reutiliza `banking.transfer_action('conciliar')` y `cash.reconcile`.
+  Cada transferencia o depósito se concilia con una sola línea (índice único).
+- «Conciliar coincidencias seguras» con confirmación; líneas «no identificadas» o «ignoradas» (cargos bancarios) con motivo; reabrir.
+
+**Pruebas:** `tests/test_bank_reconciliation.py` (3). Capturas Chromium 1440/1024/820/390/320 px sin desbordes ni errores.
+
+**Pendiente de la Fase 6:** conciliación de liquidaciones DATAFAST (bruto, comisión, neto, lote) con el extracto y cruce con anticipos y
+abonos de cartera sin transferencia registrada.
