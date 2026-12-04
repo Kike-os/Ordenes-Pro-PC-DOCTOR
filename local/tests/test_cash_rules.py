@@ -68,6 +68,50 @@ class CashRulesTests(unittest.TestCase):
         self.require(False)
         self.assertFalse(self.request('/api/caja/status', cookie=cookie)['body']['require_open'])
 
+    def test_concurrent_open_and_close_keep_one_record(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+
+        cookie, csrf, post, _ = self.paid_order(1000, pay=False)
+        register = self.request('/api/caja/state', cookie=cookie)['body']['registers'][0]['id']
+
+        def race(path, data):
+            barrier = Barrier(2)
+
+            def send(fields):
+                barrier.wait(timeout=5)
+                return post(path, **fields)
+
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                return list(pool.map(send, data))
+
+        count = self.counts(cookie, {('billete', 500): 1})
+        opening = {'register_id': str(register), 'shift': 'Mañana', 'counts': count}
+        opened = race('/api/caja/open', [dict(opening, request_key='apertura-concurrente-01'),
+                                        dict(opening, request_key='apertura-concurrente-02')])
+        self.assertEqual(sorted(result['status'] for result in opened), [200, 409])
+        winner = next(i for i, result in enumerate(opened) if result['status'] == 200)
+        sid = opened[winner]['body']['session_id']
+        replay = post('/api/caja/open', **opening, request_key='apertura-concurrente-0%d' % (winner + 1))
+        self.assertEqual(replay['body']['session_id'], sid)
+
+        closing = {'session_id': str(sid), 'counts': count, 'reserved': '5', 'confirm': '1', 'confirmed_name': 'Persona ficticia'}
+        closed = race('/api/caja/close', [closing, closing])
+        self.assertEqual(sorted(result['status'] for result in closed), [200, 409])
+        with app.connect() as c:
+            self.assertEqual(c.execute('SELECT COUNT(*) FROM cash_sessions WHERE register_id=?', (register,)).fetchone()[0], 1)
+            self.assertEqual(c.execute('SELECT COUNT(*) FROM cash_session_closings WHERE session_id=?', (sid,)).fetchone()[0], 1)
+
+        following = dict(opening, shift='Tarde', fund_confirm='1', fund_received_by='Cajero ficticio')
+        stale = post('/api/caja/open', **following, fund_from_session_id='')
+        self.assertEqual(stale['status'], 409)
+        next_session = post('/api/caja/open', **following, fund_from_session_id=str(sid))
+        self.assertEqual(next_session['status'], 200)
+        detail = self.request('/api/caja/sessions/%d' % next_session['body']['session_id'], cookie=cookie)['body']
+        self.assertEqual(detail['session']['fund_from_session_id'], sid)
+        self.assertEqual(detail['summary']['expected_cash_cents'], 500)
+        self.assertEqual(detail['summary']['operations'], 0)
+
     def test_close_breakdown_by_concept_method_and_account_with_limits(self):
         cookie, csrf, post, order = self.paid_order(50000, pay=False)
         self.require()
@@ -75,7 +119,7 @@ class CashRulesTests(unittest.TestCase):
         self.assertEqual((state['require_open'], state['default_fund_cents'], state['next_code'][:3]), (True, 0, 'CJ-'))
         reg = state['registers'][0]['id']
         # Apertura con varias denominaciones: 2 × $20 + 3 × $1 (billete) + 4 × $0,25 = $44,00.
-        opened = post('/api/caja/open', register_id=str(reg), shift='Tarde', counts=self.counts(cookie, {('billete', 2000): 2, ('billete', 100): 3, ('moneda', 25): 4}))
+        opened = post('/api/caja/open', register_id=str(reg), shift='Tarde', counts=self.counts(cookie, {('billete', 2000): 2, ('billete', 100): 3, ('moneda', 25): 4}), additional_fund='44,00')
         self.assertEqual(opened['status'], 200, opened['body'])
         sid = opened['body']['session_id']
         acc = self.account(post)
@@ -100,8 +144,12 @@ class CashRulesTests(unittest.TestCase):
         # Límite de diferencia sin revisión: $1,00 → «Cerrada con diferencia» con la explicación y el responsable.
         cfg = post('/api/caja/config', default_fund='0', difference_limit='1,00', require_open='1')
         self.assertEqual((cfg['status'], cfg['body']['settings']['difference_limit_cents']), (200, 100))
-        done = post('/api/caja/close', **base, difference_reason='Sobrante de un dólar en monedas (ficticio)')
+        done = post('/api/caja/close', **base, delivery_method='Entrega en mano', delivery_reference='REC-FICTICIO', difference_reason='Sobrante de un dólar en monedas (ficticio)')
         self.assertEqual((done['status'], done['body']['status'], done['body']['difference_cents']), (200, 'cerrada_diferencia', 100))
+        cierre = self.request('/api/caja/sessions/%d' % sid, cookie=cookie)['body']['closing']
+        self.assertEqual(cierre['summary']['delivery']['method'], 'Entrega en mano')
+        self.assertEqual(cierre['summary']['delivery']['reference'], 'REC-FICTICIO')
+        self.assertEqual(cierre['summary']['delivery']['at'], cierre['closed_at'])
         # Siguiente turno con faltante mayor que el límite: queda en revisión. Y uno cuadrado: «cerrada».
         nxt = post('/api/caja/open', register_id=str(reg), shift='Noche', counts='[]')['body']['session_id']
         self.assertEqual(post('/api/caja/movement', session_id=str(nxt), direction='ingreso', kind='otro_ingreso', method='efectivo', amount='10', concept='Ingreso ficticio')['status'], 200)
@@ -189,6 +237,13 @@ class CashRulesTests(unittest.TestCase):
         # Un técnico no ve el reporte de una caja ajena.
         tcookie, tcsrf = self.tech()
         self.assertEqual(self.request('/api/caja/sessions/%d/report.pdf' % sid, cookie=tcookie)['status'], 403)
+        opening_route = '/api/caja/sessions/%d/opening.pdf' % sid
+        opening = self.request(opening_route, cookie=cookie)
+        self.assertEqual(opening['status'], 200)
+        self.assertTrue(opening['body'].startswith(b'%PDF'))
+        opening_width = float(re.search(rb'/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]', opening['body']).group(1))
+        self.assertAlmostEqual(opening_width * 25.4 / 72, 72, places=1)
+        self.assertEqual(self.request(opening_route, cookie=tcookie)['status'], 403)
         # El turno se propone según la hora de Ecuador (antes quedaba siempre «Mañana»).
         self.assertEqual([cash_sessions.suggested_shift(datetime(2026, 11, 2, h, 0)) for h in (6, 11, 12, 17, 18, 20, 23, 3)],
                          ['Mañana', 'Mañana', 'Tarde', 'Tarde', 'Noche', 'Noche', 'Noche', 'Noche'])

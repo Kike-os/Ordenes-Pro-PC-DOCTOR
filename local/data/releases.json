@@ -8,6 +8,28 @@
   },
   "releases": [
     {
+      "version": "1.25.0",
+      "date": "2026-12-04T14:27:32-05:00",
+      "type": "minor",
+      "status": "publicada",
+      "summary": "Comprobantes de apertura, mejoras en Caja y alertas financieras de ADI.",
+      "changes": {
+        "features": [
+          "Caja: comprobante de apertura de 80 mm para consultar, descargar e imprimir, e ingreso adicional en la apertura con autorización de administración."
+        ],
+        "improvements": [
+          "Caja: confirmación de la reserva anterior, registro del medio y comprobante de entrega y asistentes adaptables de apertura y cierre.",
+          "ADI: alertas de revisión para diferencias de caja, reservas inconsistentes, egresos sin concepto, referencias repetidas, notas de crédito inconsistentes y anticipos netos superiores al total de la factura."
+        ],
+        "fixes": [
+          "Apertura de caja: el aviso sigue visible si la reserva cambia mientras el formulario está abierto."
+        ],
+        "security": [],
+        "performance": []
+      },
+      "published_by": "Kike-os"
+    },
+    {
       "version": "1.24.2",
       "date": "2026-12-03T21:14:09-05:00",
       "type": "patch",

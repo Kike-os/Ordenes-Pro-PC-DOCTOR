@@ -3026,6 +3026,13 @@ class Handler(BaseHTTPRequestHandler):
                     if path=='/api/caja/status':
                         # Para las ventanas de cobro: si la apertura es obligatoria y no hay caja abierta, se avisa antes de intentar el cobro.
                         return self.reply(200,{'require_open':cash_sessions.settings(c)['require_open'],'open':cash_sessions.current_for(c,user) is not None,'can_open':user['role'] in ('administrador','tecnico'),'message':cash_sessions.CLOSED_MESSAGE})
+                    opening_receipt=re.fullmatch(r'/api/caja/sessions/([0-9]{1,9})/opening\.pdf',path)
+                    if opening_receipt:
+                        from cash_report import thermal
+                        sid=int(opening_receipt[1])
+                        link=public_base_url().rstrip('/')+'/api/caja/sessions/%s/opening.pdf'%sid
+                        pdf=thermal(c,user,sid,link,now,opening=True)
+                        return self.reply(200,pdf,'application/pdf',filename='APERTURA-CJ-%06d-80MM.pdf'%sid)
                     found_x=re.fullmatch(r'/api/caja/sessions/([0-9]{1,9})/report\.xlsx',path)
                     if found_x:
                         sid=int(found_x[1]);closed=c.execute('SELECT 1 FROM cash_session_closings WHERE session_id=?',(sid,)).fetchone()

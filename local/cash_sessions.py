@@ -278,8 +278,10 @@ def open_session(c, user, data, now):
     if key and not re.fullmatch(r'[A-Za-z0-9-]{16,64}', key):
         raise CashError('Solicitud no válida. Recarga la página.', 400)
     if key:
-        same = c.execute('SELECT id FROM cash_sessions WHERE request_key=?', (key,)).fetchone()
+        same = c.execute('SELECT id,opened_by FROM cash_sessions WHERE request_key=?', (key,)).fetchone()
         if same:
+            if same['opened_by'] != user['id']:
+                raise CashError('Solicitud no válida. Recarga la página.', 409)
             return same['id']
     rid = str(data.get('register_id', '') or '')
     reg = c.execute('SELECT * FROM cash_registers WHERE id=? AND active=1', (rid,)).fetchone() if rid.isdigit() else None
@@ -300,13 +302,19 @@ def open_session(c, user, data, now):
     count = count_of(c, data.get('counts', '[]'))
     note = _text(data, 'note', 300, 0, 'La observación')
     fund = pending_fund(c, reg['id'])
+    if 'fund_from_session_id' in data and str(data['fund_from_session_id']) != (str(fund['id']) if fund else ''):
+        raise CashError('Cambió la reserva de esta caja. Vuelve a abrir el formulario para revisarla.', 409)
+    additional = cents_of(data.get('additional_fund') or '0', 'additional_fund', allow_zero=True)
+    if additional and not is_admin(user):
+        raise CashError('Solo administración autoriza un ingreso adicional en la apertura.', 403)
+    expected = (fund['reserved_cents'] if fund else 0) + additional
     received_by = ''
     if fund:
         if str(data.get('fund_confirm', '')) not in ('1', 'true', 'on'):
             raise CashError('Confirma que recibiste el fondo de %s dejado por el cierre %s.' % (usd(fund['reserved_cents']), fund['code']), 400, {'fund_confirm': 'Confirma la recepción del fondo.'})
         received_by = _text(data, 'fund_received_by', 120, 5, 'El nombre de quien recibe el fondo')
-        if count['total_cents'] != fund['reserved_cents'] and len(note) < 10:
-            raise CashError('El conteo (%s) no coincide con el fondo entregado (%s): explica la diferencia en las observaciones.' % (usd(count['total_cents']), usd(fund['reserved_cents'])), 400, {'note': 'Explica la diferencia.'})
+    if (fund or additional) and count['total_cents'] != expected and len(note) < 10:
+        raise CashError('El conteo (%s) no coincide con el efectivo esperado (%s): explica la diferencia en las observaciones.' % (usd(count['total_cents']), usd(expected)), 400, {'note': 'Explica la diferencia.'})
     sid = next_id(c, 'cash_sessions')
     code = 'CJ-%06d' % sid
     try:
@@ -320,6 +328,8 @@ def open_session(c, user, data, now):
               (sid, 'apertura', json.dumps(count['rows']), count['coins_cents'], count['bills_cents'], count['total_cents'], stamp(now), user['id']))
     event(c, 'sesion', sid, 'apertura', 'Caja %s abierta (%s, turno %s) con fondo inicial %s%s.' % (code, reg['name'], shift, usd(count['total_cents']),
           ('; recibe el fondo del cierre %s (%s), confirmado por %s' % (fund['code'], usd(fund['reserved_cents']), received_by)) if fund else ''), user, now)
+    if additional:
+        event(c, 'sesion', sid, 'apertura', 'Ingreso adicional de %s autorizado por %s e incluido en el fondo inicial.' % (usd(additional), user['name']), user, now)
     return sid
 
 
@@ -817,6 +827,12 @@ def close(c, user, data, now):
     status = 'cerrada' if difference == 0 else 'cerrada_diferencia' if abs(difference) <= limit else 'revision'
     snapshot = {k: v for k, v in data_sum.items() if k != 'rows'}
     snapshot['rows'] = data_sum['rows']
+    if withdrawn:
+        snapshot['delivery'] = {
+            'method': _text(data, 'delivery_method', 80, 0, 'El medio de entrega'),
+            'reference': _text(data, 'delivery_reference', 120, 0, 'El comprobante de entrega'),
+            'at': stamp(now),
+        }
     try:
         c.execute('INSERT INTO cash_session_closings(session_id,closed_at,closed_by,confirmed_name,expected_cash_cents,counted_cash_cents,difference_cents,difference_reason,reserved_cents,'
                   'withdrawn_cents,delivered_by,delivered_to,summary,counts,note) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',

@@ -10881,35 +10881,73 @@ function cjDenoms(denoms,initial={},expected=null){const box=el('div',undefined,
    add('Estado del arqueo',diff===0?'Cuadrado':diff<0?'Faltante':'Sobrante',tone);}
   box.dispatchEvent(new CustomEvent('cj-change',{detail:t}));};
  box.append(error);const wrap=el('div',undefined,'cj-denoms-wrap');wrap.append(box,summary);paint();
- return {node:wrap,grid:box,summary,values:()=>JSON.stringify(rows.map(r=>({id:r.d.id,qty:r.input.value.trim()||'0'}))),totals,clear:()=>{for(const r of rows)r.input.value='';paint();},paint,setExpected:v=>{expected=v;paint();},invalid:()=>totals().bad};}
+ return {node:wrap,grid:box,summary,values:()=>JSON.stringify(rows.map(r=>({id:r.d.id,qty:r.input.value.trim()||'0'}))),totals,details:()=>rows.map(({d,input})=>({kind:d.kind,value:d.value_cents,qty:Number(input.value.trim())})).filter(row=>row.qty>0),clear:()=>{for(const r of rows)r.input.value='';paint();},paint,setExpected:v=>{expected=v;paint();},invalid:()=>totals().bad};}
 
 // Abrir Caja en tres columnas: información de la caja, conteo por denominaciones y resumen (fondo inicial destacado). El fondo empieza en $0,00.
 async function cashOpenDialog(state,reg,target){const dialog=invDialog('Abrir Caja',true);dialog.classList.add('cj-open-dialog');const{form,msg,field,fail,clear}=invForm('bank-form cj-open');dialog.append(form);
  const cols=el('div',undefined,'cj-open-cols'),left=el('section',undefined,'cj-open-col cj-open-info'),mid=el('section',undefined,'cj-open-col cj-open-count'),right=el('section',undefined,'cj-open-col cj-open-sum');cols.append(left,mid,right);form.append(cols);
  const head=(node,icon,text)=>{const h=el('h3');h.append(invIcon(icon),el('span',text));node.append(h);};
  head(left,'wallet','Información de caja');
- field('register_id','Caja o punto de venta',{options:state.registers.filter(r=>r.active!==false&&!r.session).map(r=>[String(r.id),r.name]),value:String(reg.id),into:left,required:true});
+ const register=field('register_id','Caja o punto de venta',{options:state.registers.filter(r=>r.active!==false&&!r.session).map(r=>[String(r.id),r.name]),value:String(reg.id),into:left,required:true});
  field('shift','Turno',{options:state.shifts.map(s=>[s,s]),value:state.suggested_shift||'',into:left,required:true,hint:'Propuesto según la hora de Ecuador; cámbialo si corresponde.'});
  if(state.can_admin&&state.users.length)field('cashier_id','Cajero responsable',{options:state.users.map(u=>[String(u.id),u.name]),value:String(state.me),into:left});
  else{const l=el('label',undefined,'inv-field'),i=el('input');i.readOnly=true;i.value=state.me_name||'';l.append(el('span','Cajero responsable'),i);left.append(l);}
  const meta=el('dl',undefined,'cj-open-meta'),clock=el('dd');for(const[k,v]of [['Fecha y hora de apertura',clock],['Número de apertura',el('dd',(state.next_code||'Automático')+' · se asigna al confirmar')]]){const x=el('div');x.append(el('dt',k),v);meta.append(x);}left.append(meta);
  const tick=()=>{clock.textContent=new Date().toLocaleString('es-EC',{timeZone:'America/Guayaquil'});};tick();const timer=setInterval(tick,1000);dialog.addEventListener('close',()=>clearInterval(timer));
- const tips=el('ul',undefined,'cj-open-tips');for(const t of ['Cuenta el efectivo frente a la cámara o a un testigo, separado por denominación.','El fondo inicial puede ser $0,00; ingresa cantidades solo si hay dinero para dar cambio.','No se permiten dos turnos abiertos en la misma caja.','Las transferencias y tarjetas no forman parte del efectivo físico.'])tips.append(el('li',t));left.append(tips);
- const fund=reg.pending_fund,expected=fund?fund.reserved_cents:(state.default_fund_cents>0?state.default_fund_cents:null);
- if(fund){const box=el('div',undefined,'cj-fund'),c=el('label',undefined,'inv-cf'),chk=el('input');box.append(el('p','El cierre '+fund.code+' dejó '+cjMoney(fund.reserved_cents)+' para esta apertura (entregó '+fund.delivered_by+').'));
-  chk.type='checkbox';chk.name='fund_confirm';c.append(chk,el('span','Confirmo que recibí el fondo y lo conté.'));box.append(c);field('fund_received_by','Nombre de quien recibe',{max:120,into:box,required:true});left.append(box);}
+ left.append(el('p','Cuenta el efectivo frente a la cámara o a un testigo. Puedes abrir con $0,00.','cj-open-hint'));
+ const fundBox=el('div',undefined,'cj-fund');
+ const fundHint=el('p','','cj-open-hint');
+ const additionalScope=el('div');
+ const additional=state.can_admin?field('additional_fund','Ingreso adicional autorizado (USD)',{mode:'decimal',max:12,into:additionalScope}):null;
+ const refreshExpected=()=>{
+  const fund=state.registers.find(r=>String(r.id)===register.value)?.pending_fund;
+  const amount=invCents(additional?.value||'0');
+  const valid=Number.isSafeInteger(amount)&&amount<=9999999999;
+  additional?.setAttribute('aria-invalid',String(!valid));
+  const base=fund?.reserved_cents??(valid&&amount>0?0:state.default_fund_cents||0);
+  table.setExpected(base+(valid?amount:0));
+  if(valid&&amount>0){
+   fundHint.textContent=fund?'El efectivo esperado incluye la reserva anterior y el ingreso adicional autorizado.':'El efectivo esperado corresponde al ingreso adicional autorizado.';
+  }else{
+   fundHint.textContent=fund?'El efectivo esperado corresponde a la reserva del cierre anterior.':base>0?'El efectivo esperado corresponde al fondo predeterminado.':'';
+  }
+ };
+ const syncFund=()=>{
+  const fund=state.registers.find(r=>String(r.id)===register.value)?.pending_fund;
+  fundBox.replaceChildren();
+  fundBox.hidden=!fund;
+  if(fund){
+   const label=el('label',undefined,'inv-cf'),check=el('input');
+   check.type='checkbox';check.name='fund_confirm';
+   label.append(check,el('span','Confirmo que recibí el fondo y lo conté.'));
+   fundBox.append(el('p','Reserva del cierre '+fund.code+': '+cjMoney(fund.reserved_cents)+' (entregó '+fund.delivered_by+').'),label);
+   field('fund_received_by','Nombre de quien recibe',{max:120,into:fundBox,required:true});
+  }
+  refreshExpected();
+ };
+ left.append(fundBox);
  head(mid,'banknote','Conteo por denominaciones');mid.append(el('p','Denominación × Cantidad = Subtotal. Deja en blanco lo que no tengas.','cj-open-hint'));
- const table=cjDenoms(state.denominations,{},expected);mid.append(table.grid);
- head(right,'calculator','Resumen');const big=el('div',undefined,'cj-open-total'),bigV=el('strong','$0,00');big.append(el('span','Fondo inicial total'),bigV);right.append(big,table.summary);
- if(expected!==null)right.append(el('p',fund?'Se compara con el fondo dejado por el turno anterior.':'Se compara con el fondo inicial predeterminado de la configuración.','cj-open-hint'));
+ const table=cjDenoms(state.denominations);mid.append(table.grid);
+ head(right,'calculator','Resumen');const big=el('div',undefined,'cj-open-total'),bigV=el('strong','$0,00');big.append(el('span','Fondo inicial total'),bigV);right.append(big,table.summary);if(additional)right.append(additionalScope);
+ right.append(fundHint);
  field('note','Observaciones (opcional)',{area:true,max:300,into:right});
- table.grid.addEventListener('cj-change',e=>{bigV.textContent=cjMoney(e.detail.total);});table.paint();
- const foot=el('div',undefined,'cj-open-foot'),cancel=button('Cancelar',()=>requestModalClose(dialog),'secondary'),reset=invBtn('Restablecer conteo','rotate-ccw',()=>{table.clear();});
+ table.grid.addEventListener('cj-change',e=>{bigV.textContent=cjMoney(e.detail.total);});register.addEventListener('change',syncFund);additional?.addEventListener('input',refreshExpected);syncFund();
+ const foot=el('div',undefined,'cj-open-foot'),cancel=button('Cancelar',()=>requestModalClose(dialog),'secondary'),reset=invBtn('Restablecer conteo','rotate-ccw',async()=>{if(await askConfirm('¿Restablecer el conteo?','Se borrarán las cantidades ingresadas.','Restablecer'))table.clear();});
  const save=el('button',undefined,'primary inv-btn');save.type='submit';save.append(invIcon('circle-check'),el('span','Confirmar y Abrir Caja'));foot.append(msg,cancel,reset,save);form.append(foot);const key=cjKey();
- form.addEventListener('submit',async event=>{event.preventDefault();clear();if(table.invalid()){msg.textContent='Revisa las cantidades del conteo.';return;}const t=table.totals();
-  if(!await askConfirm('¿Abrir la caja?','Fondo inicial: '+cjMoney(t.total)+' ('+t.pieces+' piezas).','Abrir Caja'))return;
+ form.addEventListener('submit',async event=>{event.preventDefault();if(save.disabled)return;clear();refreshExpected();if(additional?.getAttribute('aria-invalid')==='true'){msg.textContent='Ingresa un importe adicional válido.';additional.focus();return;}if(table.invalid()){msg.textContent='Revisa las cantidades del conteo.';return;}const t=table.totals();
+  save.disabled=true;
+  if(!await askConfirm('¿Abrir la caja?','Fondo inicial: '+cjMoney(t.total)+' ('+t.pieces+' piezas).','Abrir Caja')){save.disabled=false;return;}
   const fd=new FormData(form),body={request_key:key,counts:table.values()};for(const[k,v]of fd.entries())body[k]=k==='fund_confirm'?'1':String(v);
-  save.disabled=true;try{await api('/api/caja/open',body);dialog.close();toast('Caja abierta con '+cjMoney(t.total)+'.','success');renderCash(target);}catch(error){save.disabled=false;fail(error);if(error.status===409&&!error.fields?.register_id){dialog.close();renderCash(target);}}});
+  body.fund_from_session_id=String(state.registers.find(r=>String(r.id)===register.value)?.pending_fund?.id||'');
+  if(additional)body.additional_fund=(invCents(additional.value||'0')/100).toFixed(2);
+  try{await api('/api/caja/open',body);dialog.close();toast('Caja abierta con '+cjMoney(t.total)+'.','success');renderCash(target);}catch(error){
+   save.disabled=false;
+   if(error.status===409&&!error.fields?.register_id){
+    dialog.close();
+    toast(error.message,'error');
+    renderCash(target);
+   }else fail(error);
+  }});
  form.querySelector('select,input')?.focus();}
 
 // Aviso de caja cerrada en las ventanas de cobro: la regla la aplica el servidor; aquí solo se explica y se ofrece abrir la caja.
@@ -11015,11 +11053,11 @@ function cashCountDialog(d,state,done){const dialog=invDialog('Arqueo de efectiv
  const saveBtn=invBtn('Guardar arqueo','circle-check',async()=>{if(table.invalid()){msg.textContent='Revisa las cantidades.';return;}saveBtn.disabled=true;try{await api('/api/caja/count',{session_id:String(d.session.id),counts:table.values()});toast('Arqueo guardado como borrador.','success');dialog.close();done();}catch(error){msg.textContent=error.message;saveBtn.disabled=false;}},'primary');
  bar.append(button('Cancelar',()=>dialog.close(),'secondary'),invBtn('Recalcular','refresh-cw',()=>table.paint()),invBtn('Limpiar cantidades','x',async()=>{if(await askConfirm('¿Limpiar las cantidades?','Se borrarán las cantidades escritas en este arqueo (el borrador guardado no cambia hasta que guardes).','Limpiar'))table.clear();}),
   invBtn('Imprimir detalle','file-text',()=>cashPrintCount(d,table)),saveBtn);body.append(msg,bar);}
-function cashPrintCount(d,table){const t=table.totals(),win=window.open('','_blank','width=420,height=640');if(!win){notify('El navegador bloqueó la ventana de impresión.');return;}
+function cashPrintCount(d,table){if(table.invalid()){notify('Revisa las cantidades del conteo.');return;}const t=table.totals(),win=window.open('','_blank','width=420,height=640');if(!win){notify('El navegador bloqueó la ventana de impresión.');return;}
  const doc=win.document;doc.title='Arqueo '+d.session.code;doc.body.style.fontFamily='sans-serif';doc.body.style.fontSize='13px';
  const h=doc.createElement('h3');h.textContent='Arqueo de efectivo · '+d.session.code+' · '+d.session.register;doc.body.append(h);
  const grid=doc.createElement('table');grid.style.borderCollapse='collapse';grid.style.width='100%';
- for(const row of [['Tipo','Denominación','Cantidad','Subtotal'],...[...document.querySelectorAll('.cj-denom-table tbody tr')].filter(tr=>tr.isConnected).map(tr=>[tr.cells[0].textContent,tr.cells[1].textContent,tr.querySelector('input').value||'0',tr.cells[3].textContent]).filter(r=>r[2]!=='0')]){
+ for(const row of [['Tipo','Denominación','Cantidad','Subtotal'],...table.details().map(row=>[row.kind,cjMoney(row.value),String(row.qty),cjMoney(row.qty*row.value)])]){
   const tr=doc.createElement('tr');for(const value of row){const td=doc.createElement('td');td.textContent=value;td.style.padding='3px 6px';td.style.borderBottom='1px solid #ccc';tr.append(td);}grid.append(tr);}
  doc.body.append(grid);const p=doc.createElement('p');p.textContent='Monedas '+cjMoney(t.coins)+' · Billetes '+cjMoney(t.bills)+' · Total '+cjMoney(t.total)+' · Esperado '+cjMoney(d.summary.expected_cash_cents);doc.body.append(p);win.focus();win.print();}
 // Cierre guiado en seis pasos, con resumen y confirmación explícita al final.
@@ -11034,14 +11072,14 @@ function cjCollections(sum){const c=sum.collections||{},box=el('section',undefin
   const x=el('div');if(tone)x.dataset.tone=tone;x.append(el('dt',k),el('dd',cjMoney(v||0)));dl.append(x);}box.append(dl);
  if((sum.by_account||[]).length)box.append(cjTable(['Cuenta receptora','Transferencias','Depósitos','Operaciones'],sum.by_account.map(a=>cjRow([['Cuenta receptora',a.account],['Transferencias',cjMoney(a.transfer_cents)],['Depósitos',cjMoney(a.deposit_cents)],['Operaciones',String(a.count)]]))));
  return box;}
-function cashCloseWizard(d,state,target){const dialog=invDialog('Cerrar Caja '+d.session.code,true),body=el('div',undefined,'inv-body cj-wizard');dialog.append(body);const s=d.session,sum=d.summary;
+function cashCloseWizard(d,state,target){const dialog=invDialog('Cerrar Caja '+d.session.code,true),body=el('div',undefined,'inv-body cj-wizard');dialog.classList.add('cj-close-dialog');dialog.append(body);const s=d.session,sum=d.summary;
  const steps=['Verificar movimientos','Ingresos y egresos','Contar efectivo','Otros métodos de pago','Diferencias','Confirmar el cierre'],list=el('ol',undefined,'ic-stepper cj-stepper');let step=0;
- const pane=el('div',undefined,'cj-step'),msg=el('p','','inv-form-message'),bar=el('div',undefined,'dialog-actions');msg.setAttribute('role','alert');
+ const pane=el('div',undefined,'cj-wizard-pane'),msg=el('p','','inv-form-message'),bar=el('div',undefined,'dialog-actions');pane.tabIndex=-1;msg.setAttribute('role','alert');
  const back=button('Atrás',()=>go(step-1),'secondary'),next=el('button',undefined,'primary inv-btn');next.type='button';next.append(el('span','Siguiente'));
  const draft=Object.fromEntries(((d.counts.cierre||{}).counts||[]).map(r=>[r.id,r.qty]));const table=cjDenoms(state.denominations,draft,sum.expected_cash_cents);
- const form=el('form',undefined,'bank-form cj-confirm-form');form.noValidate=true;const reason=el('textarea');reason.name='difference_reason';reason.rows=2;reason.maxLength=300;
+ const form=el('form',undefined,'bank-form cj-confirm-form');form.noValidate=true;form.addEventListener('submit',event=>event.preventDefault());const reason=el('textarea');reason.name='difference_reason';reason.rows=2;reason.maxLength=300;
  for(const[i,name]of steps.entries()){const li=el('li');li.append(el('b',String(i+1)),el('span',name));list.append(li);}
- const paint=()=>{[...list.children].forEach((li,i)=>li.dataset.state=i<step?'done':i===step?'current':'next');back.disabled=step===0;next.querySelector('span').textContent=step===steps.length-1?'Revisar y cerrar':'Siguiente';msg.textContent='';pane.replaceChildren();
+ const paint=()=>{[...list.children].forEach((li,i)=>{li.dataset.state=i<step?'done':i===step?'current':'next';if(i===step)li.setAttribute('aria-current','step');else li.removeAttribute('aria-current');});back.disabled=step===0;next.querySelector('span').textContent=step===steps.length-1?'Revisar y cerrar':'Siguiente';msg.textContent='';pane.replaceChildren();
   if(step===0){pane.append(el('p',sum.operations+' operaciones registradas. '+(sum.pending.length?sum.pending.length+' pendientes de conciliación: el cierre las deja registradas como pendientes.':'Sin pendientes.'),'inv-form-note'));
    if(sum.pending.length)pane.append(cjTable(['Referencia','Tipo','Método','Importe','Estado'],sum.pending.map(p=>cjRow([['Referencia',p.ref],['Tipo',p.label],['Método',p.method_label],['Importe',cjMoney(p.amount_cents)],['Estado',p.state_label]]))));}
   if(step===1)pane.append(cjCashBreakdown(sum),cashGeneral(sum));
@@ -11054,23 +11092,33 @@ function cashCloseWizard(d,state,target){const dialog=invDialog('Cerrar Caja '+d
   if(step===4){const t=table.totals(),diff=t.total-sum.expected_cash_cents,pct=sum.expected_cash_cents?Math.abs(diff)*100/sum.expected_cash_cents:0;const box=el('dl',undefined,'cj-denom-sum');
    for(const[k,v,tone]of [['Total del sistema',cjMoney(sum.expected_cash_cents)],['Total contado',cjMoney(t.total)],['Diferencia',(diff>0?'+':'')+cjMoney(diff),diff===0?'ok':diff<0?'short':'over'],['Tipo de diferencia',diff===0?'Cuadrado':diff<0?'Faltante':'Sobrante',diff===0?'ok':diff<0?'short':'over'],['Desviación',pct.toFixed(2).replace('.',',')+' %']]){const x=el('div');if(tone)x.dataset.tone=tone;x.append(el('dt',k),el('dd',v));box.append(x);}
    pane.append(box);if(diff){const l=el('label',undefined,'inv-field');l.append(el('span','Explicación de la diferencia (obligatoria)'),reason);const lim=state.difference_limit_cents||0;pane.append(l,el('p',Math.abs(diff)<=lim?'La diferencia está dentro del límite autorizado ('+cjMoney(lim)+'): la caja quedará «Cerrada con diferencia», con tu explicación y tu nombre.':'La caja quedará «Pendiente de revisión» hasta que administración la apruebe. Ningún ajuste automático oculta la diferencia.','inv-form-note'));}}
-  if(step===5){form.replaceChildren();const t=table.totals();const grid=el('div',undefined,'fx-form-grid');form.append(grid);
+  if(step===5){if(form.childElementCount){pane.append(form);form.elements.reserved.dispatchEvent(new Event('input'));return;}const grid=el('div',undefined,'fx-form-grid');form.append(grid);
    const mk=(name,label,attrs={})=>{const l=el('label',undefined,'inv-field'),i=el('input');i.name=name;Object.assign(i,attrs);l.append(el('span',label),i);grid.append(l);return i;};
    const reserved=mk('reserved','Dinero reservado para la siguiente apertura (USD)',{inputMode:'decimal',value:'0,00',maxLength:12});mk('delivered_to','Quién recibe el efectivo entregado',{maxLength:120});mk('confirmed_name','Nombre de quien confirma (cajero)',{maxLength:120});
+   mk('delivery_method','Medio de entrega',{maxLength:80});mk('delivery_reference','Comprobante de entrega',{maxLength:120});
    const note=el('textarea');note.name='note';note.rows=2;note.maxLength=500;const nl=el('label',undefined,'inv-field');nl.append(el('span','Observaciones'),note);form.append(nl);
-   const info=el('p','Efectivo contado '+cjMoney(t.total)+': lo que no se reserve se entrega (retiro autorizado) a la persona indicada.','inv-form-note');form.append(info);
+   const info=el('p','','inv-form-note');info.setAttribute('aria-live','polite');form.append(info);
+   const updateDelivery=()=>{const counted=table.totals().total,amount=invCents(reserved.value||'0');const valid=Number.isSafeInteger(amount)&&amount<=counted;
+    reserved.setAttribute('aria-invalid',String(!valid));form.elements.delivered_to.required=valid&&amount<counted;
+    info.textContent=valid?'Efectivo contado: '+cjMoney(counted)+' · Efectivo a entregar: '+cjMoney(counted-amount):'Ingresa una reserva válida que no supere '+cjMoney(counted)+'.';};
+   reserved.addEventListener('input',updateDelivery);updateDelivery();
    const c=el('label',undefined,'inv-cf'),chk=el('input');chk.type='checkbox';chk.name='confirm';c.append(chk,el('span','Confirmo el cierre definitivo: después no se modifica (las correcciones se registran como ajustes).'));form.append(c);pane.append(form);}};
- const go=n=>{step=Math.max(0,Math.min(steps.length-1,n));paint();};
- next.addEventListener('click',async()=>{if(step===2&&table.invalid()){msg.textContent='Revisa las cantidades del conteo.';return;}
+ const go=n=>{if(form.elements.confirm)form.elements.confirm.checked=false;step=Math.max(0,Math.min(steps.length-1,n));paint();scroll.scrollTop=0;pane.focus({preventScroll:true});};
+ next.addEventListener('click',async()=>{if(next.disabled)return;if(step===2&&table.invalid()){msg.textContent='Revisa las cantidades del conteo.';return;}
   if(step===4){const t=table.totals();if(t.total!==sum.expected_cash_cents&&reason.value.trim().length<10){msg.textContent='Explica la diferencia (al menos 10 caracteres).';reason.focus();return;}}
   if(step<steps.length-1){go(step+1);return;}
   const fd=new FormData(form),t=table.totals(),diff=t.total-sum.expected_cash_cents;
+  const reserve=invCents(fd.get('reserved')||'0');
+  if(!Number.isSafeInteger(reserve)||reserve>t.total){msg.textContent='Ingresa una reserva válida que no supere el efectivo contado.';form.elements.reserved.focus();return;}
+  if(reserve<t.total&&String(fd.get('delivered_to')||'').trim().length<5){msg.textContent='Escribe el nombre de quien recibe el efectivo.';form.elements.delivered_to.focus();return;}
   if(String(fd.get('confirmed_name')||'').trim().length<5){msg.textContent='Escribe el nombre de quien confirma el cierre.';form.elements.confirmed_name.focus();return;}
   if(!fd.get('confirm')){msg.textContent='Confirma expresamente el cierre definitivo.';form.elements.confirm.focus();return;}
-  if(!await askConfirm('¿Cerrar la caja '+s.code+'?','Cajero: '+s.cashier+' · '+new Date().toLocaleString('es-EC')+'\nOperaciones: '+sum.operations+' · Efectivo esperado: '+cjMoney(sum.expected_cash_cents)+' · Contado: '+cjMoney(t.total)+' · Diferencia: '+cjMoney(diff)+'\nPendientes: '+sum.pending.length+(fd.get('note')?'\nObservaciones: '+fd.get('note'):''),'Cerrar definitivamente'))return;
-  next.disabled=true;try{const r=await api('/api/caja/close',{session_id:String(s.id),counts:table.values(),difference_reason:reason.value,reserved:String(fd.get('reserved')||'0'),delivered_to:String(fd.get('delivered_to')||''),confirmed_name:String(fd.get('confirmed_name')||''),note:String(fd.get('note')||''),confirm:fd.get('confirm')?'1':''});
+  next.disabled=true;
+  if(!await askConfirm('¿Cerrar la caja '+s.code+'?','Cajero: '+s.cashier+' · '+new Date().toLocaleString('es-EC',{timeZone:'America/Guayaquil'})+'\nOperaciones: '+sum.operations+' · Efectivo esperado: '+cjMoney(sum.expected_cash_cents)+' · Contado: '+cjMoney(t.total)+' · Diferencia: '+cjMoney(diff)+'\nPendientes: '+sum.pending.length+(fd.get('note')?'\nObservaciones: '+fd.get('note'):''),'Cerrar definitivamente')){next.disabled=false;return;}
+  try{const r=await api('/api/caja/close',{session_id:String(s.id),counts:table.values(),difference_reason:reason.value,reserved:(reserve/100).toFixed(2),delivered_to:String(fd.get('delivered_to')||''),delivery_method:String(fd.get('delivery_method')||''),delivery_reference:String(fd.get('delivery_reference')||''),confirmed_name:String(fd.get('confirmed_name')||''),note:String(fd.get('note')||''),confirm:fd.get('confirm')?'1':''});
    dialog.close();toast(r.status==='cerrada'?'Caja cerrada correctamente (cuadrada).':r.status==='cerrada_diferencia'?'Caja cerrada con diferencia dentro del límite autorizado.':'Caja cerrada: pendiente de revisión por la diferencia.','success');cashSessionDialog(s.id,target);renderCash(target);}catch(error){next.disabled=false;msg.textContent=error.message;}});
- bar.append(back,next);body.append(list,pane,msg,bar);paint();}
+ const scroll=el('div',undefined,'cj-wizard-scroll'),foot=el('div',undefined,'cj-open-foot');
+ bar.append(back,next);scroll.append(list,pane);foot.append(msg,bar);body.append(scroll,foot);paint();}
 function cashAdjustDialog(sid,target){const dialog=invDialog('Ajuste posterior al cierre'),{form,msg,field,fail,clear}=invForm('bank-form inv-sheet-form');dialog.append(form);form.append(el('p','El cierre original no cambia: el ajuste queda registrado aparte con su motivo y responsable.','inv-form-note'),invRequiredNote());
  field('sign','Tipo',{options:[['+','Aumenta el efectivo'],['-','Disminuye el efectivo']]});field('amount','Importe (USD)',{mode:'decimal',max:12,required:true});field('reason','Motivo',{area:true,max:300,required:true});
  const save=el('button',undefined,'primary inv-btn');save.type='submit';save.append(invIcon('circle-check'),el('span','Registrar ajuste'));form.append(msg,invDialogActions(dialog,save));
@@ -11097,6 +11145,9 @@ async function cashSessionDialog(sid,target,focus){const dialog=invDialog('Cierr
  const print=invBtn('Imprimir A4','printer',()=>cjOpenPdf('/api/caja/sessions/'+sid+'/report.pdf'));print.title='Abre el reporte A4 para imprimirlo';
  const thermal=invBtn('Imprimir ticket','printer',()=>cjThermal(sid));thermal.title='Abre el ticket de 80 mm para imprimirlo al 100 %';
  const moves=invBtn('Movimientos','scroll-text',()=>cashMovementsDialog(d,{methods:{}},()=>{}));moves.title='Todas las operaciones de la caja';
+ const openingPdf='/api/caja/sessions/'+sid+'/opening.pdf';
+ const openingDownload=invBtn('Descargar apertura 80 mm','download',()=>cjBusy(openingDownload,()=>downloadFile(openingPdf,'APERTURA-'+s.code+'-80MM.pdf')));
+ acts.append(openingDownload,invBtn('Ver e imprimir apertura','printer',()=>cjOpenPdf(openingPdf)));
  const xls=invBtn('Descargar Excel','file-spreadsheet',()=>cjBusy(xls,()=>downloadFile('/api/caja/sessions/'+sid+'/report.xlsx',pre+s.code+'.xlsx')));xls.title='Resumen y operaciones en Excel';acts.append(pdf,ticket,xls,print,thermal,moves);
  if(d.can_admin){const mail=invBtn('Enviar por correo…','mail',async()=>{if(await askConfirm('¿Enviar el reporte por correo?','Se envía el reporte de '+s.code+' en PDF y Excel al correo administrativo configurado en Mail Pro. Queda registrado en la auditoría de la caja.','Enviar'))
    cjBusy(mail,async()=>{try{const r=await api('/api/caja/sessions/'+sid+'/email',{confirm:'1'});toast('Reporte enviado a '+r.recipient+'.','success');}catch(error){toast(error.message,'error');}});});mail.title='PDF y Excel al correo administrativo';acts.append(mail);}
@@ -11121,6 +11172,9 @@ async function cashSessionDialog(sid,target,focus){const dialog=invDialog('Cierr
  const g=key=>(groups[key]||{}).cents||0;const concept=el('article',undefined,'cjd-box');concept.append(el('h4','Entradas y salidas por concepto'),ledger([['Cobros de órdenes (pagos y abonos)',g('cobro_orden')],['Anticipos de clientes',g('anticipo')],['Ventas de licencias',g('venta_licencia')],['Otros ingresos de caja',snap.income_cents-g('cobro_orden')-g('anticipo')-g('venta_licencia')],['Total de entradas',snap.income_cents],['Total de salidas',snap.outgo_cents,'− ']]));
  grid.append(cash,elec,concept);money.append(grid);
  if(k){money.append(facts([['Reservado para el siguiente turno',cjMoney(k.reserved_cents)+(d.fund_next?(d.fund_next.received?' · recibido en '+d.fund_next.session+' por '+d.fund_next.received_by:' · pendiente de recibir'):'')],['Entregado',cjMoney(k.withdrawn_cents)+(k.delivered_to?' a '+k.delivered_to:'')]]));
+  const delivery=k.summary?.delivery;
+  if(delivery)money.append(facts([['Medio de entrega',delivery.method||'—'],['Comprobante',delivery.reference||'—'],['Fecha de entrega',delivery.at?new Date(delivery.at).toLocaleString('es-EC',{timeZone:'America/Guayaquil'}):'—']]));
+
   if(k.difference_reason)money.append(el('p','Explicación de la diferencia: '+k.difference_reason,'cjd-note'));if(s.review_note)money.append(el('p','Revisión de administración: '+s.review_note,'cjd-note'));if(k.note)money.append(el('p','Observaciones: '+k.note,'cjd-note'));}
  const arqueo=section('Arqueo por denominaciones','coins',k?'Conteo guardado al cerrar. Esperado '+cjMoney(k.expected_cash_cents)+' · contado '+cjMoney(k.counted_cash_cents)+' · diferencia '+cjMoney(k.difference_cents)+'.':'La caja sigue abierta: el arqueo se registra al cerrar.');
  const tally=k?k.counts.filter(r=>r.qty):[];if(tally.length)arqueo.append(cjTable(['Tipo','Denominación','Cantidad','Subtotal'],tally.map(r=>cjRow([['Tipo',r.kind==='moneda'?'Moneda':'Billete'],['Denominación',cjMoney(r.value_cents)],['Cantidad',String(r.qty)],['Subtotal',cjMoney(r.subtotal_cents)]]))));else if(k)arqueo.append(el('p','Desglose no registrado.','cjd-note'));

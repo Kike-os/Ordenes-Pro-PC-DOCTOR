@@ -289,10 +289,15 @@ RULES = {'ordenes_vencidas': ('alta', 'Operaciones técnicas'), 'ordenes_sin_mov
          # ADI Financial Intelligence (Financial Management 5.0 · Fase 7): reglas de solo lectura sobre datos financieros reales.
          'facturas_rechazadas': ('alta', 'Facturación electrónica'), 'facturas_sin_autorizar': ('media', 'Facturación electrónica'),
          'caja_abierta_prolongada': ('alta', 'Caja'), 'caja_en_revision': ('media', 'Caja'), 'caja_faltantes_recurrentes': ('media', 'Auditoría financiera'),
+         'caja_diferencias_registradas': ('media', 'Caja'), 'caja_reserva_inconsistente': ('alta', 'Caja'),
+         'caja_egreso_sin_concepto': ('media', 'Auditoría financiera'),
          'anticipos_sin_aplicar': ('media', 'Finanzas y contabilidad'), 'datafast_sin_liquidar': ('media', 'Finanzas y contabilidad'),
          'extracto_sin_conciliar': ('media', 'Finanzas y contabilidad'), 'auditoria_financiera': ('informativa', 'Auditoría financiera'),
          'transferencias_duplicadas': ('alta', 'Auditoría financiera'), 'anticipos_posible_duplicado': ('media', 'Auditoría financiera'),
-         'notas_credito_pendientes': ('informativa', 'Facturación electrónica')}
+         'notas_credito_pendientes': ('informativa', 'Facturación electrónica'),
+         'notas_credito_inconsistentes': ('alta', 'Facturación electrónica'),
+         'anticipos_superan_factura': ('alta', 'Auditoría financiera'),
+         'caja_referencias_repetidas': ('media', 'Auditoría financiera')}
 
 
 def insights(c, now):
@@ -481,6 +486,27 @@ def insights(c, now):
                 add('caja_faltantes_recurrentes', 'Faltantes de caja recurrentes', 'media', '%d cajero(s) con 3 o más cierres con faltante en 30 días.' % len(rows),
                     ['%s: %d cierres, %s' % (r['name'], r['n'], _usd(-r['cents'])) for r in rows], 'Diferencias registradas en los cierres de caja.',
                     'Revisa el procedimiento de arqueo con cada cajero; no implica responsabilidad sin revisión.', '#invoicing')
+        if {'cash_sessions', 'cash_session_closings'} <= tables:
+            rows = c.execute("SELECT s.code, k.difference_cents FROM cash_session_closings k JOIN cash_sessions s ON s.id=k.session_id "
+                             "WHERE s.status='cerrada_diferencia' AND k.closed_at>=? AND k.difference_cents<>0 ORDER BY k.closed_at DESC", (ago(days=30),)).fetchall()
+            if rows:
+                add('caja_diferencias_registradas', 'Cierres con faltante o sobrante', 'media', 'Cierres con diferencia registrados en 30 días: %d.' % len(rows),
+                    ['%s: %s %s' % (r['code'], 'faltante' if r['difference_cents'] < 0 else 'sobrante', _usd(abs(r['difference_cents']))) for r in rows],
+                    'Diferencia guardada en el cierre.', 'Contrasta el arqueo y la explicación con los movimientos del turno.', '#invoicing')
+            rows = c.execute("SELECT s.code FROM cash_session_closings k JOIN cash_sessions s ON s.id=k.session_id "
+                             "WHERE s.status<>'anulada' AND k.reserved_cents>0 AND (k.reserved_cents>k.counted_cash_cents "
+                             "OR k.reserved_cents+k.withdrawn_cents<>k.counted_cash_cents) ORDER BY k.closed_at DESC").fetchall()
+            if rows:
+                add('caja_reserva_inconsistente', 'Reservas de caja inconsistentes', 'alta', 'Cierres con una reserva incompatible con el efectivo contado: %d.' % len(rows),
+                    [r['code'] for r in rows], 'Efectivo contado, reservado y entregado del cierre original.',
+                    'Revisa los comprobantes y documenta la corrección mediante un ajuste autorizado.', '#invoicing')
+        if 'cash_movements' in tables:
+            rows = c.execute("SELECT id FROM cash_movements WHERE direction='egreso' AND voided_at='' "
+                             "AND length(trim(concept))<3 ORDER BY id DESC").fetchall()
+            if rows:
+                add('caja_egreso_sin_concepto', 'Egresos sin concepto registrado', 'media', 'Egresos vigentes sin un concepto válido: %d.' % len(rows),
+                    ['CJM-%d' % r['id'] for r in rows], 'Concepto registrado en el egreso.',
+                    'Verifica el comprobante y documenta el motivo por el conducto autorizado.', '#invoicing')
         if 'advances' in tables:
             try:
                 import advance_center
@@ -518,6 +544,36 @@ def insights(c, now):
             if n:
                 add('notas_credito_pendientes', 'Notas de crédito sin enviar al SRI', 'informativa', 'Notas de crédito registradas solo en el sistema: %d.' % n, [],
                     'Estado de cada nota de crédito.', 'La emisión por AZUR se habilita cuando se confirme su documentación; no se envían automáticamente.', '#invoicing')
+        if {'credit_notes', 'credit_note_items'} <= tables:
+            rows = c.execute("SELECT n.id FROM credit_notes n LEFT JOIN credit_note_items i ON i.credit_note_id=n.id "
+                             "WHERE n.status='pendiente' GROUP BY n.id,n.total_cents HAVING COUNT(i.id)=0 "
+                             "OR n.total_cents<>COALESCE(SUM(i.total_cents),0) ORDER BY n.id DESC").fetchall()
+            if rows:
+                add('notas_credito_inconsistentes', 'Notas de crédito con desglose inconsistente', 'alta',
+                    'Notas registradas con un total distinto del detalle o sin partidas: %d.' % len(rows),
+                    ['Nota de crédito #%d' % r['id'] for r in rows], 'Importe registrado y suma de las partidas.',
+                    'Revisa cada nota con contabilidad antes de continuar su trámite.', '#invoicing')
+        if {'advances', 'invoices'} <= tables:
+            from advance_center import refunded_sql
+            rows = c.execute("SELECT i.id,i.establishment,i.emission_point,i.sequential FROM invoices i "
+                             "JOIN advances a ON a.proforma_id=i.source_id AND a.voided_at='' "
+                             "WHERE i.source_kind='proforma' AND i.status IN ('pendiente','enviado','autorizado') "
+                             "GROUP BY i.id,i.establishment,i.emission_point,i.sequential,i.total_cents "
+                             "HAVING SUM(a.amount_cents-" + refunded_sql(c) + ")>i.total_cents").fetchall()
+            if rows:
+                add('anticipos_superan_factura', 'Anticipos netos superiores a la factura', 'alta',
+                    'Facturas vinculadas a anticipos netos superiores a su total: %d.' % len(rows), [number(r) for r in rows],
+                    'Total de la factura y anticipos vigentes de su proforma, descontadas las devoluciones.',
+                    'Verifica la aplicación de los anticipos y documenta cualquier saldo a favor.', '#invoicing')
+        if 'cash_movements' in tables:
+            rows = c.execute("SELECT GROUP_CONCAT(id,', CJM-') AS codes FROM cash_movements "
+                             "WHERE voided_at='' AND trim(reference)<>'' AND created_at>=? "
+                             "GROUP BY session_id,direction,method,bank_account_id,trim(reference),amount_cents HAVING COUNT(*)>1", (ago(days=30),)).fetchall()
+            if rows:
+                add('caja_referencias_repetidas', 'Posibles movimientos de caja duplicados', 'media',
+                    'Grupos con misma referencia e importe en una caja: %d.' % len(rows), ['CJM-' + r['codes'] for r in rows],
+                    'Caja, dirección, método, cuenta, referencia e importe de movimientos vigentes.',
+                    'Contrasta los comprobantes antes de registrar cualquier corrección.', '#invoicing')
         audit_items = []
         if 'cash_movements' in tables:
             n = c.execute("SELECT COUNT(*) FROM cash_movements WHERE voided_at<>'' AND voided_at>=?", (ago(days=7),)).fetchone()[0]

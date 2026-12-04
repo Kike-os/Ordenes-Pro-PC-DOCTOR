@@ -8,6 +8,7 @@ import app
 import test_app
 
 KEYS = ('facturas_rechazadas', 'facturas_sin_autorizar', 'caja_abierta_prolongada', 'caja_en_revision', 'caja_faltantes_recurrentes',
+        'caja_diferencias_registradas', 'caja_reserva_inconsistente', 'caja_egreso_sin_concepto',
         'anticipos_sin_aplicar', 'datafast_sin_liquidar', 'auditoria_financiera', 'anticipos_posible_duplicado')
 
 
@@ -39,8 +40,8 @@ class FinancialIntelligenceTests(unittest.TestCase):
             for n in range(3):
                 sid = c.execute("INSERT INTO cash_sessions(code,register_id,shift,cashier_id,opened_by,opened_at,opening_cents,status) VALUES (?,?,'Tarde',?,?,?,0,?)",
                                 ('CJ-90010%d' % n, reg, uid, uid, at(days=5 + n), 'revision' if n == 0 else 'cerrada_diferencia')).lastrowid
-                c.execute("INSERT INTO cash_session_closings(session_id,closed_at,closed_by,confirmed_name,expected_cash_cents,counted_cash_cents,difference_cents) VALUES (?,?,?,'Persona de prueba',1000,900,-100)",
-                          (sid, at(days=5 + n), uid))
+                c.execute("INSERT INTO cash_session_closings(session_id,closed_at,closed_by,confirmed_name,expected_cash_cents,counted_cash_cents,difference_cents,reserved_cents) VALUES (?,?,?,'Persona de prueba',1000,900,-100,?)",
+                          (sid, at(days=5 + n), uid, 910 if n == 2 else 0))
             c.execute("INSERT INTO advances(code,client_id,method,amount_cents,paid_at,created_at) VALUES ('ANT-VIEJO',?,'efectivo',3000,?,?)", (cid, at(days=40), at(days=40)))
             for code in ('ANT-DUP1', 'ANT-DUP2'):
                 c.execute("INSERT INTO advances(code,client_id,method,amount_cents,paid_at,created_at) VALUES (?,?,'efectivo',1500,?,?)", (code, cid, at(hours=3), at(hours=3)))
@@ -49,12 +50,16 @@ class FinancialIntelligenceTests(unittest.TestCase):
             mid = c.execute("INSERT INTO cash_movements(session_id,direction,kind,method,amount_cents,concept,created_by,created_at) VALUES (1,'egreso','gasto_operativo','efectivo',100,'Prueba ficticia',?,?)",
                             (uid, at(days=1))).lastrowid
             c.execute("UPDATE cash_movements SET voided_at=?,voided_by=?,void_reason='Anulación ficticia' WHERE id=?", (at(hours=2), uid, mid))
+            c.execute("INSERT INTO cash_movements(session_id,direction,kind,method,amount_cents,concept,created_by,created_at) VALUES (?,?,?,?,?,'   ',?,?)",
+                      (sid, 'egreso', 'gasto_operativo', 'efectivo', 100, uid, at(days=1)))
             c.commit()
         found = self.keys()
         self.assertEqual([k for k in KEYS if k not in found], [])
         self.assertEqual(found['facturas_rechazadas']['records'], ['001-001-000000015'])
         self.assertEqual(found['caja_abierta_prolongada']['records'], ['CJ-900001'])
         self.assertEqual(found['caja_en_revision']['records'], ['CJ-900100'])
+        self.assertEqual(found['caja_reserva_inconsistente']['records'], ['CJ-900102'])
+        self.assertEqual(len(found['caja_egreso_sin_concepto']['records']), 1)
         self.assertIn('3 cierres', found['caja_faltantes_recurrentes']['records'][0])
         self.assertIn('ANT-VIEJO', found['anticipos_sin_aplicar']['records'][0])
         self.assertEqual(found['anticipos_posible_duplicado']['records'], ['ANT-DUP1, ANT-DUP2'])

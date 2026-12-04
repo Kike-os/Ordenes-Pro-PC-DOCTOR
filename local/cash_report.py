@@ -107,6 +107,7 @@ def collect(c, user, session_id):
     return {'session': s, 'closing': closing, 'rows': rows, 'income': [r for r in rows if r['direction'] == 'ingreso' and r['kind'] != 'retencion_recibida'],
             'outgo': [r for r in rows if r['direction'] == 'egreso'], 'totals': totals, 'checks': checks, 'transfers': transfers, 'cards': cards, 'counts': counts,
             'adjustments': live['adjustments'], 'pending': live['pending'], 'events': d['events'], 'fund_next': d['fund_next'],
+            'opening_counts': (d['counts'].get('apertura') or {}).get('counts', []),
             'counter': (names.get(closing['closed_by'], '') if closing else ''), 'company': {
                 'name': fiscal.get('trade_name') or corp.get('name') or 'PC-DOCTOR S.A.', 'legal': fiscal.get('legal_name') or corp.get('name') or 'PC-DOCTOR S.A.',
                 'ruc': fiscal.get('ruc') or '', 'address': fiscal.get('head_office_address') or '',
@@ -377,10 +378,17 @@ def a4(c, user, session_id, link, now):
         text('Desglose no registrado.' if k else 'La caja sigue abierta: el arqueo se registra al cerrar.', L + 5, f.y + 2, 8.2, True, GRAY)
         f.y += 16
     if k:
+        delivery = k['summary'].get('delivery', {})
         lines = [('Total esperado en efectivo', _money(t['expected'])), ('Total contado', _money(t['counted'])),
-                 ('Diferencia', _signed(t['difference'])), ('Estado', _state(t['difference']))]
+                 ('Diferencia', _signed(t['difference'])), ('Estado', _state(t['difference'])),
+                 ('Reserva para la siguiente apertura', _money(t['reserved'])), ('Efectivo entregado', _money(t['withdrawn']))]
         notes = [x for x in (('Explicación de la diferencia: ' + k['difference_reason']) if k['difference_reason'] else '', ('Observaciones: ' + k['note']) if k['note'] else '',
                              ('Revisión de administración: ' + s['review_note']) if s.get('review_note') else '') if x]
+        if k['delivered_to']:
+            notes.append('Recibió: ' + k['delivered_to'])
+        for key, label in (('method', 'Medio de entrega'), ('reference', 'Comprobante')):
+            if delivery.get(key):
+                notes.append(label + ': ' + delivery[key])
         f.need(16 * len(lines) + 12 * len(notes) + 8)
         half = CW / 2
         for i, (label, value) in enumerate(lines):
@@ -453,7 +461,7 @@ def a4(c, user, session_id, link, now):
 
 # ---- Ticket térmico de 80 mm -------------------------------------------------------------------------------------------------
 
-def thermal(c, user, session_id, link, now):
+def thermal(c, user, session_id, link, now, *, opening=False):
     """72 mm útiles (el PPD de la TM-m30II define RP80 con 204,3 pt), margen de 1 mm y altura según el contenido: sin escalar."""
     data = collect(c, user, session_id)
     s, k, t = data['session'], data['closing'], data['totals']
@@ -511,85 +519,116 @@ def thermal(c, user, session_id, link, now):
     if co['contact']:
         center(co['contact'], 7.5)
     rule()
-    center('CIERRE DE CAJA' if k else 'CORTE PARCIAL X', 9, True)
-    center(s['code'], 15, True, 1.2)
-    center(s['status_label'], 8.5, True)
-    if not k:
-        center('Informativo: la caja sigue abierta', 7.5)
-    rule(True)
-    for label, value in (('Caja', s['register']), ('Turno', s['shift'] or '—'), ('Cajero', s['cashier']), ('Apertura', _dt(s['opened_at'])),
-                         ('Cierre', _dt(k['closed_at']) if k else 'En curso'), ('Confirmó', k['confirmed_name'] if k else '—')):
-        row(label, value, 8)
-    title('Resumen')
-    row('Fondo inicial', _money(t['opening']))
-    row('Ventas y cobros', _money(t['sales']))
-    row('Otros ingresos', _money(t['other_in']))
-    row('Total de ingresos', _money(t['income']), 9, True)
-    for label, cents in (('Efectivo', t['cash']), ('Transferencias', t['transfer']), ('Depósitos', t['deposit']), ('Tarjetas', t['card']), ('Otros medios', t['others'])):
-        if cents:
-            row(label, _money(cents), 8, False, 8)
-    row('Total de egresos', _money(t['outgo']))
-    title('Efectivo del cajón')
-    row('Fondo inicial', _money(t['opening']))
-    row('+ Entradas en efectivo', _money(t['cash_in']))
-    row('- Salidas en efectivo', _money(t['cash_out']))
-    row('Efectivo esperado', _money(t['expected']), 9, True)
-    if data['income'] or data['outgo']:
-        title('Operaciones (%d)' % (len(data['income']) + len(data['outgo'])))
-        for r in data['income'] + data['outgo']:
-            sign = '-' if r['direction'] == 'egreso' else ''
-            row('%s %s%s' % (r['ref'], r['method_label'], ' (anulado)' if r['voided'] else ''), sign + _money(r['amount_cents']), 8)
-            detail = ' · '.join(x for x in (_dt(r['at']), r['document'], r.get('reference') or '', _bank(r.get('bank'))) if x)
-            for piece in f.wrap(detail, IN - 8, 7.5, 2):
-                text(piece, M + 8, f.y, 7.5)
-                f.y += 7.5 * 1.28
-            f.y += 1.5
-    if data['transfers']:
-        title('Transferencias y depósitos')
-        for x in data['transfers']:
-            row('%s %s' % (x['code'], x['method']), _money(x['amount']), 8)
-            para('%s %s •••• %s · ref. %s · %s' % (x['bank'], x['type'].lower(), x['last4'], x['reference'], x['status']), 7.5, False, 8)
-    if data['cards']:
-        title('Tarjetas')
-        for x in data['cards']:
-            row('%s %s' % (x['ref'], x['brand']), _money(x['amount']), 8)
-            para('%s · %s · %s' % (x['issuer'], x['type'], x['auth']), 7.5, False, 8)
-    title('Arqueo de caja')
-    if data['counts']:
-        for x in data['counts']:
-            row('%s %s × %d' % ('Billete' if x['kind'] == 'billete' else 'Moneda', _money(x['value_cents']), x['qty']), _money(x['subtotal_cents']), 8)
+    if opening:
+        center('COMPROBANTE DE APERTURA', 9, True)
+        center(s['code'], 15, True)
         rule(True)
-    elif k:
-        para('Desglose no registrado.', 8, True)
-    if k:
-        row('Esperado', _money(t['expected']))
-        row('Contado', _money(t['counted']))
-        row('Diferencia', _signed(t['difference']), 9.5, True)
-        center('ESTADO: ' + _state(t['difference']).upper(), 10, True)
-        if k['difference_reason']:
-            para('Explicación: ' + k['difference_reason'], 7.5)
-        row('Entregado', _money(t['withdrawn']), 8)
-        row('Fondo reservado', _money(t['reserved']), 8)
-        para('Conteo: ' + (data['counter'] or k['confirmed_name']), 7.5)
+        for label, value in (('Caja', s['register']), ('Turno', s['shift']), ('Cajero', s['cashier']),
+                             ('Registró', s['opened_by_name']), ('Fecha de apertura', _dt(s['opened_at']))):
+            para(label + ': ' + value)
+        title('Fondo inicial')
+        row('Efectivo contado', _money(s['opening_cents']), bold=True)
+        if s['fund_from_session_id']:
+            row('Reserva del cierre anterior', _money(s['fund_expected_cents']))
+            row('Variación respecto a la reserva', _signed(s['opening_cents'] - s['fund_expected_cents']))
+            if s['fund_received_by']:
+                para('Recibió: ' + s['fund_received_by'])
+        if s['opening_note']:
+            para('Observaciones: ' + s['opening_note'])
+        opening_counts = [item for item in data['opening_counts'] if item.get('qty')]
+        if opening_counts:
+            title('Arqueo de apertura')
+            for item in opening_counts:
+                kind = 'Moneda' if item['kind'] == 'moneda' else 'Billete'
+                row('%s %s × %d' % (kind, _money(item['value_cents']), item['qty']), _money(item['subtotal_cents']), 8)
     else:
-        para('Caja en curso: el arqueo se registra al cerrar.', 8)
-    if data['adjustments']:
-        title('Ajustes posteriores')
-        for a in data['adjustments']:
-            row(_dt(a['created_at']), _signed(a['amount_cents']), 8)
-            para(a['reason'] + ' · ' + a['actor'], 7.5, False, 8)
-    if not all(ok for _, ok in data['checks']):
+        center('CIERRE DE CAJA' if k else 'CORTE PARCIAL X', 9, True)
+        center(s['code'], 15, True, 1.2)
+        center(s['status_label'], 8.5, True)
+        if not k:
+            center('Informativo: la caja sigue abierta', 7.5)
+        rule(True)
+        for label, value in (('Caja', s['register']), ('Turno', s['shift'] or '—'), ('Cajero', s['cashier']), ('Apertura', _dt(s['opened_at'])),
+                             ('Cierre', _dt(k['closed_at']) if k else 'En curso'), ('Confirmó', k['confirmed_name'] if k else '—')):
+            row(label, value, 8)
+        title('Resumen')
+        row('Fondo inicial', _money(t['opening']))
+        row('Ventas y cobros', _money(t['sales']))
+        row('Otros ingresos', _money(t['other_in']))
+        row('Total de ingresos', _money(t['income']), 9, True)
+        for label, cents in (('Efectivo', t['cash']), ('Transferencias', t['transfer']), ('Depósitos', t['deposit']), ('Tarjetas', t['card']), ('Otros medios', t['others'])):
+            if cents:
+                row(label, _money(cents), 8, False, 8)
+        row('Total de egresos', _money(t['outgo']))
+        title('Efectivo del cajón')
+        row('Fondo inicial', _money(t['opening']))
+        row('+ Entradas en efectivo', _money(t['cash_in']))
+        row('- Salidas en efectivo', _money(t['cash_out']))
+        row('Efectivo esperado', _money(t['expected']), 9, True)
+        if data['income'] or data['outgo']:
+            title('Operaciones (%d)' % (len(data['income']) + len(data['outgo'])))
+            for r in data['income'] + data['outgo']:
+                sign = '-' if r['direction'] == 'egreso' else ''
+                row('%s %s%s' % (r['ref'], r['method_label'], ' (anulado)' if r['voided'] else ''), sign + _money(r['amount_cents']), 8)
+                detail = ' · '.join(x for x in (_dt(r['at']), r['document'], r.get('reference') or '', _bank(r.get('bank'))) if x)
+                for piece in f.wrap(detail, IN - 8, 7.5, 2):
+                    text(piece, M + 8, f.y, 7.5)
+                    f.y += 7.5 * 1.28
+                f.y += 1.5
+        if data['transfers']:
+            title('Transferencias y depósitos')
+            for x in data['transfers']:
+                row('%s %s' % (x['code'], x['method']), _money(x['amount']), 8)
+                para('%s %s •••• %s · ref. %s · %s' % (x['bank'], x['type'].lower(), x['last4'], x['reference'], x['status']), 7.5, False, 8)
+        if data['cards']:
+            title('Tarjetas')
+            for x in data['cards']:
+                row('%s %s' % (x['ref'], x['brand']), _money(x['amount']), 8)
+                para('%s · %s · %s' % (x['issuer'], x['type'], x['auth']), 7.5, False, 8)
+        title('Arqueo de caja')
+        if data['counts']:
+            for x in data['counts']:
+                row('%s %s × %d' % ('Billete' if x['kind'] == 'billete' else 'Moneda', _money(x['value_cents']), x['qty']), _money(x['subtotal_cents']), 8)
+            rule(True)
+        elif k:
+            para('Desglose no registrado.', 8, True)
+        if k:
+            row('Esperado', _money(t['expected']))
+            row('Contado', _money(t['counted']))
+            row('Diferencia', _signed(t['difference']), 9.5, True)
+            center('ESTADO: ' + _state(t['difference']).upper(), 10, True)
+            if k['difference_reason']:
+                para('Explicación: ' + k['difference_reason'], 7.5)
+            row('Entregado', _money(t['withdrawn']), 8)
+            row('Fondo reservado', _money(t['reserved']), 8)
+            if k['delivered_to']:
+                para('Recibió: ' + k['delivered_to'], 7.5)
+            delivery = k['summary'].get('delivery', {})
+            for key, label in (('method', 'Medio de entrega'), ('reference', 'Comprobante')):
+                if delivery.get(key):
+                    para(label + ': ' + delivery[key], 7.5)
+            if k['note']:
+                para('Observaciones: ' + k['note'], 7.5)
+            para('Conteo: ' + (data['counter'] or k['confirmed_name']), 7.5)
+        else:
+            para('Caja en curso: el arqueo se registra al cerrar.', 8)
+        if data['adjustments']:
+            title('Ajustes posteriores')
+            for a in data['adjustments']:
+                row(_dt(a['created_at']), _signed(a['amount_cents']), 8)
+                para(a['reason'] + ' · ' + a['actor'], 7.5, False, 8)
+        if not all(ok for _, ok in data['checks']):
+            rule()
+            para('REVISAR: hay totales que no cuadran.', 9, True)
         rule()
-        para('REVISAR: hay totales que no cuadran.', 9, True)
-    rule()
-    center('ESTADO FINAL: ' + s['status_label'].upper(), 9, True)
-    # Firmas.
-    f.y += 26
-    for role, name in (('Firma del cajero', s['cashier']), ('Firma de administración', s['reviewed_by_name'] or '')):
-        f.op('box', M + 10, f.y, IN - 20, .7)
-        f.y += 4
-        center(role + (' · ' + name if name else ''), 7.5)
-        f.y += 22
+        center('ESTADO FINAL: ' + s['status_label'].upper(), 9, True)
+        # Firmas.
+        f.y += 26
+        for role, name in (('Firma del cajero', s['cashier']), ('Firma de administración', s['reviewed_by_name'] or '')):
+            f.op('box', M + 10, f.y, IN - 20, .7)
+            f.y += 4
+            center(role + (' · ' + name if name else ''), 7.5)
+            f.y += 22
     # QR alineado a la rejilla de 203 dpi, con su zona de silencio dentro del ancho útil.
     if link:
         modules = len(list(segno.make_qr(link, error='m').matrix)) + 8
@@ -603,7 +642,7 @@ def thermal(c, user, session_id, link, now):
     f.y += 4
     center('Generado el %s (hora de Ecuador)' % now.strftime('%d/%m/%Y %H:%M'), 7.2)
     f.y += 8
-    pdf = Canvas(W, f.y, ('Cierre ' if k else 'Corte X ') + s['code'], mono=True)
+    pdf = Canvas(W, f.y, ('Apertura ' if opening else 'Cierre ' if k else 'Corte X ') + s['code'], mono=True)
     pdf.page()
     for op in f.pages[0]:
         kind, args = op[0], op[1:]

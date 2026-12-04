@@ -4,6 +4,23 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.25.0 — 2026-12-04 14:27 (UTC-05:00)
+
+Comprobantes de apertura, mejoras en Caja y alertas financieras de ADI.
+
+### Nuevas funcionalidades
+
+- Caja: comprobante de apertura de 80 mm para consultar, descargar e imprimir, e ingreso adicional en la apertura con autorización de administración.
+
+### Mejoras realizadas
+
+- Caja: confirmación de la reserva anterior, registro del medio y comprobante de entrega y asistentes adaptables de apertura y cierre.
+- ADI: alertas de revisión para diferencias de caja, reservas inconsistentes, egresos sin concepto, referencias repetidas, notas de crédito inconsistentes y anticipos netos superiores al total de la factura.
+
+### Errores corregidos
+
+- Apertura de caja: el aviso sigue visible si la reserva cambia mientras el formulario está abierto.
+
 ## v1.24.2 — 2026-12-03 21:14 (UTC-05:00)
 
 Corrección del botón del panel de migraciones y registro de la consulta de pago desde el portal.
