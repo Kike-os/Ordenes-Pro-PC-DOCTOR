@@ -61,9 +61,12 @@ class MigrationPanelUiTests(unittest.TestCase):
                 page.locator('dialog[open] button.primary').last.click()
                 page.wait_for_function("()=>document.querySelector('.dg5-runs>li .dg5-chip')?.textContent==='Correcta'", timeout=30000)
             main = page.locator('.dg5-actions button').first
-            self.assertEqual(main.text_content().strip(), 'Ejecutar ahora')
-            self.assertTrue(main.is_disabled())
+            # v1.24.2: sin pendientes, el botón sigue activo («Comprobar ahora») y responde con el resultado.
+            self.assertEqual(main.text_content().strip(), 'Comprobar ahora')
+            self.assertFalse(main.is_disabled())
             self.assertEqual(page.locator('.dg5-why').text_content(), 'No hay migraciones pendientes: todo está aplicado.')
+            main.click()
+            page.wait_for_function("()=>[...document.querySelectorAll('.toast,[role=status],[role=alert]')].some(t=>t.textContent.includes('Todo al día'))", timeout=10000)
             self.assertEqual(page.evaluate('()=>document.documentElement.scrollWidth-innerWidth'), 0)
             self.assertEqual(errors, [])
         with app.connect() as c:
