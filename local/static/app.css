@@ -14754,7 +14754,11 @@ body[data-page=dashboard] dialog.adi-lab-dialog>.adi-lab-status.success:not(:emp
  .action-center-group:not([data-direct]) .action-center-items{inset-inline:0!important;top:auto;margin-top:4px;width:100%;max-width:none;box-sizing:border-box}
 }
 @container action-center (min-width: 1200px){
- .action-center-row{flex-wrap:nowrap}
+ /* v1.24.1: los grupos pasan completos a otra fila cuando no caben (antes se forzaba una sola fila y los botones se cortaban o se
+    encimaban en órdenes con más acciones, p. ej. entregadas). Un grupo nunca se encoge por debajo de su contenido. */
+ .action-center-row{flex-wrap:wrap;row-gap:6px}
+ .action-center-group{flex:0 0 auto;max-width:100%}
+ .action-center-group:not([data-direct]) .action-center-items,.action-center-group[data-direct] .action-center-items{flex-wrap:wrap}
  .action-center-group+.action-center-group{border-inline-start:1px solid var(--op-line,#253b5c);padding-inline-start:6px}
  .action-center-category{display:block;margin-bottom:2px}
  .action-center .action-center-trigger{display:none}
