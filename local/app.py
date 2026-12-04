@@ -1160,7 +1160,32 @@ class Handler(BaseHTTPRequestHandler):
             body = smart_links.decorate(body, service)
         return body, headers
 
+    def quote_alias(self):
+        """Dirección descriptiva del presupuesto: comprueba que el identificador pertenezca a ESA orden y atiende la ruta de siempre.
+        Si no corresponde, se atiende como un enlace inexistente (sin revelar nada)."""
+        self.quote_alias_parts = None
+        parts = smart_links.split_quote_alias(urlsplit(self.path).path)
+        if not parts:
+            return
+        code, token, rest = parts
+        query = urlsplit(self.path).query
+        try:
+            with connect() as c:
+                link = c.execute('SELECT o.code FROM quote_links l JOIN quotes q ON q.id=l.quote_id JOIN orders o ON o.id=q.order_id WHERE l.token_hash=?', (digest(token),)).fetchone()
+        except Exception:
+            link = None
+        if not link or link[0] != code:
+            self.path = '/presupuesto/' + '0' * 40 + rest  # identificador inexistente: misma respuesta que un enlace no válido
+            return
+        self.quote_alias_parts = (code, token)
+        self.path = '/presupuesto/' + token + rest + ('?' + query if query else '')
+
     def reply(self, status, body, content_type='application/json; charset=utf-8', cookie=None, filename=None):
+        parts = getattr(self, 'quote_alias_parts', None)
+        if parts and isinstance(body, (str, bytes)) and str(content_type).startswith('text/html'):
+            # Los botones y formularios de la página conservan el número de orden en la dirección.
+            old, new = '/presupuesto/' + parts[1], '/presupuesto/' + parts[0] + '/' + parts[1]
+            body = body.replace(old, new) if isinstance(body, str) else body.replace(old.encode(), new.encode())
         body, extra_headers = self.smart_link_response(status, body, content_type)
         if isinstance(body, dict):
             body = json.dumps(body, ensure_ascii=False).encode()
@@ -1398,6 +1423,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         self.hide_costs=False   # 1.5.291: se decide en cada petición (una conexión puede atender varias)
+        self.quote_alias()
         path = urlsplit(self.path).path
         service, path, redirect = smart_links.resolve(path)
         self.smart_link_service = service
@@ -1790,7 +1816,7 @@ class Handler(BaseHTTPRequestHandler):
                     import quote_pdf
                     number=re.sub(r'\D','',str(document.get('identification') or ''))
                     live=quotes.active_link(c,quote,quote_page[1],now)
-                    return self.reply(200,quote_pdf.render(quotes.with_pdf_photos(c,quotes.detail(c,quote)),dict(document,identification=number[:2]+'*'*max(0,len(number)-2) if number else ''),dict(live,url=smart_links.url('presupuesto', quote_page[1])) if live else None),'application/pdf',filename=quote['code']+'-PRESUPUESTO.pdf')
+                    return self.reply(200,quote_pdf.render(quotes.with_pdf_photos(c,quotes.detail(c,quote)),dict(document,identification=number[:2]+'*'*max(0,len(number)-2) if number else ''),dict(live,url=smart_links.quote_url(quote_page[1],document.get('code'))) if live else None),'application/pdf',filename=quote['code']+'-PRESUPUESTO.pdf')
                 if quote['status']!='enviado':
                     rows=quotes.items_of(c,quote['id'])
                     return self.reply(200,quotes.result_page(quote_page[1],quote,document,rows,quotes.bank_section(c,quote,quote_page[1]),__import__('quote_page').extras(c,rows),now,quotes.successor(c,quote),quotes.newer(c,quote)),'text/html; charset=utf-8')
@@ -3834,7 +3860,7 @@ class Handler(BaseHTTPRequestHandler):
                     if quote_get[3]:
                         import quote_pdf
                         token=parse_qs(urlsplit(self.path).query).get('t',[''])[0];live=quotes.active_link(c,found,token,reception_now())
-                        return self.reply(200,quote_pdf.render(quotes.with_pdf_photos(c,quotes.detail(c,found)),order_document(c,found['order_id']),dict(live,url=smart_links.url('presupuesto', token)) if live else None),'application/pdf',filename=found['code']+'-PRESUPUESTO.pdf')
+                        return self.reply(200,quote_pdf.render(quotes.with_pdf_photos(c,quotes.detail(c,found)),order_document(c,found['order_id']),dict(live,url=smart_links.quote_url(token,c.execute('SELECT code FROM orders WHERE id=?',(found['order_id'],)).fetchone()[0])) if live else None),'application/pdf',filename=found['code']+'-PRESUPUESTO.pdf')
                     return self.reply(200,{'quote':quotes.detail(c,found)})
                 except quotes.QuoteError as error:return self.reply(error.status,{'error':str(error)})
             if path == '/api/tracking':
@@ -3890,6 +3916,7 @@ class Handler(BaseHTTPRequestHandler):
         return self.reply(404, {'error':'Recurso no disponible.'})
 
     def do_POST(self):
+        self.quote_alias()
         self.smart_link_service = ''
         self.smart_link_location = ''
         self.hide_costs=False
@@ -6967,7 +6994,7 @@ class Handler(BaseHTTPRequestHandler):
                             slot='quote-sending:'+str(found['id'])
                             if not claim_slot(c,slot,90):return self.reply(409,{'error':'Este presupuesto ya se está enviando. Espera unos segundos y revisa su estado.','sending':True})
                             try:
-                                token=quotes.send(c,quotes.get(c,found['id']),email,user,now);link=smart_links.url('presupuesto', token)
+                                token=quotes.send(c,quotes.get(c,found['id']),email,user,now);link=smart_links.quote_url(token,c.execute('SELECT code FROM orders WHERE id=?',(found['order_id'],)).fetchone()[0])
                                 order_workspace.event(c,found['order_id'],user['id'],now,'follow_up','Presupuesto '+found['code']+' enviado al cliente para su aprobación.')
                                 __import__('repair_status').auto(c,found['order_id'],'quote_sent',now,user['id'])  # 1.5.257: espera la aprobación
                                 audit(c,user['id'],'quote_sent',found['order_id'])
@@ -6975,7 +7002,7 @@ class Handler(BaseHTTPRequestHandler):
                                 c.commit();result='not_configured'
                                 try:
                                     if mail_pro.configured():
-                                        detail=quotes.detail(c,quotes.get(c,found['id']));payment_parts=__import__('payment_delivery').mail_parts(c,quotes.get(c,found['id']),smart_links.url('presupuesto',token,'pago'))
+                                        detail=quotes.detail(c,quotes.get(c,found['id']));payment_parts=__import__('payment_delivery').mail_parts(c,quotes.get(c,found['id']),smart_links.quote_url(token,c.execute('SELECT code FROM orders WHERE id=?',(found['order_id'],)).fetchone()[0],'pago'))
                                         body='\n'.join(['Estimado/a '+document['client']+':','','Le enviamos el presupuesto N.º '+found['code']+' correspondiente a su orden de servicio '+document['code']+'.','',
                                             'Total cotizado: '+quotes.usd(detail['totals']['quoted'])+' (impuestos incluidos).']+(['Válido hasta el '+appointments.date.fromisoformat(detail['valid_until']).strftime('%d/%m/%Y')+'.'] if detail['valid_until'] else [])+['',
                                             *[x for part in payment_parts for x in (part,'')],'Para revisar el detalle y aprobar o rechazar cada servicio, ingrese al siguiente enlace privado:','','[Aprobar presupuesto]('+link+')' if payment_parts else link,'',

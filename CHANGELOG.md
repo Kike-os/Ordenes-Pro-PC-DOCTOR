@@ -8,6 +8,10 @@ Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas
 
 Corrección: aprobación de migraciones más sencilla y mensaje correcto en AutoCare.
 
+### Mejoras realizadas
+
+- El enlace del presupuesto muestra la orden a la que pertenece (/presupuesto/PCD-…/…); el identificador seguro se conserva y debe corresponder a esa orden. Los enlaces ya enviados siguen funcionando.
+
 ### Errores corregidos
 
 - La aprobación de migraciones acepta «APLICAR» seguido del número (por ejemplo, APLICAR 145) y el texto pegado con comillas o espacios de más; antes exigía el nombre completo exacto.

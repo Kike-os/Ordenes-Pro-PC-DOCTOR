@@ -240,6 +240,26 @@ def url(service, token, document=None):
     return public_base_url() + path_for(service, token, document)
 
 
+# Presupuesto con dirección descriptiva (v1.24.1): /presupuesto/<número de orden>/<identificador seguro>[/pago|/documento.pdf|…].
+# El número de orden solo informa a qué orden pertenece; la seguridad sigue en el identificador, y el servidor comprueba que ambos
+# correspondan (si no, el enlace no abre nada). Los enlaces históricos /presupuesto/<identificador> siguen funcionando.
+ORDER_CODE = r'PCD-[0-9]{8}-[0-9]{4,7}'
+QUOTE_ALIAS = re.compile(r'/presupuesto/(' + ORDER_CODE + r')/([A-Za-z0-9_-]{30,80})(/.*)?')
+
+
+def quote_url(token, order_code=None, tail=None):
+    """Enlace público del presupuesto con el número de orden visible; sin número válido, el enlace histórico."""
+    if order_code and re.fullmatch(ORDER_CODE, str(order_code)) and re.fullmatch(r'[A-Za-z0-9_-]{30,80}', str(token)):
+        return public_base_url() + '/presupuesto/' + str(order_code) + '/' + str(token) + ('/' + tail if tail else '')
+    return url('presupuesto', token, tail)
+
+
+def split_quote_alias(path):
+    """(número de orden, identificador, resto) de una dirección descriptiva de presupuesto, o None."""
+    found = QUOTE_ALIAS.fullmatch(str(path or ''))
+    return (found[1], found[2], found[3] or '') if found else None
+
+
 def action_label(link):
     info = present(link)
     return info['action'] if info else ''

@@ -15,7 +15,9 @@
       "summary": "Corrección: aprobación de migraciones más sencilla y mensaje correcto en AutoCare.",
       "changes": {
         "features": [],
-        "improvements": [],
+        "improvements": [
+          "El enlace del presupuesto muestra la orden a la que pertenece (/presupuesto/PCD-…/…); el identificador seguro se conserva y debe corresponder a esa orden. Los enlaces ya enviados siguen funcionando."
+        ],
         "fixes": [
           "La aprobación de migraciones acepta «APLICAR» seguido del número (por ejemplo, APLICAR 145) y el texto pegado con comillas o espacios de más; antes exigía el nombre completo exacto.",
           "AutoCare: cuando una migración espera la aprobación de administración, ya no indica que la base de datos no responde; explica cómo aprobarla.",
