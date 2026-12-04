@@ -4,6 +4,14 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.24.2 — 2026-12-03 21:14 (UTC-05:00)
+
+Corrección: el botón principal del panel de migraciones siempre responde.
+
+### Errores corregidos
+
+- Sistema → Migraciones: el botón principal ya no queda apagado. Sin migraciones pendientes se llama «Comprobar ahora» y, al pulsarlo, confirma «Todo al día» o explica por qué la siguiente no se aplica.
+
 ## v1.24.1 — 2026-12-03 11:26 (UTC-05:00)
 
 Corrección: aprobación de migraciones más sencilla y mensaje correcto en AutoCare.
