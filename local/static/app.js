@@ -1640,10 +1640,17 @@ function systemMigrationsCard(){
    kpi('coins','Financial Guardian',fin?(fin.financial.changes.length?'Cambios detectados':'Sin cambios'):'Sin medir',fin?fin.financial.tables+' tablas comparadas · '+when(fin.finished_at):'Conteos y totales antes y después',fin?(fin.financial.changes.length?'err':'ok'):'muted'));
   body.append(k);
   const acts=el('div',undefined,'dg5-actions');
-  const runBtn=invBtn('Ejecutar ahora','play',async()=>{const typed=await askText('Ejecutar el motor ahora','Se aplican las migraciones de riesgo bajo pendientes, con respaldo verificado, simulación aislada y protección financiera. Escribe APLICAR para continuar.','','Ejecutar',10);if(typed)call('/api/system/migrations/run',{confirm:String(typed)},summary);},'primary');
-  runBtn.disabled=!auto||d.mode.mode==='mantenimiento'||!!d.running;runBtn.title=!auto?'No hay migraciones de riesgo bajo pendientes.':d.mode.mode==='mantenimiento'?'Modo mantenimiento.':'';
+  // Un solo botón principal con la acción que corresponde: aplicar las automáticas o, si la siguiente requiere aprobación, aprobarla.
+  // Si no se puede, el motivo queda ESCRITO debajo (no solo al pasar el cursor).
+  const nextSup=d.queue.find(m=>!m.auto)||null,canApprove=!auto&&nextSup&&nextSup.supervised&&d.queue[0]===nextSup;
+  const runBtn=canApprove?invBtn('Aprobar y aplicar '+nextSup.name.slice(0,3)+'…','badge-check',()=>approve(nextSup),'primary')
+   :invBtn('Ejecutar ahora','play',async()=>{const typed=await askText('Ejecutar el motor ahora','Se aplican las migraciones de riesgo bajo pendientes, con respaldo verificado, simulación aislada y protección financiera. Escribe APLICAR para continuar.','','Ejecutar',10);if(typed)call('/api/system/migrations/run',{confirm:String(typed)},summary);},'primary');
+  const why=d.mode.mode==='mantenimiento'?'El motor está en modo mantenimiento: cámbialo en «Modo y configuración».':d.running?'Hay una ejecución en curso.'
+   :canApprove?'':!pend?'No hay migraciones pendientes: todo está aplicado.':nextSup&&nextSup.blockers.length?nextSup.name+': '+nextSup.blockers[0]:'No hay migraciones de riesgo bajo pendientes.';
+  runBtn.disabled=!!why&&!canApprove||d.mode.mode==='mantenimiento'||!!d.running;
   const rep=el('a',undefined,'secondary inv-btn');rep.href='/api/system/migrations/report.txt';rep.setAttribute('download','');rep.append(invIcon('download'),el('span','Informe técnico'));
   acts.append(runBtn,invBtn('Modo y configuración','sliders-horizontal',()=>askMode(d)),rep,invBtn('Actualizar','refresh-cw',load));body.append(acts);
+  if(why&&runBtn.disabled)body.append(el('p',why,'dg5-muted dg5-why'));
   // Cola con clasificación de riesgo.
   const qs=el('section',undefined,'dg5-sec');qs.append(el('h3','Cola de migraciones'));
   if(!pend)qs.append(el('p','Sin migraciones pendientes: '+d.applied+' de '+d.total+' registradas y verificadas por el Schema Guardian.','dg5-muted'));
