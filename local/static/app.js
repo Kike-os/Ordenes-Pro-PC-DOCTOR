@@ -1643,14 +1643,22 @@ function systemMigrationsCard(){
   // Un solo botón principal con la acción que corresponde: aplicar las automáticas o, si la siguiente requiere aprobación, aprobarla.
   // Si no se puede, el motivo queda ESCRITO debajo (no solo al pasar el cursor).
   const nextSup=d.queue.find(m=>!m.auto)||null,canApprove=!auto&&nextSup&&nextSup.supervised&&d.queue[0]===nextSup;
-  const runBtn=canApprove?invBtn('Aprobar y aplicar '+nextSup.name.slice(0,3)+'…','badge-check',()=>approve(nextSup),'primary')
+  // v1.24.2: el botón principal SIEMPRE responde. Sin nada que aplicar se llama «Comprobar ahora»: vuelve a consultar el servidor y dice
+  // el resultado (todo al día, o el motivo exacto por el que la siguiente no se aplica). Antes quedaba apagado y parecía averiado.
+  const idleRun=!canApprove&&(!auto||d.mode.mode==='mantenimiento');
+  const check=async()=>{if(busy)return;busy=true;bar.hidden=false;try{const r=await api('/api/system/migrations/engine');paint(r);const q=r.queue.length;
+    const first=r.queue[0];toast(!q?'Todo al día: '+r.applied+' de '+r.total+' migraciones aplicadas y verificadas. No hay nada que ejecutar.'
+     :r.mode.mode==='mantenimiento'?'El motor está en modo mantenimiento: cámbialo en «Modo y configuración» para aplicar '+q+' pendiente(s).'
+     :first.supervised?first.name+' necesita tu aprobación: usa «Aprobar y aplicar».':first.name+': '+(first.blockers[0]||first.reason),!q?'success':'warning');}
+   catch(error){toast(error.message,'error');}finally{busy=false;bar.hidden=true;}};
+  const runBtn=idleRun?invBtn('Comprobar ahora','refresh-cw',check,'primary'):canApprove?invBtn('Aprobar y aplicar '+nextSup.name.slice(0,3)+'…','badge-check',()=>approve(nextSup),'primary')
    :invBtn('Ejecutar ahora','play',async()=>{const typed=await askText('Ejecutar el motor ahora','Se aplican las migraciones de riesgo bajo pendientes, con respaldo verificado, simulación aislada y protección financiera. Escribe APLICAR para continuar.','','Ejecutar',10);if(typed)call('/api/system/migrations/run',{confirm:String(typed)},summary);},'primary');
   const why=d.mode.mode==='mantenimiento'?'El motor está en modo mantenimiento: cámbialo en «Modo y configuración».':d.running?'Hay una ejecución en curso.'
    :canApprove?'':!pend?'No hay migraciones pendientes: todo está aplicado.':nextSup&&nextSup.blockers.length?nextSup.name+': '+nextSup.blockers[0]:'No hay migraciones de riesgo bajo pendientes.';
-  runBtn.disabled=!!why&&!canApprove||d.mode.mode==='mantenimiento'||!!d.running;
+  runBtn.disabled=!!d.running;
   const rep=el('a',undefined,'secondary inv-btn');rep.href='/api/system/migrations/report.txt';rep.setAttribute('download','');rep.append(invIcon('download'),el('span','Informe técnico'));
   acts.append(runBtn,invBtn('Modo y configuración','sliders-horizontal',()=>askMode(d)),rep,invBtn('Actualizar','refresh-cw',load));body.append(acts);
-  if(why&&runBtn.disabled)body.append(el('p',why,'dg5-muted dg5-why'));
+  if(why)body.append(el('p',why,'dg5-muted dg5-why'));
   // Cola con clasificación de riesgo.
   const qs=el('section',undefined,'dg5-sec');qs.append(el('h3','Cola de migraciones'));
   if(!pend)qs.append(el('p','Sin migraciones pendientes: '+d.applied+' de '+d.total+' registradas y verificadas por el Schema Guardian.','dg5-muted'));
