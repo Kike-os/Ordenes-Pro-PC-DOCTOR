@@ -23,17 +23,37 @@ class QuoteDescriptiveLinkTests(unittest.TestCase):
         page = self.request(nice)
         self.assertEqual(page['status'], 200)
         self.assertIn(code, page['body'] if isinstance(page['body'], str) else page['body'].decode())
-        # Servidor real: la página que recibe el cliente conserva el número de orden en sus formularios y botones.
+        # Servidor real, como un navegador: el enlace enviado lleva a la dirección LIMPIA /presupuesto/<orden> con una cookie protegida.
+        from http.client import HTTPConnection
         from http.server import ThreadingHTTPServer
         from threading import Thread
-        from urllib.request import urlopen
         server = ThreadingHTTPServer(('127.0.0.1', 0), app.Handler)
         Thread(target=server.serve_forever, daemon=True).start()
         self.addCleanup(server.server_close)
         self.addCleanup(server.shutdown)
-        html = urlopen('http://127.0.0.1:%d%s' % (server.server_port, nice)).read().decode()
-        self.assertIn('action="/presupuesto/%s/%s"' % (code, token), html)
-        self.assertNotIn('action="/presupuesto/%s"' % token, html)
+
+        def get(path, cookie=''):
+            conn = HTTPConnection('127.0.0.1', server.server_port)
+            conn.request('GET', path, headers={'Accept': 'text/html', 'Sec-Fetch-Mode': 'navigate', **({'Cookie': cookie} if cookie else {})})
+            r = conn.getresponse()
+            return r.status, dict(r.getheaders()), r.read().decode('utf-8', 'replace')
+        status, headers, _ = get(nice)
+        self.assertEqual((status, headers.get('Location')), (303, '/presupuesto/' + code))
+        cookie = headers['Set-Cookie'].split(';')[0]
+        self.assertIn('HttpOnly', headers['Set-Cookie'])
+        self.assertIn('Path=/presupuesto/' + code, headers['Set-Cookie'])
+        status, _, html = get('/presupuesto/' + code, cookie)
+        self.assertEqual(status, 200)
+        self.assertIn('action="/presupuesto/%s"' % code, html)                  # formularios con la dirección limpia
+        self.assertNotIn(token, html)                                           # el identificador no aparece en la página
+        self.assertEqual(get('/presupuesto/' + code)[0], 404)                    # sin el enlace original no abre nada
+        self.assertEqual(get('/presupuesto/PCD-20200101-9999', cookie)[0], 404)  # la cookie no sirve para otra orden
+        status, headers, _ = get(nice + '/pago')
+        self.assertEqual(headers.get('Location'), '/presupuesto/%s/pago' % code)
+        # Vistas previas de WhatsApp o Facebook: no se redirigen (conservan la tarjeta con el nombre del servicio).
+        conn = HTTPConnection('127.0.0.1', server.server_port)
+        conn.request('GET', nice, headers={'User-Agent': 'WhatsApp/2.23', 'Accept': 'text/html'})
+        self.assertEqual(conn.getresponse().status, 200)
         self.assertEqual(self.request(legacy)['status'], 200)                    # el enlace anterior sigue funcionando
         # Otro número de orden con el mismo identificador: no abre nada (misma respuesta que un enlace inexistente).
         other = self.request('/presupuesto/PCD-20200101-9999/%s' % token)

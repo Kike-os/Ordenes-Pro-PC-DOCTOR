@@ -10,7 +10,7 @@ Corrección: aprobación de migraciones más sencilla y mensaje correcto en Auto
 
 ### Mejoras realizadas
 
-- El enlace del presupuesto muestra la orden a la que pertenece (/presupuesto/PCD-…/…); el identificador seguro se conserva y debe corresponder a esa orden. Los enlaces ya enviados siguen funcionando.
+- El presupuesto se abre con una dirección limpia que muestra la orden (/presupuesto/PCD-…/pago): el enlace enviado se verifica y lleva a esa dirección; sin el enlace original no se muestra nada. Los enlaces ya enviados siguen funcionando.
 
 ### Errores corregidos
 

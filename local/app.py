@@ -1160,31 +1160,51 @@ class Handler(BaseHTTPRequestHandler):
             body = smart_links.decorate(body, service)
         return body, headers
 
+    QUOTE_COOKIE = 'pcdoctor_pres'
+    PREVIEW_AGENTS = ('whatsapp', 'facebookexternalhit', 'facebot', 'twitterbot', 'telegrambot', 'slackbot', 'linkedinbot', 'discordbot', 'skypeuripreview')
+
     def quote_alias(self):
-        """Dirección descriptiva del presupuesto: comprueba que el identificador pertenezca a ESA orden y atiende la ruta de siempre.
-        Si no corresponde, se atiende como un enlace inexistente (sin revelar nada)."""
+        """Presupuesto con dirección limpia (v1.24.1): /presupuesto/<número de orden>[/pago|/documento.pdf|/imagen/N].
+        · El enlace enviado (/presupuesto/<orden>/<identificador>) se verifica, guarda el identificador en una cookie protegida (HttpOnly,
+          SameSite=Lax, solo para /presupuesto/<orden>) y lleva al navegador a la dirección limpia, como /seguimiento.
+        · La dirección limpia solo abre con esa cookie y si el identificador pertenece a ESA orden: escribir un número de orden no muestra nada.
+        · Los enlaces anteriores /presupuesto/<identificador> siguen funcionando. Devuelve True si ya respondió (redirección)."""
         self.quote_alias_parts = None
-        parts = smart_links.split_quote_alias(urlsplit(self.path).path)
-        if not parts:
-            return
-        code, token, rest = parts
-        query = urlsplit(self.path).query
-        try:
-            with connect() as c:
-                link = c.execute('SELECT o.code FROM quote_links l JOIN quotes q ON q.id=l.quote_id JOIN orders o ON o.id=q.order_id WHERE l.token_hash=?', (digest(token),)).fetchone()
-        except Exception:
-            link = None
-        if not link or link[0] != code:
-            self.path = '/presupuesto/' + '0' * 40 + rest  # identificador inexistente: misma respuesta que un enlace no válido
-            return
+        path, query = urlsplit(self.path).path, urlsplit(self.path).query
+        parts = smart_links.split_quote_alias(path)
+        clean = None if parts else re.fullmatch(r'/presupuesto/(' + smart_links.ORDER_CODE + r')(/pago|/documento\.pdf|/imagen/[0-9]{1,9})?', path)
+        if not parts and not clean:
+            return False
+        code, token, rest = parts if parts else (clean[1], '', clean[2] or '')
+        if not token:
+            jar = self.request_cookies()
+            token = jar[self.QUOTE_COOKIE].value if self.QUOTE_COOKIE in jar else ''
+        found = None
+        if re.fullmatch(r'[A-Za-z0-9_-]{30,80}', token or ''):
+            try:
+                with connect() as c:
+                    found = c.execute('SELECT o.code FROM quote_links l JOIN quotes q ON q.id=l.quote_id JOIN orders o ON o.id=q.order_id WHERE l.token_hash=?', (digest(token),)).fetchone()
+            except Exception:
+                found = None
+        if not found or found[0] != code:
+            self.path = '/presupuesto/' + '0' * 40 + rest  # sin enlace válido para ESA orden: misma respuesta que un enlace inexistente
+            return False
+        agent = (self.headers.get('User-Agent', '') or '').lower()
+        if parts and getattr(self, 'command', '') == 'GET' and self.browser_navigation() and not any(bot in agent for bot in self.PREVIEW_AGENTS):
+            secure = '; Secure' if self.secure_cookies() else ''
+            cookie = '%s=%s; Path=/presupuesto/%s; HttpOnly; SameSite=Lax; Max-Age=%d%s' % (self.QUOTE_COOKIE, token, code, 30 * 86400, secure)
+            self.smart_link_location = '/presupuesto/' + code + rest + ('?' + query if query else '')
+            self.reply(303, b'', 'text/plain; charset=utf-8', cookie=[cookie])
+            return True
         self.quote_alias_parts = (code, token)
         self.path = '/presupuesto/' + token + rest + ('?' + query if query else '')
+        return False
 
     def reply(self, status, body, content_type='application/json; charset=utf-8', cookie=None, filename=None):
         parts = getattr(self, 'quote_alias_parts', None)
         if parts and isinstance(body, (str, bytes)) and str(content_type).startswith('text/html'):
             # Los botones y formularios de la página conservan el número de orden en la dirección.
-            old, new = '/presupuesto/' + parts[1], '/presupuesto/' + parts[0] + '/' + parts[1]
+            old, new = '/presupuesto/' + parts[1], '/presupuesto/' + parts[0]  # botones y formularios con la dirección limpia
             body = body.replace(old, new) if isinstance(body, str) else body.replace(old.encode(), new.encode())
         body, extra_headers = self.smart_link_response(status, body, content_type)
         if isinstance(body, dict):
@@ -1423,7 +1443,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         self.hide_costs=False   # 1.5.291: se decide en cada petición (una conexión puede atender varias)
-        self.quote_alias()
+        self.smart_link_location = ''
+        if self.quote_alias():
+            return
         path = urlsplit(self.path).path
         service, path, redirect = smart_links.resolve(path)
         self.smart_link_service = service
