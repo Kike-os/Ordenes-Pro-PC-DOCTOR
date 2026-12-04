@@ -124,12 +124,18 @@ EVENTS = {
     'pqrs_recibida': ('PQRS recibida', 'pqrs', 'registramos su {tipo} con el número {ref}; le responderemos por correo y por este medio', 'Cuando el cliente envía una PQRS.', True),
     'pqrs_actualizada': ('Actualización de la PQRS', 'pqrs', 'su solicitud {ref} está ahora «{estado}»', 'Cuando cambia el estado de la PQRS (incluido el cierre).', True),
     'pqrs_respondida': ('Respuesta a la PQRS', 'pqrs', 'respondimos su solicitud {ref}; puede leer la respuesta en su correo o en el enlace de seguimiento', 'Cuando el personal responde al cliente.', True),
+    # 1.24.1 · Acuse de la consulta que el propio cliente inicia desde su página de pago (payment_inquiry). La consulta queda en el
+    # Centro de Atenciones; este aviso solo confirma que la recibimos y abre el chat para que el asesor responda.
+    'consulta_pago': ('Consulta del cliente sobre su pago', 'consulta', 'recibimos su consulta sobre el pago del presupuesto {presupuesto} de la orden {ref}',
+                      'Cuando el cliente pulsa «Consultar sobre mi transferencia» en su página de pago.', False),
 }
-GROUPS = {'orden': 'Órdenes de reparación', 'repuesto': 'Repuestos', 'cita': 'Citas', 'pago': 'Pagos', 'licencia': 'Licencias', 'licencia_venta': 'Ventas y vigencia de licencias', 'pqrs': 'PQRS'}
+GROUPS = {'orden': 'Órdenes de reparación', 'repuesto': 'Repuestos', 'cita': 'Citas', 'pago': 'Pagos', 'licencia': 'Licencias', 'licencia_venta': 'Ventas y vigencia de licencias', 'pqrs': 'PQRS',
+          'consulta': 'Consultas del cliente'}
 # Datos que recibe la plantilla propia de cada evento ({{1}}, {{2}}, {{3}}).
 PARAMS = {'orden': ('Nombre del cliente', 'Número de orden', 'Equipo'), 'repuesto': ('Nombre del cliente', 'Número de orden', 'Repuesto'),
           'cita': ('Nombre del cliente', 'Código de la cita', 'Fecha y hora'), 'pago': ('Nombre del cliente', 'Número de orden', 'Importe'), 'licencia': ('Nombre del cliente', 'Número de orden', 'Licencia'),
-          'licencia_venta': ('Nombre del cliente', 'Número de venta o de licencia', 'Detalle (productos, importe o licencia)'), 'pqrs': ('Nombre del cliente', 'Código PQRS', 'Estado')}
+          'licencia_venta': ('Nombre del cliente', 'Número de venta o de licencia', 'Detalle (productos, importe o licencia)'), 'pqrs': ('Nombre del cliente', 'Código PQRS', 'Estado'),
+          'consulta': ('Nombre del cliente', 'Número de orden', 'Presupuesto')}
 GENERAL_PARAMS = ('Nombre del cliente', 'Número de orden o de cita', 'Texto del aviso')
 # Estado de la orden → evento de WhatsApp.
 STATUS_EVENTS = {'diagnostico': 'diagnostico', 'presupuesto': 'presupuesto_pendiente', 'esperando_cliente': 'esperando_cliente', 'esperando_repuesto': 'esperando_repuesto',
@@ -457,7 +463,7 @@ def _when(value):
     return moment.strftime('%d/%m/%Y a las %H:%M')
 
 
-def subject(c, event, order_id=None, part_request_id=None, appointment_id=None, pqrs_id=None):
+def subject(c, event, order_id=None, part_request_id=None, appointment_id=None, pqrs_id=None, extra=None):
     """Destinatario y datos reales del aviso: dict con phone, client_id, name, ref, equipo/repuesto/cuando y order_id."""
     if pqrs_id:
         import pqrs
@@ -495,6 +501,10 @@ def subject(c, event, order_id=None, part_request_id=None, appointment_id=None, 
         import order_part_requests as parts
         row = c.execute('SELECT * FROM order_part_requests WHERE id=?', (part_request_id,)).fetchone()
         out['repuesto'] = (parts._scrub(row['name'], parts.private_terms(c, row)) or 'solicitado') if row else 'solicitado'
+    if event == 'consulta_pago':
+        out['presupuesto'] = str((extra or {}).get('presupuesto', '') or '')[:60]
+        if not out['presupuesto']:
+            return None
     return out
 
 
@@ -553,10 +563,11 @@ def compose(event, info, cfg):
     label, group = EVENTS[event][0], EVENTS[event][1]
     ev = cfg['events'][event]
     phrase = EVENTS[event][2].format(equipo=info.get('equipo', ''), repuesto='«%s»' % info.get('repuesto', ''), ref=info.get('ref', ''), cuando=info.get('cuando', ''),
-                                     tipo=info.get('tipo', ''), estado=info.get('estado', ''), importe=info.get('importe', ''), licencia=info.get('licencia', ''), detalle=info.get('detalle', ''))
+                                     tipo=info.get('tipo', ''), estado=info.get('estado', ''), importe=info.get('importe', ''), licencia=info.get('licencia', ''), detalle=info.get('detalle', ''),
+                                     presupuesto=info.get('presupuesto', ''))
     preview = '%s: %s.' % (_first(info['name']), phrase[0].upper() + phrase[1:])
     if ev['template']:
-        third = info.get('cuando', '') if event == 'prorroga_retiro' else {'orden': info.get('equipo', ''), 'repuesto': info.get('repuesto', ''), 'cita': info.get('cuando', ''), 'pago': info.get('importe', ''), 'licencia': info.get('licencia', ''), 'licencia_venta': info.get('detalle', ''), 'pqrs': info.get('estado', '')}[group]
+        third = info.get('cuando', '') if event == 'prorroga_retiro' else {'orden': info.get('equipo', ''), 'repuesto': info.get('repuesto', ''), 'cita': info.get('cuando', ''), 'pago': info.get('importe', ''), 'licencia': info.get('licencia', ''), 'licencia_venta': info.get('detalle', ''), 'pqrs': info.get('estado', ''), 'consulta': info.get('presupuesto', '')}[group]
         return {'template': ev['template'], 'lang': ev['lang'] or cfg['general_lang'] or 'es', 'params': [_first(info['name']), info.get('ref', ''), third],
                 'preview': preview, 'label': label}
     if cfg['general_template'] and group not in ('pago', 'licencia', 'licencia_venta'):  # estos avisos exigen su propia plantilla
@@ -578,6 +589,10 @@ def blockers(c, event, info, cfg, env=None):
             return 'consentimiento', 'El cliente pidió no recibir avisos por WhatsApp.'
         if not (info.get('pqrs') or {}).get('whatsapp_consent'):
             return 'consentimiento', 'El cliente no autorizó avisos por WhatsApp en el formulario PQRS.'
+    elif event == 'consulta_pago':
+        # El propio cliente pide la atención desde su página de pago: solo se respeta una baja expresa.
+        if consent['state'] == 'rechazado':
+            return 'consentimiento', 'El cliente pidió no recibir avisos por WhatsApp.'
     elif event.startswith('cita_'):
         appointment = info.get('appointment') or {}
         if consent['state'] == 'rechazado':
@@ -606,7 +621,7 @@ def _repeated(c, event, order_id, appointment_id, now):
     return ''
 
 
-def enqueue(c, event, key, now, order_id=None, part_request_id=None, appointment_id=None, source='', delay=0, actor=None, manual=False, env=None, pqrs_id=None):
+def enqueue(c, event, key, now, order_id=None, part_request_id=None, appointment_id=None, source='', delay=0, actor=None, manual=False, env=None, pqrs_id=None, extra=None):
     """Registra un aviso (uno por clave). Automático: solo con los envíos activados y el evento habilitado; si no, no se crea nada.
     Devuelve el id pendiente de enviar, o None (omitido, repetido o desactivado)."""
     if event not in EVENTS:
@@ -614,7 +629,7 @@ def enqueue(c, event, key, now, order_id=None, part_request_id=None, appointment
     cfg = settings(c)
     if not manual and (not cfg['auto'] or not ready(env) or not cfg['events'][event]['on']):
         return None
-    info = subject(c, event, order_id, part_request_id, appointment_id, pqrs_id)
+    info = subject(c, event, order_id, part_request_id, appointment_id, pqrs_id, extra)
     if not info:
         return None
     kind, reason = blockers(c, event, info, cfg, env)
@@ -923,7 +938,13 @@ def send_one(c, nid, now, env=None):
             import license_whatsapp   # la venta o la licencia se vuelve a comprobar con los datos actuales
             info = license_whatsapp.subject(c, row['event'], row['source'], now.date())
         else:
-            info = subject(c, row['event'], row['order_id'], row['part_request_id'], row['appointment_id'], row['pqrs_id'])
+            extra = None
+            if row['event'] == 'consulta_pago':   # el presupuesto consultado viaja en la tercera variable guardada
+                try:
+                    extra = {'presupuesto': (json.loads(row['params'] or '[]') + ['', '', ''])[2]}
+                except (TypeError, ValueError):
+                    extra = None
+            info = subject(c, row['event'], row['order_id'], row['part_request_id'], row['appointment_id'], row['pqrs_id'], extra)
         if not info:
             kind, reason = 'datos', 'La venta, la licencia, la orden o la cita ya no está disponible o el aviso ya no es cierto.'
         else:
@@ -1514,6 +1535,10 @@ EVENT_TEMPLATES = {
                         'body': 'Hola {{1}}, confirmamos la cancelación de la reparación de su orden {{2}} ({{3}}), tal como lo solicitó. '
                                 'Su equipo está disponible para retiro en nuestro local. Si tiene dudas, responda a este mensaje.',
                         'example': ['Oscar', 'PCD-20261031-0010', 'ASUS FA506'], 'footer': 'PC-DOCTOR S.A.'},
+    'consulta_pago': {'name': 'pcdoctor_consulta_pago', 'language': 'es_EC', 'category': 'UTILITY',
+                      'body': 'Hola {{1}}, recibimos su consulta sobre el pago del presupuesto {{3}} de su orden {{2}}. '
+                              'Un asesor de PC-DOCTOR S.A. le responderá por este chat. Puede responder a este mensaje para añadir detalles o enviar su comprobante.',
+                      'example': ['Oscar', 'PCD-20261203-0027', 'PCD-20261203-0027-P1'], 'footer': 'PC-DOCTOR S.A.'},
 }
 
 

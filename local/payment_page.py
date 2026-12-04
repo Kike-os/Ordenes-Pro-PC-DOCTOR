@@ -5,6 +5,7 @@ funciona sin JavaScript (multipart). Las cuentas, los abonos y el saldo solo se 
 import html
 
 import payment_delivery as pd
+import payment_inquiry
 import public_identity
 import quote_page
 import quotes
@@ -83,7 +84,7 @@ def unavailable(quote, order, now=None):
     return quote_page.shell('Pago del presupuesto', body)
 
 
-def pay_page(c, token, passkey, quote, order, errors=None, form=None, done='', now=None, action='', back=''):
+def pay_page(c, token, passkey, quote, order, errors=None, form=None, done='', now=None, action='', back='', inquiry=None):
     action = action or '/presupuesto/%s/pago' % token
     errors, form = errors or {}, form or {}
     s, chosen = pd.summary(c, quote), pd.accounts(c, 'presupuesto', quote['id'])
@@ -112,7 +113,20 @@ def pay_page(c, token, passkey, quote, order, errors=None, form=None, done='', n
                   ) % (quote_page.icon('file-text'), E(action, quote=True), E(passkey, quote=True), value('amount') or E(('%d,%02d' % divmod(s['missing_cents'] or s['balance_cents'], 100))), bad('amount'),
                        (now.date().isoformat() if now else ''), value('paid_on'), bad('paid_on'), options, bad('account'), value('reference'), bad('reference'), bad('file'), value('note'), quote_page.icon('circle-check'))
     wa = quote_page.whatsapp(_wa(quote, order))
-    contact = '<a class="qp-btn qp-btn-ghost qp-btn-s qp-noprint" href="%s" target="_blank" rel="noopener noreferrer">%s<span>Consultar sobre mi transferencia</span></a>' % (E(wa, quote=True), quote_page.icon('message-circle')) if wa else ''
+    # 1.24.1 · La consulta se registra en el Centro de Atenciones y el acuse sale por WhatsApp Business (payment_inquiry). Si no se pudo
+    # registrar, se ofrece el enlace directo de WhatsApp como antes.
+    if inquiry and not inquiry.get('recorded'):
+        notice += ('<section class="qp-panel qp-notice" data-tone="warn" role="alert">%s<div><h2>No pudimos registrar su consulta automáticamente</h2>'
+                   '<p>Escríbanos por WhatsApp con el botón «Escribir por WhatsApp» y le atenderemos.</p></div></section>') % quote_page.icon('triangle-alert')
+        contact = ('<a class="qp-btn qp-btn-ghost qp-btn-s qp-noprint" href="%s" target="_blank" rel="noopener noreferrer">%s<span>Escribir por WhatsApp</span></a>'
+                   % (E(wa, quote=True), quote_page.icon('message-circle'))) if wa else ''
+    else:
+        if inquiry:
+            notice += ('<section class="qp-panel qp-notice" data-tone="ok" role="status">%s<div><h2>Consulta recibida</h2><p>%s</p></div></section>'
+                       % (quote_page.icon('circle-check'), E(payment_inquiry.notice(inquiry))))
+        contact = ('<form class="qp-noprint" method="post" action="%s" enctype="multipart/form-data"><input type="hidden" name="passkey" value="%s">'
+                   '<input type="hidden" name="consulta" value="1"><button class="qp-btn qp-btn-ghost qp-btn-s" type="submit" data-qp-submit>%s<span>Consultar sobre mi transferencia</span></button></form>'
+                   % (E(action, quote=True), E(passkey, quote=True), quote_page.icon('message-circle')))
     if back:
         contact += '<a class="qp-btn qp-btn-ghost qp-btn-s qp-noprint" href="%s"><span>Volver a mi seguimiento</span></a>' % E(back, quote=True)
     state = ('<section class="qp-panel qp-pay-panel"><h2 class="qp-h2">%sEstado del pago</h2><p class="qp-pay-state" data-tone="%s">%s</p>%s%s%s</section>'
@@ -139,6 +153,8 @@ def handle(c, token, quote, link, order, form, upload, now, broken=''):
         return public_identity.confirm(pay_page(c, token, passkey, quote, order, now=now)), None
     if not quotes.valid_passkey(link, passkey, now):
         return identify(token, quote, order, 'La comprobación de identidad caducó. Vuelve a escribir los cuatro dígitos.', now), None
+    if form.get('consulta'):
+        return pay_page(c, token, passkey, quote, order, now=now, inquiry=payment_inquiry.register(c, quote, now)), None
     if broken:
         return pay_page(c, token, passkey, quote, order, {'form': broken}, form, now=now), None
     try:
@@ -161,6 +177,8 @@ def portal(c, tracking, oid, quote_id, order, now, form=None, upload=None):
     place = {'action': '/s/%s/cuenta/pago/%d' % (tracking, quote_id), 'back': '/s/%s/cuenta/seguimiento' % tracking}
     if form is None:
         return pay_page(c, '', '', quote, order, now=now, **place), None
+    if form.get('consulta'):
+        return pay_page(c, '', '', quote, order, now=now, inquiry=payment_inquiry.register(c, quote, now), **place), None
     try:
         proof_id, repeated = pd.receive(c, quote, form, upload, now)
     except pd.PaymentError as error:
