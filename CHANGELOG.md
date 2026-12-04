@@ -6,7 +6,11 @@ Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas
 
 ## v1.24.2 — 2026-12-03 21:14 (UTC-05:00)
 
-Corrección: el botón principal del panel de migraciones siempre responde.
+Corrección del botón del panel de migraciones y registro de la consulta de pago desde el portal.
+
+### Nuevas funcionalidades
+
+- Consulta de pago desde el portal del presupuesto: registra la atención y envía el acuse por WhatsApp Business (cambio integrado el 03/12/2026, ya presente en producción desde las 20:02 sin versión registrada).
 
 ### Errores corregidos
 

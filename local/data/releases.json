@@ -12,9 +12,11 @@
       "date": "2026-12-03T21:14:09-05:00",
       "type": "patch",
       "status": "publicada",
-      "summary": "Corrección: el botón principal del panel de migraciones siempre responde.",
+      "summary": "Corrección del botón del panel de migraciones y registro de la consulta de pago desde el portal.",
       "changes": {
-        "features": [],
+        "features": [
+          "Consulta de pago desde el portal del presupuesto: registra la atención y envía el acuse por WhatsApp Business (cambio integrado el 03/12/2026, ya presente en producción desde las 20:02 sin versión registrada)."
+        ],
         "improvements": [],
         "fixes": [
           "Sistema → Migraciones: el botón principal ya no queda apagado. Sin migraciones pendientes se llama «Comprobar ahora» y, al pulsarlo, confirma «Todo al día» o explica por qué la siguiente no se aplica."
