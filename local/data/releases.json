@@ -8,6 +8,24 @@
   },
   "releases": [
     {
+      "version": "1.24.2",
+      "date": "2026-12-03T21:14:09-05:00",
+      "type": "patch",
+      "status": "publicada",
+      "summary": "Corrección: el botón principal del panel de migraciones siempre responde.",
+      "changes": {
+        "features": [],
+        "improvements": [],
+        "fixes": [
+          "Sistema → Migraciones: el botón principal ya no queda apagado. Sin migraciones pendientes se llama «Comprobar ahora» y, al pulsarlo, confirma «Todo al día» o explica por qué la siguiente no se aplica."
+        ],
+        "security": [],
+        "performance": []
+      },
+      "published_by": "Kike-os",
+      "authorized_by": "Kike-os"
+    },
+    {
       "version": "1.24.1",
       "date": "2026-12-03T11:26:21-05:00",
       "type": "patch",
