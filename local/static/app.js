@@ -324,6 +324,9 @@ function initNotifications(){
  async function load(){
   if(document.hidden&&!mailPrefs().desktop)return;
   try{const data=await api('/api/notifications');const fresh=known===null?[]:data.items.filter(item=>!item.read&&!known.has(item.key));state=data;
+   // ADI Sleep Intelligence 2.0: ADI lee las mismas notificaciones (sin consultas propias) para mostrar «novedad» o «crítico» y despertar.
+   {const open=data.items.filter(i=>!i.read&&i.group!=='resolved');document.dispatchEvent(new CustomEvent('adi:notifications',{detail:{unread:data.unread||0,critical:open.filter(i=>i.priority==='critica').length,
+    high:open.filter(i=>i.priority==='alta').length,fresh:fresh.length,titles:open.slice(0,5).map(i=>({title:i.title,priority:i.priority,href:i.href||''}))}}));}
    // Preferencias de la cuenta: al entrar en otro equipo se aplican las guardadas en el servidor.
    if(!adopted){adopted=true;if(data.prefs){prefs={...prefs,...data.prefs};try{localStorage.setItem(prefsKey,JSON.stringify(prefs));}catch{}}if(!prefs.pinned)prefs.open=prefs.open&&shell.dataset.panel!=='closed';paintTools();layout();}
    if(data.app_version&&data.app_version!==autoUpdate.loaded)checkVersion();

@@ -15285,3 +15285,19 @@ body[data-page=dashboard] .bkr-card:hover{border-color:#3B82F6}
 .fxi-int li[data-status=correcto]{--p:#34D399}.fxi-int li[data-status=revisar]{--p:#F87171}
 .fxi-int li strong{color:var(--inv-text,#E6EEFC)}.fxi-int li small{grid-column:2;color:#C7D4EA;overflow-wrap:anywhere}
 @media(max-width:480px){.fxi-int li{grid-template-columns:1fr}.fxi-int li small{grid-column:1}}
+/* ADI Sleep Intelligence 2.0 (v1.25.0): descanso, sueño, novedad y crítico. Solo visual: la supervisión programada del servidor sigue. */
+#adi-widget.adi-v2[data-presence=resting] .adi-toggle .adi-online{--dot:#c9a46a;animation:none}
+#adi-widget.adi-v2[data-presence=sleeping] .adi-toggle .adi-online{--dot:#818cf8;animation:none;opacity:.8}
+#adi-widget.adi-v2[data-presence=alert] .adi-toggle .adi-online{--dot:#60a5fa;animation:adi-dot-alert 2.4s ease-in-out infinite}
+#adi-widget.adi-v2[data-presence=critical] .adi-toggle .adi-online{--dot:#f87171;animation:adi-dot-critical 1.2s ease-in-out infinite}
+@keyframes adi-dot-alert{0%,100%{box-shadow:0 0 0 0 #60a5fa00}50%{box-shadow:0 0 7px 2px #60a5fa99}}
+@keyframes adi-dot-critical{0%,100%{box-shadow:0 0 0 0 #f8717100}50%{box-shadow:0 0 9px 3px #f87171b3}}
+#adi-widget .adi-toggle{position:relative}
+#adi-widget[data-presence=resting] .adi-toggle::after,#adi-widget[data-presence=sleeping] .adi-toggle::after,#adi-widget[data-presence=critical] .adi-toggle::after{position:absolute;left:-4px;top:-6px;z-index:4;display:grid;place-items:center;min-width:22px;height:22px;padding:0 5px;border:1px solid #2a4266;border-radius:999px;background:#0b1626f2;color:#e5edf9;font:700 11px/1 Inter,system-ui,sans-serif;pointer-events:none}
+#adi-widget[data-presence=resting] .adi-toggle::after{content:"☕";font-size:12px}
+#adi-widget[data-presence=sleeping] .adi-toggle::after{content:"☾ z";color:#c7d2fe;animation:adi-zzz 3.6s ease-in-out infinite}
+#adi-widget[data-presence=critical] .adi-toggle::after{content:"!";border-color:#f87171;color:#fecaca}
+#adi-widget[data-presence=sleeping] .adi-toggle .adi-orb{filter:saturate(.55) brightness(.78);transition:filter .8s ease}
+#adi-widget[data-presence=resting] .adi-toggle .adi-orb{filter:saturate(.8) brightness(.9);transition:filter .8s ease}
+@keyframes adi-zzz{0%,100%{transform:translateY(0);opacity:.75}50%{transform:translateY(-3px);opacity:1}}
+@media(prefers-reduced-motion:reduce){#adi-widget[data-presence] .adi-toggle::after{animation:none!important}#adi-widget.adi-v2[data-presence=alert] .adi-toggle .adi-online,#adi-widget.adi-v2[data-presence=critical] .adi-toggle .adi-online{animation:none!important}}

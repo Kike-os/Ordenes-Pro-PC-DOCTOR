@@ -25,7 +25,7 @@
  // Tonos breves generados en el navegador; solo suenan si la persona ya interactuó con la página y no los desactivó.
 // Esfera 3D (WebGL): lee el estado real del asistente en cada cuadro. Si el navegador no ofrece WebGL queda la esfera CSS como alternativa ligera.
  const orbState={level:0,busy:false,speaking:false,listening:false,dim:false,beatAt:0,pressAt:-1e9};let orb3d=null;
- const readOrb=()=>{orbState.busy=root.classList.contains('adi-busy');orbState.speaking=root.dataset.voice==='speaking';orbState.listening=root.dataset.voice==='listening';orbState.still=prefs.motion===false;orbState.error=root.dataset.orb==='error';orbState.dim=root.dataset.state==='offline'||root.dataset.state==='closed';
+ const readOrb=()=>{orbState.busy=root.classList.contains('adi-busy');orbState.speaking=root.dataset.voice==='speaking';orbState.listening=root.dataset.voice==='listening';orbState.still=prefs.motion===false||root.dataset.idle==='sleeping';orbState.dim=root.dataset.idle==='sleeping';orbState.error=root.dataset.orb==='error';orbState.dim=orbState.dim||root.dataset.state==='offline'||root.dataset.state==='closed';
   // Sin medidor de volumen (teléfonos), el núcleo responde al inicio y fin de voz que informa el reconocimiento.
   if(!root.dataset.meter)orbState.level=orbState.listening?(root.dataset.heard?.55:.12):0;
   // Voz natural: amplitud real del audio que suena en este instante (envolvente calculada al recibirlo). Con la voz del navegador no hay
@@ -86,10 +86,27 @@
  const voiceLabels={listening:'Escuchando…',processing:'Preparando respuesta…',speaking:'ADI está hablando'};
  // Indicador de presencia (el punto de la esfera): refleja el estado REAL de ADI —conexión, micrófono, petición en curso, voz y asesor—.
  // Lo actualizan los propios eventos (cambios de clase y de data-voice, conexión del navegador); no hay temporizadores que simulen estados.
- const presenceText={available:'ADI · Disponible para ayudarte',listening:'Escuchando…',processing:'Preparando respuesta…',speaking:'ADI está hablando',waiting:'Esperando a un asesor',advisor:'Asesor conectado',offline:'Sin conexión · reintentando'};
+ const presenceText={available:'ADI · Disponible para ayudarte',listening:'Escuchando…',processing:'Preparando respuesta…',speaking:'ADI está hablando',waiting:'Esperando a un asesor',advisor:'Asesor conectado',offline:'Sin conexión · reintentando',
+  resting:'ADI en descanso · la supervisión sigue activa',sleeping:'ADI durmiendo · la supervisión del servidor sigue activa',alert:'ADI tiene novedades para ti',critical:'ADI · incidencia crítica: revisa las notificaciones'};
+ // ADI Sleep Intelligence 2.0: descanso y sueño SOLO por inactividad real de la persona (sin teclado, puntero ni toque); novedad y crítico
+ // salen de las notificaciones reales que ya carga el panel. Son estados visuales: la supervisión programada del servidor nunca se detiene.
+ const idle={rest:(prefs.restMin??5)*60000,sleep:(prefs.sleepMin??15)*60000,last:Date.now(),mode:'',since:0,news:{unread:0,critical:0,high:0,titles:[]},seenAt:0,timer:0};
+ function idleTick(){clearTimeout(idle.timer);if(document.hidden)return;const quiet=Date.now()-idle.last;const next=quiet>=idle.sleep?'sleeping':quiet>=idle.rest?'resting':'';
+  if(next!==idle.mode){if(!idle.mode&&next)idle.since=idle.news.unread;idle.mode=next;root.dataset.idle=next;paintPresence();}
+  idle.timer=setTimeout(idleTick,next==='sleeping'?60000:Math.max(1000,(next?idle.sleep:idle.rest)-quiet+50));}
+ function wake(){const was=idle.mode;idle.last=Date.now();if(was){idle.mode='';delete root.dataset.idle;paintPresence();if(staff&&idle.news.unread>idle.since)idle.pending=true;}idleTick();}
+ for(const kind of ['pointerdown','keydown','touchstart','wheel'])addEventListener(kind,wake,{capture:true,passive:true});
+ addEventListener('pointermove',()=>{if(idle.mode||Date.now()-idle.last>30000)wake();},{passive:true});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)idleTick();});
+ document.addEventListener('adi:notifications',event=>{const d=event.detail||{};const before=idle.news;idle.news=d;
+  // Una novedad crítica o nueva despierta a ADI visualmente (no suena en modo silencio).
+  if(idle.mode&&(d.critical>before.critical||d.fresh)){idle.mode='';delete root.dataset.idle;idle.last=Date.now();idleTick();}
+  paintPresence();});
+
  const presenceTip=el('span','','adi-presence-tip');presenceTip.setAttribute('aria-hidden','true');toggle.after(presenceTip);
  function presenceOf(){if(failures>=3||navigator.onLine===false)return 'offline';const v=root.dataset.voice;if(v==='listening')return 'listening';if(v==='speaking')return 'speaking';
-  if(v==='processing'||root.classList.contains('adi-busy')||transient==='consulting')return 'processing';if(state==='waiting'||transient==='requesting')return 'waiting';if(state==='advisor')return 'advisor';return 'available';}
+  if(v==='processing'||root.classList.contains('adi-busy')||transient==='consulting')return 'processing';if(state==='waiting'||transient==='requesting')return 'waiting';if(state==='advisor')return 'advisor';
+  if(staff&&idle.news.critical)return 'critical';if(staff&&idle.news.unread&&!idle.mode)return 'alert';if(idle.mode)return idle.mode;return 'available';}
  function paintPresence(){const now=presenceOf();if(root.dataset.presence!==now)root.dataset.presence=now;tx(presenceTip,presenceText[now]);
   const base=unread?(EN()?'Open ADI assistant: '+unread+(unread===1?' new message':' new messages'):'Abrir asistente ADI: '+unread+(unread===1?' mensaje nuevo':' mensajes nuevos')):T('Abrir asistente ADI');toggle.setAttribute('aria-label',base+' · '+T(presenceText[now]).replace(/^ADI · /,''));toggle.removeAttribute('title');}
  function paint(){const shown=failures>=3?'offline':transient||state;root.dataset.state=shown;tx(status,(shown==='adi'||shown==='consulting')&&voiceLabels[root.dataset.voice]||labels[shown]);human.hidden=state==='advisor';human.disabled=state==='waiting'||transient==='requesting';tx(human,state==='waiting'?'Solicitud enviada: esperando a soporte técnico':transient==='requesting'?'Contactando…':'Contactar soporte técnico');paintPresence();}
@@ -245,7 +262,9 @@
  voiceSelect.addEventListener('change',()=>{prefs.voiceName=voiceSelect.value;prefs.voice=true;savePrefs();paintVoice();speak(T(SAMPLE));});voiceSelect.addEventListener('click',event=>event.stopPropagation());
  if(canSpeak){fillVoices();speechSynthesis.addEventListener?.('voiceschanged',fillVoices);}
  function setMenu(open){menu.hidden=!open;more.setAttribute('aria-expanded',String(open));}
- function setOpen(open,focus=true){clearTimeout(closing);let refocus=false;if(!open){setMenu(false);endTalk();hush();recognizer?.abort();}if(!open)closeHead();if(open){panel.hidden=false;panel.classList.remove('adi-leaving');openHead();pinned=true;autoHidden=false;unread=0;showBadge();root.classList.remove('adi-pulse');poll();if(staff&&!alertsShown)staffAlerts();else if(root.dataset.mode==='team'&&!alertsShown){alertsShown=true;note('Este es el chat de atención a clientes. La consulta de órdenes, presupuestos, citas y licencias con ADI está disponible para administración.');}bottom();grow();if(focus)input.focus();}else if(!panel.hidden){panel.classList.add('adi-leaving');const done=()=>{panel.hidden=true;panel.classList.remove('adi-leaving');};matchMedia('(prefers-reduced-motion:reduce)').matches?done():closing=setTimeout(done,180);refocus=focus;}
+ function awaySummary(){if(!idle.pending)return;idle.pending=false;const n=idle.news;const lines=n.titles.slice(0,5).map(i=>'• '+(i.priority==='critica'?'[Crítica] ':i.priority==='alta'?'[Alta] ':'')+i.title);
+  draw([{id:++adminSeq+1e9,author:'adi',content:'Mientras no estabas: '+n.unread+(n.unread===1?' novedad sin leer':' novedades sin leer')+(n.critical?' ('+n.critical+' crítica'+(n.critical===1?'':'s')+')':'')+'.\n'+lines.join('\n'),created_at:new Date().toISOString()}]);}
+ function setOpen(open,focus=true){if(open&&staff)setTimeout(awaySummary,0);clearTimeout(closing);let refocus=false;if(!open){setMenu(false);endTalk();hush();recognizer?.abort();}if(!open)closeHead();if(open){panel.hidden=false;panel.classList.remove('adi-leaving');openHead();pinned=true;autoHidden=false;unread=0;showBadge();root.classList.remove('adi-pulse');poll();if(staff&&!alertsShown)staffAlerts();else if(root.dataset.mode==='team'&&!alertsShown){alertsShown=true;note('Este es el chat de atención a clientes. La consulta de órdenes, presupuestos, citas y licencias con ADI está disponible para administración.');}bottom();grow();if(focus)input.focus();}else if(!panel.hidden){panel.classList.add('adi-leaving');const done=()=>{panel.hidden=true;panel.classList.remove('adi-leaving');};matchMedia('(prefers-reduced-motion:reduce)').matches?done():closing=setTimeout(done,180);refocus=focus;}
   // El foco vuelve a la esfera después de quitar «adi-open»: acoplada al acceso, la esfera está oculta mientras el chat sigue abierto.
   toggle.setAttribute('aria-expanded',String(open));root.classList.toggle('adi-open',open);if(refocus)toggle.focus();}
  const isOpen=()=>root.classList.contains('adi-open');
