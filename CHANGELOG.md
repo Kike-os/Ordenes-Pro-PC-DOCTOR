@@ -12,6 +12,7 @@ Corrección: aprobación de migraciones más sencilla y mensaje correcto en Auto
 
 - La aprobación de migraciones acepta «APLICAR» seguido del número (por ejemplo, APLICAR 145) y el texto pegado con comillas o espacios de más; antes exigía el nombre completo exacto.
 - AutoCare: cuando una migración espera la aprobación de administración, ya no indica que la base de datos no responde; explica cómo aprobarla.
+- Sistema → Migraciones: el botón principal dice «Aprobar y aplicar 145…» cuando la siguiente migración necesita aprobación, y si está desactivado muestra el motivo por escrito.
 
 ## v1.24.0 — 2026-12-03 09:06 (UTC-05:00)
 
