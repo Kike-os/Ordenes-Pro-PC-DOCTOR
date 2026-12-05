@@ -4258,7 +4258,8 @@ function executiveOrderPanel(order){
    build(inner){inner.append(orderTrackingSection(order,active=>{state.textContent=active?'Activo':'Desactivado';state.dataset.tone=active?'verde':'gris';}));}});}
  // ---- 3. Autorizaciones (+ ADI Privacy Guard 1.0)
  {const a=order.access_authorization,ca=order.client_authorization,p=order.authorization_profile,pg=order.privacy_guard,needsAccess=!p||(p.sections||['os','files','risk']).some(k=>k==='os'||k==='files');
-  const tech=a?(a.decision==='authorized'?['Acceso: autorizado','verde']:['Acceso: no autorizado','ambar']):needsAccess?['Acceso: no consta','ambar']:['Acceso: no aplica','gris'];
+  const os=pg?.items?.find(item=>item.key==='os_access');
+  const tech=os&&['authorized','denied','revoked'].includes(os.status)?['Sistema operativo: '+os.status_label.toLowerCase(),os.status==='authorized'?'verde':'rojo']:needsAccess?['Sistema operativo: pendiente','ambar']:['Sistema operativo: no aplica','gris'];
   const dig=ca?['Digital: '+({pending:'pendiente',signed:'firmada',rejected:'no autorizada',expired:'enlace caducado',revoked:'enlace reemplazado',locked:'bloqueada'}[ca.status]||ca.status_label.toLowerCase()),ca.status==='signed'?'verde':ca.status==='pending'?'ambar':ca.status==='rejected'?'rojo':'gris']:['Digital: sin enlace','gris'];
   const privTone={green:'verde',blue:'azul',yellow:'ambar',red:'rojo',gray:'gris'}[pg?.indicator?.code]||'gris';
   const priv=pg?['Privacidad: '+(pg.indicator?.label||pg.indicator?.code||'sin datos'),privTone]:['Privacidad: sin datos','gris'];
@@ -9359,12 +9360,19 @@ function appendPrivacyGuard(root,order){
  if(!['administrador','tecnico'].includes(currentUser?.role))return;
  const section=el('section',undefined,'terms-evidence privacy-guard'),guard=order.privacy_guard||{},policy=order.privacy_policy||{},creds=order.privacy_credentials||[];
  const head=el('div',undefined,'privacy-guard-head'),badge=el('span',guard.indicator?.label||'Sin indicador','privacy-indicator');
- badge.dataset.tone=privacyTone(guard.indicator?.code);head.append(el('h3','ADI Privacy Guard'),badge);section.append(head);
+ const items=guard.items||[];
+ badge.dataset.tone=privacyTone(guard.indicator?.code);head.append(el('h3','ADI Authorization Center 3.0 — Enterprise Premium'),badge);section.append(head);
+ if(items.length){const summary=el('ul',undefined,'privacy-authorization-summary');
+  for(const [status,label] of [['authorized','Autorizados'],['pending','Pendientes'],['denied','Rechazados'],['revoked','Revocados']]){
+   const total=items.filter(item=>item.status===status).length;
+   if(total)summary.append(el('li',label+' '+total));}
+  section.append(summary);}
  section.append(el('p',(policy.code||'PCD-POL-ST-001')+' v'+(policy.version||guard.policy_version||'—')+(policy.effective_date?' · vigente '+policy.effective_date:'')+(guard.open_incidents?' · '+guard.open_incidents+' incidencia(s) abierta(s)':''),'small'));
  if(!guard.personal_access_needed)section.append(el('p','Para este equipo el acceso a información personal no es requerido por el perfil de autorizaciones.','privacy-note'));
  const list=el('ul',undefined,'privacy-scope-list');
- for(const item of guard.items||[]){const li=el('li'),mark=el('b',item.status_label||item.status);mark.dataset.status=item.status||'pending';
+ for(const item of items){const li=el('li'),mark=el('b',item.status_label||item.status);mark.dataset.status=item.status||'pending';
   const meta=el('div',undefined,'privacy-scope-meta');meta.append(el('strong',item.label||item.key),el('small',item.purpose||item.default_purpose||''));
+  if(item.source==='staff_intake')meta.append(el('small','Decisión documentada por el personal en recepción'));
   if(item.granted_at)meta.append(el('small','Registrado: '+formatOrderDate(item.granted_at)+(item.evidence_hash?' · huella '+item.evidence_hash.slice(0,12)+'…':'')));
   const acts=el('div',undefined,'privacy-scope-acts');
   if(['administrador','tecnico'].includes(currentUser?.role)){
@@ -9387,19 +9395,22 @@ function appendPrivacyGuard(root,order){
  tools.append(button('Ver auditoría',async()=>{try{const r=await api('/api/orders/'+order.id+'/privacy/audit');const d=smallDialog('Auditoría de privacidad · '+order.code);const ul=el('ul',undefined,'privacy-audit-list');for(const ev of r.events||[])ul.append(Object.assign(el('li'),{textContent:formatOrderDate(ev.created_at)+' · '+(ev.actor_name||'sistema')+' · '+ev.event_type+(ev.detail?' · '+ev.detail:'')}));if(!ul.children.length)ul.append(el('li','Sin eventos registrados.'));d.append(ul);}catch(error){toast(error.message,'error');}},'secondary'));
  tools.append(button('Registrar incidencia',async()=>{const title=await askText('Incidencia de privacidad','Título descriptivo','','Continuar',160);if(!title||title.trim().length<8)return;const description=await askText('Detalle','Qué ocurrió (sin pegar contraseñas ni datos sensibles)','','Registrar',2000);if(description===null)return;
   try{await api('/api/orders/'+order.id+'/privacy/incident',{category:'other',severity:'medium',title:title.trim(),description:String(description||'')});toast('Incidencia registrada.','success');await showOrderDetail(order.id);}catch(error){toast(error.message,'error');}},'secondary'));
- tools.append(button('Historial de autorizaciones',()=>openPrivacyHistory(order),'secondary'));
  tools.append(button('Alertas',async()=>{try{const r=await api('/api/orders/'+order.id+'/privacy/alerts');const d=smallDialog('Alertas de privacidad · '+order.code);const ul=el('ul',undefined,'privacy-audit-list privacy-history-list');for(const a of r.alerts||[]){const li=el('li');li.append(el('strong',a.title),el('small',a.severity_label+' · '+a.status_label+' · '+formatOrderDate(a.created_at)+(a.detail?' · '+a.detail:'')));ul.append(li);}if(!ul.children.length)ul.append(el('li','Sin alertas registradas.'));d.append(ul);}catch(error){toast(error.message,'error');}},'secondary'));
  tools.append(button('Enlace de consentimiento',()=>openPrivacyConsentLinks(order),'secondary'));
- section.append(tools,el('small','Privacy Guard no certifica cumplimiento externo: registra controles internos y evidencia real.','privacy-note'));
+ const history=el('details',undefined,'privacy-authorization-history'),historyBody=el('div');
+ history.append(el('summary','Historial de autorizaciones'),historyBody);
+ history.addEventListener('toggle',()=>{if(history.open)loadPrivacyHistory(order,historyBody);});
+ section.append(tools,history,el('small','Privacy Guard registra controles internos y evidencia de cada decisión.','privacy-note'));
  root.append(section);
 }
 // ADI Privacy Guard 2.0 · historial inmutable de cambios por alcance.
-async function openPrivacyHistory(order){
- let rows;try{rows=(await api('/api/orders/'+order.id+'/privacy/history')).history||[];}catch(error){toast(error.message,'error');return;}
- const d=smallDialog('Historial de autorizaciones · '+order.code);const ul=el('ul',undefined,'privacy-audit-list privacy-history-list');
+async function loadPrivacyHistory(order,body){
+ body.replaceChildren(el('p','Cargando historial…','small'));
+ let rows;try{rows=(await api('/api/orders/'+order.id+'/privacy/history')).history||[];}catch(error){body.replaceChildren(el('p',error.message,'small'));return;}
+ const ul=el('ul',undefined,'privacy-audit-list privacy-history-list');
  const origin={staff:'Personal',client_link:'Cliente · enlace seguro',system:'Sistema',import:'Importación',client_portal:'Portal del cliente'};
  for(const h of rows){const li=el('li');li.append(el('strong',h.scope_label+': '+h.previous_label+' → '+h.new_label),el('small',formatOrderDate(h.created_at)+' · '+(origin[h.source]||h.source)+(h.actor_label?' · '+h.actor_label:'')+(h.evidence_hash?' · huella '+h.evidence_hash.slice(0,12)+'…':'')));ul.append(li);}
- if(!ul.children.length)ul.append(el('li','Sin cambios registrados todavía.'));d.append(ul);
+ if(!ul.children.length)ul.append(el('li','Sin cambios registrados todavía.'));body.replaceChildren(ul);
 }
 // ADI Privacy Guard 2.0 · enlace seguro de consentimiento: se genera y se copia; nunca se envía automáticamente.
 async function openPrivacyConsentLinks(order){

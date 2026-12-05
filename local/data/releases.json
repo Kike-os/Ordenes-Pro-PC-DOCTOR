@@ -8,6 +8,26 @@
   },
   "releases": [
     {
+      "version": "1.25.1",
+      "date": "2026-12-04T20:39:32-05:00",
+      "type": "patch",
+      "status": "publicada",
+      "summary": "Sincronización de permisos de recepción con Privacy Guard y mejoras en el panel de autorizaciones.",
+      "changes": {
+        "features": [],
+        "improvements": [
+          "Autorizaciones de la orden: resumen por estado, procedencia de la decisión e historial desplegable en el panel compacto."
+        ],
+        "fixes": [
+          "Privacy Guard refleja los permisos explícitos de acceso al sistema operativo y respaldo registrados en recepción y respeta las decisiones posteriores."
+        ],
+        "security": [],
+        "performance": []
+      },
+      "published_by": "Kike-os",
+      "authorized_by": "Usuario solicitante (autorización expresa en esta sesión)"
+    },
+    {
       "version": "1.25.0",
       "date": "2026-12-04T14:27:32-05:00",
       "type": "minor",

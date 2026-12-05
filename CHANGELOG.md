@@ -4,6 +4,18 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.25.1 — 2026-12-04 20:39 (UTC-05:00)
+
+Sincronización de permisos de recepción con Privacy Guard y mejoras en el panel de autorizaciones.
+
+### Mejoras realizadas
+
+- Autorizaciones de la orden: resumen por estado, procedencia de la decisión e historial desplegable en el panel compacto.
+
+### Errores corregidos
+
+- Privacy Guard refleja los permisos explícitos de acceso al sistema operativo y respaldo registrados en recepción y respeta las decisiones posteriores.
+
 ## v1.25.0 — 2026-12-04 14:27 (UTC-05:00)
 
 Comprobantes de apertura, mejoras en Caja y alertas financieras de ADI.

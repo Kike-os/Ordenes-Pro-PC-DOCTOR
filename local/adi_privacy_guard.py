@@ -34,7 +34,7 @@ DOC_VERSION = '1.1'
 # Alcances independientes; todos inician desactivados / pendientes.
 SCOPES = (
     ('os_access', 'Acceso técnico al sistema operativo',
-     'Ingreso al sistema y pruebas de funcionamiento con la sesión autorizada.'),
+     'Ingreso al sistema operativo para el servicio descrito.'),
     ('backup', 'Respaldo de información',
      'Copia de seguridad de datos específicos necesarios para el servicio.'),
     ('file_recovery', 'Recuperación de archivos',
@@ -337,6 +337,28 @@ def _rows_for_order(c, order_id):
     ).fetchall()]
 
 
+def _effective_rows(c, order_id):
+    rows = {row['scope_key']: row for row in _rows_for_order(c, order_id)}
+    recorded = c.execute(
+        "SELECT id, decision, permissions, recorded_at FROM order_access_consents "
+        "WHERE order_id=? AND action='technical' ORDER BY id DESC LIMIT 1",
+        (order_id,),
+    ).fetchone()
+    if not recorded or recorded['decision'] != 'authorized':
+        return rows
+    permissions = json.loads(recorded['permissions'])
+    for scope, permission in {'os_access': 'operating_system', 'backup': 'backup'}.items():
+        row = rows.get(scope, {})
+        if permissions.get(permission) is not True or row.get('status', 'pending') != 'pending' or row.get('evidence') or row.get('evidence_hash'):
+            continue
+        rows[scope] = {
+            **row, 'scope_key': scope, 'status': 'authorized',
+            'source': 'staff_intake', 'granted_at': recorded['recorded_at'],
+            'purpose': '', 'policy_version': '', 'access_consent_id': recorded['id'],
+        }
+    return rows
+
+
 def bootstrap_order(c, order, user=None, now=None, source='system'):
     """Crea filas pendientes para cada alcance si la orden aún no las tiene. No autoriza nada."""
     user = as_user(user)
@@ -537,7 +559,8 @@ def indicator_for(rows, *, open_incidents=0, personal_access_needed=True):
 
 
 def authorization_summary(c, order):
-    rows = _rows_for_order(c, order['id'])
+    by_key = _effective_rows(c, order['id'])
+    rows = list(by_key.values())
     open_incidents = c.execute(
         "SELECT COUNT(*) FROM privacy_incidents WHERE order_id=? AND status!='closed'",
         (order['id'],),
@@ -547,7 +570,6 @@ def authorization_summary(c, order):
     sections = profile.get('sections')
     personal_needed = True if sections is None else bool(set(sections or []) & {'os', 'files', 'risk'})
     indicator = indicator_for(rows, open_incidents=open_incidents, personal_access_needed=personal_needed)
-    by_key = {r['scope_key']: r for r in rows}
     items = []
     for key, label, purpose in SCOPES:
         row = by_key.get(key)
@@ -564,6 +586,7 @@ def authorization_summary(c, order):
             'evidence_hash': (row or {}).get('evidence_hash') or '',
             'policy_version': (row or {}).get('policy_version') or '',
             'source': (row or {}).get('source') or '',
+            'access_consent_id': (row or {}).get('access_consent_id'),
             'updated_at': (row or {}).get('updated_at') or '',
         })
     return {
@@ -1040,11 +1063,7 @@ def dashboard(c, now=None):
 
 def assert_scope_allowed(c, order_id, scope_key):
     """True solo si existe autorización expresa vigente para el alcance."""
-    row = c.execute(
-        "SELECT status FROM order_privacy_authorizations WHERE order_id=? AND scope_key=? "
-        "ORDER BY id DESC LIMIT 1",
-        (order_id, scope_key),
-    ).fetchone()
+    row = _effective_rows(c, order_id).get(scope_key)
     return bool(row and row['status'] == 'authorized')
 
 
@@ -1395,7 +1414,7 @@ def consent_failures(c, link):
 
 def consent_items(c, order_id):
     """Alcances que se muestran al cliente con su estado actual y si puede autorizarlos desde el enlace."""
-    by_key = {r['scope_key']: r for r in _rows_for_order(c, order_id)}
+    by_key = _effective_rows(c, order_id)
     out = []
     for key, label, purpose in SCOPES:
         row = by_key.get(key) or {}
@@ -1403,7 +1422,8 @@ def consent_items(c, order_id):
         if status == 'not_required':
             continue
         out.append({'key': key, 'label': label, 'purpose': row.get('purpose') or purpose, 'status': status,
-                    'status_label': STATUS_LABELS.get(status, status), 'can_authorize': key not in CONSENT_DESTRUCTIVE})
+                    'status_label': STATUS_LABELS.get(status, status), 'source': row.get('source', ''),
+                    'can_authorize': key not in CONSENT_DESTRUCTIVE})
     return out
 
 
@@ -1457,12 +1477,13 @@ def consent_submit(c, link, order, form, ip, now):
     _link_history(c, link, 'active', 'used', 'decisiones registradas', now, source='client_link')
     changed = []
     for key, value in wanted.items():
-        if current[key]['status'] == value:
+        previous = current[key]['status']
+        if previous == value and current[key]['source'] != 'staff_intake':
             continue
         row = dict(c.execute('SELECT * FROM order_privacy_authorizations WHERE order_id=? AND scope_key=? ORDER BY id DESC LIMIT 1',
                              (link['order_id'], key)).fetchone())
         evidence = {
-            'scope': key, 'status': value, 'previous_status': row['status'], 'at': when, 'source': 'client_link',
+            'scope': key, 'status': value, 'previous_status': previous, 'at': when, 'source': 'client_link',
             'method': CONSENT_METHOD, 'link_id': link['id'], 'ip_hash': ip_hash(ip),
             'policy_code': POLICY_CODE, 'policy_version': policy['version'] if policy else DOC_VERSION,
         }
@@ -1474,12 +1495,12 @@ def consent_submit(c, link, order, form, ip, now):
              when if value == 'authorized' else row.get('granted_at') or '',
              when if value == 'revoked' else row.get('revoked_at') or '', 'client_link', when, row['id']),
         )
-        record_history(c, link['order_id'], row['id'], key, row['status'], value, source='client_link',
+        record_history(c, link['order_id'], row['id'], key, previous, value, source='client_link',
                        purpose=row.get('purpose') or '', evidence_hash=digest(blob),
                        policy_version=evidence['policy_version'], detail=CONSENT_METHOD, now=now)
         log_event(c, 'authorization_' + value, order_id=link['order_id'], client_id=link.get('client_id'),
                   detail=SCOPE_LABELS[key] + ' · enlace seguro', ip=ip, now=now)
-        if value == 'revoked' or (value == 'denied' and row['status'] == 'authorized'):
+        if value == 'revoked' or (value == 'denied' and previous == 'authorized'):
             raise_alert(c, 'consent_revoked_by_client', 'low', ALERT_TYPES['consent_revoked_by_client'],
                         detail=SCOPE_LABELS[key] + '. Detenga cualquier operación de ese alcance.',
                         order_id=link['order_id'], client_id=link.get('client_id'), meta={'scope': key}, now=now)

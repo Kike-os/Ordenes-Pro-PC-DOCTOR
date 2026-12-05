@@ -57,6 +57,32 @@ class PrivacyGuardTests(unittest.TestCase):
         self.assertTrue(all(item['status'] == 'pending' for item in guard['items']))
         self.assertIsInstance(detail['body']['order'].get('privacy_credentials'), list)
 
+    def test_intake_projects_only_explicit_permissions_and_respects_revocation(self):
+        cookie, csrf = self.login()
+        created = self.request('/api/orders', self.order_data({
+            'request_key': 'privacy-intake-0001',
+            'technical_access': 'authorized',
+            'access_operating_system': True,
+        }), cookie=cookie, csrf=csrf)
+        oid = created['body']['id']
+        path = '/api/orders/%d/privacy' % oid
+        summary = self.request(path, cookie=cookie)['body']['privacy_guard']
+        items = {item['key']: item for item in summary['items']}
+        self.assertEqual(items['os_access']['status'], 'authorized')
+        self.assertEqual(items['os_access']['source'], 'staff_intake')
+        self.assertTrue(items['os_access']['access_consent_id'])
+        self.assertEqual(items['os_access']['policy_version'], '')
+        self.assertTrue(all(item['status'] == 'pending' for key, item in items.items() if key != 'os_access'))
+        with app.connect() as c:
+            self.assertTrue(privacy.assert_scope_allowed(c, oid, 'os_access'))
+            self.assertEqual({item['key']: item['status'] for item in privacy.consent_items(c, oid)}['os_access'], 'authorized')
+
+        revoked = self.request(path + '/authorize', {'scope_key': 'os_access', 'status': 'revoked'}, cookie=cookie, csrf=csrf)
+        self.assertEqual(revoked['status'], 200, revoked)
+        with app.connect() as c:
+            self.assertFalse(privacy.assert_scope_allowed(c, oid, 'os_access'))
+            self.assertEqual(c.execute('SELECT decision FROM order_access_consents WHERE order_id=?', (oid,)).fetchone()[0], 'authorized')
+
     def test_authorization_requires_purpose_and_logs_without_secrets(self):
         cookie, csrf = self.login()
         oid = self.request('/api/orders', self.order_data({'request_key': 'privacy-order-0002'}), cookie=cookie, csrf=csrf)['body']['id']

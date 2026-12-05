@@ -92,3 +92,23 @@ Pruebas: `local/tests/test_adi_privacy_guard_2.py`.
 ## Publicación
 
 Requiere migración 136 aplicada, regresión de permisos y autorización administrativa expresa antes de producción. No saltar versiones pendientes del registro.
+
+## ADI Authorization Center 3.0 — Enterprise Premium
+
+La auditoría de v1.25.0 identificó tres fuentes de decisiones. Recepción guarda `order_access_consents`, la firma con código guarda `client_authorizations` y Privacy Guard mantiene los estados por alcance, enlaces e historial de las migraciones 136 y 137. El resumen de órdenes mostraba el estado de recepción y el de Privacy Guard sin reconciliarlos.
+
+El resumen y la comprobación de permisos de Privacy Guard proyectan el acceso al sistema operativo y el respaldo cuando constan explícitamente en recepción y el alcance aún carece de decisión propia. La autorización conserva su referencia a recepción y se muestra como una decisión documentada por el personal. Una decisión registrada en Privacy Guard tiene prioridad. La revocación desde el enlace conserva el estado efectivo anterior en el historial. Este ajuste utiliza las tablas existentes y preserva los registros de recepción como evidencia histórica.
+
+| Entrega | Estado |
+| --- | --- |
+| Réplica del permiso explícito de recepción | Implementada para acceso al sistema operativo y respaldo |
+| Registro administrativo granular y evidencia por decisión | Pendiente. El registro actual admite un alcance por acción y no tiene campos independientes para el medio ni para un documento adjunto |
+| Rediseño compacto y portal | El panel de orden muestra totales y un historial desplegable. Falta completar el rediseño público. El enlace `/autorizar` usa código temporal y comprobante, mientras `/consentimiento` admite decisiones individuales con verificación de los últimos cuatro dígitos. La convergencia debe conservar la verificación reforzada para operaciones irreversibles |
+| WhatsApp Business, correo y comprobantes | Pendiente la orquestación de eventos con plantillas aprobadas, seguimiento de entrega y deduplicación. El envío automático por correo pertenece al flujo actual |
+| ADI, migraciones y regresión integral | Pendientes para el conjunto de funcionalidades de 3.0 |
+
+El formulario histórico `/autorizar` presenta decisiones agrupadas. Queda pendiente reemplazar esas agrupaciones para que las nuevas decisiones no infieran permisos distintos a partir de un solo enunciado. Los enlaces ya enviados y las decisiones guardadas requieren compatibilidad durante la transición.
+
+Pruebas de esta etapa con datos ficticios. Pasaron 33 pruebas funcionales de Privacy Guard, autorización digital y perfiles por dispositivo, además de las cinco pruebas de regresión visual del verificador público. Las capturas de avance del panel interno quedan en `output/adi-authorization-center-3/`.
+
+La revisión normativa toma como referencia el consentimiento específico, informado y demostrable, su revocación y la protección de la evidencia. Antes de aprobar 3.0, corresponde revisar el texto vigente de PCD-POL-ST-001 v1.1, las finalidades por alcance y la retención de evidencia. [Consentimiento, SPDP](https://www.spdp.gob.ec/docs/proteccion-de-datos-personales/general/consentimiento/) · [Reglamento General de la LOPDP](https://spdp.gob.ec/wp-content/uploads/2024/12/04.pdf.pdf#page=3)
