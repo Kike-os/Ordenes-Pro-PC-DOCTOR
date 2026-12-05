@@ -47,6 +47,10 @@ class WSGITests(unittest.TestCase):
     def test_wsgi_page_static_and_method(self):
         self.assertIn(b'<!', self.call_wsgi('/')['body'])
         self.assertTrue(self.call_wsgi('/static/app.js')['status'].startswith('200'))
+        validation = self.call_wsgi('/static/notice-validation.js')
+        self.assertTrue(validation['status'].startswith('200'))
+        self.assertIn('javascript', validation['headers']['Content-Type'])
+        self.assertIn(b'const noticeValidation', validation['body'])
         self.assertTrue(self.call_wsgi('/.env')['status'].startswith('401'))
         self.assertTrue(self.call_wsgi('/', 'DELETE')['status'].startswith('405'))
         self.assertEqual(self.call_wsgi('/', 'HEAD')['body'], b'')

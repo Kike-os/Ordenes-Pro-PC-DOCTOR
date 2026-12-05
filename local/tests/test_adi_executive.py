@@ -2,6 +2,7 @@
 duplicados, metadatos verificables (pasos y fuentes), regenerar sin duplicar la pregunta, calificación, favoritos y archivo, borrado que
 limpia sus datos, historial sin credenciales y estado real del servicio. OpenAI SIMULADO; base temporal y datos ficticios."""
 import json
+from datetime import timedelta
 import unittest
 from unittest.mock import patch
 
@@ -25,6 +26,29 @@ class AdiExecutiveTests(base.AdiAdminDataTests):
         got = self.request('/api/adi/admin', dict({'message': text}, **extra), cookie=cookie, csrf=csrf)
         self.assertEqual(got['status'], 200, got['body'])
         return got['body']
+
+    def test_x00_technical_references_and_scheduled_monitor(self):
+        cookie, csrf, *_ = self.workshop()
+        with patch.object(adi, '_post', side_effect=AssertionError('La consulta es local')):
+            result = self.ask(cookie, csrf, 'Consulta técnica: UEFI y BIOS')
+        self.assertEqual(result['source'], 'documentacion')
+        self.assertEqual(result['sources'], ['Microsoft Learn · UEFI'])
+        self.assertEqual(result['links'][0]['href'],
+                         'https://learn.microsoft.com/en-us/windows-hardware/design/device-experiences/oem-uefi')
+        empty = self.ask(cookie, csrf, 'Consulta técnica: zzzmodelo999')
+        self.assertEqual(empty['sources'], [])
+        self.assertIn('No encontré', empty['answer'])
+        now = app.reception_now()
+        with app.connect() as c:
+            adi_exec.refresh_scheduled_insights(c, now)
+            c.commit()
+            with patch.object(adi_exec, 'insights', side_effect=AssertionError('Vista programada vigente')):
+                saved = adi_exec.monitor_insights(c, now)
+            self.assertEqual(saved['scheduled_at'], now.isoformat(timespec='seconds'))
+            later = now + timedelta(minutes=2)
+            live = adi_exec.monitor_insights(c, later)
+            self.assertEqual(live['scheduled_at'], saved['scheduled_at'])
+            self.assertNotEqual(live['generated_at'], saved['generated_at'])
 
     def test_x01_every_executive_tool_answers_read_only_without_private_data(self):
         self.workshop()

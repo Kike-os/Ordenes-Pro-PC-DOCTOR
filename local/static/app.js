@@ -3,13 +3,26 @@
 const I18N=window.i18n||{lang:'es-EC',t:key=>key,tr:text=>text,text:(node,text)=>{if(node)node.textContent=text??'';},attr:(node,name,text)=>node?.setAttribute(name,text),locale:()=>'es-EC',set(){},apply(){},pending:()=>null,clearPending(){}};
 const T=text=>I18N.tr(text);
 let csrf = '';
-async function api(path, data) {
+let submittingForm=null;
+document.addEventListener('submit',event=>{
+  if(!(event.target instanceof HTMLFormElement))return;
+  const form=event.target;
+  submittingForm=form;
+  noticeValidation.clear(form);
+  queueMicrotask(()=>{
+   if(submittingForm===form)submittingForm=null;
+   if(event.defaultPrevented&&form.getAttribute('aria-busy')!=='true')noticeValidation.reportMarked(form);
+  });
+},true);
+async function api(path, data, {signal} = {}) {
+  const submitted=data===undefined?null:submittingForm;
   // Sin conexión o servidor inalcanzable: mensaje claro para la persona, sin detalles internos.
-  let response;try{response = await fetch(path, {method:data === undefined ? 'GET':'POST', credentials:'same-origin',headers:data === undefined ? {}:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:data === undefined ? undefined:JSON.stringify(data)});}catch{throw new Error('No pudimos completar la operación. Comprueba tu conexión e inténtalo nuevamente.');}
+  let response;try{response = await fetch(path, {signal,method:data === undefined ? 'GET':'POST', credentials:'same-origin',headers:data === undefined ? {}:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:data === undefined ? undefined:JSON.stringify(data)});}catch{throw new Error('No pudimos completar la operación. Comprueba tu conexión e inténtalo nuevamente.');}
   let result;try{result=await response.json();}catch{throw new Error("El servidor devolvió una respuesta no válida (HTTP "+response.status+").");}
   if (!response.ok) {if(response.status === 401 && document.body.dataset.page === 'dashboard' && path!=='/api/logout') location.replace('/login?motivo=sesion'); const error=new Error(result.error || 'No se pudo completar la operación.');error.fields=result.fields;error.existing_id=result.existing_id;error.challenge=result.challenge;error.sitekey=result.sitekey;error.silent=result.silent;error.retry_after=result.retry_after;error.status=response.status;error.path=path;error.kind=result.kind;error.stale=result.stale;error.restart=result.restart;error.conflict=result.conflict;error.duplicates=result.duplicates;error.reason_required=result.reason_required;error.session_id=result.session_id;error.duplicate=result.duplicate;error.can_authorize=result.can_authorize;
    // Entrega con saldo pendiente: solo administración puede autorizarla, con motivo expreso (queda auditado). Vale para cualquier lugar que entregue.
    if(path==='/api/order-status'&&response.status===409&&result.can_authorize&&data&&data.authorize_balance!=='1'&&typeof authorizeDeliveryBalance==='function'){const reason=await authorizeDeliveryBalance(result.error);if(reason)return api(path,{...data,authorize_balance:'1',balance_reason:reason});}
+   if(submitted?.isConnected&&error.fields&&submitted.id!=='order-form')noticeValidation.report(submitted,error.fields,{anchor:submitted.querySelector('.message')});
    throw error;}
   // La entrega de una orden crea su mantenimiento a seis meses: se avisa en cuanto el servidor lo confirma.
   if(path==='/api/order-status'&&result.maintenance&&typeof toast==='function')setTimeout(()=>toast('Previsto para el '+dashboardDate(result.maintenance.due_date)+'.'+(result.maintenance.appointment?' Cita '+result.maintenance.appointment.public_code+' propuesta para el '+appointmentDateTime(result.maintenance.appointment.starts_at)+', pendiente de confirmación.':' Queda pendiente de confirmar con el cliente.'),'success',{label:'Ver',run:()=>go('maintenance')},{title:result.maintenance.appointment?'Mantenimiento y cita programados':'Próximo mantenimiento programado'}),400);
@@ -18,7 +31,7 @@ async function api(path, data) {
   return result;
 }
 function message(form, text, success=false) {const el=form.querySelector('.message'); if(form.closest('.access-card')){const alert=!!text&&!success;el.setAttribute('role',alert?'alert':'status');el.setAttribute('aria-live',alert?'assertive':'polite');} I18N.text(el,text); el.classList.toggle('success',success);}
-function formAction(id, action) {const form=document.getElementById(id); if(!form)return;form.addEventListener('submit',async event=>{event.preventDefault();if(form.getAttribute('aria-busy')==='true')return;if(form.closest('.access-card')&&!validateAccess(form)){return;}form.setAttribute('aria-busy','true');const button=form.querySelector('.submit');const old=Array.from(button.childNodes);button.disabled=true;button.textContent=T(form.id==='register-form'?'Enviando solicitud…':form.id==='login-form'?'Verificando acceso…':'Verificando…');message(form,'');try{await action(form, Object.fromEntries(new FormData(form)));}catch(error){if(id==='order-form'&&error.fields)setOrderErrors(error.fields);message(form,error.message);if(error.challenge)await showBot(form,error.sitekey);}finally{form.setAttribute('aria-busy','false');button.disabled=false;button.replaceChildren(...old);}});}
+function formAction(id, action) {const form=document.getElementById(id); if(!form)return;form.addEventListener('submit',async event=>{event.preventDefault();if(form.getAttribute('aria-busy')==='true')return;if(form.closest('.access-card')&&!validateAccess(form)){const errors={};for(const field of form.querySelectorAll('[aria-invalid=true][name]'))errors[field.name]=field.validationMessage;noticeValidation.report(form,errors,{anchor:form.querySelector('.message')});return;}noticeValidation.clear(form);form.setAttribute('aria-busy','true');const button=form.querySelector('.submit');const old=Array.from(button.childNodes);button.disabled=true;button.textContent=T(form.id==='register-form'?'Enviando solicitud…':form.id==='login-form'?'Verificando acceso…':'Verificando…');message(form,'');try{await action(form, Object.fromEntries(new FormData(form)));}catch(error){if(id==='order-form'&&error.fields)setOrderErrors(error.fields);else if(error.fields)noticeValidation.report(form,error.fields,{anchor:form.querySelector('.message')});message(form,error.message);if(error.challenge)await showBot(form,error.sitekey);}finally{form.setAttribute('aria-busy','false');button.disabled=false;button.replaceChildren(...old);}});}
 // Geometría de Eye / EyeOff de Lucide (ISC), SVG locales sin dependencias externas.
 function passwordEye(button,show){
  const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('fill','none');svg.setAttribute('stroke','currentColor');svg.setAttribute('stroke-width','2');svg.setAttribute('stroke-linecap','round');svg.setAttribute('stroke-linejoin','round');svg.setAttribute('aria-hidden','true');svg.classList.add('icon');
@@ -211,7 +224,7 @@ function statusCodeOf(label){return Object.keys(statusNames).find(key=>statusNam
 const moduleInfo={pqrs:['PQRS','Peticiones, quejas, reclamos y sugerencias de clientes: bandeja, seguimiento, respuestas y tiempos de atención'],sales:['Centro de Ventas','Ventas de productos, servicios y licencias, cotizaciones, pedidos comerciales, cobros y reportes'],cash:['Caja','Cierre diario por usuario y depósitos en las cuentas bancarias de la empresa'],inventory:['Centro de Inventario','Productos, unidades con serie, Kardex, licencias digitales y garantías de PC-DOCTOR S.A.'],invoicing:['Facturación','Facturas, caja, compras, proveedores y cuentas bancarias, integrados con órdenes, presupuestos, pagos y el Centro de Inventario'],licenses:['Licencias Pro 5.0','Control de Vigencia, Activaciones, Inventario y Renovaciones'],notices:['Centro de notificaciones y pendientes','Centro de Control Operativo: lo que requiere tu acción, cómo resolverlo desde aquí y la actividad del equipo'],orders:['Órdenes de Reparación','Gestione, consulte y dé seguimiento al estado de los equipos recibidos'],clients:['Gestión de Clientes','Directorio y administración de clientes de PC-DOCTOR S.A.'],devices:['Equipos','Registro y consulta de computadoras y portátiles.'],reports:['CENTRO DE CONTROL TÉCNICO','Monitoreo de órdenes, productividad e indicadores operativos en tiempo real'],maintenance:['Próximos Mantenimientos','Mantenimientos preventivos programados para equipos entregados'],deliveries:['Próximas Entregas','Control de equipos listos, pendientes y programados para entrega.'],activity:['Seguimiento de órdenes','Actividad y movimientos del taller: cambios de estado, seguimientos e incidencias.'],settings:['Centro de Configuración y Administración','Gestiona tu perfil, seguridad, usuarios y preferencias del sistema.'],appointments:['Agenda de Citas','Gestiona y da seguimiento a todas las citas de servicio técnico.'],live:['Centro de Atención en Tiempo Real','Gestión de conversaciones activas, asistencia de ADI y atención del personal.'],adi:['ADI — Centro de Inteligencia Administrativa','Asistente inteligente de PC-DOCTOR S.A. · Gestión y análisis del taller'],mail:['PC-DOCTOR Mail Pro','Correo empresarial integrado con clientes y órdenes.'],system:['Centro de Actualizaciones','Gestión de versiones, historial de cambios y estado del sistema.']};
 function el(tag,text,className){const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(className)node.className=className;return node;}
 function button(text,action,className='secondary'){const b=el('button',text,className);b.type='button';b.addEventListener('click',action);return b;}
-function notify(text,success=false){const box=$('dashboard-message');box.textContent='';box.classList.toggle('success',success);if(text)toast(text,success?'success':'error');}
+function notify(text,success=false){const box=$('dashboard-message');if(box){box.textContent='';box.classList.toggle('success',success);}if(text)toast(text,success?'success':'error');}
 // Avisos emergentes (estilo Sonner): entran por la derecha, barra de tiempo, pausa al pasar el cursor, máximo tres visibles y cola para el resto.
 const toastState={queue:[],visible:new Set(),durations:{success:4000,info:5000,warning:7000,error:0},icons:{success:'check',info:'bell',warning:'alert',error:'alert'}};
 function toast(text,kind='info',action,options={}){
@@ -224,22 +237,28 @@ function placeToasts(){const region=$('toast-region'),bell=$('notify-toggle');if
 addEventListener('resize',placeToasts);addEventListener('scroll',()=>{if($('toast-region')?.childElementCount)placeToasts();},{passive:true,capture:true});
 function dismissToast(id){toastState.queue=toastState.queue.filter(entry=>entry.id!==id);for(const entry of [...toastState.visible])if(entry.id===id)entry.dismiss?.();}
 function showToasts(){
- const region=$('toast-region');placeToasts();
+ const region=$('toast-region');if(!region)return;placeToasts();
  // Como mucho dos avisos a la vez: el resto espera su turno para no tapar el encabezado ni los botones de la página.
  while(toastState.visible.size<2&&toastState.queue.length){
   const entry=toastState.queue.shift();toastState.visible.add(entry);
-  const item=el('div',undefined,'toast');item.dataset.kind=entry.kind;item.setAttribute('role',entry.kind==='error'?'alert':'status');
-  const icon=el('span',undefined,'toast-icon');if(entry.mail)item.classList.add('toast-mail');if(entry.release)item.classList.add('toast-release');if(entry.release)item.dataset.release=entry.release;icon.append(entry.release?systemIcon({done:'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0 M9 12l2 2 4-4',checking:'M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8 M21 3v5h-5 M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16 M8 16H3v5',updating:'M21 12a9 9 0 1 1-6.219-8.56',error:'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0 M12 8v4 M12 16h.01'}[entry.release]||'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0 M16 12l-4-4-4 4 M12 16V8'):entry.mail?systemIcon(mailIcons.mailCheck):entry.bell?systemIcon('M10.268 21a2 2 0 0 0 3.464 0 M22 8c0-2.3-.8-4.3-2-6 M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326 M4 2C2.8 3.7 2 5.7 2 8'):operationIcon(toastState.icons[entry.kind]));const body=el('div',undefined,'toast-body');if(entry.title)body.append(el('strong',entry.title));body.append(el('p',entry.text));
-  let timer=null,remaining=entry.duration,started=0,closed=false;
-  const dismiss=()=>{if(closed)return;closed=true;clearTimeout(timer);entry.dismiss=null;item.classList.add('leaving');const done=()=>{item.remove();toastState.visible.delete(entry);showToasts();};if(matchMedia('(prefers-reduced-motion: reduce)').matches)done();else setTimeout(done,240);};
-  const run=()=>{if(!entry.duration||closed)return;started=Date.now();timer=setTimeout(dismiss,remaining);item.classList.remove('paused');},hold=()=>{if(!entry.duration||closed)return;clearTimeout(timer);remaining=Math.max(600,remaining-(Date.now()-started));item.classList.add('paused');};
+  const item=el('div',undefined,'toast');item.dataset.kind=entry.kind;
+  const icon=el('span',undefined,'toast-icon');if(entry.mail)item.classList.add('toast-mail');if(entry.release)item.classList.add('toast-release');if(entry.release)item.dataset.release=entry.release;icon.append(entry.release?systemIcon({done:'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0 M9 12l2 2 4-4',checking:'M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8 M21 3v5h-5 M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16 M8 16H3v5',updating:'M21 12a9 9 0 1 1-6.219-8.56',error:'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0 M12 8v4 M12 16h.01'}[entry.release]||'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0 M16 12l-4-4-4 4 M12 16V8'):entry.mail?systemIcon(mailIcons.mailCheck):entry.bell?systemIcon('M10.268 21a2 2 0 0 0 3.464 0 M22 8c0-2.3-.8-4.3-2-6 M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326 M4 2C2.8 3.7 2 5.7 2 8'):operationIcon(toastState.icons[entry.kind]));const body=el('div',undefined,'toast-body'),copy=el('div',undefined,'toast-copy');copy.setAttribute('role',entry.kind==='error'?'alert':'status');if(entry.title)copy.append(el('strong',entry.title));copy.append(el('p',entry.text));body.append(copy);
+  let timer=null,remaining=entry.duration,started=0,closed=false,hovered=false,focused=false;
+  const dismiss=()=>{if(closed)return;closed=true;clearTimeout(timer);clearInterval(liveTimer);entry.dismiss=null;if(item.contains(document.activeElement)&&prior?.isConnected)prior.focus();
+   item.inert=true;item.classList.add('leaving');const done=()=>{item.remove();toastState.visible.delete(entry);showToasts();};if(matchMedia('(prefers-reduced-motion: reduce)').matches)done();else setTimeout(done,200);};
+  const run=()=>{if(!entry.duration||closed||hovered||focused||timer!==null)return;started=Date.now();timer=setTimeout(dismiss,remaining);item.classList.remove('paused');},hold=()=>{if(!entry.duration||closed||timer===null)return;clearTimeout(timer);timer=null;remaining=Math.max(600,remaining-(Date.now()-started));item.classList.add('paused');};
   let liveTimer=null;if(entry.live){const live=el('small',entry.live(),'toast-live');body.append(live);liveTimer=setInterval(()=>{if(!item.isConnected){clearInterval(liveTimer);return;}const text=entry.live();if(live.textContent!==text)live.textContent=text;},1000);}
   entry.dismiss=dismiss;if(entry.release==='updating'||entry.release==='checking')item.append(el('span',undefined,'toast-shimmer'));
   if(entry.action){const row=el('div',undefined,'toast-actions'),link=button(entry.action.label,()=>{entry.action.run();dismiss();},'toast-action');row.append(link);if(entry.secondary)row.append(button(entry.secondary.label,()=>{entry.secondary.run();dismiss();},'toast-action toast-secondary'));body.append(row);}
   const close=button('',dismiss,'toast-close');close.setAttribute('aria-label','Cerrar aviso');close.append(operationIcon('close'));item.append(icon,body,close);
   if(entry.duration){const bar=el('span',undefined,'toast-bar');bar.style.setProperty('--toast-time',entry.duration+'ms');item.append(bar);}
-  item.addEventListener('mouseenter',hold);item.addEventListener('mouseleave',run);item.addEventListener('focusin',hold);item.addEventListener('focusout',run);item.addEventListener('keydown',event=>{if(event.key==='Escape'){event.stopPropagation();dismiss();}});
-  region.append(item);run();
+  item.addEventListener('mouseenter',()=>{hovered=true;hold();});
+  item.addEventListener('mouseleave',()=>{hovered=false;run();});
+  const prior=document.activeElement;
+  item.addEventListener('focusin',()=>{focused=true;hold();});
+  item.addEventListener('focusout',event=>{if(!item.contains(event.relatedTarget)){focused=false;run();}});
+  item.addEventListener('keydown',event=>{if(event.key==='Escape'){event.stopPropagation();dismiss();}});
+  region.append(item);document.dispatchEvent(new CustomEvent('ordenes:notice',{detail:{kind:entry.kind}}));run();
  }
 }
 // ADI Notification Intelligence 3.0 (docs/ADI-NOTIFICATION-INTELLIGENCE-3.md). Panel lateral en su propia columna: el contenido se reorganiza y
@@ -320,7 +339,7 @@ function initNotifications(){
  const strip=el('div',undefined,'ani-strip'),queue=[];strip.hidden=true;strip.setAttribute('role','status');$('ani-col').prepend(strip);let stripTimer=0;
  function announce(entry){if(prefs.silent&&!entry.force)return;if(shell.dataset.panel==='open'&&!entry.force)return;if(queue.some(e=>e.id===entry.id)||strip.dataset.id===entry.id)return;queue.push(entry);if(strip.hidden)nextStrip();}
  function nextStrip(){clearTimeout(stripTimer);const e=queue.shift();if(!e){strip.hidden=true;strip.replaceChildren();delete strip.dataset.id;return;}
-  strip.dataset.id=e.id;strip.dataset.kind=e.kind||'info';const text=el('p'),go=button(e.action,()=>{nextStrip();e.run();},'ani-strip-go'),x=button('',()=>nextStrip(),'ani-tool');text.append(el('strong',e.title));if(e.text)text.append(document.createTextNode(' '+e.text));x.setAttribute('aria-label','Descartar aviso');x.append(systemIcon(ANI_ICON.close));strip.replaceChildren(systemIcon(ANI_ICON.bell),text,go,x);strip.hidden=false;if(!e.keep)stripTimer=setTimeout(nextStrip,9000);}
+  strip.dataset.id=e.id;strip.dataset.kind=e.kind||'info';const text=el('p'),go=button(e.action,()=>{nextStrip();e.run();},'ani-strip-go'),x=button('',()=>nextStrip(),'ani-tool');text.append(el('strong',e.title));if(e.text)text.append(document.createTextNode(' '+e.text));x.setAttribute('aria-label','Descartar aviso');x.append(systemIcon(ANI_ICON.close));strip.replaceChildren(systemIcon(ANI_ICON.bell),text,go,x);strip.hidden=false;document.dispatchEvent(new CustomEvent('ordenes:notice',{detail:{kind:e.kind||'info'}}));if(!e.keep)stripTimer=setTimeout(nextStrip,9000);}
  async function load(){
   if(document.hidden&&!mailPrefs().desktop)return;
   try{const data=await api('/api/notifications');const fresh=known===null?[]:data.items.filter(item=>!item.read&&!known.has(item.key));state=data;
@@ -3149,7 +3168,14 @@ function paintDeviceTypeIcon(){const select=$('order-type');if(!select)return;le
 function updateBrands(){paintDeviceTypeIcon();syncAccessProfile();if(!receptionOptions)return;const type=$('order-type').value;const category=type==='impresora'?'printer':['otro','consola'].includes(type)?'other':'computer';const list=$('brand-options');list.replaceChildren();[...new Set(receptionOptions.brands.filter(b=>['otro','consola'].includes(type)||b.category===category).map(b=>b.name))].sort((a,b)=>a.localeCompare(b,'es')).forEach(name=>{const o=el('option');o.value=name;list.append(o);});paintBrandCard();}
 // Resumen legible de los errores de la orden: paso, campo y motivo del primero, y cuántos más hay.
 function orderErrorSummary(errors){const keys=Object.keys(errors||{});if(!keys.length)return '';const form=$('order-form'),fallback={client_id:'Cliente',terms_accept:'Aceptación de las condiciones del servicio',technical_access:'Autorización de acceso técnico',access_confirmed:'Confirmación de la decisión del cliente',access_detail:'Datos acordados y justificación técnica',destructive_action:'Autorización para reinstalar, formatear o eliminar información',destructive_detail:'Operación y datos afectados',destructive_confirmed:'Confirmación del cliente para reinstalar, formatear o eliminar',lines:'Presupuesto'},describe=key=>{const field=key==='client_id'?$('order-client-search'):form.querySelector('[name="'+key+'"]'),panel=field?.closest('[data-step]'),label=fallback[key]||field?.closest('.reception-field')?.querySelector('label')?.textContent.replace(/\*/g,'').trim()||field?.getAttribute('aria-label')||field?.closest('label')?.textContent.replace(/\*/g,'').trim().slice(0,70)||'Dato pendiente';return{step:panel?wizardStepNames[+panel.dataset.step]:'',label,text:String(errors[key]).replace(/\.$/,'')};},first=describe(keys[0]);return (first.step?'Paso «'+first.step+'» · ':'')+first.label+': '+first.text+'.'+(keys.length>1?' Hay '+(keys.length-1)+(keys.length===2?' campo más':' campos más')+' por corregir: '+keys.slice(1,4).map(key=>describe(key).label).join(', ')+(keys.length>4?'…':'')+'.':'');}
-function setOrderErrors(errors={}){const form=$('order-form');form.querySelectorAll('.field-error').forEach(node=>node.textContent='');form.querySelectorAll('[aria-invalid]').forEach(node=>node.removeAttribute('aria-invalid'));for(const[key,text]of Object.entries(errors)){const field=key==='client_id'?$('order-client-search'):form.querySelector('[name="'+key+'"]');const error=$('error-'+key);if(field&&error){field.setAttribute('aria-invalid','true');error.textContent=text;}}const first=form.querySelector('[aria-invalid=true]');if(first){const panel=first.closest('[data-step]');if(panel&&+panel.dataset.step!==wizardStep)showWizardStep(+panel.dataset.step,false);first.focus();}}
+function setOrderErrors(errors={}){const form=$('order-form');form.querySelectorAll('.field-error').forEach(node=>node.textContent='');form.querySelectorAll('[aria-invalid]').forEach(node=>node.removeAttribute('aria-invalid'));for(const[key,text]of Object.entries(errors)){const field=key==='client_id'?$('order-client-search'):form.querySelector('[name="'+key+'"]');const error=$('error-'+key);if(field&&error){field.setAttribute('aria-invalid','true');error.textContent=text;}}const resolve=key=>{
+  if(key==='client_id')return $('order-client-search');
+  const field=form.elements.namedItem(key);
+  return field instanceof RadioNodeList?[...field].find(node=>!node.disabled):field;
+ };
+ const reveal=field=>{const panel=field.closest('[data-step]');if(panel&&+panel.dataset.step!==wizardStep)showWizardStep(+panel.dataset.step,false);};
+ noticeValidation.report(form,errors,{resolve,reveal,anchor:form.querySelector('.message')});
+ const first=form.querySelector('[aria-invalid=true]');if(first){const panel=first.closest('[data-step]');if(panel&&+panel.dataset.step!==wizardStep)showWizardStep(+panel.dataset.step,false);first.focus();}}
 
 
 // Identificación de la ficha de cliente y la recepción: usa el componente compartido (form-validation.js) para el tipo, el límite, el
@@ -9010,19 +9036,73 @@ async function renderAdminAdi(){
  const prefsKey='ordenes-pro:adi-prefs:'+currentUser.username,convKey='ordenes-pro:adi-conv:'+currentUser.username;let prefs={sent:false,answer:true,error:true,volume:.5,autoRead:false,remoteVoice:false,rate:1.12,voiceVolume:1,micOk:false,side:true,history:innerWidth>980};try{prefs=Object.assign(prefs,JSON.parse(localStorage.getItem(prefsKey)||'{}'));}catch{}const savePrefs=()=>{try{localStorage.setItem(prefsKey,JSON.stringify(prefs));}catch{}};
  // La velocidad inicial pasó de 1 a 1,12: quien conservaba el valor anterior por defecto recibe el nuevo una sola vez.
  if(!prefs.rateTuned){if(prefs.rate===1)prefs.rate=1.12;prefs.rateTuned=true;savePrefs();}
- let audio=null;const sound=type=>{if(!prefs[type]||prefs.volume<=0)return;try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();if(audio.state==='suspended')audio.resume();const now=audio.currentTime,notes={sent:[[660,0,.07]],answer:[[784,0,.16],[1046.5,.12,.22]],error:[[196,0,.2]]}[type];for(const[frequency,at,length]of notes){const osc=audio.createOscillator(),gain=audio.createGain();osc.type=type==='error'?'triangle':'sine';osc.frequency.value=frequency;gain.gain.setValueAtTime(.0001,now+at);gain.gain.linearRampToValueAtTime(.16*prefs.volume,now+at+.015);gain.gain.exponentialRampToValueAtTime(.0001,now+at+length);osc.connect(gain);gain.connect(audio.destination);osc.start(now+at);osc.stop(now+at+length+.03);}}catch{}};
+ let audio=null;const sound=type=>{if(!prefs[type]||prefs.volume<=0||recognizer)return;try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();if(audio.state==='suspended')audio.resume();const now=audio.currentTime,notes={sent:[[660,0,.07]],answer:[[784,0,.16],[1046.5,.12,.22]],error:[[196,0,.2]]}[type];for(const[frequency,at,length]of notes){const osc=audio.createOscillator(),gain=audio.createGain();osc.type=type==='error'?'triangle':'sine';osc.frequency.value=frequency;gain.gain.setValueAtTime(.0001,now+at);gain.gain.linearRampToValueAtTime(.16*prefs.volume,now+at+.015);gain.gain.exponentialRampToValueAtTime(.0001,now+at+length);osc.connect(gain);gain.connect(audio.destination);osc.start(now+at);osc.stop(now+at+length+.03);}}catch{}};
  // Voz del navegador: se procesa en el propio equipo; se prefiere una voz en español latinoamericano si existe.
  // Texto para la voz: el nombre oficial se escribe «PC-DOCTOR S.A.» y se pronuncia «Pe ce dóctor, ese a»; lo visible no cambia.
  const adiSpeechText=text=>String(text||'').replace(/https?:\/\/\S+/g,'el enlace indicado').replace(/(?:\borden\s+)?PCD-(\d{8})-0*(\d+)/gi,'orden $2').replace(/(?:\borden\s+)?OP-0*(\d+)/gi,'orden $1').replace(/PC[\s\-‑–]*DOCTOR(\s*,?\s*S\.?\s?A\.?(?![\wáéíóúñ]))?/gi,(match,company,at,all)=>'Pe ce dóctor'+(company?', ese a'+(/^\s*($|[A-ZÁÉÍÓÚÑ¿¡])/.test(all.slice(at+match.length))?'.':''):'')).replace(/\bS\.\s?A\.(?![\wáéíóúñ])/g,(match,at,all)=>'ese a'+(/^\s*($|[A-ZÁÉÍÓÚÑ¿¡])/.test(all.slice(at+match.length))?'.':'')).replace(/\bADI\b/g,'Adi').replace(/[«»"*_#`~|]/g,'').replace(/\s*[·•–—]\s*/g,', ').replace(/\s*\n+\s*/g,'. ').replace(/([.!?…:;,])\s*\.+/g,'$1').replace(/\.\s*,/g,',').replace(/\s{2,}/g,' ').trim();
  const synth=window.speechSynthesis||null;let voice=null,speaking=null;const pickVoice=()=>{if(!synth)return;const voices=synth.getVoices().filter(v=>v.localService&&/^es(-|_|$)/i.test(v.lang));const female=/salom[eé]|ximena|soledad|paulina|helena|sabina|dalia|elena|laura|m[oó]nica|paloma|elvira|lupe|andrea|camila|marisol|esperanza|catalina|valentina|sof[ií]a|isabel|luc[ií]a|carmen|renata|beatriz|yolanda|female|mujer|femenin/i,male=/pablo|ra[uú]l|jorge|diego|juan|carlos|[aá]lvaro|gonzalo|enrique|tom[aá]s|gerardo|jaime|emilio|manuel|rodrigo|\bmale\b|hombre|masculin/i,order=['es-CO','es-419','es-MX','es-US','es-PE','es-AR','es-CL','es-EC','es'],score=v=>(female.test(v.name)?100:male.test(v.name)?-100:0)-order.findIndex(lang=>v.lang.replace('_','-').toLowerCase().startsWith(lang.toLowerCase()));voice=[...voices].sort((a,b)=>score(b)-score(a))[0]||null;};if(synth){pickVoice();synth.addEventListener?.('voiceschanged',pickVoice);}
  // Voz natural de OpenAI (servidor) cuando está disponible; si no, la del navegador. Pulsar de nuevo pausa o continúa en ambos casos.
- let natural=null,naturalOff=false,speechRequest=0;
- const stopSpeech=()=>{speechRequest++;if(synth){synth.cancel();}if(natural){natural.pause();natural.onended=null;natural=null;}if(speaking){speaking.dataset.state='idle';speaking.lastChild.textContent='Escuchar';speaking=null;clearPresence('speaking');}};
- const speak=async(text,control)=>{if(natural&&speaking===control){if(natural.paused){const request=speechRequest;try{await natural.play();}catch{if(request===speechRequest)stopSpeech();return;}if(request!==speechRequest)return;setPresence('speaking');control.lastChild.textContent='Pausar';control.dataset.state='playing';}else{natural.pause();clearPresence('speaking');control.lastChild.textContent='Continuar';control.dataset.state='paused';}return;}
-  if(prefs.remoteVoice&&!naturalOff){stopSpeech();const request=speechRequest;if(control){control.dataset.state='playing';control.lastChild.textContent='Cargando…';}speaking=control;
-   try{const data=await api('/api/adi/speech',{text:text.slice(0,2500)});if(request!==speechRequest||!shell.isConnected||document.hidden||!prefs.remoteVoice)return;const audio=new Audio(adiAudioUrl(data));natural=audio;audio.onended=()=>{if(natural===audio){natural=null;stopSpeech();}};await audio.play();if(request!==speechRequest)return;setPresence('speaking');if(control)control.lastChild.textContent='Pausar';return;}
-   catch{if(request!==speechRequest)return;naturalOff=true;stopSpeech();}}
-  if(!synth||!voice){stopSpeech();toast('No hay una voz local en español disponible.','warning');return;}if(speaking===control&&synth.speaking){if(synth.paused){synth.resume();setPresence('speaking');control.lastChild.textContent='Pausar';control.dataset.state='playing';}else{synth.pause();clearPresence('speaking');control.lastChild.textContent='Continuar';control.dataset.state='paused';}return;}stopSpeech();const request=speechRequest;const utter=new SpeechSynthesisUtterance(adiSpeechText(text.slice(0,4000)));if(voice){utter.voice=voice;utter.lang=voice.lang;}else utter.lang='es-EC';utter.rate=prefs.rate;utter.volume=prefs.voiceVolume;utter.onstart=()=>{if(request===speechRequest)setPresence('speaking');};utter.onend=()=>{if(request===speechRequest)stopSpeech();};utter.onerror=event=>{if(request!==speechRequest)return;stopSpeech();if(!['interrupted','canceled'].includes(event.error))toast('El navegador no pudo leer la respuesta: no hay una voz disponible.','error');};speaking=control;if(control){control.dataset.state='playing';control.lastChild.textContent='Pausar';}synth.speak(utter);};
+ let natural=null,naturalUrl=null,remoteRequest=null,speechRequest=0,speechTimer=null;
+ const stopSpeech=()=>{
+  speechRequest++;clearTimeout(speechTimer);remoteRequest?.abort();remoteRequest=null;
+  synth?.cancel();
+  if(natural){natural.onended=null;natural.onerror=null;natural.pause();natural.removeAttribute('src');natural.load();natural=null;}
+  if(naturalUrl){URL.revokeObjectURL(naturalUrl);naturalUrl=null;}
+  if(speaking){paintSpeech(speaking,'idle','Escuchar');speaking.stopButton.hidden=true;speaking=null;}
+  clearPresence('speaking');
+ };
+ function paintSpeech(control,status,label){
+  control.dataset.state=status;control.lastChild.textContent=label;
+  control.title=label;control.setAttribute('aria-label',label==='Escuchar'?'Escuchar la respuesta':label);
+ }
+ async function speak(text,control){
+  if(speaking===control){
+   if(remoteRequest){stopSpeech();return;}
+   if(control.dataset.state==='paused'){
+    const resumeRequest=speechRequest;
+    try{if(natural)await natural.play();else synth?.resume();}catch{if(resumeRequest===speechRequest)stopSpeech();return;}
+    if(resumeRequest!==speechRequest)return;
+    setPresence('speaking');paintSpeech(control,'playing','Pausar lectura');
+   }else{
+    if(natural)natural.pause();else synth?.pause();
+    clearPresence('speaking');paintSpeech(control,'paused','Continuar lectura');
+   }
+   return;
+  }
+  stopDictation();stopSpeech();
+  const request=speechRequest,valid=()=>request===speechRequest&&shell.isConnected&&!document.hidden;
+  if(!valid())return;
+  speaking=control;control.stopButton.hidden=false;paintSpeech(control,'playing','Pausar lectura');
+  if(prefs.remoteVoice){
+   const pending=new AbortController();remoteRequest=pending;
+   paintSpeech(control,'loading','Cancelar carga de voz');
+   const timeout=setTimeout(()=>pending.abort(),12000);
+   try{
+    const data=await api('/api/adi/speech',{text:text.slice(0,2500)},{signal:pending.signal});
+    if(!valid())return;
+    naturalUrl=adiAudioUrl(data);natural=new Audio(naturalUrl);natural.volume=prefs.voiceVolume;
+    natural.onended=natural.onerror=()=>{if(valid())stopSpeech();};
+    await natural.play();
+    if(!valid())return;
+    setPresence('speaking');paintSpeech(control,'playing','Pausar lectura');speechTimer=setTimeout(stopSpeech,120000);return;
+   }catch{
+    if(!valid())return;
+    if(natural){natural.onended=null;natural.onerror=null;natural.pause();natural.removeAttribute('src');natural.load();natural=null;}
+    if(naturalUrl){URL.revokeObjectURL(naturalUrl);naturalUrl=null;}
+   }finally{
+    clearTimeout(timeout);
+    if(remoteRequest===pending)remoteRequest=null;
+   }
+  }
+  if(!synth||!voice){stopSpeech();toast('No hay una voz local en español disponible.','warning');return;}
+  const utter=new SpeechSynthesisUtterance(adiSpeechText(text.slice(0,4000)));
+  utter.voice=voice;utter.lang=voice.lang;utter.rate=prefs.rate;utter.volume=prefs.voiceVolume;
+  utter.onstart=()=>{if(valid())setPresence('speaking');};
+  utter.onend=()=>{if(valid())stopSpeech();};
+  utter.onerror=event=>{if(!valid())return;stopSpeech();if(!['interrupted','canceled'].includes(event.error))toast('No se pudo leer la respuesta.','error');};
+  paintSpeech(control,'playing','Pausar lectura');
+  speechTimer=setTimeout(stopSpeech,120000);synth.speak(utter);
+ }
  // ADI Executive Intelligence 5.0 · Enterprise AI Workspace. Solo lectura: ADI consulta y recomienda; nunca ejecuta cambios.
  const axI={star:'M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z',
   archive:'M3 3h18v5H3z M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8 M10 12h4',search:'M11 3a8 8 0 1 0 0 16 8 8 0 0 0 0-16z M21 21l-4.3-4.3',side:'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z M9 3v18',
@@ -9039,7 +9119,10 @@ async function renderAdminAdi(){
  side.setAttribute('aria-label','Historial de conversaciones');rail.setAttribute('aria-label','Estado operativo e Insights');main.setAttribute('aria-label','Conversación con ADI');
  const chat=main;
  // ── Encabezado: estados reales (servicio verificado por el servidor, conexión y última actualización)
- const head=el('header',undefined,'ax-head'),idBox=el('div',undefined,'ax-id'),orb=el('span',undefined,'ai-orb ax-orb');orb.dataset.state='idle';orb.append(systemIcon(brain),el('i'),el('i'));
+ const head=el('header',undefined,'ax-head'),idBox=el('div',undefined,'ax-id'),orb=el('span',undefined,'ai-orb ax-orb');orb.dataset.state='idle';orb.setAttribute('aria-hidden','true');
+ const face=el('span',undefined,'ax-face');
+ face.append(el('span',undefined,'ax-eye'),el('span',undefined,'ax-eye'),el('span',undefined,'ax-mouth'));
+ orb.append(face,el('i'),el('i'));
  const names=el('div',undefined,'ax-names'),eyebrow=el('small','PC-DOCTOR S.A.','ax-eyebrow'),chatTitle=el('h2','ADI Assistant Premium 5.0');names.append(eyebrow,chatTitle);idBox.append(orb,names);
  const pills=el('div',undefined,'ax-pills'),servicePill=el('span','Comprobando…','ax-pill'),connPill=el('span','Conectando…','ax-pill ax-conn'),safePill=el('span',undefined,'ax-pill ax-safe');servicePill.dataset.level='gris';servicePill.setAttribute('role','status');
  safePill.append(systemIcon(axI.shield),el('span','Solo lectura'));safePill.title='ADI consulta y recomienda. No modifica órdenes, pagos, facturas, mensajes ni configuración.';pills.append(servicePill,connPill,safePill);names.append(pills);
@@ -9048,12 +9131,13 @@ async function renderAdminAdi(){
  const prefsButton=iconBtn('Preferencias de sonido y voz',ic.gear,()=>{panel.hidden=!panel.hidden;prefsButton.setAttribute('aria-expanded',String(!panel.hidden));}),fullBtn=iconBtn('Pantalla completa (ADI Executive Workspace)',axI.full,()=>toggleFull());
  sideBtn.setAttribute('aria-controls','ax-side');railBtn.setAttribute('aria-controls','ax-rail');railBtn.setAttribute('aria-expanded','false');prefsButton.setAttribute('aria-expanded','false');fullBtn.setAttribute('aria-pressed','false');
  tools.append(sideBtn,railBtn,prefsButton,fullBtn);head.append(idBox,tools);
- const state=el('span','Disponible','ax-presence');state.setAttribute('role','status');names.append(state);
- const labels={idle:'Disponible',listening:'Escuchando',consulting:'Pensando',speaking:'Comunicando',working:'Trabajando',rest:'Descansando',sleep:'Durmiendo',waking:'Despertando',error:'Alerta',success:'Éxito'};
+ const presenceEvents=new AbortController(),state=el('span','Disponible','ax-presence');state.setAttribute('role','status');names.append(state);
+ const labels={idle:'Disponible',listening:'Escuchando',consulting:'Pensando',speaking:'Comunicando',working:'Trabajando',rest:'Descansando',sleep:'Durmiendo',waking:'Despertando',error:'Alerta',success:'Éxito',concern:'Preocupada',surprise:'Sorprendida'};
  let presence='idle',activityAt=Date.now(),presenceUntil=0;
  function setPresence(value,hold=0){
-  presence=value;presenceUntil=hold?Date.now()+hold:0;
-  orb.dataset.state=value;state.textContent=labels[value];
+  presenceUntil=hold?Date.now()+hold:0;
+  if(presence===value)return;
+  presence=value;orb.dataset.state=value;state.textContent=labels[value];
  }
  function clearPresence(value){if(presence===value)setPresence('idle');}
  function noteActivity(){
@@ -9069,7 +9153,12 @@ async function renderAdminAdi(){
  }
  shell.addEventListener('pointerdown',noteActivity);
  shell.addEventListener('keydown',noteActivity);
- const setState=(value,text)=>{setPresence(value,['success','error'].includes(value)?3500:0);state.title=text;};
+ const setState=(value,text)=>{setPresence(value,['success','error','concern','surprise'].includes(value)?3500:0);state.title=text;};
+ document.addEventListener('ordenes:notice',event=>{
+  if(!shell.isConnected||document.hidden||presence!=='idle')return;
+  const emotional={error:'error',warning:'concern',success:'success'}[event.detail?.kind];
+  if(emotional)setPresence(emotional,1800);
+ },{signal:presenceEvents.signal});
  let lastSvc=null;const paintService=svc=>{if(!svc)return;lastSvc=svc;servicePill.dataset.level=svc.level;const shortL=svc.level==='verde'?'EN LÍNEA':svc.level==='rojo'?'IA con error':!svc.configured?'Sin IA':'Sin verificar';servicePill.textContent=svc.level==='verde'?'EN LÍNEA':matchMedia('(max-width:520px)').matches?shortL:svc.label;servicePill.title=svc.level==='verde'?'Última respuesta correcta de la IA: '+formatOrderDate(svc.last_ok):svc.label+(svc.last_error?' · último error: '+formatOrderDate(svc.last_error):'');};
  let lastOk=0,failures=0,syncing=false,lastError='',retryAt=0;const ago=ms=>{const s=Math.round(ms/1000);return s<60?s+' s':Math.round(s/60)+' min';};const paintConn=()=>{let text,level;const age=lastOk?Date.now()-lastOk:0;if(failures>=3){text=lastError==='service'?'Servicio temporalmente no disponible':'Sin conexión';level='rojo';}else if(failures){text='Reconectando…';level='amarillo';}else if(syncing){text='Sincronizando…';level='azul';}else if(!lastOk){text='Conectando…';level='gris';}else{text=age<10000?'Información actualizada':'En línea · actualizado hace '+ago(age);level='verde';}if(lastOk&&failures)text+=' · último dato válido hace '+ago(age);connPill.textContent=text;connPill.dataset.level=level;connPill.title='Estado real de la conexión con el servidor de Órdenes Pro'+(lastOk?' · última sincronización '+new Date(lastOk).toLocaleTimeString('es-EC',{timeZone:'America/Guayaquil'}):'');opsGrid.dataset.stale=String(!!(lastOk&&failures));opsNote.textContent=lastOk&&failures?'Datos desactualizados: se muestra el último dato válido':'Datos reales · cada 30 s';};
  const tick=()=>{paintConn();tickPresence();};
@@ -9079,7 +9168,7 @@ async function renderAdminAdi(){
  const voiceBox=el('fieldset');voiceBox.append(el('legend','Voz'));if(synth){voiceBox.append(check('Leer las respuestas automáticamente','autoRead'),range('Velocidad','rate',.7,1.4,.05),range('Volumen de voz','voiceVolume',0,1,.05));}else voiceBox.append(el('small','Este navegador no ofrece lectura por voz.','ai-empty-note'));
  voiceBox.append(check('Permitir síntesis remota con el texto de la respuesta','remoteVoice'));
  const revokeMic=button('Revocar permiso de dictado en ADI',()=>{
-  prefs.micOk=false;savePrefs();recognizer?.abort();
+  prefs.micOk=false;savePrefs();stopDictation();
   toast('Permiso de dictado retirado en ADI.','info');
  },'secondary');
  voiceBox.append(revokeMic);
@@ -9125,7 +9214,7 @@ async function renderAdminAdi(){
  const refresh=async()=>{if(document.hidden||!shell.isConnected||syncing||Date.now()<retryAt)return;syncing=true;paintConn();try{const d=await api('/api/adi/admin');failures=0;retryAt=0;paintLive(d.live,d.extra);paintService(d.service);historyReady=d.history_ready!==false;}catch(error){failures++;retryAt=Date.now()+Math.min(120000,15000*2**Math.min(failures,3));lastError=error instanceof TypeError?'red':'service';}finally{syncing=false;paintConn();}};
  // ── ADI Intelligence Insights
  const insightBox=el('section',undefined,'ax-insights'),insightHead=el('header'),insightList=el('div',undefined,'ax-insight-list');const insightsStatus=el('small','','ax-muted');insightsStatus.setAttribute('role','status');insightHead.append(el('h3','Centro de alertas'),insightsStatus);insightBox.append(insightHead,insightList);for(let n=0;n<3;n++)insightList.append(el('div',undefined,'ax-insight ax-skeleton'));rail.append(ops,insightBox);
- let insightsAt=0,insightsBusy=false,insightsRetryAt=0,insightsSignature='';async function loadInsights(force){if(insightsBusy||document.hidden||Date.now()<insightsRetryAt||(!force&&Date.now()-insightsAt<60000))return;insightsBusy=true;insightList.setAttribute('aria-busy','true');try{const d=await api('/api/adi/admin/insights');insightsAt=Date.now();insightsStatus.textContent='';
+ let insightsAt=0,insightsBusy=false,insightsRetryAt=0,insightsSignature='';async function loadInsights(force){if(insightsBusy||document.hidden||Date.now()<insightsRetryAt||(!force&&Date.now()-insightsAt<60000))return;insightsBusy=true;insightList.setAttribute('aria-busy','true');try{const d=await api('/api/adi/admin/insights');insightsAt=Date.now();insightsStatus.textContent=d.scheduled_at?'Última revisión programada: '+formatOrderDate(d.scheduled_at):'';
    const signature=JSON.stringify(d.items.map(({detected_at,...item})=>item));
    if(signature===insightsSignature)return;
    insightsSignature=signature;
@@ -9170,9 +9259,9 @@ async function renderAdminAdi(){
  const suggestions=()=>{const d=live||{statuses:{}},s=d.statuses||{},out=[];const add=(cond,text)=>{if(cond&&!out.includes(text))out.push(text);};
   add(d.overdue>0,'¿Qué reparaciones presentan retrasos?');add((s.listo||0)+(s.espera_entrega||0)>0,'¿Qué equipos están listos para entregar?');add(d.chats_waiting>0,'¿Qué conversaciones requieren atención humana?');
   add(d.appointments_today>0,'¿Qué citas tenemos hoy?');add((s.esperando_repuesto||0)>0,'¿Qué repuestos están pendientes?');add((s.presupuesto||0)>0,'¿Qué presupuestos siguen sin respuesta?');
-  const pool=['Dame un resumen del taller','¿Cuánto hemos facturado este mes?','¿Cuánto dinero hemos recibido realmente este mes?','¿Qué clientes tienen compromisos de pago vencidos?','¿Está funcionando correctamente AZUR?','¿Existen migraciones pendientes?','¿Cuáles son las órdenes que necesitan atención urgente?'];
+  const pool=['Consulta técnica: BIOS y UEFI','Dame un resumen del taller','¿Cuánto hemos facturado este mes?','¿Cuánto dinero hemos recibido realmente este mes?','¿Qué clientes tienen compromisos de pago vencidos?','¿Está funcionando correctamente AZUR?','¿Existen migraciones pendientes?','¿Cuáles son las órdenes que necesitan atención urgente?'];
   const start=new Date().getHours()%pool.length;for(let i=0;i<pool.length&&out.length<6;i++)add(true,pool[(start+i)%pool.length]);return out.slice(0,6);};
- const departments=[['Operaciones técnicas',ic.work,[['Órdenes activas','Dame un resumen de las órdenes activas'],['Diagnósticos','¿Qué órdenes están en diagnóstico?'],['Reparaciones con retraso','¿Qué reparaciones presentan retrasos?'],['Entregas','¿Qué equipos están listos para entregar?'],['Órdenes','#orders?active=1']]],
+ const departments=[['Operaciones técnicas',ic.work,[['Órdenes activas','Dame un resumen de las órdenes activas'],['Diagnósticos','¿Qué órdenes están en diagnóstico?'],['Reparaciones con retraso','¿Qué reparaciones presentan retrasos?'],['Entregas','¿Qué equipos están listos para entregar?'],['Órdenes','#orders?active=1'],['Consultar fuentes técnicas','Consulta técnica: BIOS y UEFI']]],
   ['Finanzas y contabilidad',axI.money,[['Ventas','¿Cuánto hemos vendido este mes frente al mes anterior?'],['Ingresos confirmados','¿Cuánto dinero hemos recibido realmente este mes?'],['Gastos','¿Cuáles son los gastos del mes?'],['Rentabilidad','¿Podemos calcular la rentabilidad?'],['Reportes','#reports']]],
   ['Cartera y cobranzas',axI.wallet,[['Resumen de cartera','Dame el resumen de la cartera'],['Pagos al retirar','¿Cuánto está pendiente de pago al retirar?'],['Compromisos vencidos','¿Qué clientes tienen compromisos de pago vencidos?'],['Cartera','#invoicing?tab=cartera']]],
   ['Presupuestos y ventas',ic.active,[['Presupuestos pendientes','¿Qué presupuestos siguen sin respuesta?'],['Presupuestos aprobados','¿Qué presupuestos están aprobados?'],['Ventas','#sales']]],
@@ -9223,7 +9312,7 @@ async function renderAdminAdi(){
    act('Copiar respuesta',axI.copy,async()=>{try{await navigator.clipboard.writeText(item.content);toast('Respuesta copiada.','success');}catch{toast('No se pudo copiar.','warning');}});
    if(item.id){const again=act('Regenerar respuesta',axI.again,()=>regenerate(node));again.classList.add('ax-regen');}
    act('Exportar informe (.md)',axI.down,()=>exportAnswer(item));act('Imprimir',axI.print,()=>printAnswer(item));
-   if(synth){const listen=button('',()=>speak(item.content,listen),'ax-icon ax-act ai-listen');listen.setAttribute('aria-label','Escuchar la respuesta');listen.title='Escuchar';listen.append(systemIcon(ic.play),el('span','Escuchar','ax-sr'));listen.dataset.state='idle';foot.append(listen);node.listen=listen;}
+   if(synth||typeof Audio==='function'){const listen=button('',()=>speak(item.content,listen),'ax-icon ax-act ai-listen');listen.setAttribute('aria-label','Escuchar la respuesta');listen.title='Escuchar';listen.append(systemIcon(ic.play),el('span','Escuchar','ax-sr'));listen.dataset.state='idle';const stop=iconBtn('Detener lectura',axI.square,stopSpeech,'ax-act');stop.hidden=true;listen.stopButton=stop;foot.append(listen,stop);node.listen=listen;}
    if(item.id&&historyReady){const rate=(value,label,icon)=>{const b=act(label,icon,async()=>{const next=item.rating===value?0:value;try{await api('/api/adi/admin/feedback',{message_id:String(item.id),rating:String(next)});item.rating=next||undefined;paintRate();toast(next?'Gracias: calificación guardada.':'Calificación retirada.','success');}catch(error){toast(error.message,'error');}});b.dataset.value=value;return b;};
     const upB=rate(1,'Respuesta útil',axI.up),downB=rate(-1,'Respuesta poco útil',axI.thumbDown),paintRate=()=>{for(const b of [upB,downB])b.setAttribute('aria-pressed',String(item.rating===Number(b.dataset.value)));};paintRate();}
    node.append(foot);node.item=item;}
@@ -9231,7 +9320,7 @@ async function renderAdminAdi(){
  const paintRegen=()=>{const all=[...log.querySelectorAll('.ax-adi')];all.forEach((n,i)=>{const r=n.querySelector('.ax-regen');if(r)r.hidden=i!==all.length-1||busy;});};
  const setCurrent=value=>{current=value;try{value?sessionStorage.setItem(convKey,JSON.stringify(value)):sessionStorage.removeItem(convKey);}catch{}chatTitle.textContent=value?value.title:'Centro de Inteligencia Administrativa';};
  let conversationLoad=0;
- async function openConversation(id){const load=++conversationLoad;ticket++;working(false);recognizer?.abort();stopSpeech();if(matchMedia('(max-width:900px)').matches&&prefs.side&&shell.dataset.side!=='hidden'){prefs.side=false;paintSide();}if(!id){setCurrent(null);log.replaceChildren(welcome());loadHistory();input.focus();return;}try{const data=await api('/api/adi/conversations/'+id);if(load!==conversationLoad||!shell.isConnected)return;setCurrent({id:data.conversation.id,title:data.conversation.title});log.replaceChildren();data.messages.forEach(message=>bubble(message,false));stick(true);loadHistory();}catch(error){if(load!==conversationLoad||!shell.isConnected)return;setCurrent(null);log.replaceChildren(welcome());loadHistory();}}
+ async function openConversation(id){const load=++conversationLoad;ticket++;working(false);stopDictation();stopSpeech();if(matchMedia('(max-width:900px)').matches&&prefs.side&&shell.dataset.side!=='hidden'){prefs.side=false;paintSide();}if(!id){setCurrent(null);log.replaceChildren(welcome());loadHistory();input.focus();return;}try{const data=await api('/api/adi/conversations/'+id);if(load!==conversationLoad||!shell.isConnected)return;setCurrent({id:data.conversation.id,title:data.conversation.title});log.replaceChildren();data.messages.forEach(message=>bubble(message,false));stick(true);loadHistory();}catch(error){if(load!==conversationLoad||!shell.isConnected)return;setCurrent(null);log.replaceChildren(welcome());loadHistory();}}
  // ── Compositor
  const form=el('form',undefined,'ax-composer');form.dataset.noAdi='';const input=el('textarea'),bar=el('div',undefined,'ax-bar'),hint=el('small','Enter para enviar · Shift+Enter para nueva línea','ax-hint'),count=el('small','','ax-count'),send=el('button','','primary ax-send'),halt=el('button','','ax-stop');
  input.setAttribute('aria-label','Mensaje para ADI');input.placeholder='Pregunta a ADI sobre el taller, las finanzas, la cartera o la infraestructura…';input.maxLength=2000;input.rows=2;input.autocomplete='off';input.setAttribute('enterkeyhint','send');
@@ -9241,17 +9330,69 @@ async function renderAdminAdi(){
  input.addEventListener('input',()=>{clearTimeout(draftTimer);draftTimer=setTimeout(()=>{try{input.value.trim()?sessionStorage.setItem(draftKey,input.value):sessionStorage.removeItem(draftKey);}catch{}},400);});
  const grow=()=>{input.style.height='auto';const full=input.scrollHeight+2;input.style.height=Math.min(Math.max(full,52),200)+'px';input.style.overflowY=full>200?'auto':'hidden';count.textContent=input.value.length>=1500?input.value.length+' / 2000':'';};input.addEventListener('input',grow);if(input.value)setTimeout(grow,0);
  input.addEventListener('keydown',event=>{if(event.key!=='Enter'||event.shiftKey||event.isComposing||event.keyCode===229)return;event.preventDefault();form.requestSubmit();});
- let micNode=null;const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;let recognizer=null;
- if(Recognition){const mic=button('',async()=>{if(recognizer){recognizer.stop();return;}if(!prefs.micOk){if(!await askConfirm('¿Activar el micrófono?','El dictado usa el reconocimiento de voz del navegador, que puede enviar el audio a su proveedor para transcribirlo. No dictes datos sensibles.','Activar micrófono'))return;prefs.micOk=true;savePrefs();}try{recognizer=new Recognition();recognizer.lang='es-EC';recognizer.interimResults=true;recognizer.continuous=false;const base=input.value?input.value.trim()+' ':'';recognizer.onresult=event=>{input.value=(base+[...event.results].map(result=>result[0].transcript).join('')).slice(0,input.maxLength);grow();};recognizer.onerror=event=>{toast(event.error==='not-allowed'||event.error==='service-not-allowed'?'El navegador no tiene permiso para usar el micrófono.':'No se pudo usar el dictado: '+event.error+'.','error');};recognizer.onend=()=>{recognizer=null;clearPresence('listening');mic.dataset.state='idle';mic.setAttribute('aria-pressed','false');mic.title='Dictar';if(!document.hidden&&shell.isConnected)input.focus();};recognizer.start();setPresence('listening');mic.dataset.state='on';mic.setAttribute('aria-pressed','true');mic.title='Micrófono activo: pulsa para detener';}catch{recognizer=null;toast('No se pudo iniciar el dictado.','error');}},'ax-icon ai-mic');mic.setAttribute('aria-label','Dictar el mensaje');mic.setAttribute('aria-pressed','false');mic.title='Dictar';mic.dataset.state='idle';mic.append(systemIcon(ic.mic));micNode=mic;}
+ let micNode=null,recognizer=null,micPrompt=false,silenceTimer=null,dictationTimer=null;
+ const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+ function finishDictation(session){
+  if(recognizer!==session)return;
+  recognizer=null;clearTimeout(silenceTimer);clearTimeout(dictationTimer);
+  clearPresence('listening');micNode.dataset.state='idle';micNode.setAttribute('aria-pressed','false');micNode.title='Dictar';
+ }
+ function stopDictation(){
+  if(!recognizer)return;
+  const session=recognizer;finishDictation(session);
+  session.abort();
+ }
+ if(Recognition){
+  micNode=button('',async()=>{
+   if(recognizer){recognizer.stop();return;}
+   if(micPrompt)return;
+   if(!prefs.micOk){
+    micPrompt=true;
+    try{
+     if(!await askConfirm('¿Activar el micrófono?','El dictado usa el reconocimiento del navegador, que puede enviar el audio a su proveedor. Evita dictar datos sensibles.','Activar micrófono'))return;
+    }finally{micPrompt=false;}
+    if(!shell.isConnected||document.hidden)return;
+    prefs.micOk=true;savePrefs();
+   }
+   stopSpeech();
+   const session=new Recognition();recognizer=session;
+   const base=input.value?input.value.trim()+' ':'';
+   const resetSilence=()=>{
+    clearTimeout(silenceTimer);
+    silenceTimer=setTimeout(()=>{if(recognizer===session)session.stop();},6000);
+   };
+   session.lang='es-EC';session.interimResults=true;session.continuous=false;
+   session.onresult=event=>{
+    if(recognizer!==session)return;
+    input.value=(base+[...event.results].map(result=>result[0].transcript).join('')).slice(0,input.maxLength);
+    input.dispatchEvent(new Event('input'));resetSilence();
+   };
+   session.onspeechstart=resetSilence;
+   session.onerror=event=>{
+    if(recognizer!==session)return;
+    finishDictation(session);
+    if(!['aborted','no-speech'].includes(event.error))toast('No se pudo usar el dictado. Comprueba el permiso del micrófono.','error');
+   };
+   session.onend=()=>{
+    if(recognizer!==session)return;
+    finishDictation(session);
+    if(!document.hidden&&shell.isConnected)input.focus();
+   };
+   try{session.start();}catch{finishDictation(session);toast('No se pudo iniciar el dictado.','error');return;}
+   resetSilence();dictationTimer=setTimeout(stopDictation,45000);
+   setPresence('listening');micNode.dataset.state='on';micNode.setAttribute('aria-pressed','true');micNode.title='Micrófono activo: pulsa para detener';
+  },'ax-icon ai-mic');
+  micNode.setAttribute('aria-label','Dictar el mensaje');micNode.setAttribute('aria-pressed','false');micNode.title='Dictar';micNode.dataset.state='idle';micNode.append(systemIcon(ic.mic));
+ }
  const left=el('div',undefined,'ax-bar-left');if(micNode)left.append(micNode);left.append(hint);bar.append(left,count,halt,send);form.append(input,bar);
  let busy=false,ticket=0;
  const working=on=>{busy=on;send.disabled=on;send.dataset.busy=String(on);halt.hidden=!on;form.setAttribute('aria-busy',String(on));paintRegen();};
  halt.onclick=()=>{ticket++;log.querySelector('.ax-typing')?.remove();working(false);setState('idle','');orb.dataset.state='idle';toast('Dejaste de esperar la respuesta. Si llega, quedará guardada en el historial de esta conversación.','info');loadHistory();input.focus();};
- async function run(payload,{mine,text,replace}={}){const my=++ticket;working(true);recognizer?.abort();stopSpeech();log.querySelector('.ax-error')?.remove();
+ async function run(payload,{mine,text,replace}={}){const my=++ticket;working(true);stopDictation();stopSpeech();log.querySelector('.ax-error')?.remove();
   const typing=el('article',undefined,'ax-msg ax-adi ax-typing');typing.append(el('span','Analizando solicitud','ax-typing-text'),el('i'),el('i'),el('i'));log.append(typing);stick(true);setState('consulting','Analizando solicitud…');
   try{const result=await api('/api/adi/admin',payload);if(my!==ticket)return;typing.remove();
    if(replace)replace.remove();const node=bubble({id:result.message_id,role:'adi',content:result.answer,links:result.links,created_at:result.created_at,steps:result.steps,sources:result.sources,consulted_at:result.consulted_at});
-   if(mine&&result.user_message_id)mine.dataset.id=result.user_message_id;setCurrent(result.conversation);paintLive(result.live,null);paintService(result.service);sound('answer');loadHistory();setState('success','Respuesta lista');if(prefs.autoRead&&node.listen&&!document.hidden)speak(result.answer,node.listen);}
+   if(mine&&result.user_message_id)mine.dataset.id=result.user_message_id;setCurrent(result.conversation);paintLive(result.live,null);paintService(result.service);sound('answer');loadHistory();setState(result.source==='documentacion'?'surprise':result.service?.level==='rojo'?'concern':'success','Respuesta lista');if(prefs.autoRead&&node.listen&&!document.hidden)speak(result.answer,node.listen);}
   catch(error){if(my!==ticket)return;typing.remove();if(mine){mine.remove();if(!input.value.trim()){input.value=text;grow();}}setState('error','No se pudo completar la consulta');failures++;paintConn();
    if(!log.children.length)log.append(welcome());const fail=el('article',undefined,'ax-msg ax-adi ax-error');fail.setAttribute('role','alert');fail.append(el('strong','ADI'),el('p',(error instanceof TypeError?'No hay conexión con el servidor.':error.message)+(mine?' Tu mensaje sigue en el editor: puedes enviarlo de nuevo.':'')));log.append(fail);stick(true);sound('error');}
   finally{if(my===ticket){working(false);input.focus();}}}
@@ -9268,16 +9409,16 @@ async function renderAdminAdi(){
  const view2=window.visualViewport,listeners=new AbortController(),port=()=>{const height=view2?.height||innerHeight;let node=shell.parentElement;while(node&&node!==document.body&&!/(auto|scroll)/.test(getComputedStyle(node).overflowY))node=node.parentElement;if(!node||node===document.body)return{top:0,bottom:height,offset:shell.getBoundingClientRect().top+scrollY};const box=node.getBoundingClientRect();return{top:Math.max(0,box.top),bottom:Math.min(height,box.bottom),offset:shell.getBoundingClientRect().top-box.top+node.scrollTop};},room=()=>{const area=port(),height=area.bottom-area.top;return{area,size:Math.max(Math.min(460,height-12),height-area.offset-14)};};
  let wasNarrow=matchMedia('(max-width:900px)').matches,autoClosed=!!startSide&&matchMedia('(max-width:900px)').matches;function fit(){if(!shell.isConnected)return;const nowNarrow=matchMedia('(max-width:900px)').matches;if(nowNarrow&&!wasNarrow&&prefs.side){prefs.side=false;autoClosed=true;paintSide();}else if(!nowNarrow&&wasNarrow&&autoClosed){prefs.side=true;autoClosed=false;paintSide();}wasNarrow=nowNarrow;if(lastSvc)paintService(lastSvc);shell.style.setProperty('--ax-h',shell.dataset.full==='true'?(view2?.height||innerHeight)+'px':Math.floor(room().size)+'px');}const reveal=()=>{const box=chat.getBoundingClientRect(),area=port();if(box.bottom>area.bottom||box.top<area.top)chat.scrollIntoView({block:box.height>area.bottom-area.top-20?'end':'nearest'});};
  fit();addEventListener('resize',fit,{signal:listeners.signal});view2?.addEventListener('resize',()=>{fit();if(document.activeElement===input)reveal();},{signal:listeners.signal});input.addEventListener('focus',()=>setTimeout(reveal,60));
- document.addEventListener('keydown',event=>{if(event.key!=='Escape')return;if(shell.dataset.full==='true'&&!document.querySelector('dialog[open]')){event.preventDefault();toggleFull(false);fullBtn.focus();}else if(shell.dataset.rail==='open'&&!document.querySelector('dialog[open]')){shell.dataset.rail='';railBtn.setAttribute('aria-expanded','false');railBtn.focus();}},{signal:listeners.signal});
+ document.addEventListener('keydown',event=>{if(event.key!=='Escape')return;if((speaking||recognizer)&&!document.querySelector('dialog[open]')){event.preventDefault();stopDictation();stopSpeech();return;}if(shell.dataset.full==='true'&&!document.querySelector('dialog[open]')){event.preventDefault();toggleFull(false);fullBtn.focus();}else if(shell.dataset.rail==='open'&&!document.querySelector('dialog[open]')){shell.dataset.rail='';railBtn.setAttribute('aria-expanded','false');railBtn.focus();}},{signal:listeners.signal});
  document.addEventListener('visibilitychange',()=>{
   shell.dataset.motion=document.hidden?'paused':'active';
-  if(document.hidden){recognizer?.abort();stopSpeech();}
+  if(document.hidden){stopDictation();stopSpeech();}
   else{refresh();loadInsights();}
  },{signal:listeners.signal});
  const cleanup=new MutationObserver(()=>{
   if(shell.isConnected)return;
-  cleanup.disconnect();clearInterval(timer);clearInterval(clock);listeners.abort();
-  ticket++;conversationLoad++;stopSpeech();recognizer?.abort();synth?.removeEventListener?.('voiceschanged',pickVoice);
+  cleanup.disconnect();clearInterval(timer);clearInterval(clock);listeners.abort();presenceEvents.abort();
+  ticket++;conversationLoad++;stopSpeech();stopDictation();synth?.removeEventListener?.('voiceschanged',pickVoice);
   if(shell.dataset.full==='true')document.body.classList.remove('ax-full-on');
  });
  cleanup.observe(root,{childList:true});

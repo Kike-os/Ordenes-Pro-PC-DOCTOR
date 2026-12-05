@@ -8,6 +8,27 @@
   },
   "releases": [
     {
+      "version": "1.25.4",
+      "date": "2026-12-05T15:52:33-05:00",
+      "type": "patch",
+      "status": "publicada",
+      "summary": "ADI Living Intelligence Enterprise y Smart Notifications Premium 2.0",
+      "changes": {
+        "features": [
+          "ADI Living Intelligence Enterprise incorpora avatar expresivo, referencias técnicas públicas verificadas y revisión programada de alertas.",
+          "Smart Notifications Premium 2.0 adapta las tarjetas, reúne errores de formulario con acceso al campo y coordina señales visuales con ADI."
+        ],
+        "improvements": [],
+        "fixes": [
+          "ADI interrumpe la síntesis anterior, cancela solicitudes pendientes y evita superponer dictado y reproducción."
+        ],
+        "security": [],
+        "performance": []
+      },
+      "published_by": "Kike-os",
+      "authorized_by": "Usuario, autorización expresa en esta conversación"
+    },
+    {
       "version": "1.25.3",
       "date": "2026-12-05T10:09:07-05:00",
       "type": "patch",

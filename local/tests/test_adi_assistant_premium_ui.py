@@ -1,8 +1,11 @@
 """Regresión del asistente administrativo con Chromium y una base temporal."""
+import base64
 from http.server import ThreadingHTTPServer
+from io import BytesIO
 from pathlib import Path
 from threading import Thread
 import unittest
+import wave
 import app
 import test_app
 try:
@@ -34,7 +37,13 @@ class AssistantBrowser(unittest.TestCase):
                     name, value = cookie.split('=', 1)
                     context.add_cookies([{'name': name, 'value': value, 'url': base}])
                     page = context.new_page()
-                    page.add_init_script('window.speechSynthesis.getVoices = () => [];')
+                    page.add_init_script('''window.speechSynthesis.getVoices = () => [];
+                        window.SpeechRecognition = class {
+                            start() { window.adiRecognition = this; }
+                            stop() { this.onend(); }
+                            abort() { this.onend(); }
+                        };
+                    ''')
                     errors = []
                     page.on('pageerror', lambda error: errors.append(str(error)))
                     if width == 1366:
@@ -44,6 +53,9 @@ class AssistantBrowser(unittest.TestCase):
                     status = page.locator('.ax-presence')
                     expect(status).to_have_text('Disponible')
                     self.assertEqual(page.locator('.ax-orb').evaluate("n=>getComputedStyle(n).animationName"), 'none')
+                    self.assertEqual(page.locator('.ax-eye').count(), 2)
+                    self.assertEqual(page.locator('.ax-eye').first.evaluate(
+                        "n=>getComputedStyle(n).animationName"), 'none')
                     self.assertTrue(page.locator('.ax-head').evaluate('n=>n.scrollWidth<=n.clientWidth'))
                     full = page.get_by_role('button', name='Pantalla completa (ADI Executive Workspace)')
                     full.focus()
@@ -73,11 +85,72 @@ class AssistantBrowser(unittest.TestCase):
                         composer = page.get_by_role('textbox', name='Mensaje para ADI')
                         composer.fill('¿Cuántas órdenes tenemos?')
                         composer.press('Enter')
-                        listen = page.get_by_role('button', name='Escuchar la respuesta').last
+                        listen = page.locator('.ax-actions .ai-listen').last
                         with page.expect_response(lambda response: response.url.endswith('/api/adi/speech')):
                             listen.click()
                         expect(listen).to_have_attribute('data-state', 'idle')
                         expect(listen).to_have_text('Escuchar')
+                        page.evaluate("""() => {
+                            const fetchReal = window.fetch;
+                            window.adiSpeechRequests = 0;
+                            window.adiSpeechAborts = 0;
+                            window.fetch = (url, options) => {
+                                if (url !== '/api/adi/speech') return fetchReal(url, options);
+                                window.adiSpeechRequests++;
+                                return new Promise((resolve, reject) => {
+                                    options.signal.addEventListener('abort', () => {
+                                        window.adiSpeechAborts++;
+                                        reject(new DOMException('Cancelada', 'AbortError'));
+                                    }, {once: true});
+                                });
+                            };
+                        }""")
+                        listen.click()
+                        expect(listen).to_have_attribute('data-state', 'loading')
+                        page.keyboard.press('Escape')
+                        expect(listen).to_have_attribute('data-state', 'idle')
+                        self.assertEqual(page.evaluate('[adiSpeechRequests, adiSpeechAborts]'), [1, 1])
+                        listen.click()
+                        expect(listen).to_have_attribute('data-state', 'loading')
+                        mic = page.get_by_role('button', name='Dictar el mensaje')
+                        mic.click()
+                        page.get_by_role('button', name='Activar micrófono').click()
+                        expect(mic).to_have_attribute('aria-pressed', 'true')
+                        expect(status).to_have_text('Escuchando')
+                        expect(listen).to_have_attribute('data-state', 'idle')
+                        self.assertEqual(page.evaluate('[adiSpeechRequests, adiSpeechAborts]'), [2, 2])
+                        page.clock.run_for(6500)
+                        expect(mic).to_have_attribute('aria-pressed', 'false')
+                        page.evaluate("adiRecognition.onresult({results:[[{transcript:'evento tardío'}]]})")
+                        expect(composer).to_have_value('')
+                        wav = BytesIO()
+                        with wave.open(wav, 'wb') as audio:
+                            audio.setparams((1, 1, 8000, 0, 'NONE', ''))
+                            audio.writeframes(bytes([128]) * 160000)
+                        sample = base64.b64encode(wav.getvalue()).decode('ascii')
+                        page.evaluate("""audio => {
+                            const fetchReal = window.fetch;
+                            const NativeAudio = window.Audio;
+                            window.Audio = function (src) {
+                                window.adiTestAudio = new NativeAudio(src);
+                                return window.adiTestAudio;
+                            };
+                            window.fetch = (url, options) => url === '/api/adi/speech'
+                                ? Promise.resolve(Response.json({mime: 'audio/wav', audio}))
+                                : fetchReal(url, options);
+                        }""", sample)
+                        listen.click()
+                        expect(status).to_have_text('Comunicando')
+                        self.assertFalse(page.evaluate('adiTestAudio.paused'))
+                        listen.click()
+                        expect(listen).to_have_attribute('data-state', 'paused')
+                        self.assertTrue(page.evaluate('adiTestAudio.paused'))
+                        listen.click()
+                        expect(status).to_have_text('Comunicando')
+                        self.assertFalse(page.evaluate('adiTestAudio.paused'))
+                        page.keyboard.press('Escape')
+                        expect(listen).to_have_attribute('data-state', 'idle')
+                        self.assertTrue(page.evaluate("adiTestAudio.paused && !adiTestAudio.hasAttribute('src')"))
                     self.assertEqual(errors, [])
                     context.close()
 

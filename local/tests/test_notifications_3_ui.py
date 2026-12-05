@@ -67,6 +67,73 @@ class NotificationPanelTests(unittest.TestCase):
         expect(page.locator('#notify-badge')).to_be_visible(timeout=15000)
         return page
 
+    def test_premium_toast_wraps_and_validation_returns_focus(self):
+        self.start()
+        for width in (320, 390, 768, 1366):
+            with self.subTest(width=width):
+                page = self.page(width, height=640, reduced_motion='reduce')
+                page.evaluate("""() => {
+                    const text = 'Referencia de prueba ' + 'X'.repeat(350);
+                    toast(text, 'error');
+                    toast(text, 'error');
+                }""")
+                toast_card = page.locator('#toast-region .toast')
+                expect(toast_card).to_have_count(1)
+                expect(toast_card.get_by_role('alert')).to_contain_text('X' * 350)
+                self.assertTrue(toast_card.evaluate("""node => {
+                    const copy = node.querySelector('.toast-copy');
+                    const bounds = node.getBoundingClientRect();
+                    return copy.scrollWidth <= copy.clientWidth &&
+                           bounds.left >= 0 && bounds.right <= innerWidth &&
+                           getComputedStyle(node).borderRadius === '10px' &&
+                           getComputedStyle(node).animationName === 'none';
+                }"""))
+                toast_card.get_by_role('button', name='Cerrar aviso').focus()
+                page.keyboard.press('Escape')
+                expect(toast_card).to_have_count(0)
+
+                page.evaluate("""() => {
+                    const dialog = document.createElement('dialog');
+                    dialog.id = 'notice-test-dialog';
+                    dialog.innerHTML = '<form><label>Referencia <input name="reference" required></label>' +
+                        '<label>Detalle <input name="detail" required></label><button>Guardar</button></form>';
+                    document.body.append(dialog);
+                    dialog.showModal();
+                }""")
+                modal = page.locator('#notice-test-dialog')
+                modal.get_by_role('button', name='Guardar').click()
+                summary = modal.get_by_role('region', name='Errores de validación')
+                expect(summary.get_by_role('button')).to_have_count(1)
+                first = modal.get_by_role('textbox', name='Referencia')
+                expect(first).to_be_focused()
+                summary.get_by_text('Ver los demás campos').click()
+                expect(summary.get_by_role('button')).to_have_count(2)
+                summary.get_by_role('button', name='Referencia', exact=False).focus()
+                page.keyboard.press('Enter')
+                expect(first).to_be_focused()
+                if width == 1366:
+                    modal.evaluate('node => node.close()')
+                    page.locator('#notify-toggle').click()
+                    panel = page.locator('#ani-panel')
+                    expect(panel).to_be_visible()
+                    page.evaluate("toast('Aviso junto al panel', 'info')")
+                    expect(toast_card).to_be_visible()
+                    self.assertLessEqual(toast_card.bounding_box()['x'] + toast_card.bounding_box()['width'],
+                                         panel.bounding_box()['x'])
+                    page.locator('#notify-toggle').click()
+                    toast_card.get_by_role('button', name='Cerrar aviso').click()
+                    page.evaluate("location.hash = 'adi'")
+                    state = page.locator('.ax-presence')
+                    expect(state).to_have_text('Disponible')
+                    page.evaluate("""() => {
+                        window.noticeSpeech = 0;
+                        window.speechSynthesis.speak = () => { window.noticeSpeech++; };
+                        toast('Aviso emocional ficticio', 'warning');
+                    }""")
+                    expect(state).to_have_text('Preocupada')
+                    self.assertEqual(page.evaluate('noticeSpeech'), 0)
+                self.assertEqual(self.errors, [])
+
     def test_panel_never_covers_any_module(self):
         self.start()
         found = {}

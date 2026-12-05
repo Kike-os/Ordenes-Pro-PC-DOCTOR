@@ -55,10 +55,15 @@ class AdiLanguageTests(unittest.TestCase):
     def test_fallback_without_ai_answers_in_english(self):
         cases={'What are your opening hours?':'In-person service (Ecuador time)','Hello':"I'm ADI",'How much does a repair cost?':'The cost depends on the technical inspection',
                'How can I contact you?':'WhatsApp','I want to talk to a human advisor':'Contact Technical Support','Do you repair laptops?':'offers diagnosis and repair',
-               'I want to book an appointment':'/citas','Is there virtual support 24/7?':'Virtual assistance','Where is my order?':'temporary code'}
+               'Is there virtual support 24/7?':'Virtual assistance','Where is my order?':'temporary code'}
         for text,expected in cases.items():
             body,_=self.say(text,'en-US');answer=self.answer(body)
             self.assertIn(expected,answer,(text,answer));self.assertEnglish(answer)
+        booking,_=self.say('I want to book an appointment','en-US')
+        answer=self.answer(booking)
+        self.assertIn('booking form',answer)
+        self.assertEnglish(answer)
+        self.assertEqual(booking['action']['type'],'booking')
         body,_=self.say('Hola, ¿qué horario tienen?','en-US');self.assertIn('In-person service',self.answer(body))  # escrito en español, respondido en inglés
         body,_=self.say('¿Qué horario tienen?');self.assertIn('Atención presencial',self.answer(body))  # sin idioma: español como siempre
 

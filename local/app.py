@@ -1470,7 +1470,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.cache_policy = 'public, max-age=86400'
                 return self.reply(200, preview.read_bytes(), 'image/png')
             return self.reply(404, {'error': 'Imagen no disponible.'})
-        files = {**{'/static/'+name:name for name in ('battery-widget.js','battery-widget.css','customer-device.js','customer-device.css','cre7.css','smart-links.css')}, '/static/label.css':'label.css','/static/tracking.css':'tracking.css','/static/design-tokens.css':'design-tokens.css','/static/public-identity.css':'public-identity.css','/static/public-identity.js':'public-identity.js','/static/licencias.css':'licencias.css','/static/licencias-5.css':'licencias-5.css','/static/app.css':'app.css','/static/app.js':'app.js','/static/i18n.js':'i18n.js','/static/service-picker.js':'service-picker.js','/static/licenses.js':'licenses.js','/static/inventory.js':'inventory.js','/static/sales.js':'sales.js','/static/reschedule.js':'reschedule.js','/static/form-validation.js':'form-validation.js','/static/appointments.js':'appointments.js','/static/pqrs.js':'pqrs.js','/static/pqrs-admin.js':'pqrs-admin.js','/static/adi-widget.js':'adi-widget.js','/static/adi-orb.js':'adi-orb.js','/static/ui-select.js':'ui-select.js','/static/ticket.css':'ticket.css','/static/phone-input.js':'phone-input.js','/static/phone-input.css':'phone-input.css','/static/libphonenumber-max.js':'libphonenumber-max.js','/static/seguimiento-a4.css':'seguimiento-a4.css','/static/portal.css':'portal.css','/static/ticket.js':'ticket.js','/static/quote.css':'quote.css','/static/quote-sign.js':'quote-sign.js','/static/quote-premium.css':'quote-premium.css','/static/quote-premium.js':'quote-premium.js','/static/echarts.min.js':'echarts.min.js','/static/logo-original.png':'logo-original.png',
+        files = {**{'/static/'+name:name for name in ('battery-widget.js','battery-widget.css','customer-device.js','customer-device.css','cre7.css','smart-links.css','notice-validation.js')}, '/static/label.css':'label.css','/static/tracking.css':'tracking.css','/static/design-tokens.css':'design-tokens.css','/static/public-identity.css':'public-identity.css','/static/public-identity.js':'public-identity.js','/static/licencias.css':'licencias.css','/static/licencias-5.css':'licencias-5.css','/static/app.css':'app.css','/static/app.js':'app.js','/static/i18n.js':'i18n.js','/static/service-picker.js':'service-picker.js','/static/licenses.js':'licenses.js','/static/inventory.js':'inventory.js','/static/sales.js':'sales.js','/static/reschedule.js':'reschedule.js','/static/form-validation.js':'form-validation.js','/static/appointments.js':'appointments.js','/static/pqrs.js':'pqrs.js','/static/pqrs-admin.js':'pqrs-admin.js','/static/adi-widget.js':'adi-widget.js','/static/adi-orb.js':'adi-orb.js','/static/ui-select.js':'ui-select.js','/static/ticket.css':'ticket.css','/static/phone-input.js':'phone-input.js','/static/phone-input.css':'phone-input.css','/static/libphonenumber-max.js':'libphonenumber-max.js','/static/seguimiento-a4.css':'seguimiento-a4.css','/static/portal.css':'portal.css','/static/ticket.js':'ticket.js','/static/quote.css':'quote.css','/static/quote-sign.js':'quote-sign.js','/static/quote-premium.css':'quote-premium.css','/static/quote-premium.js':'quote-premium.js','/static/echarts.min.js':'echarts.min.js','/static/logo-original.png':'logo-original.png',
                  '/favicon.ico':'favicon.ico','/static/favicon.ico':'favicon.ico','/static/favicon-16.png':'favicon-16.png','/static/favicon-32.png':'favicon-32.png','/static/logo-firma.png':'logo-firma.png','/static/favicon-48.png':'favicon-48.png',
                  '/apple-touch-icon.png':'apple-touch-icon.png','/apple-touch-icon-precomposed.png':'apple-touch-icon.png','/static/apple-touch-icon.png':'apple-touch-icon.png'}
         # Logotipos de marcas: solo nombres simples dentro de static/brands; si el archivo no existe la interfaz usa un icono genérico.
@@ -1622,6 +1622,10 @@ class Handler(BaseHTTPRequestHandler):
                     import support_sessions
                     support_sessions.sweep(c,now,force=True);c.commit()
                 except Exception as error:print('support-sweep cron',type(error).__name__,flush=True)
+                try:
+                    import adi_exec
+                    adi_exec.refresh_scheduled_insights(c,now);c.commit()
+                except Exception as error:print('adi-monitor cron',type(error).__name__,flush=True)
                 try:
                     import campaigns
                     for campaign in campaigns.queued(c)[:2]:
@@ -2270,7 +2274,7 @@ class Handler(BaseHTTPRequestHandler):
                 # ADI Intelligence Insights: recomendaciones verificables (solo lectura). Solo administración.
                 if user['role']!='administrador':return self.reply(403,{'error':'Solo administración puede usar la asistente administrativa.'})
                 import adi_exec
-                return self.reply(200,adi_exec.insights(c,reception_now()))
+                return self.reply(200,adi_exec.monitor_insights(c,reception_now()))
             adi_conversation=re.fullmatch(r'/api/adi/conversations(?:/([0-9]+))?',path)
             if adi_conversation:
                 if user['role']!='administrador':return self.reply(403,{'error':'Solo administración puede usar la asistente administrativa.'})
@@ -6003,6 +6007,8 @@ class Handler(BaseHTTPRequestHandler):
                     now_q=reception_now();result=adi.admin_reply(c,prompt,now_q,history,user);answer=result['answer']
                     meta=adi_exec.meta(result.get('tools') or [],now_q)
                     if not meta['steps']:meta['steps']=['Revisando registros'];meta['sources']=['Órdenes y agenda (respuesta por datos)']
+                    if result.get('source')=='documentacion':
+                        meta['steps']=['Consultando documentación técnica'];meta['sources']=result['sources']
                     c.execute('INSERT INTO adi_actions(user_id,action,created_at,details) VALUES (?,?,?,?)',(user['id'],'admin_regenerate' if regenerate else 'admin_query',appointments.stamp(appointments.now()),prompt[:500]))
                     stamp=reception_now().isoformat(timespec='seconds')
                     if not conversation:

@@ -9,7 +9,7 @@ Seguridad (validada aquí, no en el prompt):
 - Si un dato no está disponible se dice así («no_disponible»); nunca se rellena."""
 import json
 import re
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 ADMIN = 'administrador'
 
@@ -669,6 +669,30 @@ def insights(c, now):
 
 
 # ------------------------------------------------------------------------------------------------------------------ Estado
+
+MONITOR_KEY = 'adi_exec_scheduled_insights'
+
+
+def refresh_scheduled_insights(c, now):
+    """Write a shared snapshot from the authenticated scheduler."""
+    snapshot = insights(c, now)
+    c.execute(
+        'INSERT INTO system_state(key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value',
+        (MONITOR_KEY, json.dumps(snapshot, ensure_ascii=False)),
+    )
+
+
+def monitor_insights(c, now):
+    row = c.execute('SELECT value FROM system_state WHERE key=?', (MONITOR_KEY,)).fetchone()
+    try:
+        snapshot = json.loads(row['value']) if row else None
+        scheduled_at = snapshot['generated_at'] if snapshot else None
+        if scheduled_at and 0 <= (now - datetime.fromisoformat(scheduled_at)).total_seconds() < 60:
+            return dict(snapshot, scheduled_at=scheduled_at)
+    except (ValueError, TypeError, KeyError):
+        scheduled_at = None
+    return dict(insights(c, now), scheduled_at=scheduled_at)
+
 STATE_KEY = 'adi_exec_service'
 
 

@@ -70,8 +70,13 @@ class AdiCustomerTests(unittest.TestCase):
 
     def test_booking_is_offered_with_real_slots_and_never_created_by_the_model(self):
         before=self.count_appointments()
-        slots=FakeModel('consultar_disponibilidad_citas',{'servicio':'mantenimiento','fecha':None},lambda out:'ok');self.say('Quiero una cita para mantenimiento',slots)
+        slots=FakeModel('consultar_disponibilidad_citas',{'servicio':'mantenimiento','fecha':None},lambda out:'ok')
+        self.say('¿Qué horarios hay para una cita de mantenimiento?',slots)
         self.assertIn('proximos_espacios',slots.tool_output)
+        with patch.dict(app.os.environ, KEY), patch.object(adi, '_post', side_effect=AssertionError('La reserva directa usa el formulario oficial')):
+            direct=self.request('/api/public/adi/message',{'message':'Quiero una cita para mantenimiento'})
+        self.assertEqual(direct['status'],201)
+        self.assertEqual(direct['body']['action']['type'],'booking')
         offer=FakeModel('ofrecer_reserva',{'servicio':'mantenimiento','fecha':None,'hora':None},lambda out:'Te muestro el formulario.')
         sent,_=self.say('Sí, resérvala',offer)
         self.assertEqual(sent['body']['action']['type'],'booking');self.assertTrue(sent['body']['action']['service'])

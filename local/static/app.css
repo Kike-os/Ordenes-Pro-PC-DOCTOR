@@ -15348,3 +15348,160 @@ body[data-page=dashboard] .bkr-card:hover{border-color:#3B82F6}
 @media(prefers-reduced-motion:reduce){
  .ax-orb.ai-orb,.ax-orb.ai-orb i,.ax-typing i{animation:none;transition:none}
 }
+
+/* ADI Living Intelligence. La expresión pertenece al avatar del asistente. */
+.ax-orb.ai-orb {
+ --ax-face-ink:#30204b;
+ border-radius:50%;
+ background:radial-gradient(circle at 30% 22%, #fff1ff 4%, #f5aace 27%, #c6a3fc 55%, #6745a0 86%);
+ box-shadow:inset 0 -3px 5px #35226065,0 0 12px #b49bfc45;
+}
+.ax-orb .ax-face {
+ position:absolute;
+ inset:29% 20% 24%;
+ display:grid;
+ grid-template-columns:1fr 1fr;
+ align-items:center;
+ justify-items:center;
+}
+.ax-orb .ax-eye {
+ width:45%;
+ height:85%;
+ border-radius:50%;
+ background:var(--ax-face-ink);
+ animation:ax-blink 7.3s ease-in-out infinite;
+}
+.ax-orb .ax-mouth {
+ grid-column:1/-1;
+ width:35%;
+ height:3px;
+ border:0 solid var(--ax-face-ink);
+ border-bottom-width:2px;
+ border-radius:0 0 100% 100%;
+}
+.ax-orb[data-state=speaking] .ax-mouth {
+ height:5px;
+ background:var(--ax-face-ink);
+ border-radius:50%;
+ animation:ax-talk .43s ease-in-out infinite alternate;
+}
+.ax-orb[data-state=surprise] .ax-mouth {height:5px;border:2px solid var(--ax-face-ink);border-radius:50%}
+.ax-orb:is([data-state=concern],[data-state=error]) .ax-mouth {rotate:180deg}
+.ax-orb[data-state=success] .ax-mouth {width:55%}
+.ax-orb.ai-orb[data-state=error] {box-shadow:0 0 0 2px var(--ax-red)}
+.ax-orb[data-state=consulting] .ax-eye:first-child {scale:1 .65}
+.ax-orb[data-state=rest] .ax-eye {scale:1 .7}
+.ax-orb[data-state=sleep] .ax-eye {scale:1 .18;animation:none}
+[data-motion=paused] .ax-orb :is(.ax-eye,.ax-mouth) {animation-play-state:paused}
+@keyframes ax-blink {
+ 0%,43%,47%,92%,96%,100% {transform:scaleY(1)}
+ 45%,94% {transform:scaleY(.1)}
+}
+@keyframes ax-talk {
+ from {transform:scaleY(.45)}
+ to {transform:scaleY(1.1)}
+}
+@media (prefers-reduced-motion:reduce){
+ .ax-orb :is(.ax-eye,.ax-mouth) {animation:none}
+}
+
+/* Smart Notifications Premium */
+body[data-page=dashboard] #toast-region {
+ inset-inline: auto calc(var(--ani-dock, 0px) + 12px);
+ inset-block-start: var(--toast-top, 84px);
+ width: min(22rem, calc(100vw - var(--ani-dock, 0px) - 24px));
+ max-block-size: max(0px, calc(100dvh - var(--toast-top, 84px) - 12px));
+ overflow: auto;
+ overscroll-behavior: contain;
+ scrollbar-width: thin;
+ translate: none;
+ scrollbar-color: var(--op-line) transparent;
+}
+body[data-page=dashboard] #toast-region:has(.toast) {pointer-events: auto}
+body[data-page=dashboard] #toast-region .toast {
+ flex: none;
+ min-width: 0;
+ border-radius: 10px;
+ background: var(--op-panel);
+ border-color: var(--op-line);
+ color: var(--op-text);
+ box-shadow: var(--op-shadow);
+ animation: toast-drop 220ms ease-out both;
+}
+body[data-page=dashboard] #toast-region .toast.leaving {animation: toast-rise 200ms ease-in both}
+body[data-page=dashboard] #toast-region .toast::before {animation: none}
+body[data-page=dashboard] #toast-region .toast:not(.toast-mail,.toast-release) .toast-icon {animation: none}
+body[data-page=dashboard] #toast-region .toast-copy {min-width: 0;overflow-wrap: anywhere}
+body[data-page=dashboard] #toast-region .toast-copy strong {font-size: 14px;color: var(--op-text)}
+body[data-page=dashboard] #toast-region .toast-copy p {font-size: 13px;line-height: 1.45;color: var(--op-muted)}
+body[data-page=dashboard] #toast-region .toast-actions {flex-wrap: wrap}
+body[data-page=dashboard] #toast-region .toast-action {font-size: 13px;color: var(--op-accent)}
+body[data-page=dashboard] #toast-region .toast-close {color: var(--op-muted)}
+#toast-region button:focus-visible,.notice-validation button:focus-visible {
+ outline: 2px solid var(--op-focus);
+ outline-offset: 2px;
+}
+.ani-body {
+ overflow-x: hidden;
+ scrollbar-color: var(--op-line) transparent;
+ scrollbar-gutter: stable;
+}
+.ani-titles strong,.ani-panel button.ani-ghead {font-size: 14px}
+.ani-ghead > span,.ani-text strong,.ani-detail,.ani-strip p {
+ display: block;
+ white-space: normal;
+ overflow: visible;
+ overflow-wrap: anywhere;
+ -webkit-line-clamp: unset;
+ text-overflow: clip;
+}
+.ani-text strong,.ani-detail,.ani-panel .ani-foot-btn {font-size: 13px}
+.ani-strip {flex-wrap: wrap}
+.ani-strip p {flex: 1 1 14rem}
+.ani-strip button.ani-strip-go {font-size: 13px;border-radius: 10px;white-space: normal;max-width: 100%}
+.notice-validation {
+ min-width: 0;
+ max-width: 100%;
+ grid-column: 1 / -1;
+ padding: 10px 12px;
+ margin-block: 8px;
+ border: 1px solid var(--op-error);
+ border-radius: var(--op-field-radius);
+ background: var(--op-panel);
+ color: var(--op-text);
+ font: inherit;
+ font-size: 13px;
+ overflow-wrap: anywhere;
+}
+.notice-validation > p {margin: 0 0 4px;font-size: 14px;font-weight: 650}
+.notice-validation ul {display: grid;gap: 3px;margin: 0;padding-inline-start: 18px}
+.notice-validation button {
+ width: auto;
+ min-width: 0;
+ max-width: 100%;
+ min-height: 26px;
+ padding: 2px 0;
+ margin: 0;
+ border: 0;
+ background: none;
+ color: var(--op-accent);
+ font: inherit;
+ text-align: start;
+ text-decoration: underline;
+ white-space: normal;
+ overflow-wrap: anywhere;
+}
+@media (max-height: 550px) {
+ .ani-settings:not([hidden]) {flex: 0 1 auto;min-height: 0;overflow-y: auto}
+}
+@media (prefers-reduced-motion: reduce) {
+ body[data-page=dashboard] #toast-region .toast,
+ body[data-page=dashboard] #toast-region .toast.leaving,
+ body[data-page=dashboard] #toast-region .toast .toast-icon {animation: none}
+}
+.notice-validation details {margin-block-start: 4px}
+.notice-validation summary {color: var(--op-accent);cursor: pointer}
+.notice-validation summary:focus-visible {outline: 2px solid var(--op-focus);outline-offset: 2px}
+.notice-validation details[open] ul {max-block-size: min(24dvh, 9rem);overflow-y: auto}
+body[data-page=dashboard] #toast-region .toast[data-kind=error] {border-color: var(--op-error)}
+body[data-page=dashboard] #toast-region .toast[data-kind=success] {border-color: var(--op-ok)}

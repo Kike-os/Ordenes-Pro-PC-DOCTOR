@@ -4,6 +4,19 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.25.4 — 2026-12-05 15:52 (UTC-05:00)
+
+ADI Living Intelligence Enterprise y Smart Notifications Premium 2.0
+
+### Nuevas funcionalidades
+
+- ADI Living Intelligence Enterprise incorpora avatar expresivo, referencias técnicas públicas verificadas y revisión programada de alertas.
+- Smart Notifications Premium 2.0 adapta las tarjetas, reúne errores de formulario con acceso al campo y coordina señales visuales con ADI.
+
+### Errores corregidos
+
+- ADI interrumpe la síntesis anterior, cancela solicitudes pendientes y evita superponer dictado y reproducción.
+
 ## v1.25.3 — 2026-12-05 10:09 (UTC-05:00)
 
 ADI Assistant Premium 5.0
