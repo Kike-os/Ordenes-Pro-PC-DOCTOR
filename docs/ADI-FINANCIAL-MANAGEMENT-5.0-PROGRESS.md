@@ -220,3 +220,22 @@ financieras.
 
 **Pruebas:** `tests/test_financial_integrity.py` (3): base limpia correcta y protegida; las protecciones permiten los usos legítimos y
 bloquean los demás; las inconsistencias se detectan sin escribir nada.
+
+## CASH CONTROL PREMIUM 3.0 — Enterprise Financial Management
+
+La candidata **v1.25.2** parte de v1.25.1 (`ae1990d`). Se generaron el registro y el CHANGELOG tras superar las pruebas críticas y recibir la instrucción expresa de actualizar esta versión.
+
+| Fase | Base auditada y plan de trabajo |
+| --- | --- |
+| 1. Apertura, arqueo y cierre | El asistente de seis pasos, la reserva anterior y los comprobantes ya existen. La apertura de tableta coloca ahora el resumen debajo de la información administrativa, junto al conteo. El arqueo independiente reutiliza la estructura de encabezado, área de conteo desplazable y pie de acciones de Caja. |
+| 2. Centro financiero y conciliación | Caja ofrece accesos de administración a Conciliación y DATAFAST, Pagos y anticipos e Inteligencia financiera ADI. El importador mantiene las acciones visibles y requiere la vista previa correspondiente al archivo, cuenta y columnas seleccionados. Liquidación DATAFAST muestra el neto y exige ingresar la comisión real. |
+| 3. Anticipos, devoluciones y notas de crédito | Caja calcula anticipos aplicados con su importe neto de devoluciones. El diálogo de devolución anticipa el saldo y las notas de crédito muestran su estado registrado. El envío de notas de crédito por AZUR sigue pendiente en la integración existente. |
+| 4. Reservas y custodia | El cierre guarda reserva, efectivo entregado, responsable, medio y referencia. La apertura consulta la reserva anterior y confirma su recepción. Verificar reapertura, concurrencia y conciliación de importes en la misma batería de pruebas. |
+| 5. ADI, AZUR y DATAFAST | ADI señala abonos confirmados por conciliar, borradores fiscales con cobros en efectivo vigentes y comprobaciones fallidas de AZUR. El monitor fiscal conserva el estado registrado. La validación local usa comprobaciones y liquidaciones ficticias. |
+| 6. Integridad, impresión y publicación | Validar roles, idempotencia, centavos enteros, cierres inmutables y reportes A4 y 80 mm. Aplicar en una base temporal cualquier nueva migración mediante el gestor, con respaldo previo cuando corresponda. La impresión física y las integraciones reales requieren sus entornos autorizados. |
+
+Los cambios usan el esquema actual. No hubo migraciones nuevas. El gestor se valida sobre bases temporales. Las capturas con una orden y una caja ficticias están en `output/cash-control-premium-3/`. Chromium verificó apertura, arqueo y cierre a 320, 390, 768, 1366 y 1920 px y conciliación y DATAFAST a 320, 768 y 1366 px. Se comprobó foco, teclado, Escape, movimiento reducido y ausencia de desbordamiento horizontal en las regiones de los diálogos. Los comprobantes se validan en PDF. Queda pendiente la salida física en Epson.
+
+La regresión crítica pasó las 61 pruebas de Caja, reapertura y concurrencia, reportes, anticipos, conciliación bancaria, DATAFAST, ADI, estado fiscal, integridad y gestor de migraciones. Pasaron las comprobaciones de sintaxis de JavaScript y Python. Los PDF de apertura y cierre térmico tienen 72 mm de ancho útil para el rollo de 80 mm. El reporte de cierre usa el formato A4.
+
+El registro de v1.25.2 incorpora cuatro novedades y conserva la entrada de v1.25.1. Antes de preparar el despliegue, el manifiesto de producción y `main` remoto coincidían en v1.25.1, compilación `ae1990d`. En la nueva ejecución pasaron las 21 pruebas focalizadas y las cinco pruebas de identidad visual en Chromium. La suite completa sigue en ejecución. Desde el entorno Cloud, la Epson no respondió y la impresión física queda pendiente en la red del taller.

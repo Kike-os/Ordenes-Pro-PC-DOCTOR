@@ -591,8 +591,14 @@ def general_data(c, session, rows):
     invoices = c.execute("SELECT id,total_cents,discount_cents FROM invoices WHERE status IN ('pendiente','enviado','autorizado') AND emitted_at>=? AND emitted_at<=?", (start, end)).fetchall()
     credit = {r['invoice_id']: r['cents'] for r in c.execute("SELECT invoice_id,SUM(amount_cents) cents FROM invoice_payments WHERE method='credito' GROUP BY invoice_id")}
     voided = c.execute("SELECT COUNT(DISTINCT invoice_id) FROM credit_notes WHERE status='pendiente' AND scope='total' AND emitted_at>=? AND emitted_at<=?", (start, end)).fetchone()[0]
-    applied = c.execute("SELECT COUNT(*),COALESCE(SUM(a.amount_cents),0) FROM advances a JOIN proformas f ON f.id=a.proforma_id JOIN invoices i ON i.id=f.invoice_id "
-                        "WHERE a.voided_at='' AND i.status IN ('pendiente','enviado','autorizado') AND i.emitted_at>=? AND i.emitted_at<=?", (start, end)).fetchone()
+    from advance_center import refunded_sql
+    net_advance = 'a.amount_cents-' + refunded_sql(c)
+    applied = c.execute(
+        'SELECT COUNT(*),COALESCE(SUM(' + net_advance + '),0) FROM advances a '
+        'JOIN proformas f ON f.id=a.proforma_id JOIN invoices i ON i.id=f.invoice_id '
+        "WHERE a.voided_at='' AND " + net_advance + ">0 AND i.status IN ('pendiente','enviado','autorizado') "
+        'AND i.emitted_at>=? AND i.emitted_at<=?', (start, end),
+    ).fetchone()
     recovered = [r for r in live if r['source'] == 'orden' and r['direction'] == 'ingreso' and c.execute(
         "SELECT 1 FROM invoices i JOIN order_payments p ON p.order_id=i.order_id WHERE p.id=? AND i.status IN ('pendiente','enviado','autorizado') AND i.emitted_at<=?", (r['source_id'], r['at'])).fetchone()]
     pick = lambda kinds, direction=None: [r for r in live if r['kind'] in kinds and (direction is None or r['direction'] == direction)]

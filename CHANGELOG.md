@@ -4,6 +4,20 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.25.2 — 2026-12-05 07:43 (UTC-05:00)
+
+Caja Premium, conciliación bancaria y alertas financieras de ADI
+
+### Mejoras realizadas
+
+- Caja Premium mejora los diálogos de apertura y arqueo y añade accesos administrativos a conciliación, anticipos e inteligencia financiera.
+- La importación bancaria exige una vista previa vigente y la liquidación DATAFAST muestra el neto con la comisión registrada.
+- ADI avisa sobre abonos confirmados por conciliar, cobros con facturas en borrador y comprobaciones fallidas de AZUR. Las notas de crédito muestran su estado.
+
+### Errores corregidos
+
+- El resumen de Caja descuenta las devoluciones de los anticipos aplicados.
+
 ## v1.25.1 — 2026-12-04 20:39 (UTC-05:00)
 
 Sincronización de permisos de recepción con Privacy Guard y mejoras en el panel de autorizaciones.

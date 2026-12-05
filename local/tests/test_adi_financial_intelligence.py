@@ -2,6 +2,7 @@
 ficticios; nada se envía ni se emite)."""
 import unittest
 from datetime import timedelta
+from unittest.mock import patch
 
 import adi_exec
 import app
@@ -9,7 +10,8 @@ import test_app
 
 KEYS = ('facturas_rechazadas', 'facturas_sin_autorizar', 'caja_abierta_prolongada', 'caja_en_revision', 'caja_faltantes_recurrentes',
         'caja_diferencias_registradas', 'caja_reserva_inconsistente', 'caja_egreso_sin_concepto',
-        'anticipos_sin_aplicar', 'datafast_sin_liquidar', 'auditoria_financiera', 'anticipos_posible_duplicado')
+        'anticipos_sin_aplicar', 'datafast_sin_liquidar', 'auditoria_financiera', 'anticipos_posible_duplicado',
+        'transferencias_por_conciliar', 'azur_conectividad')
 
 
 class FinancialIntelligenceTests(unittest.TestCase):
@@ -23,6 +25,31 @@ class FinancialIntelligenceTests(unittest.TestCase):
     def test_sin_datos_no_inventa_alertas_financieras(self):
         found = self.keys()
         self.assertEqual([k for k in KEYS if k in found], [])
+
+    def test_alerta_azur_usa_el_resultado_registrado(self):
+        checked_at = app.reception_now().isoformat(timespec='seconds')
+        state = {'configured': True, 'checked_at': checked_at, 'level': 'rojo'}
+        with patch('fiscal_status.status', return_value=state):
+            self.assertEqual(self.keys()['azur_conectividad']['records'], [checked_at])
+        with patch('fiscal_status.status', return_value={**state, 'checked_at': ''}):
+            self.assertNotIn('azur_conectividad', self.keys())
+
+    def test_alerta_facturacion_requiere_borrador_y_cobro_vigente(self):
+        cookie, csrf = self.login()
+        data = test_app.SecurityTests.order_data(self, {'request_key': 'orden-fiscal-ficticia-01'})
+        order = self.request('/api/orders', data, cookie=cookie, csrf=csrf)['body']['id']
+        at = (app.reception_now() - timedelta(days=2)).isoformat(timespec='seconds')
+        with app.connect() as c:
+            draft = c.execute(
+                "INSERT INTO invoices(source_kind,source_id,order_id,status,environment,total_cents,issue_date,created_at,updated_at) "
+                "VALUES ('orden',?,?,'borrador','1',1000,?,?,?)", (order, order, at[:10], at, at),
+            ).lastrowid
+            c.commit()
+        self.assertNotIn('cobros_con_factura_en_borrador', self.keys())
+        with app.connect() as c:
+            c.execute("INSERT INTO order_payments(order_id,amount_cents,method,created_at) VALUES (?,1000,'efectivo',?)", (order, at))
+            c.commit()
+        self.assertEqual(self.keys()['cobros_con_factura_en_borrador']['records'], ['Borrador #%d' % draft])
 
     def test_detecta_cada_situacion_con_sus_registros(self):
         now = app.reception_now()
@@ -54,7 +81,7 @@ class FinancialIntelligenceTests(unittest.TestCase):
                       (sid, 'egreso', 'gasto_operativo', 'efectivo', 100, uid, at(days=1)))
             c.commit()
         found = self.keys()
-        self.assertEqual([k for k in KEYS if k not in found], [])
+        self.assertEqual([k for k in KEYS if k not in found], ['transferencias_por_conciliar', 'azur_conectividad'])
         self.assertEqual(found['facturas_rechazadas']['records'], ['001-001-000000015'])
         self.assertEqual(found['caja_abierta_prolongada']['records'], ['CJ-900001'])
         self.assertEqual(found['caja_en_revision']['records'], ['CJ-900100'])

@@ -9445,17 +9445,17 @@ dialog.fx-composer .inv-body.fxc-body{display:grid;gap:14px;padding:14px 18px;ov
 .cj-step:hover{border-color:#20C7C7}.cj-step:focus-visible{outline:2px solid #20C7C7;outline-offset:2px}
 .cj-denom-sub{font-size:12.5px;font-weight:700;color:var(--inv-muted,#A9B6CC);text-align:right;font-variant-numeric:tabular-nums}
 .cj-denom-tile[data-filled=true] .cj-denom-sub{color:#6EE7B7}
-body[data-page=dashboard] .maintenance-dialog.inv-sheet.inv-dialog:is(.cj-open-dialog,.cj-close-dialog)[open] {
+body[data-page=dashboard] .maintenance-dialog.inv-sheet.inv-dialog:is(.cj-open-dialog,.cj-close-dialog,.cj-count-dialog,.cj-recon-dialog)[open] {
   width:min(1120px,calc(100vw - 16px));
   max-height:calc(100dvh - 16px);
   display:grid;
   grid-template: auto minmax(0,1fr) / minmax(0,1fr);
   overflow:hidden;
 }
-body[data-page=dashboard] .maintenance-dialog.inv-sheet.inv-dialog:is(.cj-open-dialog,.cj-close-dialog)>.dialog-heading {
+body[data-page=dashboard] .maintenance-dialog.inv-sheet.inv-dialog:is(.cj-open-dialog,.cj-close-dialog,.cj-count-dialog,.cj-recon-dialog)>.dialog-heading {
   position:static;
 }
-dialog.cj-open-dialog>form.cj-open, dialog.cj-close-dialog>.cj-wizard {
+dialog.cj-open-dialog>form.cj-open, dialog:is(.cj-close-dialog,.cj-count-dialog,.cj-recon-dialog)>.cj-wizard {
   display:grid;
   grid-template:minmax(0,1fr) auto / minmax(0,1fr);
   gap:0;
@@ -9469,12 +9469,15 @@ dialog.cj-open-dialog>form.cj-open, dialog.cj-close-dialog>.cj-wizard {
   padding:12px;
   overflow:auto;
   min-height:0;
+  min-width:0;
   overscroll-behavior:contain;
 }
 .cj-open-cols {grid-template-columns:minmax(0,1fr) minmax(0,2fr) minmax(0,1.2fr);align-items:start}
 .cj-open-col {display:grid;align-content:start;gap:10px;min-width:0;padding:12px;border:1px solid var(--inv-line);border-radius:12px;background:var(--inv-panel-2);overflow-wrap:anywhere}
 .cj-open .inv-field :is(input,select),.cj-confirm-form .inv-field input {width:100%;min-width:0;height:38px;min-height:38px;box-sizing:border-box}
-body[data-page=dashboard] .cj-close-dialog .cj-open-foot>.dialog-actions {position:static;margin:0;padding:0;border:0;background:none}
+body[data-page=dashboard] :is(.cj-close-dialog,.cj-count-dialog,.cj-recon-dialog) .cj-open-foot>.dialog-actions {position:static;margin:0;padding:0;border:0;background:none}
+.cj-recon-dialog :is(input,select){width:100%;min-width:0;box-sizing:border-box}
+body[data-page=dashboard] .maintenance-dialog.inv-sheet.inv-dialog.cj-settlement-dialog[open]{width:min(820px,calc(100vw - 16px))}
 .cj-open-foot .dialog-actions {flex-wrap:wrap}
 .cj-open .cj-denom-grid,.cj-wizard .cj-denom-grid {grid-template-columns:repeat(auto-fill,minmax(min(100%,140px),1fr))}
 .cj-denom-qty input {width:100%;box-sizing:border-box}
@@ -9527,8 +9530,10 @@ label.cjc-rule{cursor:pointer}.cjc-rule>.inv-icon{width:18px;height:18px;color:v
 .cjc-lock{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;color:#6EE7B7;white-space:nowrap}.cjc-lock .inv-icon{width:13px;height:13px}
 @media (min-width:721px) and (max-width:960px){
  .cj-open-cols{grid-template-columns:minmax(0,1fr) minmax(0,1.5fr)}
- .cj-open-sum{grid-column:1/-1}
- .cj-open-sum .cj-denom-sum{grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr))}
+ .cj-open-info{grid-area:1/1}
+ .cj-open-sum{grid-area:2/1}
+ .cj-open-count{grid-area:1/2/span 2}
+ .cj-open-sum .cj-denom-sum{grid-template-columns:repeat(auto-fit,minmax(min(100%,110px),1fr))}
 }
 @media (max-width:720px){.cj-open-cols{grid-template-columns:minmax(0,1fr);padding:10px}.cj-open-count{grid-column:auto}.cj-denom-grid{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}
  .cj-open-foot{padding:10px}.cj-open-foot>*{flex:1 1 140px}.cj-guard{grid-template-columns:22px minmax(0,1fr)}.cj-guard>button{grid-column:1/-1}.cjc-rule{grid-template-columns:20px minmax(0,1fr)}.cjc-rule>.cjc-switch,.cjc-rule>.cjc-lock{grid-column:2}}

@@ -1,6 +1,7 @@
 """Fase 6 · conciliación bancaria por extractos CSV (base temporal, datos ficticios; sin conexión con bancos ni envíos)."""
 import unittest
 
+import adi_exec
 import app
 import bank_reconciliation as recon
 import test_card_surcharge
@@ -43,6 +44,10 @@ class BankReconciliationTests(unittest.TestCase):
         line = next(l for l in self.request('/api/bank/statements/%d' % sid, cookie=cookie)['body']['lines'] if l['amount_cents'] == 14250)
         self.assertEqual((line['suggestions']['items'], line['suggestions']['waiting']), ([], 1))
         self.assertEqual(post('/api/bank/transfers/%d' % tid, action='confirmar')['status'], 200)
+        with app.connect() as c:
+            alerts = {item['key']: item for item in adi_exec.insights(c, app.reception_now())['items']}
+            code = c.execute('SELECT code FROM bank_transfers WHERE id=?', (tid,)).fetchone()[0]
+            self.assertEqual(alerts['transferencias_por_conciliar']['records'], [code])
         d = self.request('/api/bank/statements/%d' % sid, cookie=cookie)['body']
         line = next(l for l in d['lines'] if l['amount_cents'] == 14250)
         self.assertEqual([(i['kind'], i['id'], i['safe']) for i in line['suggestions']['items']], [('transferencia', tid, True)])
@@ -52,6 +57,8 @@ class BankReconciliationTests(unittest.TestCase):
         self.assertEqual((done['status'], done['body']['reconciled']), (200, 1), done['body'])
         with app.connect() as c:
             self.assertEqual(c.execute('SELECT status FROM bank_transfers WHERE id=?', (tid,)).fetchone()[0], 'conciliado')
+            alert_keys = {item['key'] for item in adi_exec.insights(c, app.reception_now())['items']}
+            self.assertNotIn('transferencias_por_conciliar', alert_keys)
             self.assertEqual(c.execute("SELECT status,match_kind,match_id FROM bank_statement_lines WHERE amount_cents=14250").fetchone()[:], ('conciliada', 'transferencia', tid))
             with self.assertRaises(Exception):                                         # una línea conciliada no cambia
                 c.execute("UPDATE bank_statement_lines SET status='pendiente' WHERE amount_cents=14250")

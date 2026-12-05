@@ -288,12 +288,14 @@ RULES = {'ordenes_vencidas': ('alta', 'Operaciones técnicas'), 'ordenes_sin_mov
          'cancelaciones_por_confirmar': ('alta', 'Operaciones técnicas'), 'cancelaciones_pendientes': ('media', 'Cartera y cobranzas'),
          # ADI Financial Intelligence (Financial Management 5.0 · Fase 7): reglas de solo lectura sobre datos financieros reales.
          'facturas_rechazadas': ('alta', 'Facturación electrónica'), 'facturas_sin_autorizar': ('media', 'Facturación electrónica'),
+         'cobros_con_factura_en_borrador': ('media', 'Facturación electrónica'),
          'caja_abierta_prolongada': ('alta', 'Caja'), 'caja_en_revision': ('media', 'Caja'), 'caja_faltantes_recurrentes': ('media', 'Auditoría financiera'),
          'caja_diferencias_registradas': ('media', 'Caja'), 'caja_reserva_inconsistente': ('alta', 'Caja'),
          'caja_egreso_sin_concepto': ('media', 'Auditoría financiera'),
          'anticipos_sin_aplicar': ('media', 'Finanzas y contabilidad'), 'datafast_sin_liquidar': ('media', 'Finanzas y contabilidad'),
          'extracto_sin_conciliar': ('media', 'Finanzas y contabilidad'), 'auditoria_financiera': ('informativa', 'Auditoría financiera'),
          'transferencias_duplicadas': ('alta', 'Auditoría financiera'), 'anticipos_posible_duplicado': ('media', 'Auditoría financiera'),
+         'transferencias_por_conciliar': ('media', 'Finanzas y contabilidad'), 'azur_conectividad': ('alta', 'Facturación electrónica'),
          'notas_credito_pendientes': ('informativa', 'Facturación electrónica'),
          'notas_credito_inconsistentes': ('alta', 'Facturación electrónica'),
          'anticipos_superan_factura': ('alta', 'Auditoría financiera'),
@@ -471,6 +473,18 @@ def insights(c, now):
             if rows:
                 add('facturas_sin_autorizar', 'Facturas sin autorización (más de 24 horas)', 'media', 'Facturas emitidas que siguen sin autorización: %d.' % len(rows), [number(r) for r in rows],
                     'Estado de autorización registrado.', 'Consulta su estado en AZUR desde Facturación.', '#invoicing')
+        if {'invoices', 'order_payments'} <= tables:
+            rows = c.execute(
+                "SELECT i.id FROM invoices i WHERE i.status='borrador' AND i.updated_at<=? "
+                'AND EXISTS (SELECT 1 FROM order_payments p WHERE p.order_id=i.order_id '
+                "AND p.kind='pago' AND p.method='efectivo' AND COALESCE(p.voided_at,'')='') ORDER BY i.id",
+                (ago(hours=24),),
+            ).fetchall()
+            if rows:
+                add('cobros_con_factura_en_borrador', 'Cobros con factura en borrador', 'media',
+                    'Borradores sin actualizar en 24 horas con cobros vigentes en efectivo: %d.' % len(rows),
+                    ['Borrador #%d' % r['id'] for r in rows], 'Borrador asociado a la orden y cobro en efectivo registrado.',
+                    'Revisa el borrador antes de continuar el trámite fiscal.', '#invoicing')
         if 'cash_sessions' in tables:
             rows = c.execute("SELECT code FROM cash_sessions WHERE status IN ('abierta','arqueo') AND opened_at<=? ORDER BY id", (ago(hours=16),)).fetchall()
             if rows:
@@ -529,6 +543,11 @@ def insights(c, now):
                 add('extracto_sin_conciliar', 'Abonos del banco sin conciliar', 'media', 'Abonos importados sin conciliar desde hace más de 7 días: %d.' % sum(r['n'] for r in rows),
                     ['%s: %d' % (r['code'], r['n']) for r in rows], 'Líneas de los extractos importados.', 'Abre Conciliación bancaria y concilia o identifica cada abono.', '#invoicing')
         if 'bank_transfers' in tables:
+            rows = c.execute("SELECT code FROM bank_transfers WHERE status='confirmado' ORDER BY paid_at,id").fetchall()
+            if rows:
+                add('transferencias_por_conciliar', 'Abonos bancarios confirmados por conciliar', 'media',
+                    'Abonos confirmados que aún requieren conciliación: %d.' % len(rows), [r['code'] for r in rows],
+                    'Estado bancario guardado en cada abono.', 'Contrasta los abonos con el extracto en Conciliación y DATAFAST.', '#invoicing')
             rows = c.execute("SELECT reference,COUNT(*) n,GROUP_CONCAT(code,', ') codes FROM bank_transfers WHERE status<>'rechazado' GROUP BY bank_account_id,reference HAVING COUNT(*)>1").fetchall()
             if rows:
                 add('transferencias_duplicadas', 'Posibles transferencias duplicadas', 'alta', 'Referencias bancarias repetidas en la misma cuenta: %d.' % len(rows),
@@ -590,6 +609,13 @@ def insights(c, now):
         if audit_items:
             add('auditoria_financiera', 'Operaciones financieras sensibles (7 días)', 'informativa', 'En los últimos 7 días: ' + ', '.join(audit_items) + '.', audit_items,
                 'Registros de anulaciones, reaperturas y devoluciones (cada una con motivo y autorización).', 'Revísalas en Caja y en Pagos y anticipos; todas quedan en la auditoría.', '#invoicing')
+        if 'system_state' in tables:
+            import fiscal_status
+            fiscal = fiscal_status.status(c, now)
+            if fiscal.get('configured') and fiscal.get('checked_at') and fiscal.get('level') == 'rojo':
+                add('azur_conectividad', 'Falló la última comprobación de AZUR', 'alta',
+                    'El último resultado registrado requiere revisión.', [fiscal['checked_at']],
+                    'Resultado guardado por el monitor fiscal.', 'Revisa la integración y actualiza el estado fiscal antes de reenviar trámites.', '#invoicing')
 
     for fn in (orders, parts, pickups, collections, support, stock, infra, mail_health, recurrent_equipment, deadlines, cancellations, agenda, finance):
         guard(fn)

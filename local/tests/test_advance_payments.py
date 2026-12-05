@@ -100,10 +100,15 @@ class AdvancePaymentsTests(unittest.TestCase):
         self.assertEqual(sum(source['payments'].values()), 1500)  # 20 − 5 devueltos: lo devuelto no cuenta como pagado
         # Emitida la factura, el anticipo queda aplicado y ya no se devuelve (se corrige con nota de crédito).
         with app.connect() as c:
-            c.execute("UPDATE invoices SET status='pendiente' WHERE id=?", (inv['body']['invoice_id'],))
+            c.execute("UPDATE invoices SET status='pendiente',emitted_at=? WHERE id=?",
+                      (app.reception_now().isoformat(timespec='seconds'), inv['body']['invoice_id']))
             c.commit()
         adv = self.advances(cookie)['items'][0]
         self.assertEqual((adv['state'], adv['can_refund']), ('aplicado', False))
+        summary = self.request('/api/caja/sessions/%d' % sid, cookie=cookie)['body']['summary']
+        indicators = {label: (count, cents) for label, count, cents in summary['general']}
+        self.assertEqual(indicators['Anticipos aplicados'], (1, 1500))
+        self.assertEqual(indicators['Cruces con facturas (anticipos aplicados)'], (1, 1500))
         self.assertEqual(post('/api/invoicing/advances/refund', advance_id=str(aid), amount='1', method='efectivo', reason='No debería permitirse (ficticio)', confirm='1')['status'], 409)
 
     def test_solo_administracion_y_transferencia_requiere_cuenta(self):

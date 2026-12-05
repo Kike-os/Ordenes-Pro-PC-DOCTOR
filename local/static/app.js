@@ -10978,7 +10978,12 @@ async function renderCash(target){const root=target||$('module-content');root.re
  if(cashState2.tab==='config'&&data.can_admin){cashConfigPanel(panel,data,target);return;}
  if(cashState2.tab==='coberturas'&&data.can_admin){coverageDashboard(panel);return;}
  const i=data.indicators;
- panel.append(invSectionHead('Caja','Apertura, ingresos, egresos, arqueo por denominaciones y cierre. Los cobros de órdenes, licencias y anticipos se vinculan solos a la caja abierta.'));
+ const financialActions=data.can_admin?[
+  invBtn('Conciliación y DATAFAST','scale',()=>invoiceGo('conciliacion')),
+  invBtn('Pagos y anticipos','banknote',()=>invoiceGo('pagos')),
+  invBtn('Inteligencia financiera ADI','activity',()=>invoiceGo('inteligencia')),
+ ]:[];
+ panel.append(invSectionHead('Cash Control Premium','Apertura, movimientos, arqueo y cierre de caja.',...financialActions));
  panel.append(invoiceKpis([['badge-check','Cajas abiertas',String(i.open_registers),i.open_registers?'En operación':'Ninguna abierta','green'],['wallet','Efectivo disponible',cjMoney(i.cash_available_cents),'Esperado en las cajas abiertas','blue'],
   ['credit-card','Pagos electrónicos',cjMoney(i.electronic_cents),'Tarjetas, transferencias y depósitos','teal'],['arrow-up-from-line','Egresos',cjMoney(i.outgo_cents),'De las cajas abiertas','red'],
   ['circle-dollar-sign','Dinero recibido',cjMoney(i.received_cents),'Efectivo y pagos ya confirmados','green'],['receipt-text','Ventas del día',cjMoney(i.sales_cents),i.sales_count+' facturas','magenta'],
@@ -11058,12 +11063,13 @@ function cashReopenDialog(s,parent,target){const dialog=invDialog('Reabrir '+s.c
 function cashReasonAction(title,text,path,base,key,done){const dialog=invDialog(title),{form,msg,field,fail,clear}=invForm('bank-form inv-sheet-form');dialog.append(form);form.append(el('p',text,'inv-form-note'));field(key,'Motivo',{area:true,max:300,required:true});
  const save=el('button',undefined,'primary inv-btn');save.type='submit';save.append(invIcon('circle-check'),el('span','Confirmar'));form.append(msg,invDialogActions(dialog,save));
  form.addEventListener('submit',async event=>{event.preventDefault();clear();save.disabled=true;try{await api(path,{...base,[key]:form.elements[key].value});dialog.close();toast('Registrado.','success');done();}catch(error){save.disabled=false;fail(error);}});}
-function cashCountDialog(d,state,done){const dialog=invDialog('Arqueo de efectivo — denominaciones USD',true),body=el('div',undefined,'inv-body');dialog.append(body);
- const draft=Object.fromEntries(((d.counts.cierre||{}).counts||[]).map(r=>[r.id,r.qty]));const table=cjDenoms(state.denominations,draft,d.summary.expected_cash_cents);body.append(table.node);
+function cashCountDialog(d,state,done){const dialog=invDialog('Arqueo de efectivo — denominaciones USD',true),body=el('div',undefined,'inv-body cj-wizard');dialog.classList.add('cj-count-dialog');dialog.append(body);
+ const draft=Object.fromEntries(((d.counts.cierre||{}).counts||[]).map(r=>[r.id,r.qty]));const table=cjDenoms(state.denominations,draft,d.summary.expected_cash_cents);
+ const scroll=el('div',undefined,'cj-wizard-scroll'),foot=el('div',undefined,'cj-open-foot');scroll.tabIndex=0;scroll.setAttribute('role','region');scroll.setAttribute('aria-label','Conteo de billetes y monedas');scroll.append(table.node);body.append(scroll,foot);
  const msg=el('p','','inv-form-message');msg.setAttribute('role','alert');const bar=el('div',undefined,'dialog-actions cj-count-actions');
  const saveBtn=invBtn('Guardar arqueo','circle-check',async()=>{if(table.invalid()){msg.textContent='Revisa las cantidades.';return;}saveBtn.disabled=true;try{await api('/api/caja/count',{session_id:String(d.session.id),counts:table.values()});toast('Arqueo guardado como borrador.','success');dialog.close();done();}catch(error){msg.textContent=error.message;saveBtn.disabled=false;}},'primary');
  bar.append(button('Cancelar',()=>dialog.close(),'secondary'),invBtn('Recalcular','refresh-cw',()=>table.paint()),invBtn('Limpiar cantidades','x',async()=>{if(await askConfirm('¿Limpiar las cantidades?','Se borrarán las cantidades escritas en este arqueo (el borrador guardado no cambia hasta que guardes).','Limpiar'))table.clear();}),
-  invBtn('Imprimir detalle','file-text',()=>cashPrintCount(d,table)),saveBtn);body.append(msg,bar);}
+  invBtn('Imprimir detalle','file-text',()=>cashPrintCount(d,table)),saveBtn);foot.append(msg,bar);scroll.focus({preventScroll:true});}
 function cashPrintCount(d,table){if(table.invalid()){notify('Revisa las cantidades del conteo.');return;}const t=table.totals(),win=window.open('','_blank','width=420,height=640');if(!win){notify('El navegador bloqueó la ventana de impresión.');return;}
  const doc=win.document;doc.title='Arqueo '+d.session.code;doc.body.style.fontFamily='sans-serif';doc.body.style.fontSize='13px';
  const h=doc.createElement('h3');h.textContent='Arqueo de efectivo · '+d.session.code+' · '+d.session.register;doc.body.append(h);
@@ -11740,24 +11746,26 @@ async function bankReconPanel(panel){panel.replaceChildren(el('p','Cargando conc
   card.append(head,el('span','Período '+x.period_from.split('-').reverse().join('/')+' – '+x.period_to.split('-').reverse().join('/')+' · '+x.lines+' movimientos','bkr-muted'),bar,
    el('span',x.reconciled+' conciliados · '+x.pending+' pendientes'+(x.unidentified?' · '+x.unidentified+' sin identificar':'')+' · importado por '+x.imported_name+' · '+formatOrderDate(x.imported_at),'bkr-muted'));list.append(card);}
  panel.append(list);}
-function bankReconImport(panel){const dialog=invDialog('Importar extracto bancario',true),{form,msg,field,fail,clear}=invForm('bank-form inv-sheet-form bkr-import');newRequestKey(form);dialog.append(form);
- form.append(el('p','Archivo CSV del estado de cuenta (hasta 1,5 MB). El sistema detecta las columnas; revísalas en la vista previa antes de importar. El mismo archivo no se importa dos veces.','inv-form-note'));
- const acc=field('bank_account_id','Cuenta bancaria',{options:[['','Cargando…']],required:true});api('/api/bank/overview').then(r=>{acc.replaceChildren(new Option('Selecciona…',''));for(const a of r.accounts)acc.add(new Option(a.bank+' · '+a.type_label+' · '+a.masked+(a.active?'':' (inactiva)'),String(a.id)));}).catch(error=>fail(error));
- const fl=el('label',undefined,'inv-field'),file=el('input');file.type='file';file.accept='.csv,.txt,text/csv';fl.append(el('span','Archivo del extracto'),file);form.append(fl);
- const prev=el('div',undefined,'bkr-preview');form.append(prev);let content='',mapping=null;
- const show=async()=>{clear();prev.replaceChildren();if(!content||!acc.value)return;prev.append(el('p','Leyendo el extracto…','bkr-muted'));
-  try{const r=await api('/api/bank/statements/preview',{bank_account_id:acc.value,content,file_name:file.files[0]?.name||'',...(mapping?{mapping:JSON.stringify(mapping)}:{})});mapping=r.mapping;prev.replaceChildren();
+function bankReconImport(panel){const opener=document.activeElement,dialog=invDialog('Importar extracto bancario',true),{form,msg,field,fail,clear}=invForm('bank-form bkr-import cj-wizard');dialog.classList.add('cj-recon-dialog');newRequestKey(form);dialog.append(form);
+ dialog.addEventListener('close',()=>{if(opener?.isConnected)opener.focus({preventScroll:true});},{once:true});
+ const scroll=el('div',undefined,'cj-wizard-scroll'),foot=el('div',undefined,'cj-open-foot');form.dataset.closeWhenInvalid='true';form.append(scroll,foot);
+ scroll.append(el('p','Selecciona un CSV de hasta 1,5 MB y revisa sus columnas antes de importar.','inv-form-note'));
+ const acc=field('bank_account_id','Cuenta bancaria',{options:[['','Cargando…']],required:true,into:scroll});api('/api/bank/overview').then(r=>{acc.replaceChildren(new Option('Selecciona…',''));for(const a of r.accounts)acc.add(new Option(a.bank+' · '+a.type_label+' · '+a.masked+(a.active?'':' (inactiva)'),String(a.id)));}).catch(error=>fail(error));
+ const fl=el('label',undefined,'inv-field'),file=el('input');file.type='file';file.accept='.csv,.txt,text/csv';fl.append(el('span','Archivo del extracto'),file);scroll.append(fl);
+ const prev=el('div',undefined,'bkr-preview');prev.setAttribute('aria-live','polite');scroll.append(prev);let content='',mapping=null,revision=0;
+ const show=async()=>{const request=++revision;save.disabled=true;clear();prev.replaceChildren();if(!content||!acc.value)return;prev.append(el('p','Leyendo el extracto…','bkr-muted'));
+  try{const r=await api('/api/bank/statements/preview',{bank_account_id:acc.value,content,file_name:file.files[0]?.name||'',...(mapping?{mapping:JSON.stringify(mapping)}:{})});if(request!==revision)return;mapping=r.mapping;prev.replaceChildren();
    if(r.duplicate)prev.append(el('p','Este archivo ya se importó en esta cuenta ('+r.duplicate.code+').','inv-warn'));
    const grid=el('div',undefined,'bkr-map');for(const[key,label]of Object.entries(r.fields)){const l=el('label',undefined,'inv-field'),sel=el('select');sel.add(new Option('— Sin usar —','-1'));r.headers.forEach((h,i)=>sel.add(new Option(h||('Columna '+(i+1)),String(i))));sel.value=String(r.mapping[key]??-1);
     sel.addEventListener('change',()=>{mapping={...mapping};if(sel.value==='-1')delete mapping[key];else mapping[key]=Number(sel.value);show();});l.append(el('span',label),sel);grid.append(l);}
    prev.append(el('h4','Columnas'),grid,el('p',r.total_lines+' movimientos · '+r.period_from.split('-').reverse().join('/')+' – '+r.period_to.split('-').reverse().join('/')+' · abonos '+quoteMoney(r.credits_cents)+' · cargos '+quoteMoney(r.debits_cents)+(r.skipped_count?' · '+r.skipped_count+' fila(s) sin fecha o importe (encabezados o totales) no se importan':''),'bkr-muted'));
    prev.append(cjTable(['Fecha','Descripción','Referencia','Importe'],r.lines.slice(0,8).map(x=>cjRow([['Fecha',x.posted_on.split('-').reverse().join('/')],['Descripción',x.description||'—'],['Referencia',x.reference||'—'],['Importe',(x.amount_cents<0?'− ':'')+quoteMoney(Math.abs(x.amount_cents))]])),'bkr-sample'));
    save.disabled=!!r.duplicate;}
-  catch(error){prev.replaceChildren();save.disabled=true;fail(error);}};
- file.addEventListener('change',async()=>{mapping=null;content='';const f=file.files[0];if(!f)return;if(f.size>1500000){fail({message:'El archivo supera 1,5 MB: impórtalo por períodos más cortos.'});return;}content=await f.text();show();});acc.addEventListener('change',show);
- const save=el('button',undefined,'primary inv-btn');save.type='submit';save.disabled=true;save.append(invIcon('upload'),el('span','Importar extracto'));form.append(msg,invDialogActions(dialog,save));
- form.addEventListener('submit',async e=>{e.preventDefault();clear();save.disabled=true;try{const r=await api('/api/bank/statements/import',{bank_account_id:acc.value,content,file_name:file.files[0]?.name||'',mapping:JSON.stringify(mapping||{}),request_key:form.dataset.requestKey});
-  dialog.close();toast('Extracto '+r.code+' importado: '+r.lines+' movimientos.','success');reconState={statement:r.id,status:'',kind:'',q:''};bankReconPanel(panel);}catch(error){save.disabled=false;fail(error);}});}
+  catch(error){if(request!==revision)return;prev.replaceChildren();fail(error);}};
+ file.addEventListener('change',async()=>{mapping=null;content='';show();const f=file.files[0];if(!f)return;if(f.size>1500000){fail({message:'El archivo supera 1,5 MB: impórtalo por períodos más cortos.'});return;}try{const text=await f.text();if(file.files[0]!==f)return;content=text;show();}catch{if(file.files[0]===f)fail({message:'No se pudo leer el archivo seleccionado.'});}});acc.addEventListener('change',show);
+ const save=el('button',undefined,'primary inv-btn');save.type='submit';save.disabled=true;save.append(invIcon('upload'),el('span','Importar extracto'));foot.append(msg,invDialogActions(dialog,save));acc.focus({preventScroll:true});
+ form.addEventListener('submit',async e=>{e.preventDefault();if(save.disabled)return;clear();save.disabled=true;scroll.inert=true;form.setAttribute('aria-busy','true');try{const r=await api('/api/bank/statements/import',{bank_account_id:acc.value,content,file_name:file.files[0]?.name||'',mapping:JSON.stringify(mapping||{}),request_key:form.dataset.requestKey});
+  dialog.close();toast('Extracto '+r.code+' importado: '+r.lines+' movimientos.','success');reconState={statement:r.id,status:'',kind:'',q:''};bankReconPanel(panel);}catch(error){form.removeAttribute('aria-busy');scroll.inert=false;save.disabled=false;fail(error);}});}
 async function bankReconDetail(panel){let d;try{d=await api('/api/bank/statements/'+reconState.statement+'?'+new URLSearchParams({status:reconState.status,kind:reconState.kind,q:reconState.q}));}
  catch(error){panel.replaceChildren(el('p',error.message,'empty-module'));reconState.statement=null;return;}
  const s=d.statement,t=d.totals,back=invBtn('Volver a los extractos','list-checks',()=>{reconState.statement=null;bankReconPanel(panel);});
@@ -11824,9 +11832,12 @@ async function advanceRefundDialog(a,slot){const dialog=smallDialog('Devolver an
  const lab=(text,input)=>{const l=el('label',undefined,'adv-field');l.append(el('span',text),input);return l;};const bankRow=el('div',undefined,'adv-bank');bankRow.hidden=true;bankRow.append(lab('Cuenta de origen',account),lab('Referencia',reference));
  method.addEventListener('change',async()=>{bankRow.hidden=method.value==='efectivo';if(!bankRow.hidden&&!account.options.length){try{const r=await api('/api/bank-accounts'),rows=r.rows.filter(x=>x.active);account.add(new Option(rows.length?'Selecciona…':'No hay cuentas bancarias activas',''));for(const x of rows)account.add(new Option(x.bank+' · '+x.type_label+' · '+x.number,x.id));if(rows.length===1)account.value=String(rows[0].id);}catch(error){fail(error);}}});
  const confirm=el('input');confirm.type='checkbox';const cl=el('label',undefined,'adv-confirm');cl.append(confirm,el('span','Revisé el importe, la forma y el motivo, y autorizo la devolución.'));
+ const remaining=el('p','Saldo después de la devolución: —','fxb-muted');remaining.setAttribute('aria-live','polite');
+ const refundAmount=()=>{const requested=invCents(amount.value);return Number.isSafeInteger(requested)&&requested>0&&requested<=a.balance_cents?requested:null;};
+ amount.addEventListener('input',()=>{const requested=refundAmount();remaining.textContent=requested===null?'Saldo después de la devolución: —':'Saldo después de la devolución: '+quoteMoney(a.balance_cents-requested);});
  const go=el('button','Registrar devolución','primary');go.type='submit';const actions=el('div',undefined,'adv-dialog-actions');actions.append(button('Cancelar',()=>dialog.close(),'secondary'),go);
- form.append(lab('Importe a devolver (USD)',amount),lab('Forma de devolución',method),bankRow,lab('Motivo (mínimo 10 caracteres)',reason),cl,msg,actions);dialog.append(form);amount.focus();
- form.addEventListener('submit',async event=>{event.preventDefault();clear();if(!confirm.checked){fail({message:'Marca la confirmación antes de registrar.'});return;}go.disabled=true;
+ form.append(lab('Importe a devolver (USD)',amount),remaining,lab('Forma de devolución',method),bankRow,lab('Motivo (mínimo 10 caracteres)',reason),cl,msg,actions);dialog.append(form);amount.focus();
+ form.addEventListener('submit',async event=>{event.preventDefault();if(go.disabled)return;clear();if(refundAmount()===null){fail({message:'Ingresa un importe mayor que cero y dentro del saldo disponible.'});amount.focus();return;}if(!confirm.checked){fail({message:'Marca la confirmación antes de registrar.'});return;}go.disabled=true;
   try{const out=await api('/api/invoicing/advances/refund',{advance_id:String(a.id),amount:amount.value,method:method.value,bank_account_id:bankRow.hidden?'':account.value,reference:bankRow.hidden?'':reference.value,reason:reason.value,confirm:'1',request_key:form.dataset.requestKey});
    dialog.close();toast('Devolución '+out.code+' registrada. Saldo: '+quoteMoney(out.balance_cents)+'.','success');advanceCenterPanel(slot);}
   catch(error){fail(error);go.disabled=false;}});}
@@ -11855,10 +11866,21 @@ async function paymentsAllPanel(panel){panel.replaceChildren();const tabs=el('di
    return tr;}),'voucher-table'):invEmpty('credit-card','Sin vouchers con estos filtros','Registra el voucher desde el pago con tarjeta de la orden o del anticipo.'));};
  let t=null;q.addEventListener('input',()=>{clearTimeout(t);t=setTimeout(()=>{paysState.q=q.value.trim();load();},300);});sel.addEventListener('change',()=>{paysState.status=sel.value;load();});
  const loose=invBtn('Registrar voucher suelto','plus',()=>voucherDialog({label:'Cobro con tarjeta sin documento asociado'},load));bar.append(loose);load();}
-function settleVoucher(v,done){const dialog=invDialog('Liquidar '+v.code),{form,msg,field,fail,clear}=invForm('bank-form inv-sheet-form');dialog.append(form);form.append(el('p','Importe cobrado al cliente: '+quoteMoney(v.amount_cents)+'. Registra lo que descontó el adquirente en su liquidación. Comisión estimada con el recargo configurado: '+quoteMoney(v.expected_commission_cents)+'.','inv-form-note'));
- field('commission','Comisión bancaria (USD)',{mode:'decimal',max:12,value:(v.expected_commission_cents/100).toFixed(2).replace('.',',')});field('commission_tax','IVA de la comisión (USD)',{mode:'decimal',max:12,value:'0,00'});field('withholding','Retenciones (USD)',{mode:'decimal',max:12,value:'0,00'});
- const save=el('button',undefined,'primary inv-btn');save.type='submit';save.append(invIcon('circle-check'),el('span','Liquidar'));form.append(msg,invDialogActions(dialog,save));
- form.addEventListener('submit',async e=>{e.preventDefault();clear();save.disabled=true;try{await api('/api/vouchers/'+v.id,{action:'liquidar',...Object.fromEntries(new FormData(form))});dialog.close();toast('Voucher liquidado.','success');done();}catch(error){save.disabled=false;fail(error);}});}
+function settleVoucher(v,done){const opener=document.activeElement,dialog=invDialog('Liquidar '+v.code,true),{form,msg,field,fail,clear}=invForm('bank-form cj-wizard');dialog.classList.add('cj-recon-dialog','cj-settlement-dialog');dialog.append(form);
+ dialog.addEventListener('close',()=>{if(opener?.isConnected)opener.focus({preventScroll:true});},{once:true});
+ const scroll=el('div',undefined,'cj-wizard-scroll'),foot=el('div',undefined,'cj-open-foot'),fields=el('div',undefined,'fx-form-grid');form.dataset.closeWhenInvalid='true';form.append(scroll,foot);
+ scroll.append(el('p','Registra los descuentos del comprobante de liquidación. Comisión estimada: '+quoteMoney(v.expected_commission_cents)+'.','inv-form-note'),fields);
+ const commission=field('commission','Comisión bancaria (USD)',{mode:'decimal',max:12,required:true,into:fields});
+ const tax=field('commission_tax','IVA de la comisión (USD)',{mode:'decimal',max:12,value:'0,00',into:fields});
+ const withholding=field('withholding','Retenciones (USD)',{mode:'decimal',max:12,value:'0,00',into:fields});
+ const totals=el('dl',undefined,'cj-denom-sum'),netValue=el('dd','—');netValue.setAttribute('aria-live','polite');
+ for(const [label,value] of [['Importe cobrado',el('dd',quoteMoney(v.amount_cents))],['Neto de liquidación',netValue]]){const row=el('div');row.append(el('dt',label),value);totals.append(row);}
+ scroll.append(totals);
+ const save=el('button',undefined,'primary inv-btn');save.type='submit';save.append(invIcon('circle-check'),el('span','Liquidar'));foot.append(msg,invDialogActions(dialog,save));
+ const paint=()=>{const discounts=[invCents(commission.value),invCents(tax.value||'0'),invCents(withholding.value||'0')];const net=v.amount_cents-discounts.reduce((total,value)=>total+value,0);
+  save.disabled=!discounts.every(Number.isSafeInteger)||net<0;netValue.textContent=save.disabled?'—':quoteMoney(net);};
+ fields.addEventListener('input',paint);paint();commission.focus({preventScroll:true});
+ form.addEventListener('submit',async e=>{e.preventDefault();if(save.disabled)return;clear();save.disabled=true;fields.inert=true;form.setAttribute('aria-busy','true');try{await api('/api/vouchers/'+v.id,{action:'liquidar',...Object.fromEntries(new FormData(form))});dialog.close();toast('Voucher liquidado.','success');done();}catch(error){form.removeAttribute('aria-busy');fields.inert=false;paint();fail(error);}});}
 function correctVoucher(v,done){const dialog=invDialog('Corregir '+v.code),{form,msg,field,fail,clear}=invForm('bank-form inv-sheet-form');dialog.append(form);form.append(el('p','La corrección queda auditada con el valor anterior y el nuevo.','inv-form-note'));const grid=el('div',undefined,'fx-form-grid');form.append(grid);
  for(const[k,label]of [['issuer_bank','Banco emisor'],['brand','Marca'],['lot','Lote'],['reference','Referencia'],['approval_code','Código de aprobación'],['last4','Últimos 4 dígitos']])field(k,label,{max:80,value:v[k]||'',into:grid});field('reason','Motivo de la corrección',{area:true,max:300,required:true});
  const save=el('button',undefined,'primary inv-btn');save.type='submit';save.append(invIcon('circle-check'),el('span','Corregir'));form.append(msg,invDialogActions(dialog,save));
@@ -11866,7 +11888,8 @@ function correctVoucher(v,done){const dialog=invDialog('Corregir '+v.code),{form
 // Notas de crédito (pruebas): listado y emisión desde una factura emitida.
 async function creditNotesPanel(panel){let r;try{r=await api('/api/credit-notes');}catch(error){panel.replaceChildren(el('p',error.message,'empty-module'));return;}
  panel.replaceChildren(invSectionHead('Notas de crédito','Anulación total o parcial de una factura emitida, con motivo obligatorio. '+(invoiceProduction?'Se registran con su XML; el envío de notas de crédito al SRI a través de AZUR todavía no está disponible: coordínalo con tu contador.':'Solo en el ambiente de pruebas del SRI: no tienen validez tributaria.')+' Se crean desde el detalle de la factura.'));
- panel.append(r.rows.length?cjTable(['Número','Factura','Cliente','Tipo','Motivo','Total','Emitida','XML'],r.rows.map(n=>{const tr=cjRow([['Número',n.number],['Factura',n.invoice_number],['Cliente',n.buyer_name],['Tipo',n.scope],['Motivo',n.reason],['Total',quoteMoney(n.total_cents)],['Emitida',formatOrderDate(n.emitted_at)],['XML','']]);
+ const states={pendiente:'Registrada · pendiente de envío',autorizado:'Autorizada',rechazado:'Rechazada',anulada:'Anulada'};
+ panel.append(r.rows.length?cjTable(['Número','Factura','Cliente','Tipo','Motivo','Total','Emitida','Estado','XML'],r.rows.map(n=>{const tr=cjRow([['Número',n.number],['Factura',n.invoice_number],['Cliente',n.buyer_name],['Tipo',n.scope],['Motivo',n.reason],['Total',quoteMoney(n.total_cents)],['Emitida',formatOrderDate(n.emitted_at)],['Estado',states[n.status]||n.status||'—'],['XML','']]);
    const a=el('a','Descargar','text-action');a.href='/api/credit-notes/'+n.id+'/comprobante.xml';tr.lastChild.append(a);return tr;})):invEmpty('file-x-2','Todavía no hay notas de crédito','Abre una factura emitida y usa «Nota de crédito».'));}
 async function creditNoteDialog(inv,done){let r;try{r=await api('/api/credit-notes/invoice/'+inv.id);}catch(error){notify(error.message);return;}
  const dialog=invDialog('Nota de crédito · '+(inv.number||'factura'),true),{form,msg,field,fail,clear}=invForm('bank-form inv-sheet-form');dialog.append(form);form.append(el('p',(inv.environment==='2'?'La nota se registra con su XML; su envío al SRI a través de AZUR todavía no está disponible.':'Ambiente de PRUEBAS: la nota no tiene validez tributaria.')+' Lo acreditado nunca supera lo facturado.','inv-form-note'),invRequiredNote());

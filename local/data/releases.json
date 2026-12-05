@@ -8,6 +8,28 @@
   },
   "releases": [
     {
+      "version": "1.25.2",
+      "date": "2026-12-05T07:43:53-05:00",
+      "type": "patch",
+      "status": "publicada",
+      "summary": "Caja Premium, conciliación bancaria y alertas financieras de ADI",
+      "changes": {
+        "features": [],
+        "improvements": [
+          "Caja Premium mejora los diálogos de apertura y arqueo y añade accesos administrativos a conciliación, anticipos e inteligencia financiera.",
+          "La importación bancaria exige una vista previa vigente y la liquidación DATAFAST muestra el neto con la comisión registrada.",
+          "ADI avisa sobre abonos confirmados por conciliar, cobros con facturas en borrador y comprobaciones fallidas de AZUR. Las notas de crédito muestran su estado."
+        ],
+        "fixes": [
+          "El resumen de Caja descuenta las devoluciones de los anticipos aplicados."
+        ],
+        "security": [],
+        "performance": []
+      },
+      "published_by": "Kike-os",
+      "authorized_by": "Usuario solicitante de la actualización"
+    },
+    {
       "version": "1.25.1",
       "date": "2026-12-04T20:39:32-05:00",
       "type": "patch",
