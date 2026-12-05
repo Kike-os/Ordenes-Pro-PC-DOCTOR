@@ -4,6 +4,7 @@ Reproduce INC-20261021-001 (OperationalError en remote_db.py:233 en POST /api/pu
 (límite por conexión) y la dejaba inactiva mientras OpenAI generaba el audio; Turso la descartaba («stream was idle for too long»).
 Servidor libSQL de pruebas sobre una base temporal con datos ficticios; OpenAI simulado (ninguna llamada real)."""
 import base64
+import json
 import sqlite3
 import tempfile
 import time
@@ -55,14 +56,26 @@ class RemoteVoiceTests(unittest.TestCase):
     def test_admin_voice_and_admin_assistant_survive_a_slow_openai_call(self):
         self.server.stream_idle=None;cookie,csrf=self.login();self.server.stream_idle=0.2  # el cálculo de la contraseña no entra en la prueba
         post=lambda path,**b:self.request(path,b,cookie=cookie,csrf=csrf)
+        private_text='Hay 3 órdenes listas. Mi contraseña es Ficticia2026 y mi cédula es 1710034065.'
         with self.slow(b'ID3'+b'\0'*300):
             self.assertEqual(post('/api/adi/voice/sample',voice='nova')['status'],200)
-            self.assertEqual(post('/api/adi/speech',text='Hay 3 órdenes listas para entregar.')['status'],200)
-        def slow_ask(*args,**kwargs):
-            time.sleep(SLOW);return 'Resumen ficticio del día.'
-        with patch.object(adi,'ask',side_effect=slow_ask):
+            for path, payload in (
+                ('/api/adi/speech', {'text':private_text}),
+                ('/api/adi/voice/sample', {'text':'greeting','greeting':private_text}),
+            ):
+                with self.subTest(path=path):
+                    self.assertEqual(post(path,**payload)['status'],200)
+                    sent=json.loads(adi_voice._request.call_args.args[1])['input']
+                    self.assertIn('Hay 3 órdenes listas.',sent)
+                    self.assertNotIn('Ficticia2026',sent)
+                    self.assertNotIn('1710034065',sent)
+        def slow_post(key,payload):
+            time.sleep(SLOW)
+            return {'output':[{'type':'message','content':[{'type':'output_text','text':'Resumen ficticio del día.'}]}]}
+        with patch.object(adi,'_post',side_effect=slow_post):
             answer=post('/api/adi/admin',message='Resume el estado del taller y sugiere prioridades')
         self.assertEqual(answer['status'],200,(answer['body'],self.errors()))
+        self.assertEqual(answer['body']['answer'],'Resumen ficticio del día.')
         self.assertEqual(self.errors(),[])
 
 

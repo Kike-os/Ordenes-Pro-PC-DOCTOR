@@ -4,6 +4,18 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.25.3 — 2026-12-05 10:09 (UTC-05:00)
+
+ADI Assistant Premium 5.0
+
+### Nuevas funcionalidades
+
+- ADI Assistant Premium 5.0 añade presencia visual, privacidad de voz y enlaces a registros en el centro de alertas.
+
+### Mejoras realizadas
+
+- Supervisión de licencias por vigencia y derivación de fallos de WhatsApp al equipo de atención.
+
 ## v1.25.2 — 2026-12-05 07:43 (UTC-05:00)
 
 Caja Premium, conciliación bancaria y alertas financieras de ADI

@@ -34,6 +34,7 @@ SIX = re.compile(r'^\D{0,3}(\d{3})\s?-?\s?(\d{3})\D{0,3}$')
 RECOVERY = re.compile(r'(cambi[eé] (de )?(numero|número|celular|telefono|teléfono)|nuevo (numero|número|celular)|ya no tengo (ese|el) (numero|número|celular)|perd[ií] (mi )?(celular|telefono|teléfono|chip)|no tengo acceso al (numero|número|celular|telefono|teléfono))', re.I)
 ORDER_INTENT = re.compile(r'(\b(pcd|op)-\d|mi orden|estado de mi|como va mi|como va el arreglo|ya esta list[oa] mi|ya estan list[oa]s? mi|'
                           r'seguimiento de mi|novedades? de mi|avance de mi|mi reparacion|mi equipo ya|cuando (me )?entregan mi|cuando esta list[oa] mi|'
+                          r'\bmi (presupuesto|cotizacion)\b|'
                           r'order status|repair status|my order)', re.I)  # se aplica al texto sin tildes; «mi equipo» solo no basta (p. ej., precios)
 ALERT_KINDS = ('codigo_bloqueado', 'limite_consultas', 'limite_codigos', 'recuperacion_solicitada')
 FAILED_KINDS = ('codigo_incorrecto', 'codigo_bloqueado', 'codigo_caducado', 'envio_fallido', 'limite_consultas', 'limite_codigos', 'sin_contacto')

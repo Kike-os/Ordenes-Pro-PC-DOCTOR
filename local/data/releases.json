@@ -8,6 +8,25 @@
   },
   "releases": [
     {
+      "version": "1.25.3",
+      "date": "2026-12-05T10:09:07-05:00",
+      "type": "patch",
+      "status": "publicada",
+      "summary": "ADI Assistant Premium 5.0",
+      "changes": {
+        "features": [
+          "ADI Assistant Premium 5.0 añade presencia visual, privacidad de voz y enlaces a registros en el centro de alertas."
+        ],
+        "improvements": [
+          "Supervisión de licencias por vigencia y derivación de fallos de WhatsApp al equipo de atención."
+        ],
+        "fixes": [],
+        "security": [],
+        "performance": []
+      },
+      "published_by": "Kike-os"
+    },
+    {
       "version": "1.25.2",
       "date": "2026-12-05T07:43:53-05:00",
       "type": "patch",

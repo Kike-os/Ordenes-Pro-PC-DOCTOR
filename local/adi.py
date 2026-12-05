@@ -451,10 +451,8 @@ def slot_answer(c,text,now=None,lang='es-EC'):
 def reply(c,text,admin=False,context=None,conversation_id=None,session=None,lang='es-EC'):
  """Respuesta de ADI. `session` (si se pasa un diccionario) recibe la acción propuesta (formulario de reserva) y las sugerencias del chat."""
  if session is not None:session.update(c=c,conversation_id=conversation_id,action=None,topics=set())
- # En el chat web, una petición clara para agendar abre el formulario real; no depende de que el modelo recuerde invocar la acción.
- if not admin and session is not None and session.get('channel')=='web' and re.search(r'\\b(quiero|deseo|necesito|quisiera|me gustaria|ayudame a|ayudarme a|agendar|reservar|book|schedule)\\b.{0,60}\\b(cita|turno|appointment)\\b',plain(text)):
-  run_tool(session,'ofrecer_reserva','{"servicio":null,"fecha":null,"hora":null}')
-  return 'Te abro el formulario de reserva. Elige el servicio, la fecha y una hora disponible; completa tus datos y confirma. La cita queda registrada cuando recibas el código.'
+ channel=(session or {}).get('channel')
+ booking=not admin and channel in ('web','whatsapp') and re.search(r'\b(quiero|deseo|necesito|quisiera|me gustaria|ayudame a|ayudarme a|agendar|reservar|book|schedule)\b.{0,60}\b(cita|turno|appointment)\b',plain(text))
  if admin:
   factual=admin_answer(c,text)
   if factual:return factual
@@ -463,8 +461,27 @@ def reply(c,text,admin=False,context=None,conversation_id=None,session=None,lang
  if not admin:
   try:
    checked=slot_answer(c,text,lang=lang if not admin else 'es-EC')
-   if checked:return checked
+   if checked:return agenda_links(checked,channel,lang)
   except Exception:pass
+ if booking and channel=='web':
+  result=run_tool(session,'ofrecer_reserva','{"servicio":null,"fecha":null,"hora":null}')
+  if result.get('ok'):
+   if english(lang):return 'Choose a service, date and available time in the booking form. Your appointment is confirmed when you receive its code.'
+   return 'Elige el servicio, la fecha y una hora disponible en el formulario de reserva. La cita se confirma cuando recibas el código.'
+ if booking and channel=='whatsapp':
+  try:
+   slots=next_slots(c)
+  except Exception:
+   slots=[]
+  if english(lang):
+   answer='Check available times and book your appointment at '+agenda_url()+'. You will receive a code when you complete and confirm the form.'
+   heading='Next available times:'
+  else:
+   answer='Puedes consultar horarios y solicitar tu cita en '+agenda_url()+'. Recibirás el código cuando completes y confirmes el formulario.'
+   heading='Próximos horarios libres:'
+  if slots:
+   answer+='\n\n'+heading+'\n'+'\n'.join(item['enlace'] for item in slots)
+  return agenda_links(answer,channel,lang)
  # Los horarios vigentes viajan siempre como contexto validado: ADI no usa horarios escritos de memoria.
  if not admin:
   try:

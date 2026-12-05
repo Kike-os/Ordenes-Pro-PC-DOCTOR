@@ -176,6 +176,24 @@ class WhatsAppHandoffTests(ident.WhatsAppIdentityTests):
 
 
     # Límite mensual: ADI no responde, pero el mensaje NO se pierde: queda en la conversación y pasa al personal con prioridad alta.
+    def test_h18_personal_quote_requires_order_verification(self):
+        with patch.object(whatsapp_adi.adi, 'reply') as reply:
+            answer = self.say('¿Ya está mi presupuesto?')
+        self.assertIn('número de orden', answer)
+        self.assertIn('verificar', answer)
+        reply.assert_not_called()
+
+    def test_h19_generation_failure_escalates_without_duplicate_messages(self):
+        text = 'Información sobre mantenimiento de computadoras'
+        with patch.object(whatsapp_adi.adi, 'reply', side_effect=RuntimeError('prueba')):
+            self.assertEqual(self.say(text), '')
+        conv = self.conv_id()
+        self.assertEqual(self.case(conv)['priority'], 'alta')
+        with app.connect() as c:
+            self.assertEqual(c.execute("SELECT COUNT(*) FROM adi_messages WHERE conversation_id=? AND content=?", (conv, text)).fetchone()[0], 1)
+            row = c.execute('SELECT status FROM whatsapp_adi_inbound WHERE conversation_id=? ORDER BY received_at DESC', (conv,)).fetchone()
+            self.assertEqual(row['status'], 'fallido')
+
     def test_h20_monthly_limit_keeps_message_for_staff_without_sending(self):
         with patch.object(whatsapp_adi.wa, 'MAX_MONTHLY_ADI_REPLIES', 0), patch.object(whatsapp_adi.adi, 'reply') as reply:
             before = len(self.meta.sends())

@@ -15330,3 +15330,21 @@ body[data-page=dashboard] .bkr-card:hover{border-color:#3B82F6}
 .fxi-int li[data-status=correcto]{--p:#34D399}.fxi-int li[data-status=revisar]{--p:#F87171}
 .fxi-int li strong{color:var(--inv-text,#E6EEFC)}.fxi-int li small{grid-column:2;color:#C7D4EA;overflow-wrap:anywhere}
 @media(max-width:480px){.fxi-int li{grid-template-columns:1fr}.fxi-int li small{grid-column:1}}
+
+/* ADI Assistant Premium: estados visuales del asistente administrativo. */
+.ax-presence{font-size:12px;font-weight:650;color:var(--ax-muted);line-height:1.3;margin-top:2px}
+.ax-orb.ai-orb{transition:opacity .3s,scale .3s,box-shadow .3s}
+.ax-orb[data-state=idle]{animation:ai-pulse 5s ease-in-out infinite}
+.ax-orb[data-state=working]{animation:ai-pulse 2.3s ease-in-out infinite}
+.ax-orb[data-state=listening] i,.ax-orb[data-state=speaking] i{animation:ai-wave 1.5s ease-out infinite}
+.ax-orb[data-state=listening] i+i,.ax-orb[data-state=speaking] i+i{animation-delay:.5s}
+.ax-orb[data-state=rest]{opacity:.85;animation:ai-pulse 8s ease-in-out infinite}
+.ax-orb[data-state=sleep]{opacity:.65;scale:.9}
+.ax-orb[data-state=waking]{animation:ai-pulse .7s ease-in-out}
+.ax-orb[data-state=success]{box-shadow:0 0 0 2px var(--ax-green)}
+.ax-alert-group{margin:10px 0 3px;color:var(--ax-muted);font-size:12px}
+.ax-alert-targets{padding-inline-start:18px;margin-block:6px;overflow-wrap:anywhere}
+[data-motion=paused] .ax-orb,[data-motion=paused] .ax-orb i,[data-motion=paused] .ax-typing i{animation-play-state:paused}
+@media(prefers-reduced-motion:reduce){
+ .ax-orb.ai-orb,.ax-orb.ai-orb i,.ax-typing i{animation:none;transition:none}
+}

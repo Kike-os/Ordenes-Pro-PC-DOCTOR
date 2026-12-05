@@ -77,6 +77,18 @@ class AppointmentAndAdiTests(unittest.TestCase):
     self.assertTrue(written.startswith('Con gusto te ayudo a reservar.'));self.assertEqual(written.count('/citas?fecha='),len(offered))
     # Sin intención de cita no se añaden horarios, y en modo administrativo tampoco.
     self.assertNotIn('/citas?fecha=',adi.reply(c,'¿Dónde están ubicados?'))
+   with patch.object(adi,'ask') as provider:
+    via_whatsapp=adi.reply(c,'Quiero agendar una cita',session={'channel':'whatsapp'})
+    via_whatsapp_en=adi.reply(c,'Book an appointment',session={'channel':'whatsapp'},lang='en-US')
+    web={'channel':'web'}
+    adi.reply(c,'Quiero agendar una cita',session=web)
+   provider.assert_not_called()
+   self.assertEqual(web['action']['type'],'booking')
+   self.assertIn('confirm the form',via_whatsapp_en)
+   self.assertEqual(via_whatsapp_en.count('/citas?fecha='),len(offered))
+   self.assertIn(adi.agenda_url(),via_whatsapp)
+   self.assertIn('confirmes el formulario',via_whatsapp)
+   self.assertEqual(via_whatsapp.count('/citas?fecha='),len(offered))
    picked=adi.slot_answer(c,'Quiero ir mañana a las 10:00 a. m.')
    self.assertRegex(picked,r'/citas\?fecha=\d{4}-\d{2}-\d{2}&hora=\d{2}:\d{2}&servicio=');self.assertEqual(c.execute('SELECT COUNT(*) FROM appointments').fetchone()[0],before)
    self.assertIn('Contactar soporte técnico',adi.reply(c,'quiero hablar con una persona'))

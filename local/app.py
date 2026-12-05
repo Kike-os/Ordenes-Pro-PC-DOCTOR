@@ -5896,6 +5896,7 @@ class Handler(BaseHTTPRequestHandler):
                         if errors:return self.reply(400,{'error':next(iter(errors.values())),'fields':errors})
                         audit(c,user['id'],'adi_voice_settings');return self.reply(200,{'ok':True,**adi_voice.admin_status(c,now)})
                     try:
+                        trial=None
                         if path=='/api/adi/voice/sample':
                             # Muestra de una voz con los ajustes elegidos (aunque aún no se hayan guardado); cuenta en el consumo del día.
                             trial=dict(adi_voice.settings(c))
@@ -5905,12 +5906,15 @@ class Handler(BaseHTTPRequestHandler):
                             except ValueError:pass
                             text=re.sub(r'\s+',' ',str(data.get('greeting','')))[:300] if data.get('text')=='greeting' and len(str(data.get('greeting','')).strip())>=10 else adi_voice.SAMPLE
                             if adi_voice.usage(c,now)>=adi_voice.settings(c)['daily_minutes']*60:return self.reply(429,{'error':'Se alcanzó el tope diario de voz. Súbelo o espera a mañana.'})
-                            c.commit();audio,seconds=adi_voice.synthesize(c,now,text,trial)
                         else:
                             if not adi_voice.available(c,now):return self.reply(503,{'error':'La voz natural no está disponible ahora.','fallback':True})
                             text=str(data.get('text','')).strip()
                             if not text or len(text)>2500:return self.reply(400,{'error':'Texto no válido.'})
-                            c.commit();audio,seconds=adi_voice.synthesize(c,now,text)
+                        import adi_ai, adi_exec
+                        text=adi_ai.redact(adi_privacy_guard.minimize_text(adi_exec.redact(text)))
+                        audit(c,user['id'],'adi_admin_remote_speech')
+                        c.commit()
+                        audio,seconds=adi_voice.synthesize(c,now,text,trial)
                         return self.reply(200,{'ok':True,'mime':'audio/mpeg','audio':adi_voice.encode(audio),'seconds':round(seconds,1)})
                     except adi_voice.VoiceError as error:
                         print('adi-voice',error.kind,flush=True);return self.reply(error.status,{'error':str(error),'fallback':True})

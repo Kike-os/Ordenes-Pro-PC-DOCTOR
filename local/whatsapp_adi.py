@@ -102,6 +102,21 @@ def recover_missed(c, now, env=None):
     return {'recovered': done, 'pending': missed(c)}
 
 
+def _request_after_automatic_failure(c, conversation_id, now):
+    """Conserva el mensaje ya guardado y deriva el fallo al equipo."""
+    if not whatsapp_handoff.installed(c):
+        return
+    c.execute('SAVEPOINT automatic_failure')
+    try:
+        whatsapp_handoff.request(c, conversation_id, now, 'Falló la respuesta automática de WhatsApp',
+                                 'alta', ['respuesta_automatica_fallida'])
+    except Exception as error:
+        c.execute('ROLLBACK TO automatic_failure')
+        print('whatsapp-adi-escalation', type(error).__name__, flush=True)
+    finally:
+        c.execute('RELEASE automatic_failure')
+
+
 def handle(c, raw, signature, now, env=None):
     """Procesa mensajes entrantes solo con la función activada y una firma Meta válida."""
     cfg = wa.config(env)
@@ -231,6 +246,7 @@ def handle(c, raw, signature, now, env=None):
                     except Exception as error:
                         c.execute("UPDATE whatsapp_adi_inbound SET status='fallido',detail=? WHERE wa_message_id=?",
                                   ('ADI no pudo preparar una respuesta (' + type(error).__name__ + ').', message_id))
+                        _request_after_automatic_failure(c, conv['id'], now)
                         c.commit()
                         continue
                     logged = answer
@@ -270,6 +286,7 @@ def handle(c, raw, signature, now, env=None):
                     permanent, kind, meta_code, detail = wa.classify(code, result)
                     c.execute("UPDATE whatsapp_adi_inbound SET status='fallido',detail=? WHERE wa_message_id=?",
                               ((detail or 'Meta no aceptó la respuesta de ADI.')[:300], message_id))
+                    _request_after_automatic_failure(c, conv['id'], now)
                 c.commit()
     return {'processed': processed, 'sent': sent}
 

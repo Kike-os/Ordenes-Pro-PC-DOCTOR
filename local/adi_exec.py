@@ -308,17 +308,29 @@ def insights(c, now):
     items = []
     stamp = now.isoformat(timespec='seconds')
 
-    def add(key, title, priority, reason, records, data, action, href):
+    def add(key, title, priority, reason, records, data, action, href, targets=()):
         level, department = RULES.get(key, (None, 'Administración ejecutiva'))
         priority = level or {'baja': 'informativa'}.get(priority, priority)
         items.append({'key': key, 'title': title, 'priority': priority, 'level_label': LEVEL_LABELS[priority], 'department': department, 'reason': reason, 'detected_at': stamp, 'records': records[:8], 'data': data,
-                      'action': action, 'href': href})
+                      'action': action, 'href': href, 'targets': list(targets)[:8]})
 
     def guard(fn):
         try:
             fn()
         except Exception as error:
             print('adi-insight', fn.__name__, type(error).__name__, flush=True)
+
+    def record_targets(table, field, codes, href):
+        codes = list(dict.fromkeys(codes))[:8]
+        if not codes:
+            return []
+        marks = ','.join('?' for _ in codes)
+        rows = c.execute(f'SELECT id,{field} FROM {table} WHERE {field} IN ({marks})', codes).fetchall()
+        ids = {r[field]: r['id'] for r in rows}
+        return [{'label': code, 'href': href + str(ids[code])} for code in codes if code in ids]
+
+    def invoice_targets(rows, number):
+        return [{'label': number(r), 'href': '#invoicing?invoice=' + str(r['id'])} for r in rows[:8]]
 
     def orders():
         import adi_admin
@@ -335,7 +347,8 @@ def insights(c, now):
         for tipo, key, title, prio, reason, data, action, href in rules:
             codes = by.get(tipo) or []
             if codes:
-                add(key, title, prio, reason % len(codes), codes, data, action, href)
+                add(key, title, prio, reason % len(codes), codes, data, action, href,
+                    record_targets('orders', 'code', codes, '#orders?id='))
 
     def parts():
         n = c.execute("SELECT COUNT(*) FROM orders WHERE status='esperando_repuesto'").fetchone()[0]
@@ -447,16 +460,42 @@ def insights(c, now):
         found = appointment_whatsapp.overview(c, now)
         if found['vencidas']:
             add('citas_vencidas', 'Citas vencidas sin cierre', 'media', '%d citas pasaron su hora y siguen abiertas.' % len(found['vencidas']), found['vencidas'],
-                'Estado registrado de la cita.', 'Registra la atención o la inasistencia, o reprograma.', '#appointments')
+                'Estado registrado de la cita.', 'Registra la atención o la inasistencia, o reprograma.', '#appointments',
+                record_targets('appointments', 'public_code', found['vencidas'], '#appointments?appointment='))
         if found['inasistencias']:
             add('citas_inasistencia', 'Clientes que no asistieron', 'media', '%d inasistencias sin un enlace de reagendamiento vigente.' % len(found['inasistencias']), found['inasistencias'],
-                'Inasistencias y enlaces registrados.', 'Reprograma, reactiva o envía el enlace de reagendamiento.', '#appointments')
+                'Inasistencias y enlaces registrados.', 'Reprograma, reactiva o envía el enlace de reagendamiento.', '#appointments',
+                record_targets('appointments', 'public_code', found['inasistencias'], '#appointments?appointment='))
         if found['fallidas']:
             add('citas_comunicacion', 'Comunicaciones de citas fallidas', 'media', '%d citas tienen un aviso fallido.' % len(found['fallidas']), found['fallidas'],
-                'Resultado real del correo o de Meta.', 'Abre la cita y reintenta el canal que falló.', '#appointments')
+                'Resultado real del correo o de Meta.', 'Abre la cita y reintenta el canal que falló.', '#appointments',
+                record_targets('appointments', 'public_code', found['fallidas'], '#appointments?appointment='))
         if found['contacto']:
             add('citas_contacto', 'Citas con contacto incompleto', 'baja', '%d citas sin celular válido o sin correo.' % len(found['contacto']), found['contacto'],
-                'Datos de la cita.', 'Completa el contacto con «Editar cita».', '#appointments')
+                'Datos de la cita.', 'Completa el contacto con «Editar cita».', '#appointments',
+                record_targets('appointments', 'public_code', found['contacto'], '#appointments?appointment='))
+
+    def licenses():
+        if not c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='license_units'").fetchone():
+            return
+        today = now.date().isoformat()
+        upper = (now + timedelta(days=7)).date().isoformat()
+        rows = c.execute(
+            "SELECT code,client_id,expires_at FROM license_units WHERE status IN ('entregada','vencida') "
+            "AND renewed_to IS NULL AND expires_at<>'' AND expires_at>=? AND expires_at<? ORDER BY expires_at,id",
+            ((now - timedelta(days=30)).date().isoformat(), upper + 'T23:59:59'),
+        ).fetchall()
+        for key, title, priority, matches in (
+            ('licencias_vencidas', 'Licencias vencidas recientemente', 'alta', [r for r in rows if r['expires_at'][:10] < today]),
+            ('licencias_por_vencer', 'Licencias por vencer en 7 días', 'media', [r for r in rows if r['expires_at'][:10] >= today]),
+        ):
+            if not matches:
+                continue
+            codes = [r['code'] for r in matches if r['code']]
+            targets = [{'label': 'Cliente de ' + r['code'], 'href': '#clients?id=' + str(r['client_id'])}
+                       for r in matches[:8] if r['client_id'] and r['code']]
+            add(key, title, priority, '%d licencias sin renovación registrada.' % len(matches), codes,
+                'Vigencia registrada de la licencia entregada.', 'Confirma la vigencia en Licencias Pro.', '#licenses', targets)
 
     def finance():
         """ADI Financial Intelligence: fiscal, caja, anticipos, DATAFAST, extractos y auditoría. Solo cuenta lo registrado; una tabla
@@ -468,11 +507,11 @@ def insights(c, now):
             rows = c.execute("SELECT id,establishment,emission_point,sequential FROM invoices WHERE status='rechazado' AND updated_at>=? ORDER BY id DESC", (ago(days=30),)).fetchall()
             if rows:
                 add('facturas_rechazadas', 'Facturas rechazadas por el SRI', 'alta', 'Facturas rechazadas en los últimos 30 días: %d.' % len(rows), [number(r) for r in rows],
-                    'Estado real de cada factura (respuesta del SRI a través de AZUR).', 'Revisa el motivo del rechazo, corrige los datos y vuelve a emitir.', '#invoicing')
+                    'Estado real de cada factura (respuesta del SRI a través de AZUR).', 'Revisa el motivo del rechazo, corrige los datos y vuelve a emitir.', '#invoicing', invoice_targets(rows, number))
             rows = c.execute("SELECT id,establishment,emission_point,sequential FROM invoices WHERE status IN ('pendiente','enviado') AND emitted_at<>'' AND emitted_at<=? ORDER BY id", (ago(hours=24),)).fetchall()
             if rows:
                 add('facturas_sin_autorizar', 'Facturas sin autorización (más de 24 horas)', 'media', 'Facturas emitidas que siguen sin autorización: %d.' % len(rows), [number(r) for r in rows],
-                    'Estado de autorización registrado.', 'Consulta su estado en AZUR desde Facturación.', '#invoicing')
+                    'Estado de autorización registrado.', 'Consulta su estado en AZUR desde Facturación.', '#invoicing', invoice_targets(rows, number))
         if {'invoices', 'order_payments'} <= tables:
             rows = c.execute(
                 "SELECT i.id FROM invoices i WHERE i.status='borrador' AND i.updated_at<=? "
@@ -484,7 +523,8 @@ def insights(c, now):
                 add('cobros_con_factura_en_borrador', 'Cobros con factura en borrador', 'media',
                     'Borradores sin actualizar en 24 horas con cobros vigentes en efectivo: %d.' % len(rows),
                     ['Borrador #%d' % r['id'] for r in rows], 'Borrador asociado a la orden y cobro en efectivo registrado.',
-                    'Revisa el borrador antes de continuar el trámite fiscal.', '#invoicing')
+                    'Revisa el borrador antes de continuar el trámite fiscal.', '#invoicing',
+                    invoice_targets(rows, lambda r: 'Borrador #%d' % r['id']))
         if 'cash_sessions' in tables:
             rows = c.execute("SELECT code FROM cash_sessions WHERE status IN ('abierta','arqueo') AND opened_at<=? ORDER BY id", (ago(hours=16),)).fetchall()
             if rows:
@@ -617,7 +657,7 @@ def insights(c, now):
                     'El último resultado registrado requiere revisión.', [fiscal['checked_at']],
                     'Resultado guardado por el monitor fiscal.', 'Revisa la integración y actualiza el estado fiscal antes de reenviar trámites.', '#invoicing')
 
-    for fn in (orders, parts, pickups, collections, support, stock, infra, mail_health, recurrent_equipment, deadlines, cancellations, agenda, finance):
+    for fn in (orders, parts, pickups, collections, support, stock, infra, mail_health, recurrent_equipment, deadlines, cancellations, agenda, finance, licenses):
         guard(fn)
     seen, unique = set(), []
     for it in items:
