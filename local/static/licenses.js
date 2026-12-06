@@ -299,6 +299,7 @@ function licenseField(form,label,name,value='',options={}){const box=el('label',
 function licenseSecret(form,label,name,optional=true){const node=licenseField(form,label+(optional?'':' *'),name,'',{max:300,type:'password'});node.autocomplete='new-password';const show=button('Mostrar',()=>{const hidden=node.type==='password';node.type=hidden?'text':'password';show.textContent=hidden?'Ocultar':'Mostrar';show.setAttribute('aria-pressed',String(hidden));},'text-action license-reveal');show.setAttribute('aria-pressed','false');node.after(show);return node;}
 function licenseErrors(form,error,message){form.querySelectorAll('.license-field-error:not(.license-field-help)').forEach(node=>node.textContent='');form.querySelectorAll('[aria-invalid]').forEach(node=>node.removeAttribute('aria-invalid'));
  for(const[key,text]of Object.entries(error.fields||{})){const node=form.querySelector('[name="'+key+'"]');if(node&&node.setAttribute){node.setAttribute('aria-invalid','true');const hint=node.closest('label')?.querySelector('.license-field-error');if(hint){hint.classList.remove('license-field-help');hint.textContent=text;}}}
+ noticeValidation.report(form,error.fields,{anchor:message});
  message.textContent=error.message;form.querySelector('[aria-invalid=true]')?.focus();}
 // Ventana de formulario: encabezado fijo (título y cierre), cuerpo con desplazamiento vertical y pie fijo con las acciones.
 function licenseFormDialog(title,build,submit,label='Guardar'){const dialog=smallDialog(title);dialog.classList.add('license-dialog','license-dialog-form');
@@ -315,7 +316,13 @@ function licenseFormDialog(title,build,submit,label='Guardar'){const dialog=smal
  form.onsubmit=async event=>{event.preventDefault();if(save.disabled)return;message.textContent='';
   const missing=[...grid.querySelectorAll('[data-required]')].filter(node=>!node.closest('[hidden]')&&!String(node.value||'').trim());
   for(const node of missing){node.setAttribute('aria-invalid','true');const hint=node.closest('label')?.querySelector('.license-field-error');if(hint){hint.classList.remove('license-field-help');hint.textContent='Este dato es obligatorio.';}}
-  if(missing.length){message.textContent=missing.length===1?'Falta 1 dato obligatorio.':'Faltan '+missing.length+' datos obligatorios.';missing[0].scrollIntoView({block:'center'});missing[0].focus({preventScroll:true});return;}
+  if(missing.length){
+   function showRequired() {
+    const entries = [...grid.querySelectorAll('[data-required]')].filter(field => !field.closest('[hidden]') &&
+     !field.disabled && !String(field.value || '').trim()).map(field => ({field, text:'Este dato es obligatorio.'}));
+    noticeValidation.show(form, entries, {anchor:message, refresh:showRequired});
+   }
+   showRequired();missing[0].scrollIntoView({block:'center'});missing[0].focus({preventScroll:true});return;}
   // Un solo envío a la vez: el botón queda bloqueado y la ventana no se cierra mientras el servidor responde.
   save.disabled=true;form.setAttribute('aria-busy','true');const text=save.textContent;save.textContent='Guardando…';try{await submit(form,dialog);}catch(error){if(!error.cancelled)licenseErrors(form,error,message);}finally{form.removeAttribute('aria-busy');save.textContent=text;save.disabled=false;dialog.paint&&dialog.paint();}};
  dialog.form=form;return dialog;}

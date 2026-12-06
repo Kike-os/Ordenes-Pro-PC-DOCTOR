@@ -29,10 +29,15 @@ function paintSites(){const select=form.elements.site,keep=select.value;const fi
 paintSites();
 api('/api/public/pqrs/options').then(data=>{options=data;sitesLoaded=true;paintSites();}).catch(error=>{tx(message,error.message);if(siteBox)siteBox.dataset.state='error';});
 const hint=name=>form.querySelector('[data-error="'+name+'"]');
-function showErrors(errors){form.querySelectorAll('[aria-invalid]').forEach(n=>n.removeAttribute('aria-invalid'));form.querySelectorAll('.appointment-error').forEach(n=>tx(n,''));
+function showErrors(errors,{focus=true,server=false}={}){form.querySelectorAll('[aria-invalid]').forEach(n=>n.removeAttribute('aria-invalid'));form.querySelectorAll('.appointment-error').forEach(n=>tx(n,''));
  for(const[name,text]of Object.entries(errors||{})){const box=hint(name);if(box)tx(box,text);const input=name==='category'?form.querySelector('input[name=category]'):name==='files'?$('pqrs-file-input'):form.elements[name];
   if(input&&input.setAttribute){input.setAttribute('aria-invalid','true');if(box){box.id='pqrs-error-'+name;input.setAttribute('aria-describedby',[input.getAttribute('aria-describedby'),box.id].filter((v,i,a)=>v&&a.indexOf(v)===i).join(' '));}}}
- const first=form.querySelector('[aria-invalid=true]');if(first){(first.type==='radio'?first:first).focus();first.closest('label,fieldset')?.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});}}
+ const resolve = name => name === 'category' ? form.querySelector('input[name=category]') :
+  name === 'files' ? $('pqrs-file-input') : form.elements[name];
+ noticeValidation.report(form,errors,{anchor:message,resolve,
+  refresh:server?undefined:()=>showErrors(validate(),{focus:false})});
+ if(!focus){if(!Object.keys(errors).length)tx(message,'');return;}
+ const first=form.querySelector('[aria-invalid=true]');if(first){first.focus();first.closest('label,fieldset')?.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});}}
 function validate(){const v=name=>(form.elements[name]?.value||'').trim(),errors={};
  if(!form.querySelector('input[name=category]:checked'))errors.category='Elige el tipo de solicitud.';
  if(v('name').split(/\s+/).filter(p=>p.length>=2).length<2)errors.name='Ingresa tus nombres y apellidos completos.';
@@ -87,7 +92,7 @@ form.addEventListener('submit',async event=>{event.preventDefault();if(busy)retu
   phone:form.elements.phone.value.trim(),site:form.elements.site.value,order_code:form.elements.order_code.value.trim(),identification:form.elements.identification.value.trim(),subject:form.elements.subject.value.trim(),
   description:form.elements.description.value.trim(),privacy_consent:form.elements.privacy_consent.checked,whatsapp_consent:form.elements.whatsapp_consent.checked,files:files.filter(f=>f.state==='lista').map(f=>f.token).join(',')};
  try{const result=await api('/api/public/pqrs',data);showDone(result,data);}
- catch(error){tx(message,error.offline?error.message:Object.keys(error.fields||{}).length?'Revisa los datos marcados.':error.message);showErrors(error.fields||{});}
+ catch(error){tx(message,error.offline?error.message:Object.keys(error.fields||{}).length?'Revisa los datos marcados.':error.message);showErrors(error.fields||{},{server:true});}
  finally{busy=false;submit.disabled=false;tx(submit.querySelector('span'),'Enviar solicitud');}});
 function trackLink(code,token){return location.origin+'/pqrs/seguimiento?codigo='+encodeURIComponent(code)+'&token='+encodeURIComponent(token);}
 function showDone(result,data){form.hidden=true;done.hidden=false;done.replaceChildren();window.onbeforeunload=null;

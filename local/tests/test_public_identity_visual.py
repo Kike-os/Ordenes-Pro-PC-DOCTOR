@@ -66,6 +66,7 @@ class PublicIdentityVisualTests(unittest.TestCase):
             '/licencias': license_pages.identify_page(token, document_kind='ruc'),
             '/seguimiento': tracking_shell + tracking + '</main></body></html>',
             '/citas': (ROOT / 'templates/appointments.html').read_text(encoding='utf-8'),
+            '/forgot': (ROOT / 'templates/forgot.html').read_text(encoding='utf-8'),
             '/cuenta': client_portal.form_page(token, order['code'], document_kind='ruc'),
             '/entrega': client_portal.account_page(token, cls.account_info, client_portal.DEFAULTS),
         }
@@ -103,7 +104,7 @@ class PublicIdentityVisualTests(unittest.TestCase):
 
     def test_dark_surfaces_and_contrast_on_every_host(self):
         for width in (320, 390, 768, 1280):
-            for path in sorted(self.pages.keys() - {'/claro', '/entrega'}):
+            for path in sorted(self.pages.keys() - {'/claro', '/entrega', '/forgot'}):
                 with self.subTest(width=width, path=path):
                     page = self.open_page(path, width)
                     panel = page.locator('.public-identity-panel')
@@ -131,6 +132,27 @@ class PublicIdentityVisualTests(unittest.TestCase):
         delivery = self.open_page('/entrega', 320)
         self.assertTrue(delivery.get_by_text('Comprobante de entrega del equipo').is_visible())
         self.assertLess(luminance(delivery.locator('.portal-card').first.evaluate('e => getComputedStyle(e).backgroundColor')), .1)
+
+    def test_recovery_notice_clears_when_the_email_is_corrected(self):
+        for width in (320, 390, 768, 1280):
+            with self.subTest(width=width):
+                page = self.open_page('/forgot', width)
+                page.locator('button.submit').click()
+                notice = page.locator('.notice-validation')
+                notice.wait_for()
+                colors = notice.evaluate('e => [getComputedStyle(e).color, getComputedStyle(e).backgroundColor]')
+                self.assertGreaterEqual(contrast(*colors), 4.5)
+                self.assertEqual(notice.evaluate('e => getComputedStyle(e).animationName'), 'none')
+                self.assertTrue(page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
+                correction = notice.get_by_role('button', name='Corregir Correo electrónico')
+                correction.focus()
+                correction.press('Enter')
+                email = page.locator('#email')
+                self.assertTrue(email.evaluate('e => e === document.activeElement'))
+                email.fill('cliente@example.invalid')
+                notice.wait_for(state='detached')
+                self.assertTrue(email.evaluate('e => e === document.activeElement'))
+                page.close()
 
     def test_document_copy_keyboard_advance_and_paste(self):
         for path, instruction in (('/proforma', 'cédula registrada'), ('/cuenta', 'RUC registrado')):

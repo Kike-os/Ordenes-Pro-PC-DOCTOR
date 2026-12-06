@@ -4,6 +4,19 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.25.5 — 2026-12-06 10:28 (UTC-05:00)
+
+Smart Notifications: validación de formularios y borrador de alcance
+
+### Mejoras realizadas
+
+- Smart Notifications: muestra un resumen enlazado a los campos con errores en formularios públicos y administrativos.
+- El diálogo administrativo permite consultar un borrador de alcance basado en la decisión firmada por el cliente.
+
+### Errores corregidos
+
+- Actualiza los avisos al corregir los campos y conserva el acceso al campo en formularios con pasos o paneles.
+
 ## v1.25.4 — 2026-12-05 15:52 (UTC-05:00)
 
 ADI Living Intelligence Enterprise y Smart Notifications Premium 2.0

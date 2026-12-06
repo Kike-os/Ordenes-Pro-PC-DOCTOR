@@ -25,7 +25,15 @@
   try{const data=await api('/api/public/reschedule',{token,date:chosenDay,time:chosenTime});form.hidden=true;state.dataset.kind='ok';state.replaceChildren(el('strong',data.message),el('span','Nueva fecha: '+when(data.starts_at)+'. Cita '+data.code+'.'));}
   catch(error){message.textContent=error.message;if(error.status===409&&error.data?.conflict){loadSlots(chosenDay);if(error.data.alternatives?.length)message.textContent+=' Opciones cercanas: '+error.data.alternatives.map(a=>a.label).join(', ')+'.';}if(error.data?.state==='expired')showRenew(error.message);}
   finally{busy=false;submit.textContent='Confirmar nueva cita';submit.disabled=!chosenTime;}});
- renew.addEventListener('submit',async event=>{event.preventDefault();const out=document.getElementById('renew-message');const data=Object.fromEntries(new FormData(renew));if(!data.code.trim()||!data.identification.trim()){out.textContent='Completa los dos datos.';return;}
+ const out=document.getElementById('renew-message');
+ function renewErrors() {
+  const errors={};
+  if(!renew.elements.code.value.trim())errors.code='Ingresa el código de la cita.';
+  if(!renew.elements.identification.value.trim())errors.identification='Ingresa tu identificación.';
+  noticeValidation.report(renew,errors,{anchor:renew.querySelector('button[type=submit]'),refresh:renewErrors});
+  return Object.keys(errors).length;
+ }
+ renew.addEventListener('submit',async event=>{event.preventDefault();const data=Object.fromEntries(new FormData(renew));if(renewErrors())return;
   try{const result=await api('/api/public/reschedule/renew',{code:data.code.trim(),identification:data.identification.trim()});out.textContent=result.message;renew.querySelector('button').disabled=true;}catch(error){out.textContent=error.message;}});
  load();
 })();

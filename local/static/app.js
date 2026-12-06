@@ -31,7 +31,7 @@ async function api(path, data, {signal} = {}) {
   return result;
 }
 function message(form, text, success=false) {const el=form.querySelector('.message'); if(form.closest('.access-card')){const alert=!!text&&!success;el.setAttribute('role',alert?'alert':'status');el.setAttribute('aria-live',alert?'assertive':'polite');} I18N.text(el,text); el.classList.toggle('success',success);}
-function formAction(id, action) {const form=document.getElementById(id); if(!form)return;form.addEventListener('submit',async event=>{event.preventDefault();if(form.getAttribute('aria-busy')==='true')return;if(form.closest('.access-card')&&!validateAccess(form)){const errors={};for(const field of form.querySelectorAll('[aria-invalid=true][name]'))errors[field.name]=field.validationMessage;noticeValidation.report(form,errors,{anchor:form.querySelector('.message')});return;}noticeValidation.clear(form);form.setAttribute('aria-busy','true');const button=form.querySelector('.submit');const old=Array.from(button.childNodes);button.disabled=true;button.textContent=T(form.id==='register-form'?'Enviando solicitud…':form.id==='login-form'?'Verificando acceso…':'Verificando…');message(form,'');try{await action(form, Object.fromEntries(new FormData(form)));}catch(error){if(id==='order-form'&&error.fields)setOrderErrors(error.fields);else if(error.fields)noticeValidation.report(form,error.fields,{anchor:form.querySelector('.message')});message(form,error.message);if(error.challenge)await showBot(form,error.sitekey);}finally{form.setAttribute('aria-busy','false');button.disabled=false;button.replaceChildren(...old);}});}
+function formAction(id, action) {const form=document.getElementById(id); if(!form)return;form.addEventListener('submit',async event=>{event.preventDefault();if(form.getAttribute('aria-busy')==='true')return;if(form.closest('.access-card')&&!validateAccess(form))return;noticeValidation.clear(form);form.setAttribute('aria-busy','true');const button=form.querySelector('.submit');const old=Array.from(button.childNodes);button.disabled=true;button.textContent=T(form.id==='register-form'?'Enviando solicitud…':form.id==='login-form'?'Verificando acceso…':'Verificando…');message(form,'');try{await action(form, Object.fromEntries(new FormData(form)));}catch(error){if(id==='order-form'){if(error.fields&&error.status)setOrderErrors(error.fields,{server:true});}else if(error.fields)noticeValidation.report(form,error.fields,{anchor:form.querySelector('.message')});message(form,error.message);if(error.challenge)await showBot(form,error.sitekey);}finally{form.setAttribute('aria-busy','false');button.disabled=false;button.replaceChildren(...old);}});}
 // Geometría de Eye / EyeOff de Lucide (ISC), SVG locales sin dependencias externas.
 function passwordEye(button,show){
  const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('fill','none');svg.setAttribute('stroke','currentColor');svg.setAttribute('stroke-width','2');svg.setAttribute('stroke-linecap','round');svg.setAttribute('stroke-linejoin','round');svg.setAttribute('aria-hidden','true');svg.classList.add('icon');
@@ -79,7 +79,22 @@ function checkAccessField(input,submitted=false){
  }
  accessError(input,'');return true;
 }
-function validateAccess(form){form.dataset.submitted='true';let first;form.querySelectorAll('input[required]').forEach(input=>{if(!checkAccessField(input,true)&&!first)first=input;});if(first)first.focus();return !first;}
+function validateAccess(form, focus = true) {
+ form.dataset.submitted = 'true';
+ const errors = {};
+ let first;
+ for (const input of form.querySelectorAll('input[required]')) {
+  if (checkAccessField(input, true)) continue;
+  errors[input.name] = input.validationMessage;
+  first ??= input;
+ }
+ noticeValidation.report(form, errors, {
+  anchor: form.querySelector('.message'),
+  refresh: () => validateAccess(form, false)
+ });
+ if (focus) first?.focus();
+ return !first;
+}
 document.querySelectorAll('.access-card input[required]').forEach(input=>{
  input.addEventListener('input',()=>{checkAccessField(input);if(document.body.dataset.page==='reset'&&input.name==='password'){
  const score=input.value.length<Number(input.minLength)?0:Math.min(4,Math.max(1,1+Math.floor((input.value.length-12)/6)+(new Set(input.value).size>=10?1:0)));
@@ -1057,7 +1072,7 @@ async function dashboard(){
   let saved;
   try{saved=await api('/api/orders',data);}catch(error){if(error.status===409&&error.fields?.terms_accept)await loadCurrentTerms();form.dataset.saving='false';unlock();
    // El servidor rechazó algún dato: se señala el campo, se vuelve a su paso y se explica cuál es. Nada se borra.
-   if(error.fields&&Object.keys(error.fields).length){setOrderErrors(error.fields);paintWizardStepper();error.message=orderErrorSummary(error.fields)||error.message;}else if(!error.status)error.message='No se pudo guardar la orden: sin conexión con el servidor. Los datos y las fotos se conservan; inténtalo de nuevo.';throw error;}
+   if(error.fields&&Object.keys(error.fields).length){setOrderErrors(error.fields,{server:true});paintWizardStepper();error.message=orderErrorSummary(error.fields)||error.message;}else if(!error.status)error.message='No se pudo guardar la orden: sin conexión con el servidor. Los datos y las fotos se conservan; inténtalo de nuevo.';throw error;}
   // La orden ya existe: las fotos se suben a continuación y un fallo de subida no la invalida.
   let failedPhotos=0;const status=$('order-upload-status'),total=orderPhotos.length;
   try{if(total)failedPhotos=await uploadOrderPhotos(saved.id,orderPhotos,index=>{status.textContent='Orden '+saved.code+' registrada. Subiendo foto '+(index+1)+' de '+total+'…';});}finally{status.textContent='';form.dataset.saving='false';unlock();}
@@ -3005,10 +3020,16 @@ function renderSettings(data){
  badges.append(pill(roleName,'info'),pill(me.active===0?'Cuenta inactiva':'Cuenta activa',me.active===0?'off':'ok'),pill(twoStep?'Verificación en dos pasos activada':'Verificación en dos pasos desactivada',twoStep?'ok':'warn'));who.append(heroName,el('small',data.profile.email+' · Usuario '+data.profile.username),badges);hero.append(avatar,who);
  const grid=el('div',undefined,'config-fields');const nameInput=input(grid,'Nombre visible','name',data.profile.name,{required:true,autocomplete:'name'}),emailInput=input(grid,'Correo electrónico','email',data.profile.email,{required:true,type:'email',maxLength:254,autocomplete:'email'});input(grid,'Nombre de usuario','',data.profile.username,{readOnly:true});input(grid,'Rol','',roleName,{readOnly:true});
  {const perms=el('label',undefined,'config-wide'),box=el('input');box.readOnly=true;box.tabIndex=-1;box.classList.add('is-locked');box.value=data.profile.role==='administrador'?'Acceso completo: configuración, usuarios y accesos, finanzas, licencias y todos los módulos':'Gestión técnica de órdenes, citas y presupuestos; sin acceso a la configuración';perms.append(el('span','Permisos'),box);grid.append(perms);}
- const footer=el('div',undefined,'config-actions'),dirty=el('span','','config-dirty'),reset=button('Restablecer',()=>{nameInput.value=saved.name;emailInput.value=saved.email;for(const node of [nameInput,emailInput]){node.removeAttribute('aria-invalid');const hint=form.querySelector('[data-error="'+node.name+'"]');if(hint)hint.textContent='';}message(form,'');sync();nameInput.focus();},'secondary'),save=el('button','Guardar cambios','primary submit');save.type='submit';save.disabled=true;reset.disabled=true;reset.title='Vuelve a los datos guardados';dirty.setAttribute('role','status');footer.append(dirty,reset,save);form.append(hero,grid,el('p','El nombre de usuario, el rol y los permisos no se modifican desde aquí.','config-note'),el('p','','message'),footer);profile.append(form);
+ const footer=el('div',undefined,'config-actions'),dirty=el('span','','config-dirty'),reset=button('Restablecer',()=>{nameInput.value=saved.name;emailInput.value=saved.email;for(const node of [nameInput,emailInput]){node.removeAttribute('aria-invalid');const hint=form.querySelector('[data-error="'+node.name+'"]');if(hint)hint.textContent='';}message(form,'');noticeValidation.clear(form);sync();nameInput.focus();},'secondary'),save=el('button','Guardar cambios','primary submit');save.type='submit';save.disabled=true;reset.disabled=true;reset.title='Vuelve a los datos guardados';dirty.setAttribute('role','status');footer.append(dirty,reset,save);form.append(hero,grid,el('p','El nombre de usuario, el rol y los permisos no se modifican desde aquí.','config-note'),el('p','','message'),footer);profile.append(form);
  {const block=el('div',undefined,'config-block lang-block'),hint=el('p',I18N.t('pref.hint'),'config-note'),scope=el('p',I18N.t('pref.scope'),'config-note');hint.dataset.i18n='pref.hint';scope.dataset.i18n='pref.scope';block.append(languagePicker('lang-pick-profile'),hint,scope);profile.append(block);}
  let saved={name:data.profile.name,email:data.profile.email};const changed=()=>nameInput.value.trim()!==saved.name||emailInput.value.trim()!==saved.email,sync=()=>{const on=changed();save.disabled=!on;reset.disabled=!on;dirty.textContent=on?'Cambios sin guardar':'';};form.addEventListener('input',event=>{const hint=form.querySelector('[data-error="'+event.target.name+'"]');if(hint)hint.textContent='';event.target.removeAttribute('aria-invalid');sync();});
- form.addEventListener('submit',async event=>{event.preventDefault();if(save.dataset.busy==='true')return;const errors={};if(!nameInput.value.trim())errors.name='Escribe el nombre visible.';if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailInput.value.trim()))errors.email='Introduce un correo electrónico válido.';for(const node of [nameInput,emailInput]){const text=errors[node.name]||'';form.querySelector('[data-error="'+node.name+'"]').textContent=text;if(text)node.setAttribute('aria-invalid','true');else node.removeAttribute('aria-invalid');}if(Object.keys(errors).length){form.querySelector('[aria-invalid=true]').focus();return;}
+ function profileErrors() {
+  const errors={};if(!nameInput.value.trim())errors.name='Escribe el nombre visible.';if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailInput.value.trim()))errors.email='Introduce un correo electrónico válido.';for(const node of [nameInput,emailInput]){const text=errors[node.name]||'';form.querySelector('[data-error="'+node.name+'"]').textContent=text;if(text)node.setAttribute('aria-invalid','true');else node.removeAttribute('aria-invalid');}
+  noticeValidation.report(form,errors,{anchor:footer,section:()=> 'Mi perfil',refresh:profileErrors});
+  return Object.keys(errors).length;
+ }
+ form.addEventListener('submit',async event=>{event.preventDefault();if(save.dataset.busy==='true')return;
+  if(profileErrors()){form.querySelector('[aria-invalid=true]').focus();return;}
   save.dataset.busy='true';save.disabled=true;save.textContent='Guardando…';message(form,'');try{const values={name:nameInput.value.trim(),email:emailInput.value.trim()};await api('/api/settings',values);saved=values;currentUser.name=values.name;currentUser.email=values.email;identity();heroName.textContent=values.name;who.querySelector('small').textContent=values.email+' · Usuario '+data.profile.username;paintAvatar(avatar);toast('Perfil actualizado correctamente.','success');}catch(error){message(form,error.message);toast('No fue posible guardar el perfil.','error');}finally{save.dataset.busy='false';save.textContent='Guardar cambios';sync();}});
  // Seguridad y sesiones
  const security=pane('security','Seguridad y sesiones','Contraseña, sesiones abiertas y actividad reciente de tu cuenta.');
@@ -3168,13 +3189,16 @@ function paintDeviceTypeIcon(){const select=$('order-type');if(!select)return;le
 function updateBrands(){paintDeviceTypeIcon();syncAccessProfile();if(!receptionOptions)return;const type=$('order-type').value;const category=type==='impresora'?'printer':['otro','consola'].includes(type)?'other':'computer';const list=$('brand-options');list.replaceChildren();[...new Set(receptionOptions.brands.filter(b=>['otro','consola'].includes(type)||b.category===category).map(b=>b.name))].sort((a,b)=>a.localeCompare(b,'es')).forEach(name=>{const o=el('option');o.value=name;list.append(o);});paintBrandCard();}
 // Resumen legible de los errores de la orden: paso, campo y motivo del primero, y cuántos más hay.
 function orderErrorSummary(errors){const keys=Object.keys(errors||{});if(!keys.length)return '';const form=$('order-form'),fallback={client_id:'Cliente',terms_accept:'Aceptación de las condiciones del servicio',technical_access:'Autorización de acceso técnico',access_confirmed:'Confirmación de la decisión del cliente',access_detail:'Datos acordados y justificación técnica',destructive_action:'Autorización para reinstalar, formatear o eliminar información',destructive_detail:'Operación y datos afectados',destructive_confirmed:'Confirmación del cliente para reinstalar, formatear o eliminar',lines:'Presupuesto'},describe=key=>{const field=key==='client_id'?$('order-client-search'):form.querySelector('[name="'+key+'"]'),panel=field?.closest('[data-step]'),label=fallback[key]||field?.closest('.reception-field')?.querySelector('label')?.textContent.replace(/\*/g,'').trim()||field?.getAttribute('aria-label')||field?.closest('label')?.textContent.replace(/\*/g,'').trim().slice(0,70)||'Dato pendiente';return{step:panel?wizardStepNames[+panel.dataset.step]:'',label,text:String(errors[key]).replace(/\.$/,'')};},first=describe(keys[0]);return (first.step?'Paso «'+first.step+'» · ':'')+first.label+': '+first.text+'.'+(keys.length>1?' Hay '+(keys.length-1)+(keys.length===2?' campo más':' campos más')+' por corregir: '+keys.slice(1,4).map(key=>describe(key).label).join(', ')+(keys.length>4?'…':'')+'.':'');}
-function setOrderErrors(errors={}){const form=$('order-form');form.querySelectorAll('.field-error').forEach(node=>node.textContent='');form.querySelectorAll('[aria-invalid]').forEach(node=>node.removeAttribute('aria-invalid'));for(const[key,text]of Object.entries(errors)){const field=key==='client_id'?$('order-client-search'):form.querySelector('[name="'+key+'"]');const error=$('error-'+key);if(field&&error){field.setAttribute('aria-invalid','true');error.textContent=text;}}const resolve=key=>{
+function setOrderErrors(errors={}, {step, focus=true, server=false}={}){const form=$('order-form');form.querySelectorAll('.field-error').forEach(node=>node.textContent='');form.querySelectorAll('[aria-invalid]').forEach(node=>node.removeAttribute('aria-invalid'));for(const[key,text]of Object.entries(errors)){const field=key==='client_id'?$('order-client-search'):form.querySelector('[name="'+key+'"]');const error=$('error-'+key);if(field&&error){field.setAttribute('aria-invalid','true');error.textContent=text;}}const resolve=key=>{
   if(key==='client_id')return $('order-client-search');
   const field=form.elements.namedItem(key);
   return field instanceof RadioNodeList?[...field].find(node=>!node.disabled):field;
  };
  const reveal=field=>{const panel=field.closest('[data-step]');if(panel&&+panel.dataset.step!==wizardStep)showWizardStep(+panel.dataset.step,false);};
- noticeValidation.report(form,errors,{resolve,reveal,anchor:form.querySelector('.message')});
+ noticeValidation.report(form,errors,{resolve,reveal,anchor:form.querySelector('.message'),
+  section:field=>wizardStepNames[+field.closest('[data-step]')?.dataset.step],
+  refresh:server?undefined:()=>setOrderErrors(validateReception(Object.fromEntries(new FormData(form)),step),{step,focus:false})});
+ if(!focus)return;
  const first=form.querySelector('[aria-invalid=true]');if(first){const panel=first.closest('[data-step]');if(panel&&+panel.dataset.step!==wizardStep)showWizardStep(+panel.dataset.step,false);first.focus();}}
 
 
@@ -3199,7 +3223,7 @@ function paintWizardStepper(){const form=$('order-form'),track=$('wizard-track')
  let validated=0;while(validated<WIZARD_LAST&&states[validated].valid)validated++;track.firstChild.style.width=Math.round(validated*100/(WIZARD_LAST+1))+'%';track.dataset.validated=String(validated);}
 let wizardPaintQueued=false;function queueWizardStepper(){if(wizardPaintQueued)return;wizardPaintQueued=true;requestAnimationFrame(()=>{wizardPaintQueued=false;paintWizardStepper();});}
 function showWizardStep(step,focus=true){const changed=wizardStep!==step;wizardStep=step;const form=$('order-form');if(changed)message(form,'');form.querySelectorAll('[data-step]').forEach(panel=>panel.hidden=+panel.dataset.step!==step);form.querySelectorAll('[data-goto-step]').forEach(b=>{const n=+b.dataset.gotoStep;b.disabled=n>wizardVisited;if(n===step)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current');});$('wizard-back').disabled=step===0;$('wizard-next').hidden=step===WIZARD_LAST;form.querySelector('.submit').hidden=step!==WIZARD_LAST;$('wizard-progress').textContent='Paso '+(step+1)+' de '+(WIZARD_LAST+1);const track=$('wizard-track');if(track)track.setAttribute('aria-valuenow',String(step+1));form.dataset.step=String(step);paintWizardStepper();paintOrderDraftNotice();updateClientSelection();if(step===2&&$('reception-clock'))$('reception-clock').textContent='Referencia de recepción: '+formatOrderDate(Date.now()+clockOffset)+' · Estado inicial: En espera. La hora definitiva se registra al guardar.';paintEquipmentMode();if(step===WIZARD_LAST)renderOrderSummary();form.querySelector('.reception-scroll').scrollTop=0;if(focus)$('wizard-heading-'+step).focus();if(step===1&&form.dataset.catalogReady!=='true')ensureEquipmentCatalog();}
-function advanceWizard(){const data=Object.fromEntries(new FormData($('order-form')));const errors=validateReception(data,wizardStep);setOrderErrors(errors);if(Object.keys(errors).length){message($('order-form'),orderErrorSummary(errors));paintWizardStepper();return;}message($('order-form'),'');wizardVisited=Math.max(wizardVisited,wizardStep+1);showWizardStep(Math.min(WIZARD_LAST,wizardStep+1));}
+function advanceWizard(){const data=Object.fromEntries(new FormData($('order-form')));const errors=validateReception(data,wizardStep);setOrderErrors(errors,{step:wizardStep});if(Object.keys(errors).length){message($('order-form'),orderErrorSummary(errors));paintWizardStepper();return;}message($('order-form'),'');wizardVisited=Math.max(wizardVisited,wizardStep+1);showWizardStep(Math.min(WIZARD_LAST,wizardStep+1));}
 function normalizeGeo(value){return value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('es').trim();}
 function populateGeo(level){const list=$('geo-'+level);list.replaceChildren();for(const row of geoState[level]){const option=el('option');option.value=level==='localities'?row.name:row.name+' · '+row.code;option.label=row.kind?row.kind:'';list.append(option);}}
 function clearGeoBelow(index){for(let j=index+1;j<3;j++){const level=geoLevels[j],name=geoFields[j];geoVersions[level]=(geoVersions[level]||0)+1;geoState[level]=[];operationStatus('geo-status-'+level,'');$( 'order-'+name).value='';$('order-'+name+'_code').value='';$('order-'+name).disabled=true;populateGeo(level);}$('order-city').value='';$('order-city').disabled=true;$('order-locality_code').value='';geoVersions.localities=(geoVersions.localities||0)+1;geoState.localities=[];operationStatus('geo-status-localities','');populateGeo('localities');}
@@ -6089,7 +6113,7 @@ async function openQuoteEditor(order,quoteId,opts={}){const dialog=smallDialog(o
   const recount=()=>{const t={base_taxed:0,base_zero:0,tax:0,quoted:0,gross:0,discount:0,benefit:0,discount_bp:+discountPick.value};for(const row of rows){const unit=toCents(row.price.value),quantity=parseInt(row.quantity.value,10);if(unit===null||!(quantity>=1))continue;const full=unit*quantity,before=netOf(full),gift=giftOf(row,before),line=before-gift,[base,tax]=split(line,row.taxed.checked);t.gross+=full;t.discount+=full-before;t.benefit+=gift;t.quoted+=line;t.tax+=tax;t[row.taxed.checked?'base_taxed':'base_zero']+=base;row.total.textContent=quoteMoney(line);row.total.title='A cargo del cliente: '+quoteMoney(line);if(row.netNote)row.netNote.textContent=line!==full?'de '+quoteMoney(full):'';
     const money=(node,cents)=>{if(!node)return;node.textContent=cents?'− '+quoteMoney(cents):'—';node.title=cents?'− '+quoteMoney(cents):'';node.classList.toggle('qp-disc-none',!cents);};money(row.disc,full-before);
     const bp=+discountPick.value,pct=(bp/100).toLocaleString('es-EC')+' %';if(row.discPct){row.discPct.textContent=full!==before?pct:'';row.discPct.hidden=full===before;}
-    if(row.giftChip){row.giftChip.textContent='Beneficio PC-DOCTOR: −'+quoteMoney(gift);row.giftChip.hidden=!gift;row.discChip.textContent='Descuento autorizado: '+pct;row.discChip.hidden=full===before;row.payChip.lastChild.textContent='Cliente paga: '+quoteMoney(line);row.payChip.hidden=line===full;}}paintTotals(t);onRecount(t);};
+    if(row.giftChip){row.giftChip.textContent='Beneficio PC-DOCTOR: −'+quoteMoney(gift);row.giftChip.hidden=!gift;row.discChip.textContent='Descuento autorizado: '+pct;row.discChip.hidden=full===before;row.payChip.lastChild.textContent='Cliente paga: '+quoteMoney(line);row.payChip.hidden=line===full;}}paintTotals(t);onRecount(t);noticeValidation.refreshActive(dialog);};
   // Cobertura PC-DOCTOR (1.5.297): cada fila se registra al crearse, también las nuevas y las que cambian a «Repuestos y componentes».
   const coverHosts=[];let coverPaint=()=>{};
   const addRow=item=>{const top=el('div',undefined,'quote-row-top'),mark=el('span',undefined,'quote-row-icon'),priority=el('select'),box=el('div',undefined,'quote-row'),description=el('textarea'),category=el('select'),quantity=el('input'),price=el('input'),taxed=el('input'),total=el('strong','$0,00','quote-row-total'),remove=button('',async()=>{if((description.value.trim()||item.id)&&await confirmClose({title:'¿Eliminar esta partida?',text:'«'+(description.value.trim()||'Partida sin descripción').slice(0,90)+'» se quitará del presupuesto. '+(quote.id?'El presupuesto guardado no cambia hasta que pulses «Guardar borrador».':'Todavía no se ha guardado nada.'),keep:'Conservar partida',discard:'Eliminar partida',danger:true})!=='discard')return;const at=rows.indexOf(row);rows.splice(at,1);box.remove();recount();(rows[Math.min(at,rows.length-1)]?.description||(picker.hidden?first:pickButton)).focus();},'secondary quote-row-remove'),tax=el('label',undefined,'quote-row-tax');
@@ -6133,8 +6157,36 @@ async function openQuoteEditor(order,quoteId,opts={}){const dialog=smallDialog(o
   const identityPick=el('input'),identityLabel=el('label',undefined,'quote-identity-ask'),identityCopy=el('span');asSwitch(identityPick).type='checkbox';identityPick.checked=!!quote.require_id;identityPick.disabled=!manage;identityCopy.append(el('strong','Solicitar documento de identidad al aprobar'),el('small',manage?'El cliente deberá adjuntar una foto o PDF de su documento. Solo administración podrá consultarlo.':'Solo administración puede solicitarlo.'));identityLabel.append(identityPick,identityCopy);extra.append(identityLabel);
   // Validación junto al campo: se marca el control, se explica debajo y el formulario se desplaza hasta el primer error. No se borra nada.
   const clearErrors=()=>{list.querySelectorAll('.field-error').forEach(node=>node.remove());list.querySelectorAll('[aria-invalid]').forEach(node=>{node.removeAttribute('aria-invalid');node.removeAttribute('aria-describedby');});};
-  const fail=(row,node,text)=>{const note=el('small',text,'field-error');note.id='quote-error-'+rows.indexOf(row);node.setAttribute('aria-invalid','true');node.setAttribute('aria-describedby',note.id);(node.closest('.quote-field')||node).after(note);node.addEventListener('input',()=>{note.remove();node.removeAttribute('aria-invalid');},{once:true});row.box.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});node.focus({preventScroll:true});const error=new Error(text);error.field=true;throw error;};
-  const collect=()=>{clearErrors();const items=[];for(const[index,row]of rows.entries()){const unit=toCents(row.price.value),quantity=parseInt(row.quantity.value,10),text=row.description.value.trim(),n=index+1;if(text.length<2)fail(row,row.description,'Ingresa una descripción para la partida '+n+' antes de guardar el presupuesto.');if(unit===null)fail(row,row.price,'Indica el precio unitario de la partida '+n+' en USD (por ejemplo 35.00).');if(!(quantity>=1&&quantity<=999))fail(row,row.quantity,'La cantidad de la partida '+n+' debe estar entre 1 y 999.');items.push({catalog_id:row.catalog_id,description:text,category:row.category.value,quantity,unit_cents:unit,taxed:row.taxed.checked,priority:row.priority.value});}return {action:'save',items,valid_until:valid.value,notes:notes.value.trim(),...(manage?{discount:discountPick.value,require_id:identityPick.checked}:{})};};
+  function collect(focus = true) {
+   clearErrors();
+   const entries = [];
+   const fail = (field, text) => {
+    const note = el('small', text, 'field-error');
+    note.id = 'quote-error-' + entries.length;
+    field.setAttribute('aria-invalid', 'true');
+    field.setAttribute('aria-describedby', note.id);
+    (field.closest('.quote-field') || field).after(note);
+    entries.push({field, text});
+   };
+   const items = rows.map((row, index) => {
+    const unit = toCents(row.price.value), quantity = parseInt(row.quantity.value, 10);
+    const text = row.description.value.trim(), number = index + 1;
+    if (text.length < 2) fail(row.description, 'Ingresa una descripción para la partida ' + number + '.');
+    if (unit === null) fail(row.price, 'Indica el precio unitario de la partida ' + number + ' en USD.');
+    if (!(quantity >= 1 && quantity <= 999)) fail(row.quantity, 'La cantidad de la partida ' + number + ' debe estar entre 1 y 999.');
+    return {catalog_id:row.catalog_id, description:text, category:row.category.value, quantity,
+     unit_cents:unit, taxed:row.taxed.checked, priority:row.priority.value};
+   });
+   noticeValidation.show(dialog, entries, {anchor:status, section:()=> 'Partidas del presupuesto',
+    refresh:()=>collect(false)});
+   if (entries.length && focus) {
+    dialog.querySelector('.notice-validation')?.focus();
+    const error = new Error(entries[0].text);
+    error.field = true;
+    throw error;
+   }
+   return {action:'save',items,valid_until:valid.value,notes:notes.value.trim(),...(manage?{discount:discountPick.value,require_id:identityPick.checked}:{})};
+  }
   // Nada se guarda solo: no hay autoguardado. Solo «Guardar borrador» y «Guardar y enviar al cliente» escriben en el servidor.
   const snapshot=()=>JSON.stringify([rows.map(row=>[row.catalog_id,row.description.value,row.category.value,row.quantity.value,row.price.value,row.taxed.checked,row.priority.value]),valid.value,notes.value,discountPick.value,identityPick.checked]);let baseline='',wiped=false;const dirty=()=>snapshot()!==baseline;
   // Crea el presupuesto en el servidor solo en el primer guardado; antes valida la copia de trabajo para no dejar un borrador vacío por un error.
@@ -6142,7 +6194,7 @@ async function openQuoteEditor(order,quoteId,opts={}){const dialog=smallDialog(o
   const busy=(node,text)=>{node.dataset.label=node.lastChild.textContent;node.lastChild.textContent=text;node.dataset.loading='true';},idle=node=>{if(node.dataset.label)node.lastChild.textContent=node.dataset.label;delete node.dataset.loading;};
   // Mientras se guarda o se envía, todas las acciones quedan bloqueadas: un doble clic no repite la operación.
   let working=false;const lock=on=>{working=on;for(const node of actions.querySelectorAll('button'))node.disabled=on;danger?.querySelectorAll('button').forEach(node=>{node.disabled=on;});};
-  const save=button('Guardar borrador',async()=>{if(working)return;status.textContent='';lock(true);busy(save,'Guardando…');try{if(!await persist()){lock(false);idle(save);return;}baseline=snapshot();toast('Borrador guardado.','success');refreshOrder();reload(quote.id);}catch(error){status.textContent=error.field?'Revisa la partida señalada.':error.message;lock(false);idle(save);}},'secondary quote-save');save.prepend(systemIcon('M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z M17 21v-8H7v8 M7 3v5h8'));save.title='Conserva el presupuesto sin enviarlo al cliente';
+  const save=button('Guardar borrador',async()=>{if(working)return;status.textContent='';lock(true);busy(save,'Guardando…');try{if(!await persist()){lock(false);idle(save);return;}baseline=snapshot();toast('Borrador guardado.','success');refreshOrder();reload(quote.id);}catch(error){status.textContent=error.field?'':error.message;lock(false);idle(save);}},'secondary quote-save');save.prepend(systemIcon('M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z M17 21v-8H7v8 M7 3v5h8'));save.title='Conserva el presupuesto sin enviarlo al cliente';
   // Cancelar: cierra sin guardar. Con cambios pide confirmación; sin cambios cierra directamente. La X y Escape usan la misma comprobación.
   dialog.beforeClose=async()=>!dirty()||await confirmClose({title:'¿Descartar los cambios?',text:'Los cambios que todavía no se hayan guardado se perderán.',keep:'Continuar editando',discard:'Descartar cambios',danger:true})==='discard';
   const leave=button('Salir sin guardar',()=>requestModalClose(dialog),'secondary quote-leave');leave.prepend(systemIcon('M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4 M16 17l5-5-5-5 M21 12H9'));leave.title='Cierra la ventana y descarta los cambios que no se hayan guardado';
@@ -6167,7 +6219,7 @@ async function openQuoteEditor(order,quoteId,opts={}){const dialog=smallDialog(o
       refreshOrder();
       if(now&&now.status==='enviado'){dialog.beforeClose=null;dialog.close();quoteSendRetry(order,now,error.message);return;}
       status.textContent='El presupuesto quedó guardado como borrador, pero no se envió: '+error.message+' Pulsa «Reintentar envío» cuando quieras.';send.dataset.label='Reintentar envío';send.lastChild.textContent='Reintentar envío';}
-     else status.textContent=error.text||(error.field?'Revisa la partida señalada.':error.message);
+     else status.textContent=error.text||(error.field?'':error.message);
      lock(false);}},'primary quote-send');send.prepend(systemIcon('M22 2 11 13 M22 2l-7 20-4-9-9-4z'));send.title='Guarda el presupuesto y envía al cliente su enlace privado';keep.append(send);
    // Cancelar presupuesto: cambia el estado de un presupuesto ya guardado. No es «salir sin guardar», por eso va aparte.
    // Anular: cambia el estado de un presupuesto ya guardado y lo conserva en el historial. No es «salir sin guardar», por eso va aparte.
@@ -6182,7 +6234,7 @@ async function openQuoteEditor(order,quoteId,opts={}){const dialog=smallDialog(o
   onRecount=()=>{const units=rows.reduce((sum,row)=>sum+(parseInt(row.quantity.value,10)||0),0),text=rows.length?rows.length+(rows.length===1?' partida · ':' partidas · ')+units+(units===1?' unidad':' unidades'):'Sin partidas';empty.hidden=rows.length>0;list.hidden=!rows.length;thead.hidden=!rows.length;picker.hidden=!rows.length;countTag.textContent=text;side.count(text);paintDirty();};
   recount();baseline=snapshot();paintDirty();for(const type of ['input','change'])body.addEventListener(type,paintDirty);
   // Guardar y continuar: la cobertura se vincula a una partida guardada; tras guardar se reabre el presupuesto con el panel de esa partida.
-  const coverSave=async host=>{if(working)return;const index=rows.findIndex(r=>r.box===host.node);status.textContent='';lock(true);try{if(!await persist()){lock(false);return;}baseline=snapshot();toast('Borrador guardado.','success');refreshOrder();dialog.beforeClose=null;dialog.close();openQuoteEditor(order,quote.id,{coverFor:index});}catch(error){status.textContent=error.field?'Revisa la partida señalada.':error.message;toast('No se pudo guardar el borrador: '+(error.field?'revisa la partida señalada.':error.message)+' Tus datos siguen en pantalla.','error');lock(false);}};
+  const coverSave=async host=>{if(working)return;const index=rows.findIndex(r=>r.box===host.node);status.textContent='';lock(true);try{if(!await persist()){lock(false);return;}baseline=snapshot();toast('Borrador guardado.','success');refreshOrder();dialog.beforeClose=null;dialog.close();openQuoteEditor(order,quote.id,{coverFor:index});}catch(error){status.textContent=error.field?'':error.message;toast('No se pudo guardar el borrador: '+(error.field?'revisa la partida señalada.':error.message)+' Tus datos siguen en pantalla.','error');lock(false);}};
   // Al autorizar, modificar o retirar un Beneficio PC-DOCTOR desde el panel, el importe de la partida y el resumen cambian al instante.
   const syncBenefits=info=>{let changed=false;for(const host of coverHosts){const row=rows.find(r=>r.box===host.node);if(!row||!host.item.id)continue;const live=(info.rows||[]).find(r=>r.modality==='comercial'&&r.status==='autorizada'&&r.linked&&r.line_position===host.item.position&&r.line_description===host.item.description);const bp=live?live.percent*100:0,fixed=live?live.fixed_cents||0:0;if(bp!==row.benefit_bp||fixed!==row.benefit_fixed){row.benefit_bp=bp;row.benefit_fixed=fixed;changed=true;}}if(changed)recount();};
   coverPaint=quoteCoverageAttach(quote,coverHosts,{isDirty:dirty,ensureSaved:coverSave,autoOpen:opts.coverFor,onData:syncBenefits,conceptHost:side.concepts,coverHost:side.covers,onInternal:side.internal,onState:side.coverage});
@@ -9445,7 +9497,7 @@ const accessRiskHints={reinstall:'Instala de nuevo el sistema; puede borrar prog
 const accessGlyphs={none:'M4.9 4.9l14.2 14.2 M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z',allow:'M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z M9 12l2 2 4-4',deny:'M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z M14.5 9.5l-5 5 M9.5 9.5l5 5',reinstall:'M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8 M21 3v5h-5 M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16 M8 16H3v5',format:'M22 12H2 M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z M6 16h.01 M10 16h.01',erase:'M3 6h18 M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6 M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2 M10 11v6 M14 11v6',factory_reset:'M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8 M3 3v5h5'};
 function accessDetailWeak(text){const value=String(text||'').trim();return value.length<15||value.split(/\s+/).length<3;}
 function accessFields(prefix){
- const id=name=>prefix==='order'?'error-'+name:prefix+'-'+name,box=el('fieldset',undefined,'technical-access-fields access-pro');box.append(el('legend','Autorización de acceso y tratamiento de datos'),el('p','El acceso técnico comprende entrar al sistema operativo y ejecutar pruebas. Revisar archivos personales o respaldar información requiere autorización específica. Sin acceso autorizado, el taller puede realizar el diagnóstico físico o electrónico.','small'));
+ const id=name=>prefix==='order'?'error-'+name:prefix+'-'+name,box=el('fieldset',undefined,'technical-access-fields access-pro');box.dataset.noAdi='';box.append(el('legend','Autorización de acceso y tratamiento de datos'),el('p','El acceso técnico comprende entrar al sistema operativo y ejecutar pruebas. Revisar archivos personales o respaldar información requiere autorización específica. Sin acceso autorizado, el taller puede realizar el diagnóstico físico o electrónico.','small'));
  function error(name,anchor){const small=el('small','','field-error');small.id=id(name);small.dataset.accessError=name;small.setAttribute('aria-live','polite');if(anchor)anchor.after(small);else box.append(small);return small;}
  const group=(title,hint)=>{const node=el('div',undefined,'access-group');node.append(el('strong',title,'access-group-title'));if(hint)node.append(el('small',hint,'access-group-hint'));box.append(node);return node;};
  // 1. Decisión de acceso (excluyente, sin opción marcada de antemano).
@@ -9471,7 +9523,7 @@ function accessFields(prefix){
  const osScopes=el('div',undefined,'access-options access-grid'),fileScopes=el('div',undefined,'access-options access-grid'),filesNote=el('small','','access-group-hint');
  // Archivos y respaldos tienen su propia decisión; es opcional y ninguna opción viene marcada. Sin elegir queda PENDIENTE.
  const fileChoice=el('div',undefined,'access-options access-choice');for(const[value,text]of [['authorized','Autorizo el acceso a archivos o respaldos'],['denied','No autorizo el acceso a archivos ni respaldos']]){const label=el('label'),input=el('input');input.type='radio';input.name='files_access';input.value=value;input.setAttribute('aria-describedby',id('files_access'));label.append(input,el('span',text));fileChoice.append(label);}
- const fileClear=button('Quitar decisión',()=>{for(const input of fileChoice.querySelectorAll('input'))input.checked=false;update();},'text-action access-clear');
+ const fileClear=button('Quitar decisión',()=>{for(const input of fileChoice.querySelectorAll('input'))input.checked=false;update();noticeValidation.refreshActive(box.closest('form'));},'text-action access-clear');
  function update(){const authorized=box.querySelector('[name=technical_access]:checked')?.value==='authorized';for(const input of box.querySelectorAll('.access-grid input')){input.disabled=!authorized;if(!authorized)input.checked=false;}const decision=box.querySelector('[name=technical_access]:checked')?.value;if(!authorized)for(const input of fileChoice.querySelectorAll('input'))input.checked=false;const filesChoice=fileChoice.querySelector('input:checked')?.value||'',filesOn=authorized&&filesChoice==='authorized';osScopes.hidden=!authorized;fileChoice.hidden=!authorized;fileClear.hidden=!authorized||!filesChoice;fileScopes.hidden=!filesOn;for(const input of fileScopes.querySelectorAll('input')){input.disabled=!filesOn;if(!filesOn)input.checked=false;}filesNote.textContent=decision==='denied'?'El cliente no autorizó el acceso técnico: no se revisan archivos ni se realizan respaldos.':!authorized?'Disponible cuando el cliente autoriza el acceso técnico.':filesChoice==='denied'?'Rechazo expreso del cliente: no se revisan archivos personales ni se realizan respaldos.':filesChoice==='authorized'?'Marca únicamente lo que el cliente autorizó y describe el alcance.':'Registra la decisión del cliente. Sin elegir, queda pendiente: no consta autorización ni rechazo.';
   const needDetail=authorized&&['access_specific_files','access_backup'].some(name=>box.querySelector('[name='+name+']').checked);detailWrap.hidden=!needDetail;if(!needDetail){detail.value='';counter.textContent='0 / 1000';}
   const choice=box.querySelector('[name=destructive_action]:checked')?.value,extra=choice==='authorized';for(const input of riskOps.querySelectorAll('input')){input.disabled=!extra;if(!extra)input.checked=false;}riskOps.dataset.off=String(!extra);riskOps.hidden=choice==='denied';const chosen=Object.entries(accessRiskLabels).filter(([key])=>box.querySelector('[name=risk_'+key+']').checked).map(([,text])=>text);
@@ -9637,7 +9689,7 @@ function privacyAlertsBlock(v2,refresh){
  block.append(button('Registrar alerta',async()=>{const title=await askText('Alerta de seguridad','Título descriptivo','','Registrar',160);if(!title||title.trim().length<8)return;try{await api('/api/privacy/alert',{title:title.trim(),severity:'medium'});toast('Alerta registrada.','success');await refresh();}catch(error){toast(error.message,'error');}},'secondary'));return block;
 }
 async function openPrivacyAuthorization(order,item){
- const dialog=el('dialog',undefined,'workspace-editor');dialog.setAttribute('aria-label','Autorización de privacidad');const form=el('form');form.noValidate=true;
+ const dialog=el('dialog',undefined,'workspace-editor authorization-editor');dialog.setAttribute('aria-label','Autorización de privacidad');const form=el('form');form.noValidate=true;form.dataset.noAdi='';
  const header=el('header');header.append(el('h2',(item.label||item.key)+' · '+order.code),closeIcon(()=>requestModalClose(dialog)));
  const body=el('div',undefined,'workspace-edit-fields');
  const statusWrap=el('label',undefined,'full'),status=el('select');status.name='status';for(const[v,t]of PRIVACY_STATUS_OPTS)status.add(new Option(t,v));status.value=item.status||'pending';statusWrap.append(el('span','Estado'),status);
@@ -9647,9 +9699,23 @@ async function openPrivacyAuthorization(order,item){
  const statusMsg=el('p','','message');statusMsg.setAttribute('role','status');const footer=el('footer'),save=el('button','Guardar','primary');save.type='submit';
  footer.append(button('Cancelar',()=>requestModalClose(dialog)),save);form.append(header,body,statusMsg,footer);dialog.append(form);document.body.append(dialog);
  dialog.addEventListener('close',()=>dialog.remove(),{once:true});dialog.showModal();
- form.onsubmit=async e=>{e.preventDefault();if(save.disabled)return;save.disabled=true;statusMsg.textContent='';
+ function validate() {
+  const fallback = item.purpose || item.default_purpose || item.label || '';
+  const invalid = status.value === 'authorized' &&
+   (purpose.value.trim() || fallback).trim().replace(/\s+/g, ' ').length < 12;
+  purpose.setAttribute('aria-invalid', String(invalid));
+  noticeValidation.report(form, invalid ? {purpose:'Indica la finalidad del acceso autorizado (mínimo 12 caracteres).'} : {},
+   {anchor:statusMsg, refresh:validate});
+  return !invalid;
+ }
+ form.onsubmit=async e=>{e.preventDefault();if(save.disabled)return;statusMsg.textContent='';
+  if(!validate()){form.querySelector('.notice-validation')?.focus();return;}save.disabled=true;
   try{await api('/api/orders/'+order.id+'/privacy/authorize',{scope_key:item.key,status:status.value,purpose:purpose.value.trim(),notes:notes.value.trim()});dialog.close();toast('Autorización de privacidad actualizada.','success');await showOrderDetail(order.id);}
-  catch(err){statusMsg.textContent=err.message;save.disabled=false;}};
+  catch(err){
+   if(err.fields?.purpose) noticeValidation.report(form,{purpose:err.message},{anchor:statusMsg,refresh:validate});
+   else statusMsg.textContent=err.message;
+   save.disabled=false;
+  }};
 }
 async function renderPrivacyCenter(root){
  const holder=el('div',undefined,'privacy-center');root.append(holder);
@@ -9695,7 +9761,13 @@ async function renderAuthorizationProfiles(root){const holder=el('div',undefined
   for(const[type,label]of Object.entries(data.device_types)){const wrap=el('label',undefined,'devauth-assign'),select=el('select');for(const g of groups)select.add(new Option(g.label,g.code));select.value=groups.find(g=>g.types.includes(type))?.code||'otros';select.onchange=()=>{for(const g of groups)g.types=g.types.filter(t=>t!==type);groups.find(g=>g.code===select.value).types.push(type);paint();holder.querySelector('[data-type="'+type+'"] select')?.focus();};wrap.dataset.type=type;wrap.append(el('span',label),select);grid.append(wrap);}
   map.append(grid);
   const foot=el('form',undefined,'devauth-foot'),reason=el('input'),save=el('button','Guardar configuración','primary'),msg=el('p','','message');foot.noValidate=true;reason.name='reason';reason.maxLength=300;reason.required=true;reason.placeholder='Motivo del cambio (obligatorio)';reason.setAttribute('aria-label','Motivo del cambio');save.type='submit';msg.setAttribute('role','status');foot.append(reason,save,msg);
-  foot.onsubmit=async e=>{e.preventDefault();if(save.disabled)return;if(reason.value.trim().length<10){msg.textContent='Indica el motivo del cambio (mínimo 10 caracteres).';reason.focus();return;}save.disabled=true;try{const result=await api('/api/authorization-profiles',{groups:JSON.stringify(groups),reason:reason.value.trim()});data.groups=result.groups;data.changes=result.changes;groups=structuredClone(result.groups);receptionLoading=null;loadReceptionOptions().catch(()=>{});paint();toast('Configuración guardada. Rige para las autorizaciones que se registren en adelante.','success');}catch(error){msg.textContent=error.message;save.disabled=false;}};
+  function validateReason() {
+   const invalid = reason.value.trim().length < 10;
+   noticeValidation.report(foot, invalid ? {reason:'Indica el motivo del cambio (mínimo 10 caracteres).'} : {},
+    {anchor:save, section:()=> 'Perfiles de autorización', refresh:validateReason});
+   return !invalid;
+  }
+  foot.onsubmit=async e=>{e.preventDefault();if(save.disabled)return;if(!validateReason()){reason.focus();return;}save.disabled=true;try{const result=await api('/api/authorization-profiles',{groups:JSON.stringify(groups),reason:reason.value.trim()});data.groups=result.groups;data.changes=result.changes;groups=structuredClone(result.groups);receptionLoading=null;loadReceptionOptions().catch(()=>{});paint();toast('Configuración guardada. Rige para las autorizaciones que se registren en adelante.','success');}catch(error){msg.textContent=error.message;save.disabled=false;}};
   const history=el('details',undefined,'devauth-history');history.append(el('summary','Historial de cambios ('+data.changes.length+')'));for(const row of data.changes){const item=el('div',undefined,'devauth-change');item.append(el('strong',formatOrderDate(row.changed_at)+' · '+row.actor),el('p',row.reason,'small'),el('p',row.summary.join(' · ')||'Sin diferencias','small'));history.append(item);}
   holder.append(el('p','Lo que no aplica a una categoría no se pide en recepción, ni en el enlace del cliente, ni aparece en los comprobantes; figura como «No aplica» y nunca como autorización. Las decisiones ya registradas no se modifican.','config-note'),cards,add,map,foot,history);}
  paint();}
@@ -9715,10 +9787,105 @@ function appendAccessEvidence(root,order){const section=el('section',undefined,'
   const make=button('Generar comprobante corregido',async()=>{const reason=await askText('Generar comprobante corregido','Motivo de la corrección','Autorizaciones que no aplican a '+label+'.','Generar versión corregida',300);if(reason===null)return;make.disabled=true;try{await api('/api/orders/'+order.id+'/receipt-correction',{reason});toast('Comprobante corregido generado (revisión 2). El original se conserva.','success');await showOrderDetail(order.id);}catch(error){toast(error.message,'error');make.disabled=false;}},'secondary');box.append(make);section.append(box);}
  root.append(section);}
 async function openAccessAuthorization(order){
- const dialog=el('dialog',undefined,'workspace-editor');dialog.setAttribute('aria-label','Registrar decisión expresa del cliente');const form=el('form');form.noValidate=true;const header=el('header');header.append(el('h2','Autorización · '+order.code),closeIcon(()=>requestModalClose(dialog)));const body=el('div',undefined,'workspace-edit-fields');const access=accessFields('authorization');access.classList.add('full');body.append(access);if(order.authorization_profile)access.applyProfile(order.authorization_profile);let terms=null;
+ const dialog=el('dialog',undefined,'workspace-editor authorization-editor');dialog.setAttribute('aria-label','Registrar decisión expresa del cliente');const form=el('form');form.noValidate=true;const header=el('header');header.append(el('h2','Autorización · '+order.code),closeIcon(()=>requestModalClose(dialog)));const body=el('div',undefined,'workspace-edit-fields');const access=accessFields('authorization');access.classList.add('full');body.append(access);if(order.authorization_profile)access.applyProfile(order.authorization_profile);let terms=null;
  if(!order.terms){const section=el('section',undefined,'full');try{const data=await api('/api/conditions/current');terms=data.terms;if(terms){section.append(el('h3','Condiciones completas · '+terms.version),el('div',terms.full_text,'terms-full-text'));const label=el('label',undefined,'access-confirm'),check=el('input');check.type='checkbox';check.name='complete_terms';label.append(check,el('span','El cliente ha leído esta versión y acepta las condiciones ahora. No se atribuye aceptación a la fecha original.'));section.append(label);}else section.append(el('p','No hay condiciones vigentes publicadas. Puede registrar únicamente la decisión de acceso.'));}catch(e){section.append(el('p',e.message));}body.append(section);}
- const status=el('p','','message');status.setAttribute('role','status');const footer=el('footer'),save=el('button','Guardar decisión','primary');save.type='submit';footer.append(button('Cancelar',()=>requestModalClose(dialog)),save);form.append(header,body,status,footer);dialog.append(form);document.body.append(dialog);dialog.addEventListener('close',()=>dialog.remove(),{once:true});dialog.showModal();header.querySelector('h2').tabIndex=-1;header.querySelector('h2').focus();newRequestKey(form);
- form.onsubmit=async e=>{e.preventDefault();if(save.disabled)return;const payload=accessPayload(form),errors=accessErrors(payload,accessSections(form));access.querySelectorAll('[data-access-error]').forEach(x=>x.textContent=errors[x.dataset.accessError]||'');if(Object.keys(errors).length){status.textContent='Revisa los campos señalados.';return;}save.disabled=true;payload.access_revision=String(order.access_revision);payload.request_key=form.dataset.requestKey;payload.complete_terms=!!form.elements.complete_terms?.checked;if(payload.complete_terms){payload.terms_document_id=terms.id;payload.terms_accept=true;}try{await api('/api/orders/'+order.id+'/authorizations',payload);dialog.close();await showOrderDetail(order.id);notify('Decisión registrada con fecha, hora y usuario responsable.',true);}catch(err){status.textContent=err.message;}finally{save.disabled=false;}};
+ const signed = order.client_authorization;
+ if (signed?.signed_at && signed.evidence?.decisions) {
+  const labels = {service:'Diagnóstico y servicio',operating_system:'Acceso al sistema operativo',
+   files:'Archivos y respaldos',data_operations:'Formateo o eliminación de datos'};
+  const preview = el('div', undefined, 'full');
+  const draft = el('textarea');
+  draft.readOnly = true;
+  draft.hidden = true;
+  draft.setAttribute('aria-label', 'Borrador de alcance basado en la decisión firmada');
+  const suggest = button('Redactar alcance con ADI', () => {
+   const decisions = Object.entries(labels).flatMap(([key, label]) => {
+    const decision = signed.evidence.decisions[key];
+    if (!['authorized', 'denied'].includes(decision)) return [];
+    return [label + ' — ' + (decision === 'authorized' ? 'autorizado' : 'denegado') + ' en la decisión firmada.'];
+   });
+   const comment = signed.evidence.comment;
+   draft.value = ['Decisión firmada el ' + formatOrderDate(signed.signed_at) + '.', ...decisions,
+    comment ? 'Observación registrada por el cliente: ' + comment : ''].filter(Boolean).join('\n');
+   draft.hidden = false;
+   suggest.setAttribute('aria-expanded', 'true');
+   draft.focus();
+  }, 'secondary');
+  suggest.setAttribute('aria-expanded', 'false');
+  preview.append(suggest, draft);
+  body.append(preview);
+ }
+ const status = el('p', '', 'message');
+ status.setAttribute('role', 'status');
+ const footer = el('footer'), save = el('button', 'Guardar decisión', 'primary');
+ save.type = 'submit';
+ footer.append(button('Cancelar', () => requestModalClose(dialog)), save);
+ form.append(header, body, status, footer);
+ dialog.append(form);
+ document.body.append(dialog);
+ dialog.addEventListener('close', () => dialog.remove(), {once:true});
+ dialog.showModal();
+ header.querySelector('h2').tabIndex = -1;
+ header.querySelector('h2').focus();
+ newRequestKey(form);
+
+ const resolve = key => [...form.elements].find(field => field.name === key &&
+  !field.disabled && field.getClientRects().length);
+ function validate(payload = accessPayload(form)) {
+  const errors = accessErrors(payload, accessSections(form));
+  access.querySelectorAll('[data-access-error]').forEach(hint => {
+   hint.textContent = errors[hint.dataset.accessError] || '';
+   for (const field of form.elements) {
+    if (field.name !== hint.dataset.accessError) continue;
+    if (hint.textContent) field.setAttribute('aria-invalid', 'true');
+    else field.removeAttribute('aria-invalid');
+   }
+  });
+  showAccessErrors(errors, payload, () => validate());
+  return Object.keys(errors).length === 0;
+ }
+ function showAccessErrors(errors, payload, refresh) {
+  const find = key => {
+   if (key === 'technical_access' && payload.technical_access === 'authorized') {
+    return Object.keys(accessScopeLabels).map(name => resolve('access_' + name)).find(Boolean) || resolve(key);
+   }
+   if (key === 'files_access' && payload.files_access === 'authorized') return resolve('access_specific_files') || resolve(key);
+   if (key === 'destructive_action') return Object.keys(accessRiskLabels).map(name => resolve('risk_' + name)).find(Boolean) || resolve(key);
+   if (key === 'destructive_detail' && !payload.risk_unit) return resolve('risk_unit') || resolve(key);
+   return resolve(key);
+  };
+  noticeValidation.report(form, errors, {anchor:status, resolve:find, refresh});
+  return Object.entries(errors).filter(([key]) => !find(key)).map(([, text]) => text);
+ }
+ form.onsubmit = async event => {
+  event.preventDefault();
+  if (save.disabled) return;
+  status.textContent = '';
+  const payload = accessPayload(form);
+  if (!validate(payload)) {
+   form.querySelector('.notice-validation')?.focus();
+   return;
+  }
+  save.disabled = true;
+  payload.access_revision = String(order.access_revision);
+  payload.request_key = form.dataset.requestKey;
+  payload.complete_terms = !!form.elements.complete_terms?.checked;
+  if (payload.complete_terms) {
+   payload.terms_document_id = terms.id;
+   payload.terms_accept = true;
+  }
+  try {
+   await api('/api/orders/' + order.id + '/authorizations', payload);
+   dialog.close();
+   await showOrderDetail(order.id);
+   notify('Decisión registrada con fecha, hora y usuario responsable.', true);
+  } catch (err) {
+   if (err.fields) status.textContent = showAccessErrors(err.fields, payload).join(' ');
+   else status.textContent = err.message;
+  } finally {
+   save.disabled = false;
+  }
+ };
 }
 
 // Panel con desplazamiento automático tipo cascada (1.5.244), para Órdenes de Reparación y la lista de la Agenda. Altura limitada por CSS;
@@ -11036,6 +11203,7 @@ function invForm(className){const form=el('form',undefined,className),msg=el('p'
  const clear=()=>{msg.textContent='';form.querySelectorAll('.inv-field-error').forEach(n=>n.remove());form.querySelectorAll('[aria-invalid]').forEach(n=>{n.removeAttribute('aria-invalid');n.removeAttribute('aria-describedby');});};
  const fail=error=>{clear();const loose=[];let first=null;for(const[name,text]of Object.entries(error.fields||{})){const input=form.elements[name],box=input?.closest?.('.inv-field');if(!box){loose.push(text);continue;}
    const note=el('small',text,'inv-field-error');note.id=invKey('error');input.setAttribute('aria-invalid','true');input.setAttribute('aria-describedby',note.id);box.append(note);first=first||input;}
+  noticeValidation.report(form,error.fields,{anchor:msg});
   msg.textContent=[error.message,...loose].join(' ');first?.focus();};
  return{form,msg,field,fail,clear};}
 // Facturación › Inventario: resumen y acceso al Centro de Inventario (las existencias se gestionan en un solo lugar).
@@ -11070,7 +11238,7 @@ function cjDenoms(denoms,initial={},expected=null){const box=el('div',undefined,
   for(const d of list){const tile=el('div',undefined,'cj-denom-tile'),input=el('input'),sub=el('output','$0,00','cj-denom-sub'),label=cjMoney(d.value_cents);tile.dataset.kind=d.kind;tile.dataset.value=String(d.value_cents);
    input.inputMode='numeric';input.autocomplete='off';input.maxLength=6;input.value=initial[d.id]?String(initial[d.id]):'';input.placeholder='0';input.dataset.id=d.id;
    input.setAttribute('aria-label','Cantidad de '+(d.kind==='moneda'?'monedas':'billetes')+' de '+label);
-   const step=delta=>{const n=Math.max(0,Math.min(100000,(parseInt(input.value,10)||0)+delta));input.value=n?String(n):'';paint();};
+   const step=delta=>{const n=Math.max(0,Math.min(100000,(parseInt(input.value,10)||0)+delta));input.value=n?String(n):'';input.dispatchEvent(new Event('input',{bubbles:true}));};
    const minus=button('−',()=>step(-1),'cj-step'),plus=button('+',()=>step(1),'cj-step');minus.setAttribute('aria-label','Quitar una de '+label);plus.setAttribute('aria-label','Agregar una de '+label);
    const qty=el('div',undefined,'cj-denom-qty');qty.append(minus,input,plus);
    const top=el('div',undefined,'cj-denom-top');top.append(el('strong',label,'cj-denom-value'),el('span',d.kind==='moneda'?'moneda':'billete','cj-denom-kind'));
@@ -11261,8 +11429,16 @@ function cashCountDialog(d,state,done){const dialog=invDialog('Arqueo de efectiv
  const draft=Object.fromEntries(((d.counts.cierre||{}).counts||[]).map(r=>[r.id,r.qty]));const table=cjDenoms(state.denominations,draft,d.summary.expected_cash_cents);
  const scroll=el('div',undefined,'cj-wizard-scroll'),foot=el('div',undefined,'cj-open-foot');scroll.tabIndex=0;scroll.setAttribute('role','region');scroll.setAttribute('aria-label','Conteo de billetes y monedas');scroll.append(table.node);body.append(scroll,foot);
  const msg=el('p','','inv-form-message');msg.setAttribute('role','alert');const bar=el('div',undefined,'dialog-actions cj-count-actions');
- const saveBtn=invBtn('Guardar arqueo','circle-check',async()=>{if(table.invalid()){msg.textContent='Revisa las cantidades.';return;}saveBtn.disabled=true;try{await api('/api/caja/count',{session_id:String(d.session.id),counts:table.values()});toast('Arqueo guardado como borrador.','success');dialog.close();done();}catch(error){msg.textContent=error.message;saveBtn.disabled=false;}},'primary');
- bar.append(button('Cancelar',()=>dialog.close(),'secondary'),invBtn('Recalcular','refresh-cw',()=>table.paint()),invBtn('Limpiar cantidades','x',async()=>{if(await askConfirm('¿Limpiar las cantidades?','Se borrarán las cantidades escritas en este arqueo (el borrador guardado no cambia hasta que guardes).','Limpiar'))table.clear();}),
+ function checkCount() {
+  const invalid = table.invalid();
+  const entries = [...table.node.querySelectorAll('input[aria-invalid=true]')].map(field => ({
+   field, text:'Escribe una cantidad entera de 0 a 100000.'
+  }));
+  noticeValidation.show(dialog, entries, {anchor:msg, section:()=> 'Conteo de efectivo', refresh:checkCount});
+  return !invalid;
+ }
+ const saveBtn=invBtn('Guardar arqueo','circle-check',async()=>{if(!checkCount()){dialog.querySelector('.notice-validation')?.focus();return;}saveBtn.disabled=true;try{await api('/api/caja/count',{session_id:String(d.session.id),counts:table.values()});toast('Arqueo guardado como borrador.','success');dialog.close();done();}catch(error){msg.textContent=error.message;saveBtn.disabled=false;}},'primary');
+ bar.append(button('Cancelar',()=>dialog.close(),'secondary'),invBtn('Recalcular','refresh-cw',()=>table.paint()),invBtn('Limpiar cantidades','x',async()=>{if(await askConfirm('¿Limpiar las cantidades?','Se borrarán las cantidades escritas en este arqueo (el borrador guardado no cambia hasta que guardes).','Limpiar')){table.clear();noticeValidation.refreshActive(dialog);}}),
   invBtn('Imprimir detalle','file-text',()=>cashPrintCount(d,table)),saveBtn);foot.append(msg,bar);scroll.focus({preventScroll:true});}
 function cashPrintCount(d,table){if(table.invalid()){notify('Revisa las cantidades del conteo.');return;}const t=table.totals(),win=window.open('','_blank','width=420,height=640');if(!win){notify('El navegador bloqueó la ventana de impresión.');return;}
  const doc=win.document;doc.title='Arqueo '+d.session.code;doc.body.style.fontFamily='sans-serif';doc.body.style.fontSize='13px';
@@ -11667,7 +11843,7 @@ async function invoiceComposer(existing=null,done=null,mode='factura',preset={})
   const taxedBase=Math.round(taxedNet*10000/(10000+rate)),tax=taxedNet-taxedBase,base=taxedBase+zeroNet,t=taxedNet+zeroNet;totals={total:t,base,tax};
   sums.replaceChildren();for(const[k,v]of [['Subtotal sin impuestos',money(base)],['Subtotal gravado ('+pct+' %)',money(taxedBase)],['Subtotal tarifa 0 %',money(zeroNet)],['Descuentos',money(disc)],['Base imponible',money(base)],['IVA '+pct+' %',money(tax)],['Otros impuestos',money(0)]]){const x=el('div');x.append(el('dt',k),el('dd',v));sums.append(x);}
   total.replaceChildren(el('span',P?'TOTAL DE LA PROFORMA':'TOTAL A PAGAR'),el('strong',money(t)),breakdown);
-  if(P){clearTimeout(ft);finBox.replaceChildren();if(!cardMethods.includes(method.value)||!t||!cbank.value||!cbrand.value||!ccat.value||(method.value.startsWith('diferido')&&!cmonths.value))return;
+  if(P){clearTimeout(ft);finBox.replaceChildren();if(!cardMethods.includes(method.value)||!t||!cbank.value||!cbrand.value||!ccat.value||(method.value.startsWith('diferido')&&!cmonths.value)){noticeValidation.refreshActive(dialog);return;}
    const mine=++seq;ft=setTimeout(async()=>{try{const r=await api('/api/payments/simulate?'+new URLSearchParams({amount:(t/100).toFixed(2),method:method.value,bank:cbank.value,brand:cbrand.value,category:ccat.value,months:cmonths.value}));if(mine!==seq)return;
      if(r.surcharge_applies&&r.surcharge_cents){total.querySelector('.fxc-total-sur')?.remove();total.querySelector('span').after(el('small','Al facturar: + recargo por tarjeta '+money(r.surcharge_cents),'fxc-total-sur'));}
      const eq=el('p',undefined,'fx-sim-eq');eq.append(el('span',money(r.base_cents)),el('i','+'),el('span',money(r.surcharge_cents)),el('i','+'),el('span',money(r.interest_cents)),el('i','='),el('b',money(r.total_cents)));
@@ -11684,7 +11860,7 @@ async function invoiceComposer(existing=null,done=null,mode='factura',preset={})
    const extra=on&&credit>0?Math.round(credit*sc.percent_bp/10000)+sc.fixed_cents:0;surNote.hidden=!extra;
    if(extra){surNote.textContent='Recargo por pago con tarjeta de crédito ('+(sc.percent_bp/100).toString().replace('.',',')+' %): '+money(extra)+'. Se suma como partida de la venta y a la línea de la tarjeta (cobrar '+money(credit+extra)+' con tarjeta). Total de la venta: '+money(t+extra)+'.';
     total.querySelector('strong').textContent=money(t+extra);total.querySelector('span').after(el('small','Incluye recargo por tarjeta '+money(extra),'fxc-total-sur'));}}
-  cfl.hidden=t>setup.consumer_final_limit_cents;if(cfl.hidden)cfc.checked=false;}
+  cfl.hidden=t>setup.consumer_final_limit_cents;if(cfl.hidden)cfc.checked=false;noticeValidation.refreshActive(dialog);}
  cashIn.addEventListener('input',paint);
  // Carga de un borrador existente.
  for(const item of existing?.items||[])if(item.code!=='RECARGO-TARJETA')addLine({...item});if(!existing&&!P)payLine('efectivo');paint();
@@ -11699,13 +11875,43 @@ async function invoiceComposer(existing=null,done=null,mode='factura',preset={})
  const keys={save:cjKey(),checkout:cjKey()};
  const showFields=fields=>{for(const[k,v]of Object.entries(fields||{})){const m=/^item_(\d+)$/.exec(k),tr=m&&tbody.children[+m[1]];if(tr){tr.dataset.invalid='true';tr.querySelector('.fxc-error').textContent=v;if(/autorizaci/i.test(v)){const a=tr.querySelector('.fxc-auth');a.hidden=false;}}
   else if(k==='valid_until'&&valid)valid.setAttribute('aria-invalid','true');else{const n=dialog.querySelector('[name="'+k+'"]');if(n)n.setAttribute('aria-invalid','true');}}};
- async function submit(how){if(busy)return;msg.textContent='';for(const n of dialog.querySelectorAll('[aria-invalid=true]'))if(n!==cid)n.removeAttribute('aria-invalid');const data=collect(),problems=[];
-  if(cname.value.trim().length<3&&!cfc.checked)problems.push('Escribe los nombres o la razón social del cliente.');if(cid.value.trim()&&!checkId())problems.push('Revisa la identificación del cliente.');
-  if(!data.lines.length)problems.push('Agrega al menos un producto o servicio.');if([...tbody.children].some(tr=>tr.dataset.invalid==='true'))problems.push('Revisa las partidas marcadas (cantidad, precio o descuento).');
-  if(P&&!valid.value)problems.push('Indica hasta cuándo es válida la proforma.');
-  if(!P&&how!=='draft'){const paid=data.payments.reduce((s,x)=>s+parse(x.amount),0);if(paid>totals.total)problems.push('Los pagos superan el total.');for(const x of data.payments)if(['transferencia','deposito'].includes(x.method)&&(!x.bank_account_id||x.reference.length<3))problems.push('Indica la cuenta receptora y la referencia de cada transferencia o depósito.');
-   if(['emit','print'].includes(how)&&!cfc.checked&&!cid.value.trim())problems.push('Para emitir indica la identificación del cliente o marca «Consumidor final».');}
-  if(problems.length){msg.textContent=[...new Set(problems)].join(' ');return;}
+ function saleErrors(how, data) {
+  const entries = [];
+  const add = (field, text) => entries.push({field, text});
+  if (cname.value.trim().length < 3 && !cfc.checked) add(cname, 'Escribe los nombres o la razón social del cliente.');
+  if (cid.value.trim() && !checkId()) add(cid, 'Revisa la identificación del cliente.');
+  if (!data.lines.length) add(pq, 'Agrega al menos un producto o servicio.');
+  for (const row of tbody.querySelectorAll('[data-invalid=true]')) {
+   const quantity = row.children[2].firstChild, price = row.children[4].firstChild, discount = row.children[5].firstChild;
+   const count = parseInt(quantity.value, 10) || 0, unit = parse(price.value), reduction = parse(discount.value);
+   if (count <= 0) add(quantity, 'Indica una cantidad mayor que cero.');
+   if (Number.isNaN(unit)) add(price, 'Indica un precio unitario válido.');
+   if (Number.isNaN(reduction) || reduction > count * unit) {
+    add(discount, 'Indica un descuento válido que no supere el importe de la partida.');
+   }
+  }
+  if (P && !valid.value) add(valid, 'Indica hasta cuándo es válida la proforma.');
+  if (!P && how !== 'draft') {
+   const paymentRows = [...plist.children].filter(row => parse(row.children[1].value) > 0);
+   if (data.payments.reduce((sum, item) => sum + parse(item.amount), 0) > totals.total) {
+    add(paymentRows.at(-1).children[1], 'Los pagos superan el total.');
+   }
+   for (const [index, item] of data.payments.entries()) {
+    if (!['transferencia','deposito'].includes(item.method)) continue;
+    const row = paymentRows[index];
+    if (!item.bank_account_id) add(row.children[2], 'Selecciona la cuenta receptora.');
+    if (item.reference.length < 3) add(row.children[3], 'Indica la referencia del pago.');
+   }
+   if (['emit','print'].includes(how) && !cfc.checked && !cid.value.trim()) {
+    add(cid, 'Para emitir indica la identificación o marca «Consumidor final».');
+   }
+  }
+  const section = field => plist.contains(field) ? 'Pagos' : tbody.contains(field) || field === pq ? 'Partidas' : field === valid ? 'Vigencia' : 'Cliente';
+  noticeValidation.show(dialog, entries, {anchor:msg, section, refresh:()=>saleErrors(how, collect())});
+  return entries.length;
+ }
+ async function submit(how){if(busy)return;msg.textContent='';for(const n of dialog.querySelectorAll('[aria-invalid=true]'))if(n!==cid)n.removeAttribute('aria-invalid');const data=collect();
+  if(saleErrors(how, data)){dialog.querySelector('.notice-validation')?.focus();return;}
   let units={};if(!P&&how!=='draft'){units=await saleSerialPicker(data.lines);if(units===null)return;}
   if(!P&&how!=='draft'&&!await askConfirm(how==='emit'||how==='print'?(setup?.settings?.test_mode===false?'¿Crear y emitir la factura REAL (producción)?':'¿Crear y emitir la factura en PRUEBAS?'):'¿Crear la factura?','Cliente: '+(cfc.checked?'CONSUMIDOR FINAL':cname.value.trim())+'\nTotal: '+money(totals.total)+' · '+data.lines.length+' partida(s)\n'+(data.payments.length?'Pagos: '+data.payments.map(x=>methods[x.method]+' '+money(parse(x.amount))).join(' + '):'Sin cobro: saldo a crédito')+(how==='emit'||how==='print'?(setup?.settings?.test_mode===false?'\nFactura REAL de producción, con validez tributaria. Después se envía al SRI a través de AZUR.':'\nEmisión de PRUEBAS: sin validez tributaria; no se envía al SRI.'):''),how==='emit'?'Crear y emitir':how==='print'?'Emitir e imprimir':'Crear factura'))return;
   const win=how==='print'?window.open('about:blank','_blank'):null;

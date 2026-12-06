@@ -7,6 +7,7 @@ from uuid import uuid4
 
 import app
 import test_app
+from test_public_identity_visual import contrast
 
 try:
     from playwright.sync_api import sync_playwright, expect
@@ -67,6 +68,126 @@ class NotificationPanelTests(unittest.TestCase):
         expect(page.locator('#notify-badge')).to_be_visible(timeout=15000)
         return page
 
+    def test_authorization_panel_validates_and_drafts_from_signed_evidence(self):
+        self.start()
+        for width in (320, 390, 768, 1366):
+            with self.subTest(width=width):
+                page = self.page(width, height=640, reduced_motion='reduce')
+                page.evaluate("""async () => {
+                    await openAccessAuthorization({
+                        id: -1, code: 'OP-FICTICIA', terms: true,
+                        client_authorization: {
+                            signed_at: '2026-12-05T12:00:00-05:00',
+                            evidence: {decisions: {operating_system: 'authorized', files: 'denied'},
+                                       comment: 'Solo pruebas de arranque.'}
+                        }
+                    });
+                }""")
+                modal = page.locator('.authorization-editor')
+                save = modal.get_by_role('button', name='Guardar decisión')
+                calls = []
+                page.route('**/api/orders/-1/authorizations', lambda route: (calls.append(True), route.abort()))
+                save.click()
+                summary = modal.get_by_role('region', name='Errores de validación')
+                expect(summary).to_be_focused()
+                expect(summary).to_contain_text('2 campos pendientes')
+                expect(summary).to_contain_text('Selecciona expresamente')
+                self.assertTrue(summary.evaluate("""panel => {
+                    const css = getComputedStyle(panel);
+                    return css.borderRadius === '10px' && css.animationName === 'none' &&
+                      css.position === 'static' && css.overflowY === 'visible' &&
+                      panel.scrollWidth <= panel.clientWidth &&
+                      panel.nextElementSibling.nextElementSibling.tagName === 'FOOTER';
+                }"""))
+                colors = summary.evaluate("""panel => ({
+                    background: getComputedStyle(panel).backgroundColor,
+                    text: getComputedStyle(panel).color,
+                    action: getComputedStyle(panel.querySelector('button')).color
+                })""")
+                self.assertGreaterEqual(contrast(colors['text'], colors['background']), 4.5)
+                self.assertGreaterEqual(contrast(colors['action'], colors['background']), 4.5)
+                correct = summary.get_by_role('button', name='Corregir Autorizo el acceso técnico')
+                correct.focus()
+                page.keyboard.press('Enter')
+                expect(modal.locator('[name=technical_access][value=authorized]')).to_be_focused()
+                modal.locator('[name=technical_access][value=denied]').check()
+                expect(summary).to_contain_text('1 campo pendiente')
+                modal.locator('[name=access_confirmed]').check()
+                expect(summary).to_have_count(0)
+                modal.get_by_role('button', name='Redactar alcance con ADI').click()
+                draft = modal.get_by_role('textbox', name='Borrador de alcance basado en la decisión firmada')
+                expect(draft).to_be_focused()
+                value = draft.input_value()
+                self.assertIn('Acceso al sistema operativo — autorizado', value)
+                self.assertIn('Archivos y respaldos — denegado', value)
+                self.assertIn('Solo pruebas de arranque.', value)
+                self.assertNotIn('Formateo', value)
+                expect(modal.locator('[name=technical_access][value=denied]')).to_be_checked()
+                self.assertEqual(calls, [])
+                self.assertEqual(self.errors, [])
+                page.close()
+
+    def test_quote_reports_all_invalid_fields_in_a_line(self):
+        self.start()
+        page = self.page(390, height=740, reduced_motion='reduce')
+        page.evaluate("id => openQuoteEditor({id, code:'OP-FICTICIA'})", self.orders[0])
+        modal = page.locator('.quote-dialog')
+        modal.get_by_role('button', name='+ Línea libre').click()
+        modal.get_by_role('button', name='Guardar borrador').click()
+        panel = modal.get_by_role('region', name='Errores de validación')
+        expect(panel).to_contain_text('2 campos pendientes')
+        expect(panel).to_contain_text('Partidas del presupuesto')
+        description = modal.locator('.quote-row textarea')
+        description.fill('Partida ficticia')
+        expect(panel).to_contain_text('1 campo pendiente')
+        panel.get_by_role('button', name='Corregir', exact=False).click()
+        price = modal.locator('.quote-field-price input')
+        expect(price).to_be_focused()
+        price.fill('25.00')
+        expect(panel).to_have_count(0)
+        self.assertEqual(self.errors, [])
+
+    def test_sale_draft_shows_contextual_errors(self):
+        self.start()
+        page = self.page(390, height=740, reduced_motion='reduce')
+        page.evaluate("() => invoiceComposer()")
+        modal = page.locator('.fx-composer')
+        modal.get_by_role('button', name='Guardar borrador').click()
+        panel = modal.get_by_role('region', name='Errores de validación')
+        expect(panel).to_contain_text('2 campos pendientes')
+        expect(panel).to_contain_text('razón social del cliente')
+        self.assertTrue(panel.evaluate("""node =>
+            node.getBoundingClientRect().bottom <=
+            node.parentElement.querySelector('.fxc-actions').getBoundingClientRect().top
+        """))
+        panel.get_by_role('button', name='Corregir', exact=False).click()
+        customer = modal.locator('[name=client_name]')
+        expect(customer).to_be_focused()
+        customer.fill('Cliente ficticio')
+        expect(panel).to_contain_text('1 campo pendiente')
+        expect(panel).to_contain_text('Agrega al menos un producto')
+        self.assertEqual(self.errors, [])
+
+    def test_cash_count_reports_invalid_quantity_and_clears_after_correction(self):
+        self.start()
+        page = self.page(390, height=740, reduced_motion='reduce')
+        page.evaluate("""() => cashCountDialog(
+            {counts:{}, session:{id:-1}, summary:{expected_cash_cents:0}},
+            {denominations:[{id:'test', kind:'moneda', value_cents:100}]}, () => {}
+        )""")
+        modal = page.locator('.cj-count-dialog')
+        quantity = modal.get_by_role('textbox', name='Cantidad de monedas', exact=False)
+        quantity.fill('-1')
+        modal.get_by_role('button', name='Guardar arqueo').click()
+        panel = modal.get_by_role('region', name='Errores de validación')
+        expect(panel).to_contain_text('Conteo de efectivo')
+        expect(panel).to_contain_text('cantidad entera de 0 a 100000')
+        panel.get_by_role('button', name='Corregir', exact=False).click()
+        expect(quantity).to_be_focused()
+        quantity.fill('3')
+        expect(panel).to_have_count(0)
+        self.assertEqual(self.errors, [])
+
     def test_premium_toast_wraps_and_validation_returns_focus(self):
         self.start()
         for width in (320, 390, 768, 1366):
@@ -108,9 +229,14 @@ class NotificationPanelTests(unittest.TestCase):
                 expect(first).to_be_focused()
                 summary.get_by_text('Ver los demás campos').click()
                 expect(summary.get_by_role('button')).to_have_count(2)
-                summary.get_by_role('button', name='Referencia', exact=False).focus()
+                summary.get_by_role('button', name='Corregir Referencia').focus()
                 page.keyboard.press('Enter')
                 expect(first).to_be_focused()
+                expect(summary).to_contain_text('2 campos pendientes')
+                first.fill('Referencia ficticia')
+                expect(summary).to_contain_text('1 campo pendiente')
+                modal.get_by_role('textbox', name='Detalle').fill('Detalle ficticio')
+                expect(summary).to_have_count(0)
                 if width == 1366:
                     modal.evaluate('node => node.close()')
                     page.locator('#notify-toggle').click()

@@ -15437,7 +15437,7 @@ body[data-page=dashboard] #toast-region .toast-copy p {font-size: 13px;line-heig
 body[data-page=dashboard] #toast-region .toast-actions {flex-wrap: wrap}
 body[data-page=dashboard] #toast-region .toast-action {font-size: 13px;color: var(--op-accent)}
 body[data-page=dashboard] #toast-region .toast-close {color: var(--op-muted)}
-#toast-region button:focus-visible,.notice-validation button:focus-visible {
+#toast-region button:focus-visible {
  outline: 2px solid var(--op-focus);
  outline-offset: 2px;
 }
@@ -15459,38 +15459,17 @@ body[data-page=dashboard] #toast-region .toast-close {color: var(--op-muted)}
 .ani-strip {flex-wrap: wrap}
 .ani-strip p {flex: 1 1 14rem}
 .ani-strip button.ani-strip-go {font-size: 13px;border-radius: 10px;white-space: normal;max-width: 100%}
-.notice-validation {
- min-width: 0;
- max-width: 100%;
- grid-column: 1 / -1;
- padding: 10px 12px;
- margin-block: 8px;
- border: 1px solid var(--op-error);
- border-radius: var(--op-field-radius);
- background: var(--op-panel);
- color: var(--op-text);
- font: inherit;
- font-size: 13px;
- overflow-wrap: anywhere;
+.workspace-editor.authorization-editor {overflow: hidden;max-height: 88dvh}
+.workspace-editor.authorization-editor > form {overflow: auto;max-height: calc(88dvh - 2px)}
+.authorization-editor .workspace-edit-fields {overflow: visible;flex: none}
+.authorization-editor .notice-validation {inline-size: auto;margin-inline: 22px}
+.authorization-editor .workspace-edit-fields :is(input, textarea, select) {scroll-margin-block: 12px}
+.fxc-foot:has(> .notice-validation) {grid-template-areas: "sums total" "validation validation" "msg msg" "acts acts"}
+.fxc-foot > .notice-validation {grid-area: validation;margin: 0}
+@media (max-width: 720px) {
+ .fxc-foot:has(> .notice-validation) {grid-template-areas: "total" "sums" "validation" "msg" "acts"}
 }
-.notice-validation > p {margin: 0 0 4px;font-size: 14px;font-weight: 650}
-.notice-validation ul {display: grid;gap: 3px;margin: 0;padding-inline-start: 18px}
-.notice-validation button {
- width: auto;
- min-width: 0;
- max-width: 100%;
- min-height: 26px;
- padding: 2px 0;
- margin: 0;
- border: 0;
- background: none;
- color: var(--op-accent);
- font: inherit;
- text-align: start;
- text-decoration: underline;
- white-space: normal;
- overflow-wrap: anywhere;
-}
+
 @media (max-height: 550px) {
  .ani-settings:not([hidden]) {flex: 0 1 auto;min-height: 0;overflow-y: auto}
 }
@@ -15499,9 +15478,5 @@ body[data-page=dashboard] #toast-region .toast-close {color: var(--op-muted)}
  body[data-page=dashboard] #toast-region .toast.leaving,
  body[data-page=dashboard] #toast-region .toast .toast-icon {animation: none}
 }
-.notice-validation details {margin-block-start: 4px}
-.notice-validation summary {color: var(--op-accent);cursor: pointer}
-.notice-validation summary:focus-visible {outline: 2px solid var(--op-focus);outline-offset: 2px}
-.notice-validation details[open] ul {max-block-size: min(24dvh, 9rem);overflow-y: auto}
 body[data-page=dashboard] #toast-region .toast[data-kind=error] {border-color: var(--op-error)}
 body[data-page=dashboard] #toast-region .toast[data-kind=success] {border-color: var(--op-ok)}

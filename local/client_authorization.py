@@ -109,7 +109,11 @@ def summary(c, order_id):
 
 def _page(title, body):
     company = settings()
-    return HEAD % (title, html.escape(company['specialty'])) + body + '<footer><p>WhatsApp: %s</p><p class="tracking-note">Esta página no es una firma electrónica certificada. Sus decisiones quedan registradas con fecha, hora y el método de verificación utilizado.</p></footer></main></body></html>' % html.escape(company['whatsapp'])
+    assets = ('<link rel="stylesheet" href="/static/design-tokens.css">'
+              '<link rel="stylesheet" href="/static/notice-validation.css?v=smart-validation-3">'
+              '<script defer src="/static/notice-validation.js?v=smart-validation-3"></script>')
+    head = (HEAD % (title, html.escape(company['specialty']))).replace('</head>', assets + '</head>', 1)
+    return head + body + '<footer><p>WhatsApp: %s</p><p class="tracking-note">Esta página no es una firma electrónica certificada. Sus decisiones quedan registradas con fecha, hora y el método de verificación utilizado.</p></footer></main></body></html>' % html.escape(company['whatsapp'])
 
 
 def missing_page():

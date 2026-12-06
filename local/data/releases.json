@@ -8,6 +8,27 @@
   },
   "releases": [
     {
+      "version": "1.25.5",
+      "date": "2026-12-06T10:28:51-05:00",
+      "type": "patch",
+      "status": "publicada",
+      "summary": "Smart Notifications: validación de formularios y borrador de alcance",
+      "changes": {
+        "features": [],
+        "improvements": [
+          "Smart Notifications: muestra un resumen enlazado a los campos con errores en formularios públicos y administrativos.",
+          "El diálogo administrativo permite consultar un borrador de alcance basado en la decisión firmada por el cliente."
+        ],
+        "fixes": [
+          "Actualiza los avisos al corregir los campos y conserva el acceso al campo en formularios con pasos o paneles."
+        ],
+        "security": [],
+        "performance": []
+      },
+      "published_by": "Kike-os",
+      "authorized_by": "Administración (autorización expresa en sesión de Codex)"
+    },
+    {
       "version": "1.25.4",
       "date": "2026-12-05T15:52:33-05:00",
       "type": "patch",

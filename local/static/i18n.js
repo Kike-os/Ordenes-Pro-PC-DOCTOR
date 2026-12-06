@@ -62,6 +62,9 @@ const CATALOG={
 };
 // Textos en español que llegan en tiempo de ejecución → inglés (coincidencia exacta).
 const PHRASES={
+ 'Errores de validación':'Validation errors','campo pendiente':'field to correct','campos pendientes':'fields to correct',
+ 'Corregir':'Correct','Ver los demás campos':'Show the remaining fields','Formulario':'Form','Campo':'Field',
+
  // Validación del acceso
  'El usuario admite hasta 50 caracteres.':'Usernames allow up to 50 characters.','Escribiendo…':'Typing…','Contraseña introducida.':'Password entered.',
  'Formato de correo válido.':'Valid email format.','Completa el correo electrónico.':'Complete the email address.','Revisa el formato del correo electrónico.':'Check the email format.',
