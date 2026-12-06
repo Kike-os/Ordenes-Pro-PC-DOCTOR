@@ -1503,6 +1503,17 @@ class Handler(BaseHTTPRequestHandler):
             if not file.is_file():
                 return self.reply(404, {'error':'Archivo no disponible.'})
             return self.reply(200, file.read_bytes(), 'image/svg+xml' if brand_logo[2] == 'svg' else 'image/png')
+        crystal_assets = {
+            '/static/adi-crystal/avatar.js': 'text/javascript; charset=utf-8',
+            '/static/adi-crystal/engine.js': 'text/javascript; charset=utf-8',
+            '/static/adi-crystal/adi.glb': 'model/gltf-binary',
+            '/static/adi-crystal/adi.webp': 'image/webp',
+        }
+        if path in crystal_assets:
+            file = ROOT / path.lstrip('/')
+            if not file.is_file():
+                return self.reply(404, {'error': 'Archivo no disponible.'})
+            return self.reply(200, file.read_bytes(), crystal_assets[path])
         if path in files:
             file = ROOT / 'static' / files[path]
             if not file.is_file():

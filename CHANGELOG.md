@@ -4,6 +4,14 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.25.6 — 2026-12-06 14:27 (UTC-05:00)
+
+ADI Crystal en el asistente público y administrativo
+
+### Mejoras realizadas
+
+- ADI incorpora el avatar Crystal en el asistente público y en el panel administrativo, con retrato estático para movimiento reducido o equipos sin aceleración compatible.
+
 ## v1.25.5 — 2026-12-06 10:28 (UTC-05:00)
 
 Smart Notifications: validación de formularios y borrador de alcance

@@ -19,6 +19,38 @@ class AssistantBrowser(unittest.TestCase):
     setUp, tearDown = test_app.SecurityTests.setUp, test_app.SecurityTests.tearDown
     request, login = test_app.SecurityTests.request, test_app.SecurityTests.login
 
+    def test_customer_crystal_portrait_and_keyboard(self):
+        server = ThreadingHTTPServer(('127.0.0.1', 0), app.Handler)
+        Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        base = f'http://127.0.0.1:{server.server_port}'
+        app.os.environ['APP_URL'] = base
+        with sync_playwright() as playwright:
+            if not Path(playwright.chromium.executable_path).is_file():
+                self.skipTest('Chromium no está instalado')
+            browser = playwright.chromium.launch()
+            for width in (320, 390, 768, 1366):
+                with self.subTest(width=width):
+                    page = browser.new_page(viewport={'width': width, 'height': 900}, reduced_motion='reduce')
+                    try:
+                        page.goto(base + '/citas')
+                        toggle = page.locator('#adi-toggle')
+                        expect(toggle.locator('.adi-crystal-still')).to_be_visible()
+                        expect(page.locator('#adi-widget canvas')).to_have_count(0)
+                        toggle.focus()
+                        page.keyboard.press('Enter')
+                        expect(page.locator('#adi-input')).to_be_focused()
+                        expect(page.locator('#adi-panel header .adi-crystal-still')).to_be_visible()
+                        expect(page.locator('#adi-widget canvas')).to_have_count(0)
+                        self.assertTrue(page.locator('#adi-panel header').evaluate('n=>n.scrollWidth<=n.clientWidth'))
+                        page.keyboard.press('Escape')
+                        expect(toggle).to_be_focused()
+                        expect(toggle).to_have_attribute('aria-expanded', 'false')
+                    finally:
+                        page.close()
+            browser.close()
+
     def test_assistant(self):
         cookie, _ = self.login()
         server = ThreadingHTTPServer(('127.0.0.1', 0), app.Handler)
@@ -53,6 +85,8 @@ class AssistantBrowser(unittest.TestCase):
                     status = page.locator('.ax-presence')
                     expect(status).to_have_text('Disponible')
                     self.assertEqual(page.locator('.ax-orb').evaluate("n=>getComputedStyle(n).animationName"), 'none')
+                    expect(page.locator('.ax-orb .adi-crystal-still')).to_be_visible()
+                    expect(page.locator('.ax-orb canvas')).to_have_count(0)
                     self.assertEqual(page.locator('.ax-eye').count(), 2)
                     self.assertEqual(page.locator('.ax-eye').first.evaluate(
                         "n=>getComputedStyle(n).animationName"), 'none')
@@ -70,6 +104,10 @@ class AssistantBrowser(unittest.TestCase):
                     prefs.click()
                     if width == 1366:
                         expect(page.locator('.ax-conn')).to_contain_text('Información actualizada')
+                        page.clock.fast_forward(200000)
+                        expect(status).to_have_text('Durmiendo')
+                        page.evaluate("""document.dispatchEvent(new CustomEvent('ordenes:notice', {detail:{kind:'error'}}))""")
+                        expect(status).to_have_text('Alerta')
                         page.clock.fast_forward(200000)
                         expect(status).to_have_text('Durmiendo')
                         page.wait_for_timeout(400)

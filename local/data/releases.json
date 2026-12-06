@@ -8,6 +8,24 @@
   },
   "releases": [
     {
+      "version": "1.25.6",
+      "date": "2026-12-06T14:27:51-05:00",
+      "type": "patch",
+      "status": "publicada",
+      "summary": "ADI Crystal en el asistente público y administrativo",
+      "changes": {
+        "features": [],
+        "improvements": [
+          "ADI incorpora el avatar Crystal en el asistente público y en el panel administrativo, con retrato estático para movimiento reducido o equipos sin aceleración compatible."
+        ],
+        "fixes": [],
+        "security": [],
+        "performance": []
+      },
+      "published_by": "Kike-os",
+      "authorized_by": "Autorización expresa del usuario en esta conversación"
+    },
+    {
       "version": "1.25.5",
       "date": "2026-12-06T10:28:51-05:00",
       "type": "patch",

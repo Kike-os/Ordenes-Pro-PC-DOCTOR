@@ -9095,8 +9095,25 @@ async function renderAdminAdi(){
  const synth=window.speechSynthesis||null;let voice=null,speaking=null;const pickVoice=()=>{if(!synth)return;const voices=synth.getVoices().filter(v=>v.localService&&/^es(-|_|$)/i.test(v.lang));const female=/salom[eé]|ximena|soledad|paulina|helena|sabina|dalia|elena|laura|m[oó]nica|paloma|elvira|lupe|andrea|camila|marisol|esperanza|catalina|valentina|sof[ií]a|isabel|luc[ií]a|carmen|renata|beatriz|yolanda|female|mujer|femenin/i,male=/pablo|ra[uú]l|jorge|diego|juan|carlos|[aá]lvaro|gonzalo|enrique|tom[aá]s|gerardo|jaime|emilio|manuel|rodrigo|\bmale\b|hombre|masculin/i,order=['es-CO','es-419','es-MX','es-US','es-PE','es-AR','es-CL','es-EC','es'],score=v=>(female.test(v.name)?100:male.test(v.name)?-100:0)-order.findIndex(lang=>v.lang.replace('_','-').toLowerCase().startsWith(lang.toLowerCase()));voice=[...voices].sort((a,b)=>score(b)-score(a))[0]||null;};if(synth){pickVoice();synth.addEventListener?.('voiceschanged',pickVoice);}
  // Voz natural de OpenAI (servidor) cuando está disponible; si no, la del navegador. Pulsar de nuevo pausa o continúa en ambos casos.
  let natural=null,naturalUrl=null,remoteRequest=null,speechRequest=0,speechTimer=null;
+ let voiceLevels=null,voiceBeat=0,voiceShape=0;
+ async function measureSpeech(encoded,request){
+  if(!window.OfflineAudioContext||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  try{
+   const bytes=Uint8Array.from(atob(encoded),ch=>ch.charCodeAt(0));
+   const pcm=await new OfflineAudioContext(1,1,16000).decodeAudioData(bytes.buffer);
+   if(request!==speechRequest)return;
+   const samples=pcm.getChannelData(0),step=320,levels=new Float32Array(Math.ceil(samples.length/step));
+   for(let start=0;start<samples.length;start+=step){
+    let sum=0,count=0;
+    for(let i=start;i<Math.min(start+step,samples.length);i+=4){sum+=samples[i]**2;count++;}
+    levels[start/step]=Math.min(1,Math.max(0,(Math.sqrt(sum/count)-0.008)*5));
+   }
+   voiceLevels=levels;
+  }catch{}
+ }
  const stopSpeech=()=>{
   speechRequest++;clearTimeout(speechTimer);remoteRequest?.abort();remoteRequest=null;
+  voiceLevels=null;voiceBeat=voiceShape=0;
   synth?.cancel();
   if(natural){natural.onended=null;natural.onerror=null;natural.pause();natural.removeAttribute('src');natural.load();natural=null;}
   if(naturalUrl){URL.revokeObjectURL(naturalUrl);naturalUrl=null;}
@@ -9133,6 +9150,7 @@ async function renderAdminAdi(){
     const data=await api('/api/adi/speech',{text:text.slice(0,2500)},{signal:pending.signal});
     if(!valid())return;
     naturalUrl=adiAudioUrl(data);natural=new Audio(naturalUrl);natural.volume=prefs.voiceVolume;
+    void measureSpeech(data.audio,request);
     natural.onended=natural.onerror=()=>{if(valid())stopSpeech();};
     await natural.play();
     if(!valid())return;
@@ -9149,7 +9167,13 @@ async function renderAdminAdi(){
   if(!synth||!voice){stopSpeech();toast('No hay una voz local en español disponible.','warning');return;}
   const utter=new SpeechSynthesisUtterance(adiSpeechText(text.slice(0,4000)));
   utter.voice=voice;utter.lang=voice.lang;utter.rate=prefs.rate;utter.volume=prefs.voiceVolume;
-  utter.onstart=()=>{if(valid())setPresence('speaking');};
+  utter.onstart=()=>{if(valid()){voiceBeat=performance.now();voiceShape=.55;setPresence('speaking');}};
+  utter.onboundary=event=>{
+   if(!valid())return;
+   voiceBeat=performance.now();
+   const word=utter.text.slice(event.charIndex).match(/^\S+/)?.[0]||'';
+   voiceShape=/[aáoó]/i.test(word)?.82:/[eéiíuú]/i.test(word)?.60:.38;
+  };
   utter.onend=()=>{if(valid())stopSpeech();};
   utter.onerror=event=>{if(!valid())return;stopSpeech();if(!['interrupted','canceled'].includes(event.error))toast('No se pudo leer la respuesta.','error');};
   paintSpeech(control,'playing','Pausar lectura');
@@ -9175,6 +9199,8 @@ async function renderAdminAdi(){
  const face=el('span',undefined,'ax-face');
  face.append(el('span',undefined,'ax-eye'),el('span',undefined,'ax-eye'),el('span',undefined,'ax-mouth'));
  orb.append(face,el('i'),el('i'));
+ const portrait=el('img',undefined,'adi-crystal-still');portrait.alt='';portrait.decoding='async';
+ portrait.onload=()=>{orb.classList.add('adi-crystal-ready');orb.append(portrait);};portrait.src='/static/adi-crystal/adi.webp?v=5.0';
  const names=el('div',undefined,'ax-names'),eyebrow=el('small','PC-DOCTOR S.A.','ax-eyebrow'),chatTitle=el('h2','ADI Assistant Premium 5.0');names.append(eyebrow,chatTitle);idBox.append(orb,names);
  const pills=el('div',undefined,'ax-pills'),servicePill=el('span','Comprobando…','ax-pill'),connPill=el('span','Conectando…','ax-pill ax-conn'),safePill=el('span',undefined,'ax-pill ax-safe');servicePill.dataset.level='gris';servicePill.setAttribute('role','status');
  safePill.append(systemIcon(axI.shield),el('span','Solo lectura'));safePill.title='ADI consulta y recomienda. No modifica órdenes, pagos, facturas, mensajes ni configuración.';pills.append(servicePill,connPill,safePill);names.append(pills);
@@ -9185,11 +9211,22 @@ async function renderAdminAdi(){
  tools.append(sideBtn,railBtn,prefsButton,fullBtn);head.append(idBox,tools);
  const presenceEvents=new AbortController(),state=el('span','Disponible','ax-presence');state.setAttribute('role','status');names.append(state);
  const labels={idle:'Disponible',listening:'Escuchando',consulting:'Pensando',speaking:'Comunicando',working:'Trabajando',rest:'Descansando',sleep:'Durmiendo',waking:'Despertando',error:'Alerta',success:'Éxito',concern:'Preocupada',surprise:'Sorprendida'};
- let presence='idle',activityAt=Date.now(),presenceUntil=0;
+ let presence='idle',activityAt=Date.now(),presenceUntil=0,crystal;
+ function readCrystal(now=performance.now()){
+  let jaw=0;
+  if(presence==='speaking'){
+   if(natural)jaw=natural.paused?0:(voiceLevels?.[Math.floor(natural.currentTime*50)]||0)*natural.volume;
+   else{
+    const age=Math.max(0,now-voiceBeat);
+    jaw=age<330?voiceShape*Math.exp(-age/235)*(.64+.36*Math.sin(age/57)**2)*prefs.voiceVolume:0;
+   }
+  }
+  return {state:presence,voice:jaw};
+ }
  function setPresence(value,hold=0){
   presenceUntil=hold?Date.now()+hold:0;
   if(presence===value)return;
-  presence=value;orb.dataset.state=value;state.textContent=labels[value];
+  presence=value;orb.dataset.state=value;state.textContent=labels[value];crystal?.wake();
  }
  function clearPresence(value){if(presence===value)setPresence('idle');}
  function noteActivity(){
@@ -9207,9 +9244,12 @@ async function renderAdminAdi(){
  shell.addEventListener('keydown',noteActivity);
  const setState=(value,text)=>{setPresence(value,['success','error','concern','surprise'].includes(value)?3500:0);state.title=text;};
  document.addEventListener('ordenes:notice',event=>{
-  if(!shell.isConnected||document.hidden||presence!=='idle')return;
+  if(!shell.isConnected||document.hidden)return;
   const emotional={error:'error',warning:'concern',success:'success'}[event.detail?.kind];
-  if(emotional)setPresence(emotional,1800);
+  if(emotional&&(presence==='idle'||(emotional==='error'&&['rest','sleep','waking'].includes(presence)))){
+   if(emotional==='error')activityAt=Date.now();
+   setPresence(emotional,1800);
+  }
  },{signal:presenceEvents.signal});
  let lastSvc=null;const paintService=svc=>{if(!svc)return;lastSvc=svc;servicePill.dataset.level=svc.level;const shortL=svc.level==='verde'?'EN LÍNEA':svc.level==='rojo'?'IA con error':!svc.configured?'Sin IA':'Sin verificar';servicePill.textContent=svc.level==='verde'?'EN LÍNEA':matchMedia('(max-width:520px)').matches?shortL:svc.label;servicePill.title=svc.level==='verde'?'Última respuesta correcta de la IA: '+formatOrderDate(svc.last_ok):svc.label+(svc.last_error?' · último error: '+formatOrderDate(svc.last_error):'');};
  let lastOk=0,failures=0,syncing=false,lastError='',retryAt=0;const ago=ms=>{const s=Math.round(ms/1000);return s<60?s+' s':Math.round(s/60)+' min';};const paintConn=()=>{let text,level;const age=lastOk?Date.now()-lastOk:0;if(failures>=3){text=lastError==='service'?'Servicio temporalmente no disponible':'Sin conexión';level='rojo';}else if(failures){text='Reconectando…';level='amarillo';}else if(syncing){text='Sincronizando…';level='azul';}else if(!lastOk){text='Conectando…';level='gris';}else{text=age<10000?'Información actualizada':'En línea · actualizado hace '+ago(age);level='verde';}if(lastOk&&failures)text+=' · último dato válido hace '+ago(age);connPill.textContent=text;connPill.dataset.level=level;connPill.title='Estado real de la conexión con el servidor de Órdenes Pro'+(lastOk?' · última sincronización '+new Date(lastOk).toLocaleTimeString('es-EC',{timeZone:'America/Guayaquil'}):'');opsGrid.dataset.stale=String(!!(lastOk&&failures));opsNote.textContent=lastOk&&failures?'Datos desactualizados: se muestra el último dato válido':'Datos reales · cada 30 s';};
@@ -9270,7 +9310,9 @@ async function renderAdminAdi(){
    const signature=JSON.stringify(d.items.map(({detected_at,...item})=>item));
    if(signature===insightsSignature)return;
    insightsSignature=signature;
-   if(d.items.some(item=>item.priority==='critica')&&['idle','rest','sleep'].includes(presence))setState('error','Hay alertas críticas en el centro de alertas');
+   if(d.items.some(item=>item.priority==='critica')&&['idle','rest','sleep','waking'].includes(presence)){
+    activityAt=Date.now();setState('error','Hay alertas críticas en el centro de alertas');
+   }
    const openKeys=new Set([...insightList.querySelectorAll('details[open]')].map(node=>node.dataset.key));
    insightList.replaceChildren();
    if(!d.items.length)insightList.append(el('p','Sin alertas verificables en este momento.','ax-muted ax-empty'));
@@ -9458,6 +9500,9 @@ async function renderAdminAdi(){
  const toggleFull=force=>{const on=force??shell.dataset.full!=='true';shell.dataset.full=String(on);fullBtn.setAttribute('aria-pressed',String(on));fullBtn.title=on?'Salir de pantalla completa (Escape)':'Pantalla completa (ADI Executive Workspace)';document.body.classList.toggle('ax-full-on',on);fit();if(on)input.focus();};
  const narrow=()=>matchMedia('(max-width:900px)').matches,startSide=prefs.side;if(narrow())prefs.side=false;  // en móvil el historial es un panel que se abre a pedido
  shell.append(side,main,rail);root.append(shell);paintSide();paintViews();
+ import('/static/adi-crystal/avatar.js?v=5.0').then(({mount})=>{
+  if(shell.isConnected)crystal=mount(orb,readCrystal);
+ }).catch(()=>{});
  const view2=window.visualViewport,listeners=new AbortController(),port=()=>{const height=view2?.height||innerHeight;let node=shell.parentElement;while(node&&node!==document.body&&!/(auto|scroll)/.test(getComputedStyle(node).overflowY))node=node.parentElement;if(!node||node===document.body)return{top:0,bottom:height,offset:shell.getBoundingClientRect().top+scrollY};const box=node.getBoundingClientRect();return{top:Math.max(0,box.top),bottom:Math.min(height,box.bottom),offset:shell.getBoundingClientRect().top-box.top+node.scrollTop};},room=()=>{const area=port(),height=area.bottom-area.top;return{area,size:Math.max(Math.min(460,height-12),height-area.offset-14)};};
  let wasNarrow=matchMedia('(max-width:900px)').matches,autoClosed=!!startSide&&matchMedia('(max-width:900px)').matches;function fit(){if(!shell.isConnected)return;const nowNarrow=matchMedia('(max-width:900px)').matches;if(nowNarrow&&!wasNarrow&&prefs.side){prefs.side=false;autoClosed=true;paintSide();}else if(!nowNarrow&&wasNarrow&&autoClosed){prefs.side=true;autoClosed=false;paintSide();}wasNarrow=nowNarrow;if(lastSvc)paintService(lastSvc);shell.style.setProperty('--ax-h',shell.dataset.full==='true'?(view2?.height||innerHeight)+'px':Math.floor(room().size)+'px');}const reveal=()=>{const box=chat.getBoundingClientRect(),area=port();if(box.bottom>area.bottom||box.top<area.top)chat.scrollIntoView({block:box.height>area.bottom-area.top-20?'end':'nearest'});};
  fit();addEventListener('resize',fit,{signal:listeners.signal});view2?.addEventListener('resize',()=>{fit();if(document.activeElement===input)reveal();},{signal:listeners.signal});input.addEventListener('focus',()=>setTimeout(reveal,60));
@@ -9469,7 +9514,7 @@ async function renderAdminAdi(){
  },{signal:listeners.signal});
  const cleanup=new MutationObserver(()=>{
   if(shell.isConnected)return;
-  cleanup.disconnect();clearInterval(timer);clearInterval(clock);listeners.abort();presenceEvents.abort();
+  cleanup.disconnect();clearInterval(timer);clearInterval(clock);listeners.abort();presenceEvents.abort();crystal?.destroy();
   ticket++;conversationLoad++;stopSpeech();stopDictation();synth?.removeEventListener?.('voiceschanged',pickVoice);
   if(shell.dataset.full==='true')document.body.classList.remove('ax-full-on');
  });
