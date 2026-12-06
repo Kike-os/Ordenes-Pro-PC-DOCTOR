@@ -1,0 +1,48 @@
+diff --git a/local/static/app.js b/local/static/app.js
+--- a/local/static/app.js
++++ b/local/static/app.js
+@@ -9088,1 +9088,1 @@
+- const prefsKey='ordenes-pro:adi-prefs:'+currentUser.username,convKey='ordenes-pro:adi-conv:'+currentUser.username;let prefs={sent:false,answer:true,error:true,volume:.5,autoRead:false,remoteVoice:false,rate:1.12,voiceVolume:1,micOk:false,side:true,history:innerWidth>980};try{prefs=Object.assign(prefs,JSON.parse(localStorage.getItem(prefsKey)||'{}'));}catch{}const savePrefs=()=>{try{localStorage.setItem(prefsKey,JSON.stringify(prefs));}catch{}};
++ const prefsKey='ordenes-pro:adi-prefs:'+currentUser.username,convKey='ordenes-pro:adi-conv:'+currentUser.username;let prefs={sent:false,answer:true,error:true,volume:.5,autoRead:false,remoteVoice:false,rate:1,voiceVolume:1,micOk:false,side:true,history:innerWidth>980};try{prefs=Object.assign(prefs,JSON.parse(localStorage.getItem(prefsKey)||'{}'));}catch{}const savePrefs=()=>{try{localStorage.setItem(prefsKey,JSON.stringify(prefs));}catch{}};
+@@ -9090,1 +9090,2 @@
+- if(!prefs.rateTuned){if(prefs.rate===1)prefs.rate=1.12;prefs.rateTuned=true;savePrefs();}
++ // La voz vuelve a un ritmo natural; conserva velocidades personalizadas.
++ if(!prefs.livingVoiceTuned){if(prefs.rate===1.12)prefs.rate=1;prefs.livingVoiceTuned=true;savePrefs();}
+@@ -9177,1 +9178,2 @@
+- orb.append(face,el('i'),el('i'));
++ const dream=el('span','Zzz','ax-dream');
++ orb.append(face,el('i'),el('i'),dream);
+@@ -9207,1 +9209,2 @@
+- shell.addEventListener('keydown',noteActivity);
++ shell.addEventListener('keydown',noteActivity);
++ shell.addEventListener('focusin',noteActivity);
+@@ -9210,2 +9213,3 @@
+-  if(!shell.isConnected||document.hidden||presence!=='idle')return;
+-  const emotional={error:'error',warning:'concern',success:'success'}[event.detail?.kind];
++  if(!shell.isConnected||document.hidden||!['idle','rest','sleep'].includes(presence))return;
++  if(presence!=='idle'&&event.detail?.kind!=='error')return;
++  const emotional={error:'error',warning:'concern',success:'success'}[event.detail?.kind];
+@@ -9218,1 +9222,1 @@
+- const panel=el('div',undefined,'ai-prefs ax-prefs');panel.hidden=true;const check=(label,key)=>{const wrap=el('label',undefined,'ai-check'),input=el('input');asSwitch(input).type='checkbox';input.checked=!!prefs[key];input.onchange=()=>{prefs[key]=input.checked;savePrefs();if(key==='remoteVoice'&&!input.checked)stopSpeech();if(input.checked&&['sent','answer','error'].includes(key))sound(key);};wrap.append(input,el('span',label));return wrap;},range=(label,key,min,max,step)=>{const wrap=el('label',undefined,'ai-range'),input=el('input');input.type='range';input.min=min;input.max=max;input.step=step;input.value=prefs[key];input.oninput=()=>{prefs[key]=Number(input.value);savePrefs();};wrap.append(el('span',label),input);return wrap;};
++ const panel=el('div',undefined,'ai-prefs ax-prefs');panel.hidden=true;const check=(label,key)=>{const wrap=el('label',undefined,'ai-check'),input=el('input');asSwitch(input).type='checkbox';input.checked=!!prefs[key];input.onchange=()=>{prefs[key]=input.checked;savePrefs();if(['remoteVoice','autoRead'].includes(key)&&!input.checked)stopSpeech();if(input.checked&&['sent','answer','error'].includes(key))sound(key);};wrap.append(input,el('span',label));return wrap;},range=(label,key,min,max,step)=>{const wrap=el('label',undefined,'ai-range'),input=el('input');input.type='range';input.min=min;input.max=max;input.step=step;input.value=prefs[key];input.oninput=()=>{prefs[key]=Number(input.value);savePrefs();};wrap.append(el('span',label),input);return wrap;};
+@@ -9220,1 +9224,1 @@
+- const voiceBox=el('fieldset');voiceBox.append(el('legend','Voz'));if(synth){voiceBox.append(check('Leer las respuestas automáticamente','autoRead'),range('Velocidad','rate',.7,1.4,.05),range('Volumen de voz','voiceVolume',0,1,.05));}else voiceBox.append(el('small','Este navegador no ofrece lectura por voz.','ai-empty-note'));
++ const voiceBox=el('fieldset');voiceBox.append(el('legend','Voz'));if(synth){voiceBox.append(check('Leer un resumen breve automáticamente','autoRead'),range('Velocidad','rate',.7,1.4,.05),range('Volumen de voz','voiceVolume',0,1,.05));}else voiceBox.append(el('small','Este navegador no ofrece lectura por voz.','ai-empty-note'));
+@@ -9378,1 +9382,1 @@
+- input.setAttribute('aria-label','Mensaje para ADI');input.placeholder='Pregunta a ADI sobre el taller, las finanzas, la cartera o la infraestructura…';input.maxLength=2000;input.rows=2;input.autocomplete='off';input.setAttribute('enterkeyhint','send');
++ input.setAttribute('aria-label','Mensaje para ADI');input.placeholder='Pregunta a ADI sobre el taller, BIOS, electrónica, informática o administración…';input.maxLength=2000;input.rows=2;input.autocomplete='off';input.setAttribute('enterkeyhint','send');
+@@ -9382,1 +9386,2 @@
+- input.addEventListener('input',()=>{clearTimeout(draftTimer);draftTimer=setTimeout(()=>{try{input.value.trim()?sessionStorage.setItem(draftKey,input.value):sessionStorage.removeItem(draftKey);}catch{}},400);});
++ let compositionVersion=0;
++ input.addEventListener('input',()=>{compositionVersion++;if(speaking)stopSpeech();clearTimeout(draftTimer);draftTimer=setTimeout(()=>{try{input.value.trim()?sessionStorage.setItem(draftKey,input.value):sessionStorage.removeItem(draftKey);}catch{}},400);});
+@@ -9443,1 +9448,1 @@
+- async function run(payload,{mine,text,replace}={}){const my=++ticket;working(true);stopDictation();stopSpeech();log.querySelector('.ax-error')?.remove();
++ async function run(payload,{mine,text,replace}={}){const my=++ticket,compositionAtSend=compositionVersion;working(true);stopDictation();stopSpeech();log.querySelector('.ax-error')?.remove();
+@@ -9447,1 +9452,6 @@
+-   if(mine&&result.user_message_id)mine.dataset.id=result.user_message_id;setCurrent(result.conversation);paintLive(result.live,null);paintService(result.service);sound('answer');loadHistory();setState(result.source==='documentacion'?'surprise':result.service?.level==='rojo'?'concern':'success','Respuesta lista');if(prefs.autoRead&&node.listen&&!document.hidden)speak(result.answer,node.listen);}
++   if(mine&&result.user_message_id)mine.dataset.id=result.user_message_id;setCurrent(result.conversation);paintLive(result.live,null);paintService(result.service);sound('answer');loadHistory();setState(result.source==='documentacion'?'surprise':result.service?.level==='rojo'?'concern':'success','Respuesta lista');if(prefs.autoRead&&node.listen&&!document.hidden&&!recognizer&&compositionAtSend===compositionVersion&&!input.value.trim()&&!replace){
++    // Solo un resumen breve; el botón Escuchar conserva la lectura completa.
++    const plain=adiSpeechText(result.answer),sentences=plain.match(/[^.!?]+[.!?]+|[^.!?]+$/g)||[plain];
++    const short=sentences.slice(0,2).join('').trim();
++    speak(short.length>360?short.slice(0,360).replace(/\s+\S*$/,'')+'…':short,node.listen);
++   }}
