@@ -8,6 +8,26 @@
   },
   "releases": [
     {
+      "version": "1.25.8",
+      "date": "2026-12-07T10:35:34-05:00",
+      "type": "patch",
+      "status": "publicada",
+      "summary": "Avatar ADI Crystal con ojos azules, cejas y sonrisa abierta, fiel a la imagen aprobada.",
+      "changes": {
+        "features": [
+          "Avatar ADI Crystal según la imagen aprobada: ojos azules con brillos, pestañas, cejas y sonrisa abierta; al dormir cierra los ojos también en equipos sin aceleración gráfica."
+        ],
+        "improvements": [
+          "El avatar 3D se dibuja con la resolución de su tamaño real: nítido en la bienvenida y liviano en equipos modestos."
+        ],
+        "fixes": [],
+        "security": [],
+        "performance": []
+      },
+      "published_by": "Kike-os",
+      "authorized_by": "Kike-os"
+    },
+    {
       "version": "1.25.7",
       "date": "2026-12-07T10:14:30-05:00",
       "type": "patch",

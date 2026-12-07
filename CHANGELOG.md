@@ -4,6 +4,18 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.25.8 — 2026-12-07 10:35 (UTC-05:00)
+
+Avatar ADI Crystal con ojos azules, cejas y sonrisa abierta, fiel a la imagen aprobada.
+
+### Nuevas funcionalidades
+
+- Avatar ADI Crystal según la imagen aprobada: ojos azules con brillos, pestañas, cejas y sonrisa abierta; al dormir cierra los ojos también en equipos sin aceleración gráfica.
+
+### Mejoras realizadas
+
+- El avatar 3D se dibuja con la resolución de su tamaño real: nítido en la bienvenida y liviano en equipos modestos.
+
 ## v1.25.7 — 2026-12-07 10:14 (UTC-05:00)
 
 ADI Executive Living Intelligence 5.0: diseño aprobado de la bienvenida, motor de sueño con cansancio y voz más segura sobre el avatar 3D Crystal.
