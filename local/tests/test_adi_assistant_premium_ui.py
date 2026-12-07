@@ -73,7 +73,9 @@ class AssistantBrowser(unittest.TestCase):
                     prefs.click()
                     if width == 1366:
                         expect(page.locator('.ax-conn')).to_contain_text('Información actualizada')
-                        page.clock.fast_forward(200000)
+                        page.clock.fast_forward(130000)
+                        expect(status).to_have_text('Cansada')  # 120 s: cansancio con bostezo
+                        page.clock.fast_forward(70000)
                         expect(status).to_have_text('Durmiendo')
                         expect(page.locator('.ax-dream')).to_have_css('opacity', '1')
                         expect(page.locator('.ax-eye').first).to_have_css('animation-name', 'none')

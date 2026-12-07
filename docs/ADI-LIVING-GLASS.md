@@ -17,3 +17,19 @@ git diff --check
 ```
 
 La prueba de interfaz se amplió para comprobar el símbolo de sueño, el iris y la interrupción al escribir. No se pudo arrancar Chromium en el entorno de desarrollo (falta el binario ejecutable). Se necesita confirmar el diseño real a 320, 390, 768 y 1366 px, teclado, micrófono y voz en hardware real antes de publicar.
+
+## Integración y validación (07/12/2026, v1.25.6)
+
+- Parches `maintenance/adi-living-glass-{js,css}.patch` aplicados al código (se retiran los archivos de parche).
+- Validado en **Chromium y Firefox** a 320, 390, 768 y 1366 px: sin desbordes ni errores de consola; secuencia de estados verificada con
+  reloj simulado. Capturas en `/workspaces/respaldos-ordenes-pro/lic50/glass-shots/`.
+- Correcciones sobre la candidata:
+  - ADI despierta con cualquier interacción real en Órdenes Pro (clic, tecla, rueda, toque o movimiento), no solo dentro de su ventana;
+    nunca activa el micrófono al despertar.
+  - Nuevo estado **Cansada** con bostezo a los 120 s; tiempos de reposo, cansancio y sueño configurables en Preferencias (45/120/180 s).
+  - Las tarjetas del monitor con valores de texto (p. ej., «Habilitado») ya no usan la letra de cifras grandes ni se cortan.
+- Motor de voz auditado frente a los 7 fallos del pedido: cada lectura anula la anterior (sin colas duplicadas), el micrófono se detiene
+  antes de hablar y la voz antes de escuchar, cambio de conversación/pestaña o salida detienen la voz, las respuestas de solicitudes
+  canceladas se descartan y la lectura automática es breve y viene desactivada.
+- Pendiente con hardware real: probar micrófono y voz en un equipo con altavoces (el entorno de pruebas usa voz y reconocimiento simulados).
+- No se incluyó la imagen de referencia del avatar: el pedido la menciona, pero no llegó adjunta.

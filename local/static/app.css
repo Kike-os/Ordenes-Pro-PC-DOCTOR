@@ -15349,60 +15349,93 @@ body[data-page=dashboard] .bkr-card:hover{border-color:#3B82F6}
  .ax-orb.ai-orb,.ax-orb.ai-orb i,.ax-typing i{animation:none;transition:none}
 }
 
-/* ADI Living Intelligence. La expresión pertenece al avatar del asistente. */
-.ax-orb.ai-orb {
- --ax-face-ink:#30204b;
- border-radius:50%;
- background:radial-gradient(circle at 30% 22%, #fff1ff 4%, #f5aace 27%, #c6a3fc 55%, #6745a0 86%);
- box-shadow:inset 0 -3px 5px #35226065,0 0 12px #b49bfc45;
+/* ADI Living Intelligence · esfera de cristal, inspirada en la referencia rosada de administración.
+   Solo el avatar usa esta paleta; no modifica los tokens ni el logotipo corporativo. */
+.ax-head .ax-orb.ai-orb {
+ --ax-face-ink:#301344;
+ width:58px;height:58px;flex:none;isolation:isolate;border-radius:50%;
+ border:1px solid #f8d7ffcc;
+ background:
+  radial-gradient(ellipse at 25% 19%,#fff 0%,#fff9 3%,transparent 12%),
+  radial-gradient(ellipse at 75% 15%,#baf7ff 0%,#94e7ff88 4%,transparent 13%),
+  radial-gradient(ellipse at 83% 70%,#ee83f0 0%,transparent 37%),
+  radial-gradient(ellipse at 50% 78%,#ff9be1 0%,#cf83e8 35%,#8f6ed7 67%,#302962 83%,#a2d0ff 95%);
+ box-shadow:inset 0 0 0 2px #e7ddff4d,inset 0 -5px 9px #473b9477,0 0 14px #bb83ff45;
+ transition:opacity .3s,scale .3s,box-shadow .3s;
+}
+.ax-orb::before,.ax-orb::after {
+ content:"";position:absolute;pointer-events:none;border-radius:50%;
+}
+.ax-orb::before {
+ inset:6%;z-index:0;
+ background:radial-gradient(circle at 17% 67%,#ff72bd 0%,transparent 16%),
+ radial-gradient(circle at 83% 67%,#ff72bd 0%,transparent 16%),
+ radial-gradient(circle at 35% 15%,#fff 0%,transparent 2.5%),
+ radial-gradient(circle at 70% 83%,#fff9 0%,transparent 2.5%),
+ radial-gradient(circle at 24% 85%,#bff8ff 0%,transparent 2%);
+}
+.ax-orb::after {
+ inset:3%;border:1px solid #f8e5ff70;border-bottom-color:#75bcff;
+ box-shadow:inset 0 2px 2px #fff5;
 }
 .ax-orb .ax-face {
- position:absolute;
- inset:29% 20% 24%;
- display:grid;
- grid-template-columns:1fr 1fr;
- align-items:center;
- justify-items:center;
+ position:absolute;inset:23% 10% 17%;z-index:1;display:grid;
+ grid-template-columns:1fr 1fr;grid-template-rows:68% 32%;align-items:center;
+ justify-items:center;gap:0 4%;pointer-events:none;
 }
 .ax-orb .ax-eye {
- width:45%;
- height:85%;
- border-radius:50%;
- background:var(--ax-face-ink);
+ width:92%;height:96%;border-radius:51%;position:relative;
+ background:radial-gradient(ellipse at 70% 24%,#fff 0%,#fff 9%,#b9f5ff 13%,transparent 25%),
+ radial-gradient(ellipse at 25% 75%,#c3caff 0%,transparent 13%),
+ radial-gradient(circle at 50% 48%,#080c30 20%,#16235e 52%,#506cf7 77%,#bce8ff 88%);
+ box-shadow:0 0 0 1px #392667,inset 0 0 0 1px #e0e4ff9e,0 1px 2px #ffffff83;
  animation:ax-blink 7.3s ease-in-out infinite;
+ transition:scale .28s,rotate .28s;
 }
 .ax-orb .ax-mouth {
- grid-column:1/-1;
- width:35%;
- height:3px;
- border:0 solid var(--ax-face-ink);
- border-bottom-width:2px;
- border-radius:0 0 100% 100%;
+ grid-column:1/-1;width:36%;height:78%;
+ background:radial-gradient(ellipse at 50% 110%,#ff83cd 0%,#c53b93 42%,transparent 45%),#3b164f;
+ border:1px solid #edc1ff;border-top:0;border-radius:8% 8% 72% 72%;
+ transition:height .24s,width .24s,rotate .24s;
 }
-.ax-orb[data-state=speaking] .ax-mouth {
- height:5px;
- background:var(--ax-face-ink);
- border-radius:50%;
- animation:ax-talk .43s ease-in-out infinite alternate;
+.ax-orb[data-state=idle]{animation:ax-breathe 5s ease-in-out infinite}
+.ax-orb[data-state=working],.ax-orb[data-state=consulting]{animation:ax-breathe 2.6s ease-in-out infinite}
+.ax-orb[data-state=rest],.ax-orb[data-state=sleep]{animation:ax-breathe 7s ease-in-out infinite}
+.ax-orb[data-state=sleep]{opacity:.82;scale:.95}
+.ax-orb[data-state=waking]{animation:ax-wake .7s ease-out}
+.ax-orb[data-state=speaking] .ax-mouth{animation:ax-talk .43s ease-in-out infinite alternate}
+.ax-orb[data-state=surprise] .ax-mouth{width:22%;height:76%;border-radius:50%}
+.ax-orb:is([data-state=concern],[data-state=error]) .ax-mouth{rotate:180deg;width:27%;height:42%}
+.ax-orb[data-state=success] .ax-mouth{width:55%}
+.ax-orb[data-state=success] .ax-eye{scale:1 .75}
+.ax-head .ax-orb[data-state=error]{box-shadow:0 0 0 2px var(--ax-red),0 0 16px #ff858855}
+.ax-orb[data-state=consulting] .ax-eye:first-child{rotate:-7deg;scale:1 .83}
+.ax-orb[data-state=rest] .ax-eye{scale:1 .55}
+.ax-orb[data-state=rest] .ax-mouth{width:19%;height:65%;border-radius:50%}
+.ax-orb[data-state=sleep] .ax-eye{
+ height:34%;background:transparent;box-shadow:none;border:0;border-bottom:2px solid var(--ax-face-ink);
+ border-radius:0 0 60% 60%;animation:none;
 }
-.ax-orb[data-state=surprise] .ax-mouth {height:5px;border:2px solid var(--ax-face-ink);border-radius:50%}
-.ax-orb:is([data-state=concern],[data-state=error]) .ax-mouth {rotate:180deg}
-.ax-orb[data-state=success] .ax-mouth {width:55%}
-.ax-orb.ai-orb[data-state=error] {box-shadow:0 0 0 2px var(--ax-red)}
-.ax-orb[data-state=consulting] .ax-eye:first-child {scale:1 .65}
-.ax-orb[data-state=rest] .ax-eye {scale:1 .7}
-.ax-orb[data-state=sleep] .ax-eye {scale:1 .18;animation:none}
-[data-motion=paused] .ax-orb :is(.ax-eye,.ax-mouth) {animation-play-state:paused}
-@keyframes ax-blink {
- 0%,43%,47%,92%,96%,100% {transform:scaleY(1)}
- 45%,94% {transform:scaleY(.1)}
+.ax-orb[data-state=sleep] .ax-mouth{width:14%;height:35%;border-radius:50%;background:#532569}
+.ax-orb .ax-dream {
+ position:absolute;z-index:2;inset:auto 0 100% auto;color:#eac6ff;font-weight:750;
+ font-size:10px;line-height:1;opacity:0;pointer-events:none;
 }
-@keyframes ax-talk {
- from {transform:scaleY(.45)}
- to {transform:scaleY(1.1)}
+.ax-orb[data-state=sleep] .ax-dream{opacity:1;animation:ax-dream 3.5s ease-in-out infinite}
+.ax-orb[data-state=listening] i{border-color:#8ddfff}
+.ax-orb[data-state=speaking] i{border-color:#f5a8e7}
+[data-motion=paused] .ax-orb :is(.ax-eye,.ax-mouth,.ax-dream){animation-play-state:paused}
+@keyframes ax-blink{0%,43%,47%,92%,96%,100%{transform:scaleY(1)}45%,94%{transform:scaleY(.07)}}
+@keyframes ax-talk{from{transform:scaleY(.4)}to{transform:scaleY(1.1)}}
+@keyframes ax-breathe{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-1px) scale(1.04)}}
+@keyframes ax-wake{0%{transform:scale(.93)}65%{transform:scale(1.07)}100%{transform:scale(1)}}
+@keyframes ax-dream{0%,100%{transform:translateY(0);opacity:.72}50%{transform:translateY(-2px);opacity:1}}
+@media(max-width:520px){
+ .ax-head .ax-orb.ai-orb{width:36px;height:36px}
+ .ax-orb .ax-dream{font-size:9px}
 }
-@media (prefers-reduced-motion:reduce){
- .ax-orb :is(.ax-eye,.ax-mouth) {animation:none}
+@media(prefers-reduced-motion:reduce){
+ .ax-head .ax-orb.ai-orb,.ax-orb :is(.ax-eye,.ax-mouth,.ax-dream){animation:none;transition:none}
 }
 
 /* Smart Notifications Premium */
@@ -15480,3 +15513,13 @@ body[data-page=dashboard] #toast-region .toast-close {color: var(--op-muted)}
 }
 body[data-page=dashboard] #toast-region .toast[data-kind=error] {border-color: var(--op-error)}
 body[data-page=dashboard] #toast-region .toast[data-kind=success] {border-color: var(--op-ok)}
+/* v1.25.6: un valor de texto (p. ej., «Habilitado») en las tarjetas de ADI usa letra de etiqueta, no la de cifras grandes. */
+.ax-card strong[data-text]{font-size:12px!important;line-height:1.25;font-variant-numeric:normal;white-space:nowrap;color:#6EE7B7}
+.ax-rail .ax-card strong[data-text]{min-width:0;align-self:center}
+/* ADI Smart Sleep Engine 2.0 (v1.25.6): cansancio con bostezo a los 120 s (configurable). Solo visual; la supervisión sigue. */
+.ax-orb[data-state=tired]{opacity:.9;animation:ax-breathe 8s ease-in-out infinite}
+.ax-orb[data-state=tired] .ax-eye{scale:1 .4}
+.ax-orb[data-state=tired] .ax-mouth{width:20%;height:60%;border-radius:50%;animation:ax-yawn 6s ease-in-out infinite}
+@keyframes ax-yawn{0%,70%,100%{transform:scale(.7,.5)}78%,88%{transform:scale(1.15,1.35)}}
+@media(prefers-reduced-motion:reduce){.ax-orb[data-state=tired],.ax-orb[data-state=tired] .ax-mouth{animation:none}}
+[data-motion=paused] .ax-orb[data-state=tired] .ax-mouth{animation-play-state:paused}
