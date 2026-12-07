@@ -8,6 +8,7 @@ const poses = {
   concern:    [0, 0.85, 0.35, 0.60, 0.05, -0.12],
   error:      [0, 1, 0.75, 0.58, 0, 0],
   rest:       [0.15, 0, 0, 0, 0.50, -0.12],
+  tired:      [0.05, 0, 0.20, 0, 0.66, -0.16],
   sleep:      [0.07, 0, 0, 0, 1, -0.21],
   waking:     [0.35, 0, 0.86, 0, 0, 0.10],
   speaking:   [0.28, 0, 0.25, 0, 0, 0]
@@ -272,7 +273,9 @@ export function mount(host, read, {allowSoftware = false, interactionTarget = ho
     for (let i = 0; i < pose.length; i++) pose[i] += (target[i] - pose[i]) * easing;
     const [smile, concern, raised, focus, eyelids, tilt] = pose;
     const sleeping = state === 'sleep';
-    const subdued = sleeping || state === 'rest';
+    const subdued = sleeping || state === 'rest' || state === 'tired';
+    // Cansada: bostezo suave cada 6 s (solo visual).
+    const yawnPhase = (now % 6000) / 6000, yawn = state === 'tired' && yawnPhase > 0.7 && yawnPhase < 0.92 ? Math.sin(Math.PI * (yawnPhase - 0.7) / 0.22) * 0.8 : 0;
     const active = state === 'speaking' || state === 'listening' || now < movedUntil;
     if (now > blinkAt + 180) blinkAt = now + 3300 + Math.random() * 3700;
     const blink = now >= blinkAt ? Math.max(0, Math.sin(Math.PI * (now - blinkAt) / 180)) : 0;
@@ -280,7 +283,7 @@ export function mount(host, read, {allowSoftware = false, interactionTarget = ho
     const drift = subdued ? 0 : Math.sin(now / 1800) * 0.19;
     gazeX += (pointerX + drift - gazeX) * easing;
     gazeY += (pointerY - gazeY) * easing;
-    mouthOpen += ((state === 'speaking' ? clamp(voice || 0) : state === 'surprise' ? 0.55 : 0) - mouthOpen) * (1 - Math.exp(-elapsed / 39));
+    mouthOpen += ((state === 'speaking' ? clamp(voice || 0) : state === 'surprise' ? 0.55 : yawn) - mouthOpen) * (1 - Math.exp(-elapsed / 39));
 
     model.rotation.set(gazeY * -0.05, gazeX * 0.13, tilt);
     model.position.y += ((subdued ? -0.06 : 0) - model.position.y) * easing;
@@ -416,7 +419,7 @@ export function mount(host, read, {allowSoftware = false, interactionTarget = ho
     destroyGraphics();
   }, {signal});
   interactionTarget?.addEventListener('pointermove', event => {
-    if (!structure || ['sleep', 'rest'].includes(read().state)) return;
+    if (!structure || ['sleep', 'rest', 'tired'].includes(read().state)) return;
     const rect = host.getBoundingClientRect();
     pointerX = clamp((event.clientX - rect.left) / rect.width * 0.25 + 0.375) * 2 - 1;
     pointerY = 1 - clamp((event.clientY - rect.top) / rect.height * 0.25 + 0.375) * 2;

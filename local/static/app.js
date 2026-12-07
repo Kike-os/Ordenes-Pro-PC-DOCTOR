@@ -9085,9 +9085,10 @@ async function renderAdminAdi(){
  const ic={active:'M15 2H9a1 1 0 0 0-1 1v2a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V3a1 1 0 0 0-1-1z M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2 M12 11h4 M12 16h4 M8 11h.01 M8 16h.01',work:'M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z',ready:'M16 16l2 2 4-4 M21 10V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l2-1.14 M3.29 7 12 12l8.71-5 M12 22V12',wait:'M7.9 20A9 9 0 1 0 4 16.1L2 22z M8 12h.01 M12 12h.01 M16 12h.01',clients:'M18 21a8 8 0 0 0-16 0 M15 8a5 5 0 1 1-10 0 5 5 0 0 1 10 0 M22 20c0-3.37-2-6.5-4-8a5 5 0 0 0-.45-8.3',cal:'M8 2v4 M16 2v4 M3 10h18 M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z M9 16l2 2 4-4',gear:'M20 7h-9 M14 17H5 M17 20a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M7 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',mic:'M12 19v3 M19 10v2a7 7 0 0 1-14 0v-2 M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z',send:'M14.5 21.7a.5.5 0 0 0 .9 0l6.5-19a.5.5 0 0 0-.6-.6l-19 6.5a.5.5 0 0 0 0 .9l8 3.2a2 2 0 0 1 1 1.1z M21.9 2.1 11 13.1',play:'M11 4.7a.7.7 0 0 0-1.2-.5L6.4 7.6a1.4 1.4 0 0 1-1 .4H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.4a1.4 1.4 0 0 1 1 .4l3.4 3.4a.7.7 0 0 0 1.2-.5z M16 9a5 5 0 0 1 0 6 M19.4 18.4a9 9 0 0 0 0-12.7',stop:'M5 5h14v14H5z',plus:'M5 12h14 M12 5v14',edit:'M12 20h9 M16.4 3.6a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z',trash:'M3 6h18 M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6 M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2'};
  const titleIcon=el('span',undefined,'system-title-icon');titleIcon.append(systemIcon(brain));$('module-title').prepend(titleIcon);
  // Preferencias de sonido y voz, propias de cada usuario en este navegador.
- const prefsKey='ordenes-pro:adi-prefs:'+currentUser.username,convKey='ordenes-pro:adi-conv:'+currentUser.username;let prefs={sent:false,answer:true,error:true,volume:.5,autoRead:false,remoteVoice:false,rate:1.12,voiceVolume:1,micOk:false,side:true,history:innerWidth>980};try{prefs=Object.assign(prefs,JSON.parse(localStorage.getItem(prefsKey)||'{}'));}catch{}const savePrefs=()=>{try{localStorage.setItem(prefsKey,JSON.stringify(prefs));}catch{}};
+ const prefsKey='ordenes-pro:adi-prefs:'+currentUser.username,convKey='ordenes-pro:adi-conv:'+currentUser.username;let prefs={sent:false,answer:true,error:true,volume:.5,restSec:45,tiredSec:120,sleepSec:180,autoRead:false,remoteVoice:false,rate:1,voiceVolume:1,micOk:false,side:true,history:innerWidth>980};try{prefs=Object.assign(prefs,JSON.parse(localStorage.getItem(prefsKey)||'{}'));}catch{}const savePrefs=()=>{try{localStorage.setItem(prefsKey,JSON.stringify(prefs));}catch{}};
  // La velocidad inicial pasó de 1 a 1,12: quien conservaba el valor anterior por defecto recibe el nuevo una sola vez.
- if(!prefs.rateTuned){if(prefs.rate===1)prefs.rate=1.12;prefs.rateTuned=true;savePrefs();}
+ // La voz vuelve a un ritmo natural; conserva velocidades personalizadas.
+ if(!prefs.livingVoiceTuned){if(prefs.rate===1.12)prefs.rate=1;prefs.livingVoiceTuned=true;savePrefs();}
  let audio=null;const sound=type=>{if(!prefs[type]||prefs.volume<=0||recognizer)return;try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();if(audio.state==='suspended')audio.resume();const now=audio.currentTime,notes={sent:[[660,0,.07]],answer:[[784,0,.16],[1046.5,.12,.22]],error:[[196,0,.2]]}[type];for(const[frequency,at,length]of notes){const osc=audio.createOscillator(),gain=audio.createGain();osc.type=type==='error'?'triangle':'sine';osc.frequency.value=frequency;gain.gain.setValueAtTime(.0001,now+at);gain.gain.linearRampToValueAtTime(.16*prefs.volume,now+at+.015);gain.gain.exponentialRampToValueAtTime(.0001,now+at+length);osc.connect(gain);gain.connect(audio.destination);osc.start(now+at);osc.stop(now+at+length+.03);}}catch{}};
  // Voz del navegador: se procesa en el propio equipo; se prefiere una voz en español latinoamericano si existe.
  // Texto para la voz: el nombre oficial se escribe «PC-DOCTOR S.A.» y se pronuncia «Pe ce dóctor, ese a»; lo visible no cambia.
@@ -9195,13 +9196,17 @@ async function renderAdminAdi(){
  side.setAttribute('aria-label','Historial de conversaciones');rail.setAttribute('aria-label','Estado operativo e Insights');main.setAttribute('aria-label','Conversación con ADI');
  const chat=main;
  // ── Encabezado: estados reales (servicio verificado por el servidor, conexión y última actualización)
+ // ADI Crystal Pink 3D (avatar del encabezado con motor 3D) + avatar grande de la bienvenida con la misma imagen del personaje aprobado.
+ let heroLive=null;
+ const heroAvatar=()=>{const o=el('span',undefined,'ai-orb ax-orb ax-orb-hero adi-crystal-ready');o.dataset.state=presence;o.setAttribute('aria-hidden','true');
+  const img=el('img',undefined,'adi-crystal-still');img.alt='';img.decoding='async';img.src='/static/adi-crystal/adi.webp?v=5.0';o.append(img,el('span','Zzz','ax-dream'));return o;};
  const head=el('header',undefined,'ax-head'),idBox=el('div',undefined,'ax-id'),orb=el('span',undefined,'ai-orb ax-orb');orb.dataset.state='idle';orb.setAttribute('aria-hidden','true');
  const face=el('span',undefined,'ax-face');
  face.append(el('span',undefined,'ax-eye'),el('span',undefined,'ax-eye'),el('span',undefined,'ax-mouth'));
  orb.append(face,el('i'),el('i'));
  const portrait=el('img',undefined,'adi-crystal-still');portrait.alt='';portrait.decoding='async';
  portrait.onload=()=>{orb.classList.add('adi-crystal-ready');orb.append(portrait);};portrait.src='/static/adi-crystal/adi.webp?v=5.0';
- const names=el('div',undefined,'ax-names'),eyebrow=el('small','PC-DOCTOR S.A.','ax-eyebrow'),chatTitle=el('h2','ADI Assistant Premium 5.0');names.append(eyebrow,chatTitle);idBox.append(orb,names);
+ const names=el('div',undefined,'ax-names'),eyebrow=el('small','PC-DOCTOR S.A.','ax-eyebrow'),chatTitle=el('h2','ADI · Asistente inteligente');chatTitle.title='ADI Assistant Premium 5.0';names.append(eyebrow,chatTitle);idBox.append(orb,names);
  const pills=el('div',undefined,'ax-pills'),servicePill=el('span','Comprobando…','ax-pill'),connPill=el('span','Conectando…','ax-pill ax-conn'),safePill=el('span',undefined,'ax-pill ax-safe');servicePill.dataset.level='gris';servicePill.setAttribute('role','status');
  safePill.append(systemIcon(axI.shield),el('span','Solo lectura'));safePill.title='ADI consulta y recomienda. No modifica órdenes, pagos, facturas, mensajes ni configuración.';pills.append(servicePill,connPill,safePill);names.append(pills);
  const tools=el('div',undefined,'ax-tools'),iconBtn=(label,icon,run,extra='')=>{const b=button('',run,'ax-icon '+extra);b.setAttribute('aria-label',label);b.title=label;b.append(systemIcon(icon));return b;};
@@ -9209,8 +9214,8 @@ async function renderAdminAdi(){
  const prefsButton=iconBtn('Preferencias de sonido y voz',ic.gear,()=>{panel.hidden=!panel.hidden;prefsButton.setAttribute('aria-expanded',String(!panel.hidden));}),fullBtn=iconBtn('Pantalla completa (ADI Executive Workspace)',axI.full,()=>toggleFull());
  sideBtn.setAttribute('aria-controls','ax-side');railBtn.setAttribute('aria-controls','ax-rail');railBtn.setAttribute('aria-expanded','false');prefsButton.setAttribute('aria-expanded','false');fullBtn.setAttribute('aria-pressed','false');
  tools.append(sideBtn,railBtn,prefsButton,fullBtn);head.append(idBox,tools);
- const presenceEvents=new AbortController(),state=el('span','Disponible','ax-presence');state.setAttribute('role','status');names.append(state);
- const labels={idle:'Disponible',listening:'Escuchando',consulting:'Pensando',speaking:'Comunicando',working:'Trabajando',rest:'Descansando',sleep:'Durmiendo',waking:'Despertando',error:'Alerta',success:'Éxito',concern:'Preocupada',surprise:'Sorprendida'};
+ const presenceEvents=new AbortController(),state=el('span','Disponible','ax-presence');state.setAttribute('role','status');const presLine=el('span',undefined,'ax-presline');presLine.append(state,el('small','Premium 5.0','ax-edition'));names.append(presLine);
+ const labels={idle:'Disponible',listening:'Escuchando',consulting:'Pensando',speaking:'Comunicando',working:'Trabajando',rest:'Descansando',tired:'Cansada',sleep:'Durmiendo',waking:'Despertando',error:'Alerta',success:'Éxito',concern:'Preocupada',surprise:'Sorprendida'};
  let presence='idle',activityAt=Date.now(),presenceUntil=0,crystal;
  function readCrystal(now=performance.now()){
   let jaw=0;
@@ -9226,22 +9231,28 @@ async function renderAdminAdi(){
  function setPresence(value,hold=0){
   presenceUntil=hold?Date.now()+hold:0;
   if(presence===value)return;
-  presence=value;orb.dataset.state=value;state.textContent=labels[value];crystal?.wake();
+  presence=value;orb.dataset.state=value;for(const o of shell.querySelectorAll('.ax-orb-hero'))o.dataset.state=value;state.textContent=labels[value];crystal?.wake();
  }
  function clearPresence(value){if(presence===value)setPresence('idle');}
  function noteActivity(){
   activityAt=Date.now();
-  if(presence==='rest'||presence==='sleep')setPresence('waking',700);
+  if(['rest','tired','sleep'].includes(presence))setPresence('waking',700);
  }
  function tickPresence(){
   if(presenceUntil&&Date.now()>=presenceUntil)setPresence('idle');
-  if(['idle','rest','sleep'].includes(presence)){
-   const elapsed=Date.now()-activityAt,next=elapsed>=180000?'sleep':elapsed>=45000?'rest':'idle';
+  if(['idle','rest','tired','sleep'].includes(presence)){
+   // ADI Smart Sleep Engine 2.0: reposo, cansancio con bostezo y sueño; tiempos configurables (45/120/180 s por defecto). Solo visual.
+   const sec=k=>Math.max(15,Number(prefs[k])||{restSec:45,tiredSec:120,sleepSec:180}[k])*1000;
+   const elapsed=Date.now()-activityAt,next=elapsed>=sec('sleepSec')?'sleep':elapsed>=sec('tiredSec')?'tired':elapsed>=sec('restSec')?'rest':'idle';
    if(next!==presence)setPresence(next);
   }
  }
  shell.addEventListener('pointerdown',noteActivity);
  shell.addEventListener('keydown',noteActivity);
+ shell.addEventListener('focusin',noteActivity);
+ // Cualquier interacción real en Órdenes Pro (no solo dentro de ADI) la despierta; nunca activa el micrófono.
+ for(const kind of ['pointerdown','keydown','wheel','touchstart'])document.addEventListener(kind,noteActivity,{capture:true,passive:true,signal:presenceEvents.signal});
+ document.addEventListener('pointermove',()=>{if(['rest','tired','sleep'].includes(presence)||Date.now()-activityAt>20000)noteActivity();},{passive:true,signal:presenceEvents.signal});
  const setState=(value,text)=>{setPresence(value,['success','error','concern','surprise'].includes(value)?3500:0);state.title=text;};
  document.addEventListener('ordenes:notice',event=>{
   if(!shell.isConnected||document.hidden)return;
@@ -9255,16 +9266,17 @@ async function renderAdminAdi(){
  let lastOk=0,failures=0,syncing=false,lastError='',retryAt=0;const ago=ms=>{const s=Math.round(ms/1000);return s<60?s+' s':Math.round(s/60)+' min';};const paintConn=()=>{let text,level;const age=lastOk?Date.now()-lastOk:0;if(failures>=3){text=lastError==='service'?'Servicio temporalmente no disponible':'Sin conexión';level='rojo';}else if(failures){text='Reconectando…';level='amarillo';}else if(syncing){text='Sincronizando…';level='azul';}else if(!lastOk){text='Conectando…';level='gris';}else{text=age<10000?'Información actualizada':'En línea · actualizado hace '+ago(age);level='verde';}if(lastOk&&failures)text+=' · último dato válido hace '+ago(age);connPill.textContent=text;connPill.dataset.level=level;connPill.title='Estado real de la conexión con el servidor de Órdenes Pro'+(lastOk?' · última sincronización '+new Date(lastOk).toLocaleTimeString('es-EC',{timeZone:'America/Guayaquil'}):'');opsGrid.dataset.stale=String(!!(lastOk&&failures));opsNote.textContent=lastOk&&failures?'Datos desactualizados: se muestra el último dato válido':'Datos reales · cada 30 s';};
  const tick=()=>{paintConn();tickPresence();};
  // ── Preferencias (sonido y voz) — se conservan las de la versión anterior
- const panel=el('div',undefined,'ai-prefs ax-prefs');panel.hidden=true;const check=(label,key)=>{const wrap=el('label',undefined,'ai-check'),input=el('input');asSwitch(input).type='checkbox';input.checked=!!prefs[key];input.onchange=()=>{prefs[key]=input.checked;savePrefs();if(key==='remoteVoice'&&!input.checked)stopSpeech();if(input.checked&&['sent','answer','error'].includes(key))sound(key);};wrap.append(input,el('span',label));return wrap;},range=(label,key,min,max,step)=>{const wrap=el('label',undefined,'ai-range'),input=el('input');input.type='range';input.min=min;input.max=max;input.step=step;input.value=prefs[key];input.oninput=()=>{prefs[key]=Number(input.value);savePrefs();};wrap.append(el('span',label),input);return wrap;};
+ const panel=el('div',undefined,'ai-prefs ax-prefs');panel.hidden=true;const check=(label,key)=>{const wrap=el('label',undefined,'ai-check'),input=el('input');asSwitch(input).type='checkbox';input.checked=!!prefs[key];input.onchange=()=>{prefs[key]=input.checked;savePrefs();if(['remoteVoice','autoRead'].includes(key)&&!input.checked)stopSpeech();if(input.checked&&['sent','answer','error'].includes(key))sound(key);};wrap.append(input,el('span',label));return wrap;},range=(label,key,min,max,step)=>{const wrap=el('label',undefined,'ai-range'),input=el('input');input.type='range';input.min=min;input.max=max;input.step=step;input.value=prefs[key];input.oninput=()=>{prefs[key]=Number(input.value);savePrefs();};wrap.append(el('span',label),input);return wrap;};
  const soundBox=el('fieldset');soundBox.append(el('legend','Sonidos'),check('Respuesta de ADI lista','answer'),check('Mensaje enviado','sent'),check('Error de conexión','error'),range('Volumen','volume',0,1,.05));
- const voiceBox=el('fieldset');voiceBox.append(el('legend','Voz'));if(synth){voiceBox.append(check('Leer las respuestas automáticamente','autoRead'),range('Velocidad','rate',.7,1.4,.05),range('Volumen de voz','voiceVolume',0,1,.05));}else voiceBox.append(el('small','Este navegador no ofrece lectura por voz.','ai-empty-note'));
+ const restBox=el('fieldset');restBox.append(el('legend','Descanso de ADI (segundos sin actividad)'),range('Reposo','restSec',15,300,15),range('Cansancio','tiredSec',30,600,15),range('Sueño','sleepSec',60,900,30));
+ const voiceBox=el('fieldset');voiceBox.append(el('legend','Voz'));if(synth){voiceBox.append(check('Leer un resumen breve automáticamente','autoRead'),range('Velocidad','rate',.7,1.4,.05),range('Volumen de voz','voiceVolume',0,1,.05));}else voiceBox.append(el('small','Este navegador no ofrece lectura por voz.','ai-empty-note'));
  voiceBox.append(check('Permitir síntesis remota con el texto de la respuesta','remoteVoice'));
  const revokeMic=button('Revocar permiso de dictado en ADI',()=>{
   prefs.micOk=false;savePrefs();stopDictation();
   toast('Permiso de dictado retirado en ADI.','info');
  },'secondary');
  voiceBox.append(revokeMic);
- panel.append(soundBox,voiceBox);
+ panel.append(soundBox,voiceBox,restBox);
  // ── Estado operativo en vivo (mismos datos que el panel del taller; nada estimado)
  const ops=el('section',undefined,'ax-ops'),opsHead=el('header'),opsGrid=el('div',undefined,'ax-cards'),opsNote=el('small','Datos reales · cada 30 s','ax-muted');opsHead.append(el('h3','Executive Live Monitor'),opsNote);ops.append(opsHead,opsGrid);for(let n=0;n<8;n++)opsGrid.append(el('div',undefined,'ax-card ax-skeleton'));opsGrid.setAttribute('aria-busy','true');
  const forecast=el('details',undefined,'ax-insight ax-intake-forecast');
@@ -9293,9 +9305,9 @@ async function renderAdminAdi(){
   finally{forecastLoading=false;clearPresence('working');}
  });
  ops.append(forecast);
- let live=null;const card=(label,value,icon,href,hint,tone)=>{const a=el('a',undefined,'ax-card');a.href=href;a.title=label+': '+hint+'. Abrir el detalle';if(tone)a.dataset.tone=tone;const t=el('span');t.append(el('strong',String(value)),el('span',label),el('small',hint));a.append(systemIcon(icon),t);a.setAttribute('aria-label',label+': '+value+'. '+hint);return a;};
+ let live=null;const card=(label,value,icon,href,hint,tone)=>{const a=el('a',undefined,'ax-card');a.href=href;a.title=label+': '+hint+'. Abrir el detalle';if(tone)a.dataset.tone=tone;const t=el('span'),v=el('strong',String(value));if(!/^[\d.,\s$%-]+$/.test(String(value)))v.dataset.text='';t.append(v,el('span',label),el('small',hint));a.append(systemIcon(icon),t);a.setAttribute('aria-label',label+': '+value+'. '+hint);return a;};
  let lastExtra={};
- const paintLive=(data,extra)=>{if(!data)return;if(extra)lastExtra=extra;live=data;const s=data.statuses,ready=s.listo+s.espera_entrega,waiting=s.esperando_cliente+s.presupuesto+data.chats_waiting+data.appointments_requested,processing=s.diagnostico+s.reparacion+s.pruebas+(s.esperando_repuesto||0),x=lastExtra;
+ const paintLive=(data,extra)=>{if(!data)return;if(extra)lastExtra=extra;live=data;fillHero(data);const s=data.statuses,ready=s.listo+s.espera_entrega,waiting=s.esperando_cliente+s.presupuesto+data.chats_waiting+data.appointments_requested,processing=s.diagnostico+s.reparacion+s.pruebas+(s.esperando_repuesto||0),x=lastExtra;
   opsGrid.replaceChildren(card('Órdenes activas',data.active,ic.active,'#orders?active=1','Sin entregar'),card('En procesamiento',processing,ic.work,'#orders?active=1','Diagnóstico, reparación y pruebas'),
    card('Equipos listos',ready,ic.ready,'#orders?status=listo','Para entregar',ready?'ok':''),card('Atención pendiente',waiting,ic.wait,'#orders?active=1','Clientes, presupuestos, chats y citas',waiting?'warn':''),
    card('Clientes',data.clients,ic.clients,'#clients',data.clients_review?data.clients_review+' por revisar':'Registrados'),card('Citas de hoy',data.appointments_today,ic.cal,'#appointments',data.next_appointment||'Sin más citas hoy'),
@@ -9369,11 +9381,22 @@ async function renderAdminAdi(){
  function welcome(){const box=el('div',undefined,'ax-welcome'),hello=el('div',undefined,'ax-hello'),mark=el('span',undefined,'ax-hello-mark');mark.append(systemIcon(axI.spark));
   const hour=Number(new Intl.DateTimeFormat('en-US',{timeZone:'America/Guayaquil',hour:'numeric',hourCycle:'h23'}).format(new Date(Date.now()+clockOffset))),greet=hour<12?'Buenos días':hour<19?'Buenas tardes':'Buenas noches';
   const when=new Intl.DateTimeFormat('es-EC',{timeZone:'America/Guayaquil',weekday:'long',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'}).format(new Date(Date.now()+clockOffset));
-  const copy=el('div');copy.append(el('h3',greet+', '+currentUser.name.split(' ')[0]),el('p','Consulto órdenes, finanzas, cartera, atención al cliente, inventario e infraestructura con datos reales del sistema. Solo lectura: recomiendo, no ejecuto cambios.'),el('small','Hora de Ecuador: '+when,'ax-muted'));hello.append(mark,copy);
+  const big=heroAvatar();
+  const copy=el('div',undefined,'ax-hero-copy');copy.append(el('h3','¡'+greet+', '+currentUser.name.split(' ')[0]+'!'),el('p','Estoy aquí para ayudarte.','ax-hero-sub'),el('i',undefined,'ax-hero-line'),
+   el('small','Consulto datos reales del sistema · solo lectura: recomiendo, no ejecuto cambios · '+when,'ax-muted'));hello.classList.add('ax-hero');hello.append(big,copy);
+  const chev='m9 18 6-6-6-6',heroCard=(key,icon,label,href)=>{const a=el('a',undefined,'ax-hero-card');a.href=href;a.dataset.k=key;const ico=el('span',undefined,'ax-hero-ico');ico.append(systemIcon(icon));
+   const t=el('span');t.append(el('strong','—'),el('span',label));a.append(ico,t,systemIcon(chev));return a;};
+  const cards=el('div',undefined,'ax-hero-cards');cards.append(heroCard('citas',ic.cal,'Citas de hoy','#appointments'),heroCard('vencidas',axI.alert,'Entregas vencidas','#orders?active=1'));
+  const quick=el('div',undefined,'ax-hero-actions');for(const[label,icon,go]of [['Ver citas',ic.cal,'#appointments'],['Revisar órdenes',ic.active,'#orders?active=1']]){const a=el('a',undefined,'ax-hero-btn');a.href=go;a.append(systemIcon(icon),el('span',label));quick.append(a);}
+  const lab=button('',()=>ask('Consulta técnica: BIOS y UEFI'),'ax-hero-btn');lab.append(systemIcon(ic.work),el('span','Laboratorio BIOS'));quick.append(lab);
+  setTimeout(()=>fillHero(heroLive),0);
   const sug=el('div',undefined,'ax-suggest');sug.setAttribute('aria-label','Consultas sugeridas');for(const text of suggestions()){const b=button('',()=>ask(text),'ax-chip');b.append(systemIcon(axI.spark),el('span',text));sug.append(b);}
   const deps=el('div',undefined,'ax-deps');for(const[title,icon,items]of departments){const d=el('section',undefined,'ax-dep'),h=el('h4');h.append(systemIcon(icon),el('span',title));const list=el('div',undefined,'ax-dep-items');
    for(const[label,target]of items){if(target.startsWith('#')){const a=el('a',label,'ax-dep-item ax-dep-link');a.href=target;a.title='Abrir el módulo';list.append(a);}else{const b=button(label,()=>ask(target),'ax-dep-item');b.title=target;list.append(b);}}d.append(h,list);deps.append(d);}
-  box.append(hello,el('h4','Consultas sugeridas','ax-section'),sug,el('h4','Accesos por departamento','ax-section'),deps);return box;}
+  box.append(hello,cards,quick,el('h4','Consultas sugeridas','ax-section'),sug,el('h4','Accesos por departamento','ax-section'),deps);return box;}
+ // Tarjetas de la bienvenida con los mismos datos reales del monitor (sin estimaciones); «—» mientras no hay datos.
+ function fillHero(data){heroLive=data||heroLive;if(!heroLive)return;const put=(k,v)=>{const a=shell.querySelector('.ax-hero-card[data-k="'+k+'"]');if(!a)return;a.querySelector('strong').textContent=String(v??'—');a.dataset.zero=String(!v);};
+  put('citas',heroLive.appointments_today);put('vencidas',heroLive.overdue);}
  // Respuesta con formato seguro (sin HTML del modelo): títulos, negritas, listas, tablas con gráfico de barras de los datos reales y enlaces a órdenes.
  const inline=(text,into)=>{const parts=String(text).split(/(\*\*[^*]+\*\*|`[^`]+`|PCD-\d{8}-\d{4,})/g);for(const p of parts){if(!p)continue;if(/^\*\*[^*]+\*\*$/.test(p))into.append(el('strong',p.slice(2,-2)));else if(/^`[^`]+`$/.test(p))into.append(el('code',p.slice(1,-1)));else if(/^PCD-\d{8}-\d{4,}$/.test(p)){const a=el('a',p,'ax-ref');a.href='#orders?q='+encodeURIComponent(p);into.append(a);}else into.append(p);}return into;};
  const num=v=>{const t=String(v).replace(/[$\s]/g,'');if(!/^-?[\d.,]+%?$/.test(t))return null;const n=Number(t.replace(/%$/,'').replace(/\.(?=\d{3}(\D|$))/g,'').replace(',','.'));return Number.isFinite(n)?n:null;};
@@ -9417,11 +9440,12 @@ async function renderAdminAdi(){
  async function openConversation(id){const load=++conversationLoad;ticket++;working(false);stopDictation();stopSpeech();if(matchMedia('(max-width:900px)').matches&&prefs.side&&shell.dataset.side!=='hidden'){prefs.side=false;paintSide();}if(!id){setCurrent(null);log.replaceChildren(welcome());loadHistory();input.focus();return;}try{const data=await api('/api/adi/conversations/'+id);if(load!==conversationLoad||!shell.isConnected)return;setCurrent({id:data.conversation.id,title:data.conversation.title});log.replaceChildren();data.messages.forEach(message=>bubble(message,false));stick(true);loadHistory();}catch(error){if(load!==conversationLoad||!shell.isConnected)return;setCurrent(null);log.replaceChildren(welcome());loadHistory();}}
  // ── Compositor
  const form=el('form',undefined,'ax-composer');form.dataset.noAdi='';const input=el('textarea'),bar=el('div',undefined,'ax-bar'),hint=el('small','Enter para enviar · Shift+Enter para nueva línea','ax-hint'),count=el('small','','ax-count'),send=el('button','','primary ax-send'),halt=el('button','','ax-stop');
- input.setAttribute('aria-label','Mensaje para ADI');input.placeholder='Pregunta a ADI sobre el taller, las finanzas, la cartera o la infraestructura…';input.maxLength=2000;input.rows=2;input.autocomplete='off';input.setAttribute('enterkeyhint','send');
+ input.setAttribute('aria-label','Mensaje para ADI');input.placeholder='Conversa conmigo…';input.title='Pregunta sobre el taller, BIOS, electrónica, informática o administración';input.maxLength=2000;input.rows=2;input.autocomplete='off';input.setAttribute('enterkeyhint','send');
  send.type='submit';send.setAttribute('aria-label','Enviar mensaje');send.title='Enviar';send.append(systemIcon(ic.send));halt.type='button';halt.hidden=true;halt.append(systemIcon(axI.square),el('span','Detener'));halt.setAttribute('aria-label','Detener la respuesta');
  // El editor arranca compacto y crece con el texto hasta 200 px; después desplaza su contenido.
  const draftKey='ordenes-pro:adi-draft:'+currentUser.username;let draftTimer=null;try{input.value=sessionStorage.getItem(draftKey)||'';}catch{}
- input.addEventListener('input',()=>{clearTimeout(draftTimer);draftTimer=setTimeout(()=>{try{input.value.trim()?sessionStorage.setItem(draftKey,input.value):sessionStorage.removeItem(draftKey);}catch{}},400);});
+ let compositionVersion=0;
+ input.addEventListener('input',()=>{compositionVersion++;if(speaking)stopSpeech();clearTimeout(draftTimer);draftTimer=setTimeout(()=>{try{input.value.trim()?sessionStorage.setItem(draftKey,input.value):sessionStorage.removeItem(draftKey);}catch{}},400);});
  const grow=()=>{input.style.height='auto';const full=input.scrollHeight+2;input.style.height=Math.min(Math.max(full,52),200)+'px';input.style.overflowY=full>200?'auto':'hidden';count.textContent=input.value.length>=1500?input.value.length+' / 2000':'';};input.addEventListener('input',grow);if(input.value)setTimeout(grow,0);
  input.addEventListener('keydown',event=>{if(event.key!=='Enter'||event.shiftKey||event.isComposing||event.keyCode===229)return;event.preventDefault();form.requestSubmit();});
  let micNode=null,recognizer=null,micPrompt=false,silenceTimer=null,dictationTimer=null;
@@ -9482,11 +9506,16 @@ async function renderAdminAdi(){
  let busy=false,ticket=0;
  const working=on=>{busy=on;send.disabled=on;send.dataset.busy=String(on);halt.hidden=!on;form.setAttribute('aria-busy',String(on));paintRegen();};
  halt.onclick=()=>{ticket++;log.querySelector('.ax-typing')?.remove();working(false);setState('idle','');orb.dataset.state='idle';toast('Dejaste de esperar la respuesta. Si llega, quedará guardada en el historial de esta conversación.','info');loadHistory();input.focus();};
- async function run(payload,{mine,text,replace}={}){const my=++ticket;working(true);stopDictation();stopSpeech();log.querySelector('.ax-error')?.remove();
+ async function run(payload,{mine,text,replace}={}){const my=++ticket,compositionAtSend=compositionVersion;working(true);stopDictation();stopSpeech();log.querySelector('.ax-error')?.remove();
   const typing=el('article',undefined,'ax-msg ax-adi ax-typing');typing.append(el('span','Analizando solicitud','ax-typing-text'),el('i'),el('i'),el('i'));log.append(typing);stick(true);setState('consulting','Analizando solicitud…');
   try{const result=await api('/api/adi/admin',payload);if(my!==ticket)return;typing.remove();
    if(replace)replace.remove();const node=bubble({id:result.message_id,role:'adi',content:result.answer,links:result.links,created_at:result.created_at,steps:result.steps,sources:result.sources,consulted_at:result.consulted_at});
-   if(mine&&result.user_message_id)mine.dataset.id=result.user_message_id;setCurrent(result.conversation);paintLive(result.live,null);paintService(result.service);sound('answer');loadHistory();setState(result.source==='documentacion'?'surprise':result.service?.level==='rojo'?'concern':'success','Respuesta lista');if(prefs.autoRead&&node.listen&&!document.hidden)speak(result.answer,node.listen);}
+   if(mine&&result.user_message_id)mine.dataset.id=result.user_message_id;setCurrent(result.conversation);paintLive(result.live,null);paintService(result.service);sound('answer');loadHistory();setState(result.source==='documentacion'?'surprise':result.service?.level==='rojo'?'concern':'success','Respuesta lista');if(prefs.autoRead&&node.listen&&!document.hidden&&!recognizer&&compositionAtSend===compositionVersion&&!input.value.trim()&&!replace){
+    // Solo un resumen breve; el botón Escuchar conserva la lectura completa.
+    const plain=adiSpeechText(result.answer),sentences=plain.match(/[^.!?]+[.!?]+|[^.!?]+$/g)||[plain];
+    const short=sentences.slice(0,2).join('').trim();
+    speak(short.length>360?short.slice(0,360).replace(/\s+\S*$/,'')+'…':short,node.listen);
+   }}
   catch(error){if(my!==ticket)return;typing.remove();if(mine){mine.remove();if(!input.value.trim()){input.value=text;grow();}}setState('error','No se pudo completar la consulta');failures++;paintConn();
    if(!log.children.length)log.append(welcome());const fail=el('article',undefined,'ax-msg ax-adi ax-error');fail.setAttribute('role','alert');fail.append(el('strong','ADI'),el('p',(error instanceof TypeError?'No hay conexión con el servidor.':error.message)+(mine?' Tu mensaje sigue en el editor: puedes enviarlo de nuevo.':'')));log.append(fail);stick(true);sound('error');}
   finally{if(my===ticket){working(false);input.focus();}}}
@@ -9494,15 +9523,18 @@ async function renderAdminAdi(){
   await run({message:text,conversation_id:current?String(current.id):''},{mine,text});}
  async function regenerate(node){if(busy||!current)return;await run({message:'regenerar',conversation_id:String(current.id),regenerate:true},{replace:node});}
  form.onsubmit=event=>{event.preventDefault();ask(input.value);};
- main.append(head,panel,log,form);
+ main.append(head,panel,log,form,el('p','ADI Living Intelligence · PC-DOCTOR S.A.','ax-foot'));
  // ── Pantalla completa (ADI Executive Workspace) y paneles
  const paintSide=()=>{shell.dataset.side=prefs.side?'':'hidden';sideBtn.setAttribute('aria-expanded',String(!!prefs.side));};
  const toggleFull=force=>{const on=force??shell.dataset.full!=='true';shell.dataset.full=String(on);fullBtn.setAttribute('aria-pressed',String(on));fullBtn.title=on?'Salir de pantalla completa (Escape)':'Pantalla completa (ADI Executive Workspace)';document.body.classList.toggle('ax-full-on',on);fit();if(on)input.focus();};
  const narrow=()=>matchMedia('(max-width:900px)').matches,startSide=prefs.side;if(narrow())prefs.side=false;  // en móvil el historial es un panel que se abre a pedido
  shell.append(side,main,rail);root.append(shell);paintSide();paintViews();
- import('/static/adi-crystal/avatar.js?v=5.0').then(({mount})=>{
-  if(shell.isConnected)crystal=mount(orb,readCrystal);
- }).catch(()=>{});
+ // Un solo motor 3D activo: en el avatar grande de la bienvenida mientras está a la vista; en el encabezado durante la conversación.
+ let mountCrystal=null,crystalHost=null;
+ const placeCrystal=()=>{if(!mountCrystal||!shell.isConnected)return;const host=shell.querySelector('.ax-orb-hero')||orb;if(host===crystalHost&&host.isConnected)return;
+  crystal?.destroy();crystal=null;crystalHost=host;try{crystal=mountCrystal(host,readCrystal);}catch{crystal=null;}};
+ import('/static/adi-crystal/avatar.js?v=5.1').then(({mount})=>{mountCrystal=mount;placeCrystal();}).catch(()=>{});
+ new MutationObserver(()=>placeCrystal()).observe(log,{childList:true});
  const view2=window.visualViewport,listeners=new AbortController(),port=()=>{const height=view2?.height||innerHeight;let node=shell.parentElement;while(node&&node!==document.body&&!/(auto|scroll)/.test(getComputedStyle(node).overflowY))node=node.parentElement;if(!node||node===document.body)return{top:0,bottom:height,offset:shell.getBoundingClientRect().top+scrollY};const box=node.getBoundingClientRect();return{top:Math.max(0,box.top),bottom:Math.min(height,box.bottom),offset:shell.getBoundingClientRect().top-box.top+node.scrollTop};},room=()=>{const area=port(),height=area.bottom-area.top;return{area,size:Math.max(Math.min(460,height-12),height-area.offset-14)};};
  let wasNarrow=matchMedia('(max-width:900px)').matches,autoClosed=!!startSide&&matchMedia('(max-width:900px)').matches;function fit(){if(!shell.isConnected)return;const nowNarrow=matchMedia('(max-width:900px)').matches;if(nowNarrow&&!wasNarrow&&prefs.side){prefs.side=false;autoClosed=true;paintSide();}else if(!nowNarrow&&wasNarrow&&autoClosed){prefs.side=true;autoClosed=false;paintSide();}wasNarrow=nowNarrow;if(lastSvc)paintService(lastSvc);shell.style.setProperty('--ax-h',shell.dataset.full==='true'?(view2?.height||innerHeight)+'px':Math.floor(room().size)+'px');}const reveal=()=>{const box=chat.getBoundingClientRect(),area=port();if(box.bottom>area.bottom||box.top<area.top)chat.scrollIntoView({block:box.height>area.bottom-area.top-20?'end':'nearest'});};
  fit();addEventListener('resize',fit,{signal:listeners.signal});view2?.addEventListener('resize',()=>{fit();if(document.activeElement===input)reveal();},{signal:listeners.signal});input.addEventListener('focus',()=>setTimeout(reveal,60));

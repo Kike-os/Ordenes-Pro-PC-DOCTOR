@@ -81,7 +81,7 @@
   crystalObserver=new MutationObserver(paintCrystal);
   crystalObserver.observe(root,{attributes:true,attributeFilter:['class','data-voice','data-orb','data-state']});
   scheduleCrystal();
-  import('/static/adi-crystal/avatar.js?v=5.0').then(({mount})=>{
+  import('/static/adi-crystal/avatar.js?v=5.1').then(({mount})=>{
    if(turn===mountTurn&&!panel.hidden&&prefs.motion!==false)headOrb=mount(headHost,crystalState,{interactionTarget:panel});
   }).catch(()=>{});
  }
