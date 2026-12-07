@@ -319,7 +319,7 @@ def eligibility(c, kind, source_id):
     existing = current(c, kind, source_id)
     found = source(c, kind, source_id)
     return {'invoice': brief(existing) if existing else None, 'can_generate': not found['blockers'] and bool(found['lines']), 'blockers': found['blockers'],
-            'total_cents': totals(found['lines'])['total_cents'] if found['lines'] else 0}
+            'total_cents': totals(found['lines'])['total_cents'] if found['lines'] else 0, 'test_mode': TEST_MODE}
 
 
 def brief(row):

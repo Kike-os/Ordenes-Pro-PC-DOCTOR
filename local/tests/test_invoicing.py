@@ -83,6 +83,7 @@ class InvoiceFlowTests(unittest.TestCase):
         cookie, csrf, post, order = self.paid_order(3000, pay=False)
         self.assertEqual(self.request('/api/invoicing')['status'], 401)
         eligible = self.request('/api/invoicing/eligibility?kind=orden&id=%d' % order['id'], cookie=cookie)['body']
+        self.assertIs(eligible['test_mode'], invoicing.TEST_MODE)   # v1.25.10: la orden muestra el ambiente real del servidor
         # Cobro y facturación son independientes: una orden sin pagar se factura y su saldo queda como venta a crédito.
         self.assertTrue(eligible['can_generate']);self.assertEqual(eligible['blockers'], [])
         unpaid = post('/api/invoicing/draft', kind='orden', id=str(order['id']))['body']
