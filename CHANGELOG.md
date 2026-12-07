@@ -4,6 +4,24 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.25.6 — 2026-12-07 08:04 (UTC-05:00)
+
+ADI Assistant Premium 5.0 · Living Glass: avatar de cristal, motor de sueño con cansancio, voz más segura y conocimiento técnico ampliado.
+
+### Nuevas funcionalidades
+
+- ADI Living Glass: avatar de cristal rosa y lavanda con ojos, reflejos, mejillas, parpadeo, respiración y expresiones vinculadas a eventos reales; estados de reposo (45 s), cansancio con bostezo (120 s) y sueño (180 s), configurables en Preferencias.
+
+### Mejoras realizadas
+
+- Voz de ADI: lectura automática opcional y breve (desactivada al inicio), se cancela al escribir, al cambiar de conversación o de pestaña; el micrófono y la voz nunca se superponen.
+- ADI despierta con cualquier interacción en Órdenes Pro y nunca activa el micrófono al despertar; la supervisión del servidor no se detiene mientras duerme.
+- Conocimiento técnico de ADI ampliado con referencias locales de Intel, Texas Instruments y Microsoft; pide modelo, revisión de placa y mediciones cuando faltan datos.
+
+### Errores corregidos
+
+- Las tarjetas del monitor de ADI con valores de texto (por ejemplo, «Habilitado») ya no se muestran con letra gigante ni se cortan.
+
 ## v1.25.5 — 2026-12-06 10:28 (UTC-05:00)
 
 Smart Notifications: validación de formularios y borrador de alcance
