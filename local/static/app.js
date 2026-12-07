@@ -9199,13 +9199,14 @@ async function renderAdminAdi(){
  // ADI Crystal Pink 3D (avatar del encabezado con motor 3D) + avatar grande de la bienvenida con la misma imagen del personaje aprobado.
  let heroLive=null;
  const heroAvatar=()=>{const o=el('span',undefined,'ai-orb ax-orb ax-orb-hero adi-crystal-ready');o.dataset.state=presence;o.setAttribute('aria-hidden','true');
-  const img=el('img',undefined,'adi-crystal-still');img.alt='';img.decoding='async';img.src='/static/adi-crystal/adi.webp?v=5.0';o.append(img,el('span','Zzz','ax-dream'));return o;};
+  const img=el('img',undefined,'adi-crystal-still');img.alt='';img.decoding='async';img.src='/static/adi-crystal/adi.webp?v=5.2';
+  const nap=el('img',undefined,'adi-crystal-still adi-crystal-nap');nap.alt='';nap.decoding='async';nap.loading='lazy';nap.src='/static/adi-crystal/adi-sleep.webp?v=5.2';o.append(img,nap,el('span','Zzz','ax-dream'));return o;};
  const head=el('header',undefined,'ax-head'),idBox=el('div',undefined,'ax-id'),orb=el('span',undefined,'ai-orb ax-orb');orb.dataset.state='idle';orb.setAttribute('aria-hidden','true');
  const face=el('span',undefined,'ax-face');
  face.append(el('span',undefined,'ax-eye'),el('span',undefined,'ax-eye'),el('span',undefined,'ax-mouth'));
  orb.append(face,el('i'),el('i'));
  const portrait=el('img',undefined,'adi-crystal-still');portrait.alt='';portrait.decoding='async';
- portrait.onload=()=>{orb.classList.add('adi-crystal-ready');orb.append(portrait);};portrait.src='/static/adi-crystal/adi.webp?v=5.0';
+ portrait.onload=()=>{orb.classList.add('adi-crystal-ready');orb.append(portrait);};portrait.src='/static/adi-crystal/adi.webp?v=5.2';
  const names=el('div',undefined,'ax-names'),eyebrow=el('small','PC-DOCTOR S.A.','ax-eyebrow'),chatTitle=el('h2','ADI · Asistente inteligente');chatTitle.title='ADI Assistant Premium 5.0';names.append(eyebrow,chatTitle);idBox.append(orb,names);
  const pills=el('div',undefined,'ax-pills'),servicePill=el('span','Comprobando…','ax-pill'),connPill=el('span','Conectando…','ax-pill ax-conn'),safePill=el('span',undefined,'ax-pill ax-safe');servicePill.dataset.level='gris';servicePill.setAttribute('role','status');
  safePill.append(systemIcon(axI.shield),el('span','Solo lectura'));safePill.title='ADI consulta y recomienda. No modifica órdenes, pagos, facturas, mensajes ni configuración.';pills.append(servicePill,connPill,safePill);names.append(pills);

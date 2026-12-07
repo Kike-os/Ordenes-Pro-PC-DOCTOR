@@ -62,6 +62,8 @@ class WSGITests(unittest.TestCase):
         portrait = self.call_wsgi('/static/adi-crystal/adi.webp')
         self.assertEqual(portrait['headers']['Content-Type'], 'image/webp')
         self.assertEqual(portrait['body'][8:12], b'WEBP')
+        asleep = self.call_wsgi('/static/adi-crystal/adi-sleep.webp?v=5.2')  # v1.25.8: respaldo con los ojos cerrados
+        self.assertEqual((asleep['headers']['Content-Type'], asleep['body'][8:12]), ('image/webp', b'WEBP'))
         self.assertTrue(self.call_wsgi('/.env')['status'].startswith('401'))
         self.assertTrue(self.call_wsgi('/', 'DELETE')['status'].startswith('405'))
         self.assertEqual(self.call_wsgi('/', 'HEAD')['body'], b'')

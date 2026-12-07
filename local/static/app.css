@@ -15661,3 +15661,8 @@ body[data-page=dashboard] .ax .ax-send:hover{background:linear-gradient(135deg,#
 .ax-orb.adi-crystal-ready::before,.ax-orb.adi-crystal-ready::after,.ax-orb[data-crystal]::before,.ax-orb[data-crystal]::after{display:none}
 .ax-orb.ax-orb-hero .ax-dream{inset:auto 2% 88% auto;font-size:16px}
 .ax-orb.ax-orb-hero[data-crystal] .adi-crystal-canvas{transform:scale(1.18)}
+/* v1.25.8 · imagen de respaldo con los ojos cerrados al dormir (equipos sin aceleración gráfica). */
+.ax-orb-hero .adi-crystal-nap{opacity:0;transition:opacity .6s}
+.ax-orb-hero[data-state=sleep]:not([data-crystal]) .adi-crystal-nap{opacity:1}
+.ax-orb-hero[data-state=sleep]:not([data-crystal]) .adi-crystal-still:not(.adi-crystal-nap){opacity:0}
+.ax-orb.ax-orb-hero[data-state=sleep] .adi-crystal-nap{filter:none;transform:scale(1.18)}

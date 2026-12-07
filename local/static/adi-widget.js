@@ -38,7 +38,7 @@
   const portrait=el('img',undefined,'adi-crystal-still');
   portrait.alt='';portrait.decoding='async';
   portrait.onload=()=>{host.classList.add('adi-crystal-ready');host.append(portrait);};
-  portrait.src='/static/adi-crystal/adi.webp?v=5.0';
+  portrait.src='/static/adi-crystal/adi.webp?v=5.2';
  }
  let headOrb,crystalObserver,appearanceTimer,openedAt=0,lastActivity=0,lastPose='',mountTurn=0,wakingUntil=0,criticalUntil=0;
  function crystalState(now=performance.now()){

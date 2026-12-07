@@ -166,14 +166,16 @@ function release(tree) {
   });
 }
 
-async function createScene(canvas, gl, signal) {
+async function createScene(canvas, gl, signal, width = 0) {
   const T = await import('./engine.js?v=5.0');
   if (signal.aborted) return null;
   const renderer = new T.WebGLRenderer({canvas, context: gl, alpha: true, antialias: true});
   const scene = new T.Scene();
   let environment, studio, pmrem;
   try {
-    renderer.setSize(lightDevice ? 136 : 216, lightDevice ? 136 : 216, false);
+    // v1.25.8: resolución según el tamaño real del avatar (nítido en la bienvenida); tope 384 px, y 160 px en equipos modestos.
+    const side = Math.min(lightDevice ? 160 : 384, Math.max(lightDevice ? 136 : 216, Math.round(width * Math.min(devicePixelRatio || 1, 2))));
+    renderer.setSize(side, side, false);
     renderer.transmissionResolutionScale = lightDevice ? 0.5 : 0.75;
     renderer.toneMapping = T.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 0.98;
@@ -190,7 +192,7 @@ async function createScene(canvas, gl, signal) {
     const fill = new T.DirectionalLight(0xff61c3, 2.1);
     fill.position.set(2, -3, -1);
     scene.add(key, rim, fill);
-    const response = await fetch(new URL('./adi.glb?v=5.0', import.meta.url), {signal});
+    const response = await fetch(new URL('./adi.glb?v=5.2', import.meta.url), {signal});
     if (!response.ok) throw new Error('ADI GLB');
     const asset = await new T.GLTFLoader().parseAsync(await response.arrayBuffer(), '');
     scene.add(asset.scene);
@@ -283,7 +285,7 @@ export function mount(host, read, {allowSoftware = false, interactionTarget = ho
     const drift = subdued ? 0 : Math.sin(now / 1800) * 0.19;
     gazeX += (pointerX + drift - gazeX) * easing;
     gazeY += (pointerY - gazeY) * easing;
-    mouthOpen += ((state === 'speaking' ? clamp(voice || 0) : state === 'surprise' ? 0.55 : yawn) - mouthOpen) * (1 - Math.exp(-elapsed / 39));
+    mouthOpen += ((state === 'speaking' ? clamp(voice || 0) : state === 'surprise' ? 0.55 : ['idle', 'success', 'waking'].includes(state) ? 0.2 : yawn) - mouthOpen) * (1 - Math.exp(-elapsed / 39));
 
     model.rotation.set(gazeY * -0.05, gazeX * 0.13, tilt);
     model.position.y += ((subdued ? -0.06 : 0) - model.position.y) * easing;
@@ -366,7 +368,7 @@ export function mount(host, read, {allowSoftware = false, interactionTarget = ho
     }
     loading = true;
     try {
-      const candidate = await createScene(canvas, gl, signal);
+      const candidate = await createScene(canvas, gl, signal, host.clientWidth || 0);
       if (!candidate) { gl.getExtension('WEBGL_lose_context')?.loseContext(); return; }
       structure = candidate;
       const nodes = name => candidate.model.getObjectByName(name);

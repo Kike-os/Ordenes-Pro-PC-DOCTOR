@@ -36,3 +36,11 @@ La prueba de interfaz se amplió para comprobar el símbolo de sueño, el iris y
   pestañas, mejillas, sonrisa en «D», burbujas de pensamiento, Zzz), bienvenida con avatar grande y saludo, tarjetas con datos reales, accesos
   rápidos, «Conversa conmigo…» y pie «ADI Living Intelligence · PC-DOCTOR S.A.». La barra lateral de la imagen es ilustrativa: se conserva
   la navegación actual de Órdenes Pro.
+
+## v1.25.8 · Ojos azules según la imagen aprobada (07/12/2026)
+
+- Modelo `adi.glb` regenerado con `local/tools/build_adi_crystal.mjs` (three.js 0.180.0; se comprobó antes que el script reproduce
+  byte a byte el modelo de v1.25.6): pupila menor (se ve el iris), iris azul brillante, brillos blancos más grandes y cejas más marcadas.
+- Sonrisa abierta en reposo (motor), resolución del lienzo según el tamaño real del avatar (tope 384 px; 160 px en equipos modestos).
+- Imágenes de respaldo renderizadas con el mismo motor: `adi.webp` (despierta) y `adi-sleep.webp` (ojos cerrados, para dormir sin
+  aceleración gráfica). Versión de recursos 5.2 para que los navegadores no usen los anteriores.

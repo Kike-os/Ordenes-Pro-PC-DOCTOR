@@ -68,7 +68,7 @@ core.geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
 const sclera = physical({color: 0xf5ecff, roughness: 0.17, clearcoat: 1});
 const iris = physical({color: 0xffffff, vertexColors: true, roughness: 0.21, metalness: 0.20, clearcoat: 0.85});
 const pupil = physical({color: 0x050a30, roughness: 0.15, clearcoat: 0.86});
-const glint = new THREE.MeshBasicMaterial({color: 0x8eeeff});
+const glint = new THREE.MeshBasicMaterial({color: 0xffffff});
 const liner = physical({color: 0x29224e, roughness: 0.30, clearcoat: 0.6});
 const lashMaterial = physical({color: 0x140d33, roughness: 0.37, clearcoat: 0.36});
 
@@ -119,12 +119,12 @@ for (const [side, sign] of [['Left', -1], ['Right', 1]]) {
   const irisMesh = sphere(gaze, 'Iris' + side, iris, [0, 0, 0.149], [0.214, 0.232, 0.080], 40);
   const irisPosition = irisMesh.geometry.attributes.position;
   const irisColors = new Float32Array(irisPosition.count * 3);
-  const navy = new THREE.Color(0x152c7d), azure = new THREE.Color(0x4299ea);
+  const navy = new THREE.Color(0x1f4fc8), azure = new THREE.Color(0x6cc0ff);  // v1.25.8: iris azul brillante (imagen aprobada)
   for (let i = 0; i < irisPosition.count; i++) {
     const x = irisPosition.getX(i) / 0.214, y = irisPosition.getY(i) / 0.232;
     const angle = Math.atan2(y, x), streak = Math.sin(angle * 29 + Math.sin(angle * 17));
     const color = navy.clone().lerp(azure, THREE.MathUtils.clamp(0.51 + 0.25 * streak - y * 0.32, 0, 1));
-    color.multiplyScalar(1 - 0.47 * THREE.MathUtils.smoothstep(Math.hypot(x, y), 0.92, 1));
+    color.multiplyScalar(1 - 0.38 * THREE.MathUtils.smoothstep(Math.hypot(x, y), 0.90, 1));
     color.toArray(irisColors, i * 3);
   }
   irisMesh.geometry.setAttribute('color', new THREE.BufferAttribute(irisColors, 3));
@@ -138,10 +138,10 @@ for (const [side, sign] of [['Left', -1], ['Right', 1]]) {
       [x + sign * flare, y + 0.061 + i * 0.009, 0.118]
     ], 0.012 - i * 0.0006);
   }
-  sphere(gaze, 'Pupil' + side, pupil, [0, 0, 0.198], [0.183, 0.197, 0.064]);
-  sphere(gaze, 'Catchlight' + side, glint, [0.067, 0.093, 0.248], [0.050, 0.039, 0.011], 14);
-  sphere(gaze, 'Glint' + side, glint, [-0.091, 0.067, 0.245], [0.019, 0.014, 0.008], 10);
-  sphere(model, 'Brow' + side, liner, [sign * 0.34, 0.50, 0.69], [0.13, 0.014, 0.028], 20, {
+  sphere(gaze, 'Pupil' + side, pupil, [0, 0, 0.198], [0.112, 0.124, 0.064]);  // pupila menor: se ve el iris azul
+  sphere(gaze, 'Catchlight' + side, glint, [0.066, 0.090, 0.248], [0.066, 0.052, 0.011], 14);
+  sphere(gaze, 'Glint' + side, glint, [-0.085, -0.070, 0.245], [0.030, 0.024, 0.008], 10);
+  sphere(model, 'Brow' + side, liner, [sign * 0.34, 0.51, 0.69], [0.14, 0.021, 0.030], 20, {
     Raise: (x, y, z) => [x, y + 0.055 + 0.10 * (1 - Math.abs(x / 0.13)), z],
     Furrow: (x, y, z) => [x, y + sign * x * 0.39 - 0.04, z]
   });

@@ -1508,6 +1508,7 @@ class Handler(BaseHTTPRequestHandler):
             '/static/adi-crystal/engine.js': 'text/javascript; charset=utf-8',
             '/static/adi-crystal/adi.glb': 'model/gltf-binary',
             '/static/adi-crystal/adi.webp': 'image/webp',
+            '/static/adi-crystal/adi-sleep.webp': 'image/webp',
         }
         if path in crystal_assets:
             file = ROOT / path.lstrip('/')
