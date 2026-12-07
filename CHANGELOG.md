@@ -10,6 +10,7 @@ ADI Assistant Premium 5.0 · Living Glass: avatar de cristal, motor de sueño co
 
 ### Nuevas funcionalidades
 
+- ADI Crystal Pink según la imagen de referencia: avatar de cristal con cejas, ojos con pestañas, mejillas y sonrisa; bienvenida con avatar grande y saludo; tarjetas con datos reales (citas de hoy, entregas vencidas); accesos rápidos y campo «Conversa conmigo…».
 - ADI Living Glass: avatar de cristal rosa y lavanda con ojos, reflejos, mejillas, parpadeo, respiración y expresiones vinculadas a eventos reales; estados de reposo (45 s), cansancio con bostezo (120 s) y sueño (180 s), configurables en Preferencias.
 
 ### Mejoras realizadas
