@@ -15351,7 +15351,7 @@ body[data-page=dashboard] .bkr-card:hover{border-color:#3B82F6}
 
 /* ADI Living Intelligence · esfera de cristal, inspirada en la referencia rosada de administración.
    Solo el avatar usa esta paleta; no modifica los tokens ni el logotipo corporativo. */
-.ax-head .ax-orb.ai-orb {
+.ax-head .ax-orb.ai-orb,.ax-orb.ax-orb-hero.ai-orb {
  --ax-face-ink:#301344;
  width:58px;height:58px;flex:none;isolation:isolate;border-radius:50%;
  border:1px solid #f8d7ffcc;
@@ -15409,7 +15409,7 @@ body[data-page=dashboard] .bkr-card:hover{border-color:#3B82F6}
 .ax-orb[data-state=success] .ax-mouth{width:55%}
 .ax-orb[data-state=success] .ax-eye{scale:1 .75}
 .ax-head .ax-orb[data-state=error]{box-shadow:0 0 0 2px var(--ax-red),0 0 16px #ff858855}
-.ax-orb[data-state=consulting] .ax-eye:first-child{rotate:-7deg;scale:1 .83}
+.ax-orb[data-state=consulting] .ax-eye:nth-child(3){rotate:-7deg;scale:1 .83}
 .ax-orb[data-state=rest] .ax-eye{scale:1 .55}
 .ax-orb[data-state=rest] .ax-mouth{width:19%;height:65%;border-radius:50%}
 .ax-orb[data-state=sleep] .ax-eye{
@@ -15523,3 +15523,64 @@ body[data-page=dashboard] #toast-region .toast[data-kind=success] {border-color:
 @keyframes ax-yawn{0%,70%,100%{transform:scale(.7,.5)}78%,88%{transform:scale(1.15,1.35)}}
 @media(prefers-reduced-motion:reduce){.ax-orb[data-state=tired],.ax-orb[data-state=tired] .ax-mouth{animation:none}}
 [data-motion=paused] .ax-orb[data-state=tired] .ax-mouth{animation-play-state:paused}
+
+/* ADI Crystal Pink · v1.25.6 · según la imagen de referencia de administración (acotado a .ax). */
+.ax-orb .ax-face{inset:22% 14% 16%;grid-template-rows:62% 38%;gap:0 10%}
+.ax-orb .ax-eye{width:78%;height:92%;border-radius:50% 50% 48% 48%;
+ background:radial-gradient(ellipse at 66% 26%,#fff 0%,#fff 10%,transparent 13%),radial-gradient(ellipse at 34% 70%,#fff 0%,#ffffffcc 5%,transparent 8%),
+  radial-gradient(circle at 50% 54%,#0b1236 0 24%,#1d3c9a 38%,#3f7cf0 62%,#8fd3ff 80%,#1a1446 86%);
+ box-shadow:0 0 0 1.5px #22133c,0 1px 2px #ffffff66}
+.ax-orb .ax-eye::after{content:"";position:absolute;top:-6%;width:34%;height:24%;border-top:2px solid #22133c;border-radius:50% 50% 0 0;pointer-events:none}
+.ax-orb .ax-eye:nth-child(3)::after{left:-10%;rotate:-28deg}.ax-orb .ax-eye:nth-child(4)::after{right:-10%;rotate:28deg}
+.ax-orb .ax-brow{position:absolute;top:-17%;width:26%;height:12%;border-top:1.5px solid #3a2157;border-radius:50% 50% 0 0;opacity:.85;transition:translate .3s,rotate .3s}
+.ax-orb .ax-brow:first-child{left:14%;rotate:-8deg}.ax-orb .ax-brow:nth-child(2){right:14%;rotate:8deg}
+.ax-orb .ax-mouth{width:30%;height:70%;border-radius:10% 10% 70% 70%;background:radial-gradient(ellipse at 50% 105%,#ff8fc8 0%,#e0569f 40%,transparent 46%),#5b1a3e;border:1px solid #2b0f2b;border-top-width:2px}
+.ax-orb .ax-think{position:absolute;right:-6%;top:-14%;z-index:3;width:30%;height:30%;opacity:0;pointer-events:none;transition:opacity .3s}
+.ax-orb .ax-think b{position:absolute;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#d8b4fe 55%,#a855f7);box-shadow:0 0 6px #e9d5ff99}
+.ax-orb .ax-think b:nth-child(1){width:22%;height:22%;left:0;bottom:0}.ax-orb .ax-think b:nth-child(2){width:36%;height:36%;left:22%;bottom:28%}.ax-orb .ax-think b:nth-child(3){width:54%;height:54%;right:-18%;top:-30%}
+.ax-orb[data-state=consulting] .ax-think{opacity:1}
+.ax-orb[data-state=consulting] .ax-eye{background-position:0 -8%}
+.ax-orb[data-state=consulting] .ax-mouth{width:14%;height:38%;border-radius:50%}
+.ax-orb:is([data-state=concern],[data-state=error]) .ax-brow:first-child{rotate:14deg;translate:0 8%}.ax-orb:is([data-state=concern],[data-state=error]) .ax-brow:nth-child(2){rotate:-14deg;translate:0 8%}
+.ax-orb[data-state=surprise] .ax-brow{translate:0 -25%}
+.ax-orb:is([data-state=sleep],[data-state=tired]) .ax-brow{opacity:.5}
+.ax-orb[data-state=sleep] .ax-eye::after{display:none}
+.ax-orb[data-state=sleep] .ax-dream{font-size:11px;right:-4%;inset:auto -6% 92% auto;color:#d8b4fe;text-shadow:0 0 6px #a855f7}
+/* Avatar grande de la bienvenida */
+.ax-orb.ax-orb-hero.ai-orb{position:relative;width:clamp(96px,18vw,168px);height:clamp(96px,18vw,168px);flex:none;
+ box-shadow:inset 0 0 0 2px #e7ddff4d,inset 0 -10px 18px #473b9477,0 0 38px #c084fc55,0 18px 30px -12px #ec4899aa}
+.ax-orb.ax-orb-hero .ax-dream{font-size:18px}
+.ax-orb.ax-orb-hero .ax-eye::after{border-top-width:3px}.ax-orb.ax-orb-hero .ax-brow{border-top-width:2.5px}
+/* Bienvenida tipo tarjeta de cristal */
+.ax-welcome .ax-hero{display:flex;align-items:center;gap:clamp(14px,3vw,34px);padding:clamp(14px,2.5vw,26px);border:1px solid #c084fc55;border-radius:16px;
+ background:radial-gradient(ellipse at 18% 40%,#c084fc2e,transparent 55%),radial-gradient(ellipse at 90% 100%,#ec48991f,transparent 60%),#160f33cc;box-shadow:0 0 0 1px #ffffff08 inset,0 10px 40px -18px #a855f7}
+.ax-welcome .ax-hello-mark{display:none}
+.ax-hero-copy{display:grid;gap:6px;min-width:0;padding-left:clamp(0px,2vw,22px);border-left:1px solid #c084fc44}
+.ax-hero-copy h3{margin:0;font-size:clamp(20px,2.6vw,30px);line-height:1.15;color:#fff}
+.ax-hero-sub{margin:0;font-size:clamp(15px,1.9vw,22px);color:#c4b5fd}
+.ax-hero-line{display:block;height:2px;width:min(260px,80%);margin:4px 0 2px;border-radius:2px;background:linear-gradient(90deg,transparent,#c084fc,#f0abfc,transparent);box-shadow:0 0 10px #c084fc}
+.ax-hero-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:10px;margin-top:12px}
+.ax-hero-card{display:flex;align-items:center;gap:12px;min-width:0;padding:12px 14px;border:1px solid #c084fc55;border-radius:14px;background:linear-gradient(135deg,#2a1b52cc,#1a1238cc);color:#f5f3ff;text-decoration:none;transition:border-color .2s,transform .2s}
+.ax-hero-card:hover{border-color:#e9a8ff;transform:translateY(-1px)}.ax-hero-card:focus-visible{outline:2px solid #f0abfc;outline-offset:2px}
+.ax-hero-card>svg:last-child{margin-left:auto;width:16px;height:16px;color:#c4b5fd}
+.ax-hero-ico{display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:10px;background:#3b2a6b;color:#e9d5ff}.ax-hero-ico svg{width:20px;height:20px}
+.ax-hero-card>span:nth-child(2){display:flex;align-items:baseline;gap:8px;min-width:0}
+.ax-hero-card strong{font-size:24px;line-height:1;color:#fff;font-variant-numeric:tabular-nums}.ax-hero-card strong+span{font-size:14px;font-weight:600;overflow-wrap:anywhere}
+.ax-hero-card[data-zero=true]{opacity:.8}
+.ax-hero-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:8px;margin-top:10px}
+body[data-page=dashboard] .ax-hero-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;margin:0;padding:8px 12px;border:1px solid #c084fc44;border-radius:12px;background:#1d1540;color:#ede9fe;font-size:13px;font-weight:600;text-decoration:none;cursor:pointer}
+body[data-page=dashboard] .ax-hero-btn:hover{border-color:#e9a8ff;background:#271c55}.ax-hero-btn svg{width:17px;height:17px;color:#d8b4fe}
+.ax-hero-btn:focus-visible{outline:2px solid #f0abfc;outline-offset:2px}
+/* Escritura: botón de enviar rosado y pie corporativo */
+body[data-page=dashboard] .ax .ax-send{border-radius:50%;background:linear-gradient(135deg,#f472b6,#c026d3);border-color:transparent;box-shadow:0 6px 18px -6px #ec4899}
+body[data-page=dashboard] .ax .ax-send:hover{background:linear-gradient(135deg,#f9a8d4,#d946ef)}
+.ax-foot{margin:6px 0 0;text-align:center;font-size:11.5px;color:#a78bfa;letter-spacing:.02em}
+.ax-presline{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}.ax-edition{font-size:11.5px;color:#c4b5fd}.ax-edition::before{content:"· "}
+@media(max-width:520px){.ax-welcome .ax-hero{flex-direction:column;text-align:center}.ax-hero-copy{padding-left:0;border-left:0;justify-items:center}}
+@media(prefers-reduced-motion:reduce){.ax-hero-card,.ax-hero-btn{transition:none}.ax-hero-card:hover{transform:none}}
+.ax-orb .ax-face{inset:24% 17% 15%;gap:0 14%}
+.ax-orb .ax-eye{width:70%;height:86%}
+.ax-orb[data-state=idle] .ax-mouth,.ax-orb[data-state=success] .ax-mouth,.ax-orb[data-state=waking] .ax-mouth{width:28%;height:64%;border-radius:18% 18% 50% 50%/14% 14% 86% 86%;
+ background:radial-gradient(ellipse at 50% 112%,#ff9fd0 0%,#f06aa8 38%,transparent 44%),#6b1d47}
+.ax-welcome .ax-hero-sub{margin:0;font-size:clamp(16px,1.9vw,22px);font-weight:500;color:#c4b5fd}
+.ax-welcome .ax-hero-copy h3{font-weight:800;letter-spacing:-.01em}

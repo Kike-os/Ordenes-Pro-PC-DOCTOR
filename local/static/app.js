@@ -9172,12 +9172,14 @@ async function renderAdminAdi(){
  side.setAttribute('aria-label','Historial de conversaciones');rail.setAttribute('aria-label','Estado operativo e Insights');main.setAttribute('aria-label','Conversación con ADI');
  const chat=main;
  // ── Encabezado: estados reales (servicio verificado por el servidor, conexión y última actualización)
- const head=el('header',undefined,'ax-head'),idBox=el('div',undefined,'ax-id'),orb=el('span',undefined,'ai-orb ax-orb');orb.dataset.state='idle';orb.setAttribute('aria-hidden','true');
- const face=el('span',undefined,'ax-face');
- face.append(el('span',undefined,'ax-eye'),el('span',undefined,'ax-eye'),el('span',undefined,'ax-mouth'));
- const dream=el('span','Zzz','ax-dream');
- orb.append(face,el('i'),el('i'),dream);
- const names=el('div',undefined,'ax-names'),eyebrow=el('small','PC-DOCTOR S.A.','ax-eyebrow'),chatTitle=el('h2','ADI Assistant Premium 5.0');names.append(eyebrow,chatTitle);idBox.append(orb,names);
+ // ADI Crystal Pink (v1.25.6, según la imagen de referencia de administración): esfera de cristal con cejas, ojos con iris y pestañas,
+ // mejillas, boca, burbujas de pensamiento y Zzz. El mismo avatar se usa en el encabezado y, grande, en la bienvenida; ambos siguen el estado.
+ const makeOrb=extra=>{const o=el('span',undefined,'ai-orb ax-orb'+(extra?' '+extra:''));o.dataset.state='idle';o.setAttribute('aria-hidden','true');
+  const f=el('span',undefined,'ax-face');f.append(el('span',undefined,'ax-brow'),el('span',undefined,'ax-brow'),el('span',undefined,'ax-eye'),el('span',undefined,'ax-eye'),el('span',undefined,'ax-mouth'));
+  const think=el('span',undefined,'ax-think');think.append(el('b'),el('b'),el('b'));o.append(f,el('i'),el('i'),el('span','Zzz','ax-dream'),think);return o;};
+ let heroLive=null;
+ const head=el('header',undefined,'ax-head'),idBox=el('div',undefined,'ax-id'),orb=makeOrb();
+ const names=el('div',undefined,'ax-names'),eyebrow=el('small','PC-DOCTOR S.A.','ax-eyebrow'),chatTitle=el('h2','ADI · Asistente inteligente');chatTitle.title='ADI Assistant Premium 5.0';names.append(eyebrow,chatTitle);idBox.append(orb,names);
  const pills=el('div',undefined,'ax-pills'),servicePill=el('span','Comprobando…','ax-pill'),connPill=el('span','Conectando…','ax-pill ax-conn'),safePill=el('span',undefined,'ax-pill ax-safe');servicePill.dataset.level='gris';servicePill.setAttribute('role','status');
  safePill.append(systemIcon(axI.shield),el('span','Solo lectura'));safePill.title='ADI consulta y recomienda. No modifica órdenes, pagos, facturas, mensajes ni configuración.';pills.append(servicePill,connPill,safePill);names.append(pills);
  const tools=el('div',undefined,'ax-tools'),iconBtn=(label,icon,run,extra='')=>{const b=button('',run,'ax-icon '+extra);b.setAttribute('aria-label',label);b.title=label;b.append(systemIcon(icon));return b;};
@@ -9185,13 +9187,13 @@ async function renderAdminAdi(){
  const prefsButton=iconBtn('Preferencias de sonido y voz',ic.gear,()=>{panel.hidden=!panel.hidden;prefsButton.setAttribute('aria-expanded',String(!panel.hidden));}),fullBtn=iconBtn('Pantalla completa (ADI Executive Workspace)',axI.full,()=>toggleFull());
  sideBtn.setAttribute('aria-controls','ax-side');railBtn.setAttribute('aria-controls','ax-rail');railBtn.setAttribute('aria-expanded','false');prefsButton.setAttribute('aria-expanded','false');fullBtn.setAttribute('aria-pressed','false');
  tools.append(sideBtn,railBtn,prefsButton,fullBtn);head.append(idBox,tools);
- const presenceEvents=new AbortController(),state=el('span','Disponible','ax-presence');state.setAttribute('role','status');names.append(state);
+ const presenceEvents=new AbortController(),state=el('span','Disponible','ax-presence');state.setAttribute('role','status');const presLine=el('span',undefined,'ax-presline');presLine.append(state,el('small','Premium 5.0','ax-edition'));names.append(presLine);
  const labels={idle:'Disponible',listening:'Escuchando',consulting:'Pensando',speaking:'Comunicando',working:'Trabajando',rest:'Descansando',tired:'Cansada',sleep:'Durmiendo',waking:'Despertando',error:'Alerta',success:'Éxito',concern:'Preocupada',surprise:'Sorprendida'};
  let presence='idle',activityAt=Date.now(),presenceUntil=0;
  function setPresence(value,hold=0){
   presenceUntil=hold?Date.now()+hold:0;
   if(presence===value)return;
-  presence=value;orb.dataset.state=value;state.textContent=labels[value];
+  presence=value;orb.dataset.state=value;for(const o of shell.querySelectorAll('.ax-orb-hero'))o.dataset.state=value;state.textContent=labels[value];
  }
  function clearPresence(value){if(presence===value)setPresence('idle');}
  function noteActivity(){
@@ -9265,7 +9267,7 @@ async function renderAdminAdi(){
  ops.append(forecast);
  let live=null;const card=(label,value,icon,href,hint,tone)=>{const a=el('a',undefined,'ax-card');a.href=href;a.title=label+': '+hint+'. Abrir el detalle';if(tone)a.dataset.tone=tone;const t=el('span'),v=el('strong',String(value));if(!/^[\d.,\s$%-]+$/.test(String(value)))v.dataset.text='';t.append(v,el('span',label),el('small',hint));a.append(systemIcon(icon),t);a.setAttribute('aria-label',label+': '+value+'. '+hint);return a;};
  let lastExtra={};
- const paintLive=(data,extra)=>{if(!data)return;if(extra)lastExtra=extra;live=data;const s=data.statuses,ready=s.listo+s.espera_entrega,waiting=s.esperando_cliente+s.presupuesto+data.chats_waiting+data.appointments_requested,processing=s.diagnostico+s.reparacion+s.pruebas+(s.esperando_repuesto||0),x=lastExtra;
+ const paintLive=(data,extra)=>{if(!data)return;if(extra)lastExtra=extra;live=data;fillHero(data);const s=data.statuses,ready=s.listo+s.espera_entrega,waiting=s.esperando_cliente+s.presupuesto+data.chats_waiting+data.appointments_requested,processing=s.diagnostico+s.reparacion+s.pruebas+(s.esperando_repuesto||0),x=lastExtra;
   opsGrid.replaceChildren(card('Órdenes activas',data.active,ic.active,'#orders?active=1','Sin entregar'),card('En procesamiento',processing,ic.work,'#orders?active=1','Diagnóstico, reparación y pruebas'),
    card('Equipos listos',ready,ic.ready,'#orders?status=listo','Para entregar',ready?'ok':''),card('Atención pendiente',waiting,ic.wait,'#orders?active=1','Clientes, presupuestos, chats y citas',waiting?'warn':''),
    card('Clientes',data.clients,ic.clients,'#clients',data.clients_review?data.clients_review+' por revisar':'Registrados'),card('Citas de hoy',data.appointments_today,ic.cal,'#appointments',data.next_appointment||'Sin más citas hoy'),
@@ -9337,11 +9339,22 @@ async function renderAdminAdi(){
  function welcome(){const box=el('div',undefined,'ax-welcome'),hello=el('div',undefined,'ax-hello'),mark=el('span',undefined,'ax-hello-mark');mark.append(systemIcon(axI.spark));
   const hour=Number(new Intl.DateTimeFormat('en-US',{timeZone:'America/Guayaquil',hour:'numeric',hourCycle:'h23'}).format(new Date(Date.now()+clockOffset))),greet=hour<12?'Buenos días':hour<19?'Buenas tardes':'Buenas noches';
   const when=new Intl.DateTimeFormat('es-EC',{timeZone:'America/Guayaquil',weekday:'long',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'}).format(new Date(Date.now()+clockOffset));
-  const copy=el('div');copy.append(el('h3',greet+', '+currentUser.name.split(' ')[0]),el('p','Consulto órdenes, finanzas, cartera, atención al cliente, inventario e infraestructura con datos reales del sistema. Solo lectura: recomiendo, no ejecuto cambios.'),el('small','Hora de Ecuador: '+when,'ax-muted'));hello.append(mark,copy);
+  const big=makeOrb('ax-orb-hero');big.dataset.state=presence;
+  const copy=el('div',undefined,'ax-hero-copy');copy.append(el('h3','¡'+greet+', '+currentUser.name.split(' ')[0]+'!'),el('p','Estoy aquí para ayudarte.','ax-hero-sub'),el('i',undefined,'ax-hero-line'),
+   el('small','Consulto datos reales del sistema · solo lectura: recomiendo, no ejecuto cambios · '+when,'ax-muted'));hello.classList.add('ax-hero');hello.append(big,copy);
+  const chev='m9 18 6-6-6-6',heroCard=(key,icon,label,href)=>{const a=el('a',undefined,'ax-hero-card');a.href=href;a.dataset.k=key;const ico=el('span',undefined,'ax-hero-ico');ico.append(systemIcon(icon));
+   const t=el('span');t.append(el('strong','—'),el('span',label));a.append(ico,t,systemIcon(chev));return a;};
+  const cards=el('div',undefined,'ax-hero-cards');cards.append(heroCard('citas',ic.cal,'Citas de hoy','#appointments'),heroCard('vencidas',axI.alert,'Entregas vencidas','#orders?active=1'));
+  const quick=el('div',undefined,'ax-hero-actions');for(const[label,icon,go]of [['Ver citas',ic.cal,'#appointments'],['Revisar órdenes',ic.active,'#orders?active=1']]){const a=el('a',undefined,'ax-hero-btn');a.href=go;a.append(systemIcon(icon),el('span',label));quick.append(a);}
+  const lab=button('',()=>ask('Consulta técnica: BIOS y UEFI'),'ax-hero-btn');lab.append(systemIcon(ic.work),el('span','Laboratorio BIOS'));quick.append(lab);
+  setTimeout(()=>fillHero(heroLive),0);
   const sug=el('div',undefined,'ax-suggest');sug.setAttribute('aria-label','Consultas sugeridas');for(const text of suggestions()){const b=button('',()=>ask(text),'ax-chip');b.append(systemIcon(axI.spark),el('span',text));sug.append(b);}
   const deps=el('div',undefined,'ax-deps');for(const[title,icon,items]of departments){const d=el('section',undefined,'ax-dep'),h=el('h4');h.append(systemIcon(icon),el('span',title));const list=el('div',undefined,'ax-dep-items');
    for(const[label,target]of items){if(target.startsWith('#')){const a=el('a',label,'ax-dep-item ax-dep-link');a.href=target;a.title='Abrir el módulo';list.append(a);}else{const b=button(label,()=>ask(target),'ax-dep-item');b.title=target;list.append(b);}}d.append(h,list);deps.append(d);}
-  box.append(hello,el('h4','Consultas sugeridas','ax-section'),sug,el('h4','Accesos por departamento','ax-section'),deps);return box;}
+  box.append(hello,cards,quick,el('h4','Consultas sugeridas','ax-section'),sug,el('h4','Accesos por departamento','ax-section'),deps);return box;}
+ // Tarjetas de la bienvenida con los mismos datos reales del monitor (sin estimaciones); «—» mientras no hay datos.
+ function fillHero(data){heroLive=data||heroLive;if(!heroLive)return;const put=(k,v)=>{const a=shell.querySelector('.ax-hero-card[data-k="'+k+'"]');if(!a)return;a.querySelector('strong').textContent=String(v??'—');a.dataset.zero=String(!v);};
+  put('citas',heroLive.appointments_today);put('vencidas',heroLive.overdue);}
  // Respuesta con formato seguro (sin HTML del modelo): títulos, negritas, listas, tablas con gráfico de barras de los datos reales y enlaces a órdenes.
  const inline=(text,into)=>{const parts=String(text).split(/(\*\*[^*]+\*\*|`[^`]+`|PCD-\d{8}-\d{4,})/g);for(const p of parts){if(!p)continue;if(/^\*\*[^*]+\*\*$/.test(p))into.append(el('strong',p.slice(2,-2)));else if(/^`[^`]+`$/.test(p))into.append(el('code',p.slice(1,-1)));else if(/^PCD-\d{8}-\d{4,}$/.test(p)){const a=el('a',p,'ax-ref');a.href='#orders?q='+encodeURIComponent(p);into.append(a);}else into.append(p);}return into;};
  const num=v=>{const t=String(v).replace(/[$\s]/g,'');if(!/^-?[\d.,]+%?$/.test(t))return null;const n=Number(t.replace(/%$/,'').replace(/\.(?=\d{3}(\D|$))/g,'').replace(',','.'));return Number.isFinite(n)?n:null;};
@@ -9385,7 +9398,7 @@ async function renderAdminAdi(){
  async function openConversation(id){const load=++conversationLoad;ticket++;working(false);stopDictation();stopSpeech();if(matchMedia('(max-width:900px)').matches&&prefs.side&&shell.dataset.side!=='hidden'){prefs.side=false;paintSide();}if(!id){setCurrent(null);log.replaceChildren(welcome());loadHistory();input.focus();return;}try{const data=await api('/api/adi/conversations/'+id);if(load!==conversationLoad||!shell.isConnected)return;setCurrent({id:data.conversation.id,title:data.conversation.title});log.replaceChildren();data.messages.forEach(message=>bubble(message,false));stick(true);loadHistory();}catch(error){if(load!==conversationLoad||!shell.isConnected)return;setCurrent(null);log.replaceChildren(welcome());loadHistory();}}
  // ── Compositor
  const form=el('form',undefined,'ax-composer');form.dataset.noAdi='';const input=el('textarea'),bar=el('div',undefined,'ax-bar'),hint=el('small','Enter para enviar · Shift+Enter para nueva línea','ax-hint'),count=el('small','','ax-count'),send=el('button','','primary ax-send'),halt=el('button','','ax-stop');
- input.setAttribute('aria-label','Mensaje para ADI');input.placeholder='Pregunta a ADI sobre el taller, BIOS, electrónica, informática o administración…';input.maxLength=2000;input.rows=2;input.autocomplete='off';input.setAttribute('enterkeyhint','send');
+ input.setAttribute('aria-label','Mensaje para ADI');input.placeholder='Conversa conmigo…';input.title='Pregunta sobre el taller, BIOS, electrónica, informática o administración';input.maxLength=2000;input.rows=2;input.autocomplete='off';input.setAttribute('enterkeyhint','send');
  send.type='submit';send.setAttribute('aria-label','Enviar mensaje');send.title='Enviar';send.append(systemIcon(ic.send));halt.type='button';halt.hidden=true;halt.append(systemIcon(axI.square),el('span','Detener'));halt.setAttribute('aria-label','Detener la respuesta');
  // El editor arranca compacto y crece con el texto hasta 200 px; después desplaza su contenido.
  const draftKey='ordenes-pro:adi-draft:'+currentUser.username;let draftTimer=null;try{input.value=sessionStorage.getItem(draftKey)||'';}catch{}
@@ -9468,7 +9481,7 @@ async function renderAdminAdi(){
   await run({message:text,conversation_id:current?String(current.id):''},{mine,text});}
  async function regenerate(node){if(busy||!current)return;await run({message:'regenerar',conversation_id:String(current.id),regenerate:true},{replace:node});}
  form.onsubmit=event=>{event.preventDefault();ask(input.value);};
- main.append(head,panel,log,form);
+ main.append(head,panel,log,form,el('p','ADI Living Intelligence · PC-DOCTOR S.A.','ax-foot'));
  // ── Pantalla completa (ADI Executive Workspace) y paneles
  const paintSide=()=>{shell.dataset.side=prefs.side?'':'hidden';sideBtn.setAttribute('aria-expanded',String(!!prefs.side));};
  const toggleFull=force=>{const on=force??shell.dataset.full!=='true';shell.dataset.full=String(on);fullBtn.setAttribute('aria-pressed',String(on));fullBtn.title=on?'Salir de pantalla completa (Escape)':'Pantalla completa (ADI Executive Workspace)';document.body.classList.toggle('ax-full-on',on);fit();if(on)input.focus();};

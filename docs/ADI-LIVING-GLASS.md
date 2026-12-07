@@ -32,4 +32,7 @@ La prueba de interfaz se amplió para comprobar el símbolo de sueño, el iris y
   antes de hablar y la voz antes de escuchar, cambio de conversación/pestaña o salida detienen la voz, las respuestas de solicitudes
   canceladas se descartan y la lectura automática es breve y viene desactivada.
 - Pendiente con hardware real: probar micrófono y voz en un equipo con altavoces (el entorno de pruebas usa voz y reconocimiento simulados).
-- No se incluyó la imagen de referencia del avatar: el pedido la menciona, pero no llegó adjunta.
+- Diseño ajustado a la **imagen de referencia** enviada por administración el 07/12/2026: avatar Crystal Pink (cejas, iris con brillos y
+  pestañas, mejillas, sonrisa en «D», burbujas de pensamiento, Zzz), bienvenida con avatar grande y saludo, tarjetas con datos reales, accesos
+  rápidos, «Conversa conmigo…» y pie «ADI Living Intelligence · PC-DOCTOR S.A.». La barra lateral de la imagen es ilustrativa: se conserva
+  la navegación actual de Órdenes Pro.

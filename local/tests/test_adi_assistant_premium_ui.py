@@ -49,15 +49,15 @@ class AssistantBrowser(unittest.TestCase):
                     if width == 1366:
                         page.clock.install()
                     page.goto(base + '/#adi')
-                    expect(page.get_by_role('heading', name='ADI Assistant Premium 5.0')).to_be_visible()
+                    expect(page.get_by_role('heading', name='ADI · Asistente inteligente')).to_be_visible()
                     status = page.locator('.ax-presence')
                     expect(status).to_have_text('Disponible')
-                    self.assertEqual(page.locator('.ax-orb').evaluate("n=>getComputedStyle(n).animationName"), 'none')
-                    self.assertEqual(page.locator('.ax-eye').count(), 2)
-                    self.assertIn('radial-gradient', page.locator('.ax-eye').first.evaluate(
+                    self.assertEqual(page.locator('.ax-head .ax-orb').evaluate("n=>getComputedStyle(n).animationName"), 'none')
+                    self.assertEqual(page.locator('.ax-head .ax-eye').count(), 2)
+                    self.assertIn('radial-gradient', page.locator('.ax-head .ax-eye').first.evaluate(
                         'n=>getComputedStyle(n).backgroundImage'))
-                    expect(page.locator('.ax-dream')).to_have_css('opacity', '0')
-                    self.assertEqual(page.locator('.ax-eye').first.evaluate(
+                    expect(page.locator('.ax-head .ax-dream')).to_have_css('opacity', '0')
+                    self.assertEqual(page.locator('.ax-head .ax-eye').first.evaluate(
                         "n=>getComputedStyle(n).animationName"), 'none')
                     self.assertTrue(page.locator('.ax-head').evaluate('n=>n.scrollWidth<=n.clientWidth'))
                     full = page.get_by_role('button', name='Pantalla completa (ADI Executive Workspace)')
@@ -77,8 +77,9 @@ class AssistantBrowser(unittest.TestCase):
                         expect(status).to_have_text('Cansada')  # 120 s: cansancio con bostezo
                         page.clock.fast_forward(70000)
                         expect(status).to_have_text('Durmiendo')
-                        expect(page.locator('.ax-dream')).to_have_css('opacity', '1')
-                        expect(page.locator('.ax-eye').first).to_have_css('animation-name', 'none')
+                        expect(page.locator('.ax-orb-hero')).to_have_attribute('data-state', 'sleep')  # el avatar grande sigue el mismo estado
+                        expect(page.locator('.ax-head .ax-dream')).to_have_css('opacity', '1')
+                        expect(page.locator('.ax-head .ax-eye').first).to_have_css('animation-name', 'none')
                         page.wait_for_timeout(400)
                         with page.expect_request(lambda req: req.url.endswith('/api/adi/admin')):
                             page.clock.run_for(31000)
