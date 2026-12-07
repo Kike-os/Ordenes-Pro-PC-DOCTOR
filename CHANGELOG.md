@@ -4,6 +4,24 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.25.7 — 2026-12-07 10:14 (UTC-05:00)
+
+ADI Executive Living Intelligence 5.0: diseño aprobado de la bienvenida, motor de sueño con cansancio y voz más segura sobre el avatar 3D Crystal.
+
+### Nuevas funcionalidades
+
+- Bienvenida de ADI según el diseño aprobado: avatar grande de cristal, saludo, tarjetas con datos reales (citas de hoy, entregas vencidas), accesos rápidos (Ver citas, Revisar órdenes, Laboratorio BIOS) y campo «Conversa conmigo…» con envío rosado.
+- ADI Smart Sleep: reposo (45 s), cansancio con bostezo (120 s) y sueño con ojos cerrados y Zzz (180 s), configurables en Preferencias; despierta con cualquier interacción o alerta, sin activar el micrófono.
+
+### Mejoras realizadas
+
+- Voz de ADI: lectura automática opcional y breve, que se cancela al escribir, al cambiar de conversación o de pestaña; micrófono y voz nunca se superponen.
+- Conocimiento técnico de ADI ampliado (Intel, Texas Instruments, Microsoft); pide modelo, revisión de placa y mediciones cuando faltan datos. Un solo motor 3D activo para no duplicar consumo gráfico.
+
+### Errores corregidos
+
+- Las tarjetas del monitor de ADI con valores de texto (por ejemplo, «Habilitado») ya no se muestran con letra gigante ni se cortan.
+
 ## v1.25.6 — 2026-12-06 14:27 (UTC-05:00)
 
 ADI Crystal en el asistente público y administrativo

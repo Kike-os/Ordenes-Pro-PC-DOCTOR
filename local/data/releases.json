@@ -8,6 +8,30 @@
   },
   "releases": [
     {
+      "version": "1.25.7",
+      "date": "2026-12-07T10:14:30-05:00",
+      "type": "patch",
+      "status": "publicada",
+      "summary": "ADI Executive Living Intelligence 5.0: diseño aprobado de la bienvenida, motor de sueño con cansancio y voz más segura sobre el avatar 3D Crystal.",
+      "changes": {
+        "features": [
+          "Bienvenida de ADI según el diseño aprobado: avatar grande de cristal, saludo, tarjetas con datos reales (citas de hoy, entregas vencidas), accesos rápidos (Ver citas, Revisar órdenes, Laboratorio BIOS) y campo «Conversa conmigo…» con envío rosado.",
+          "ADI Smart Sleep: reposo (45 s), cansancio con bostezo (120 s) y sueño con ojos cerrados y Zzz (180 s), configurables en Preferencias; despierta con cualquier interacción o alerta, sin activar el micrófono."
+        ],
+        "improvements": [
+          "Voz de ADI: lectura automática opcional y breve, que se cancela al escribir, al cambiar de conversación o de pestaña; micrófono y voz nunca se superponen.",
+          "Conocimiento técnico de ADI ampliado (Intel, Texas Instruments, Microsoft); pide modelo, revisión de placa y mediciones cuando faltan datos. Un solo motor 3D activo para no duplicar consumo gráfico."
+        ],
+        "fixes": [
+          "Las tarjetas del monitor de ADI con valores de texto (por ejemplo, «Habilitado») ya no se muestran con letra gigante ni se cortan."
+        ],
+        "security": [],
+        "performance": []
+      },
+      "published_by": "Kike-os",
+      "authorized_by": "Kike-os"
+    },
+    {
       "version": "1.25.6",
       "date": "2026-12-06T14:27:51-05:00",
       "type": "patch",
