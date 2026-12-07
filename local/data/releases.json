@@ -18,7 +18,8 @@
           "Avatar ADI Crystal según la imagen aprobada: ojos azules con brillos, pestañas, cejas y sonrisa abierta; al dormir cierra los ojos también en equipos sin aceleración gráfica."
         ],
         "improvements": [
-          "El avatar 3D se dibuja con la resolución de su tamaño real: nítido en la bienvenida y liviano en equipos modestos."
+          "El avatar 3D se dibuja con la resolución de su tamaño real: nítido en la bienvenida y liviano en equipos modestos.",
+          "Avatar de ADI más contenido (encabezado 64 px, bienvenida hasta 130 px): los accesos rápidos se ven sin desplazarse."
         ],
         "fixes": [],
         "security": [],

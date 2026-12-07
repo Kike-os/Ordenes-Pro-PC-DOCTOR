@@ -15,6 +15,7 @@ Avatar ADI Crystal con ojos azules, cejas y sonrisa abierta, fiel a la imagen ap
 ### Mejoras realizadas
 
 - El avatar 3D se dibuja con la resolución de su tamaño real: nítido en la bienvenida y liviano en equipos modestos.
+- Avatar de ADI más contenido (encabezado 64 px, bienvenida hasta 130 px): los accesos rápidos se ven sin desplazarse.
 
 ## v1.25.7 — 2026-12-07 10:14 (UTC-05:00)
 

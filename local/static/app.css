@@ -15666,3 +15666,9 @@ body[data-page=dashboard] .ax .ax-send:hover{background:linear-gradient(135deg,#
 .ax-orb-hero[data-state=sleep]:not([data-crystal]) .adi-crystal-nap{opacity:1}
 .ax-orb-hero[data-state=sleep]:not([data-crystal]) .adi-crystal-still:not(.adi-crystal-nap){opacity:0}
 .ax-orb.ax-orb-hero[data-state=sleep] .adi-crystal-nap{filter:none;transform:scale(1.18)}
+/* v1.25.8 · tamaño del avatar más contenido (pedido de administración). */
+.ax-head .ax-orb.ai-orb{width:64px;height:64px}
+.ax-orb.ax-orb-hero.adi-crystal-ready,.ax-orb.ax-orb-hero.ai-orb{width:clamp(84px,12vw,130px);height:clamp(84px,12vw,130px)}
+.ax-orb.ax-orb-hero .adi-crystal-still,.ax-orb.ax-orb-hero[data-crystal] .adi-crystal-canvas{transform:scale(1.08)}
+.ax-orb.ax-orb-hero[data-state=sleep] .adi-crystal-nap{transform:scale(1.08)}
+@media(max-width:520px){.ax-head .ax-orb.ai-orb{width:44px;height:44px}}
