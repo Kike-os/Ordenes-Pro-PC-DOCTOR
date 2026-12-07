@@ -9518,7 +9518,7 @@ async function renderAdminAdi(){
  const ic={active:'M15 2H9a1 1 0 0 0-1 1v2a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V3a1 1 0 0 0-1-1z M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2 M12 11h4 M12 16h4 M8 11h.01 M8 16h.01',work:'M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z',ready:'M16 16l2 2 4-4 M21 10V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l2-1.14 M3.29 7 12 12l8.71-5 M12 22V12',wait:'M7.9 20A9 9 0 1 0 4 16.1L2 22z M8 12h.01 M12 12h.01 M16 12h.01',clients:'M18 21a8 8 0 0 0-16 0 M15 8a5 5 0 1 1-10 0 5 5 0 0 1 10 0 M22 20c0-3.37-2-6.5-4-8a5 5 0 0 0-.45-8.3',cal:'M8 2v4 M16 2v4 M3 10h18 M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z M9 16l2 2 4-4',gear:'M20 7h-9 M14 17H5 M17 20a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M7 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',mic:'M12 19v3 M19 10v2a7 7 0 0 1-14 0v-2 M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z',send:'M14.5 21.7a.5.5 0 0 0 .9 0l6.5-19a.5.5 0 0 0-.6-.6l-19 6.5a.5.5 0 0 0 0 .9l8 3.2a2 2 0 0 1 1 1.1z M21.9 2.1 11 13.1',play:'M11 4.7a.7.7 0 0 0-1.2-.5L6.4 7.6a1.4 1.4 0 0 1-1 .4H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.4a1.4 1.4 0 0 1 1 .4l3.4 3.4a.7.7 0 0 0 1.2-.5z M16 9a5 5 0 0 1 0 6 M19.4 18.4a9 9 0 0 0 0-12.7',stop:'M5 5h14v14H5z',plus:'M5 12h14 M12 5v14',edit:'M12 20h9 M16.4 3.6a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z',trash:'M3 6h18 M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6 M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2'};
  const titleIcon=el('span',undefined,'system-title-icon');titleIcon.append(systemIcon(brain));$('module-title').prepend(titleIcon);
  // Preferencias de sonido y voz, propias de cada usuario en este navegador.
- const prefsKey='ordenes-pro:adi-prefs:'+currentUser.username,convKey='ordenes-pro:adi-conv:'+currentUser.username;let prefs={sent:false,answer:true,error:true,volume:.5,restSec:45,tiredSec:120,sleepSec:180,autoRead:false,remoteVoice:false,rate:1,voiceVolume:1,micOk:false,side:true,history:innerWidth>980};try{prefs=Object.assign(prefs,JSON.parse(localStorage.getItem(prefsKey)||'{}'));}catch{}const savePrefs=()=>{try{localStorage.setItem(prefsKey,JSON.stringify(prefs));}catch{}};
+ const prefsKey='ordenes-pro:adi-prefs:'+currentUser.username,convKey='ordenes-pro:adi-conv:'+currentUser.username;let prefs={sent:false,answer:true,error:true,volume:.5,restSec:45,tiredSec:120,sleepSec:180,restMin:2,sleepMin:5,dreamMin:15,dreams:true,winks:true,wakeOnAlert:true,autoRead:false,remoteVoice:false,rate:1,voiceVolume:1,micOk:false,side:true,history:innerWidth>980};try{prefs=Object.assign(prefs,JSON.parse(localStorage.getItem(prefsKey)||'{}'));}catch{}const savePrefs=()=>{try{localStorage.setItem(prefsKey,JSON.stringify(prefs));}catch{}};
  // La velocidad inicial pasó de 1 a 1,12: quien conservaba el valor anterior por defecto recibe el nuevo una sola vez.
  // La voz vuelve a un ritmo natural; conserva velocidades personalizadas.
  if(!prefs.livingVoiceTuned){if(prefs.rate===1.12)prefs.rate=1;prefs.livingVoiceTuned=true;savePrefs();}
@@ -9633,7 +9633,8 @@ async function renderAdminAdi(){
  let heroLive=null;
  const heroAvatar=()=>{const o=el('span',undefined,'ai-orb ax-orb ax-orb-hero adi-crystal-ready');o.dataset.state=presence;o.setAttribute('aria-hidden','true');
   const img=el('img',undefined,'adi-crystal-still');img.alt='';img.decoding='async';img.src='/static/adi-crystal/adi.webp?v=5.2';
-  const nap=el('img',undefined,'adi-crystal-still adi-crystal-nap');nap.alt='';nap.decoding='async';nap.loading='lazy';nap.src='/static/adi-crystal/adi-sleep.webp?v=5.2';o.append(img,nap,el('span','Zzz','ax-dream'));return o;};
+  const nap=el('img',undefined,'adi-crystal-still adi-crystal-nap');nap.alt='';nap.decoding='async';nap.loading='lazy';nap.src='/static/adi-crystal/adi-sleep.webp?v=5.2';const cup=el('span',undefined,'ax-cup'),pillow=el('span',undefined,'ax-pillow'),dreams=el('span',undefined,'ax-dreams');cup.append(systemIcon('M17 8h1a4 4 0 0 1 0 8h-1 M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4z M6 2v2 M10 2v2 M14 2v2'));
+  for(const g of ['★','♥','★'])dreams.append(el('i',g));o.append(pillow,img,nap,el('span','Zzz','ax-dream'),cup,dreams);return o;};
  const head=el('header',undefined,'ax-head'),idBox=el('div',undefined,'ax-id'),orb=el('span',undefined,'ai-orb ax-orb');orb.dataset.state='idle';orb.setAttribute('aria-hidden','true');
  const face=el('span',undefined,'ax-face');
  face.append(el('span',undefined,'ax-eye'),el('span',undefined,'ax-eye'),el('span',undefined,'ax-mouth'));
@@ -9649,7 +9650,8 @@ async function renderAdminAdi(){
  sideBtn.setAttribute('aria-controls','ax-side');railBtn.setAttribute('aria-controls','ax-rail');railBtn.setAttribute('aria-expanded','false');prefsButton.setAttribute('aria-expanded','false');fullBtn.setAttribute('aria-pressed','false');
  tools.append(sideBtn,railBtn,prefsButton,fullBtn);head.append(idBox,tools);
  const presenceEvents=new AbortController(),state=el('span','Disponible','ax-presence');state.setAttribute('role','status');const presLine=el('span',undefined,'ax-presline');presLine.append(state,el('small','Living Intelligence 5.0','ax-edition'));names.append(presLine);
- const labels={idle:'Disponible',listening:'Escuchando',consulting:'Pensando',speaking:'Comunicando',working:'Trabajando',rest:'Descansando',tired:'Cansada',sleep:'Durmiendo',waking:'Despertando',error:'Alerta',success:'Éxito',concern:'Preocupada',surprise:'Sorprendida'};
+ const labels={idle:'Disponible',listening:'Escuchando',consulting:'Pensando',speaking:'Comunicando',working:'Trabajando',rest:'Descansando',tired:'Cansada',sleep:'Durmiendo',dream:'Soñando',waking:'Despertando',happy:'Feliz',greeting:'Saludando',excited:'Celebrando',error:'Alerta',success:'Éxito',concern:'Preocupada',surprise:'Sorprendida'};
+ const BUSY=new Set(['listening','consulting','speaking','working']),RESTING=new Set(['rest','tired','sleep']),CALM=new Set(['idle','happy','greeting','success']);
  let presence='idle',activityAt=Date.now(),presenceUntil=0,crystal,paintActivity=null;
  function readCrystal(now=performance.now()){
   let jaw=0;
@@ -9660,25 +9662,32 @@ async function renderAdminAdi(){
     jaw=age<330?voiceShape*Math.exp(-age/235)*(.64+.36*Math.sin(age/57)**2)*prefs.voiceVolume:0;
    }
   }
-  return {state:presence,voice:jaw};
+  return {state:presence,voice:jaw,dreaming:orb.dataset.dream==='1',winks:prefs.winks!==false};
  }
  function setPresence(value,hold=0){
   presenceUntil=hold?Date.now()+hold:0;
-  if(presence===value)return;
-  presence=value;orb.dataset.state=value;for(const o of shell.querySelectorAll('.ax-orb-hero'))o.dataset.state=value;state.textContent=labels[value];crystal?.wake();paintActivity?.();
+  const dreaming=value==='dream';if(dreaming)value='sleep';
+  if(presence===value&&dreaming===(orb.dataset.dream==='1'))return;
+  // ADI Emotion Engine 2.0: al terminar de hablar, escuchar o trabajar, el descanso cuenta desde ese momento (nunca descansa mientras tanto).
+  if(BUSY.has(presence)&&!BUSY.has(value))activityAt=Date.now();
+  presence=value;for(const o of [orb,...shell.querySelectorAll('.ax-orb-hero')]){o.dataset.state=value;if(dreaming)o.dataset.dream='1';else delete o.dataset.dream;}
+  state.textContent=labels[dreaming?'dream':value];crystal?.wake();paintActivity?.();
  }
  function clearPresence(value){if(presence===value)setPresence('idle');}
  function noteActivity(){
   activityAt=Date.now();
-  if(['rest','tired','sleep'].includes(presence))setPresence('waking',700);
+  // Despertar en pasos (sin voz): se va el Zzz, abre los ojos, parpadea, recupera la luz y sonríe.
+  if(RESTING.has(presence))setPresence('waking',1600);
  }
  function tickPresence(){
-  if(presenceUntil&&Date.now()>=presenceUntil)setPresence('idle');
-  if(['idle','rest','tired','sleep'].includes(presence)){
-   // ADI Smart Sleep Engine 2.0: reposo, cansancio con bostezo y sueño; tiempos configurables (45/120/180 s por defecto). Solo visual.
-   const sec=k=>Math.max(15,Number(prefs[k])||{restSec:45,tiredSec:120,sleepSec:180}[k])*1000;
-   const elapsed=Date.now()-activityAt,next=elapsed>=sec('sleepSec')?'sleep':elapsed>=sec('tiredSec')?'tired':elapsed>=sec('restSec')?'rest':'idle';
-   if(next!==presence)setPresence(next);
+  if(presenceUntil&&Date.now()>=presenceUntil){const after=presence==='waking'?'happy':'idle';setPresence(after,after==='happy'?1400:0);}
+  if(['idle',...RESTING].includes(presence)){
+   // ADI Smart Sleep System (Premium 6.0): descanso, sueño y sueños animados; minutos configurables (2 / 5 / 15). Solo visual: el monitoreo sigue.
+   const min=(k,d)=>Math.max(.25,Number(prefs[k])||d)*60000,elapsed=Date.now()-activityAt;
+   const rest=min('restMin',2),sleep=Math.max(rest,min('sleepMin',5)),dream=Math.max(sleep,min('dreamMin',15));
+   const next=elapsed>=dream&&prefs.dreams!==false?'dream':elapsed>=sleep?'sleep':elapsed>=rest?'rest':'idle';
+   const now=presence==='sleep'&&orb.dataset.dream==='1'?'dream':presence;
+   if(next!==now)setPresence(next);
   }
  }
  shell.addEventListener('pointerdown',noteActivity);
@@ -9686,12 +9695,12 @@ async function renderAdminAdi(){
  shell.addEventListener('focusin',noteActivity);
  // Cualquier interacción real en Órdenes Pro (no solo dentro de ADI) la despierta; nunca activa el micrófono.
  for(const kind of ['pointerdown','keydown','wheel','touchstart'])document.addEventListener(kind,noteActivity,{capture:true,passive:true,signal:presenceEvents.signal});
- document.addEventListener('pointermove',()=>{if(['rest','tired','sleep'].includes(presence)||Date.now()-activityAt>20000)noteActivity();},{passive:true,signal:presenceEvents.signal});
- const setState=(value,text)=>{setPresence(value,['success','error','concern','surprise'].includes(value)?3500:0);state.title=text;};
+ document.addEventListener('pointermove',()=>{if(RESTING.has(presence)||Date.now()-activityAt>20000)noteActivity();},{passive:true,signal:presenceEvents.signal});
+ const setState=(value,text)=>{setPresence(value,['success','error','concern','surprise','happy','excited','greeting'].includes(value)?3500:0);state.title=text;};
  document.addEventListener('ordenes:notice',event=>{
   if(!shell.isConnected||document.hidden)return;
   const emotional={error:'error',warning:'concern',success:'success'}[event.detail?.kind];
-  if(emotional&&(presence==='idle'||(emotional==='error'&&['rest','sleep','waking'].includes(presence)))){
+  if(emotional&&(CALM.has(presence)||(emotional==='error'&&prefs.wakeOnAlert!==false&&(RESTING.has(presence)||presence==='waking')))){
    if(emotional==='error')activityAt=Date.now();
    setPresence(emotional,1800);
   }
@@ -9702,7 +9711,8 @@ async function renderAdminAdi(){
  // ── Preferencias (sonido y voz) — se conservan las de la versión anterior
  const panel=el('div',undefined,'ai-prefs ax-prefs');panel.hidden=true;const check=(label,key)=>{const wrap=el('label',undefined,'ai-check'),input=el('input');asSwitch(input).type='checkbox';input.checked=!!prefs[key];input.onchange=()=>{prefs[key]=input.checked;savePrefs();if(['remoteVoice','autoRead'].includes(key)&&!input.checked)stopSpeech();if(input.checked&&['sent','answer','error'].includes(key))sound(key);};wrap.append(input,el('span',label));return wrap;},range=(label,key,min,max,step)=>{const wrap=el('label',undefined,'ai-range'),input=el('input');input.type='range';input.min=min;input.max=max;input.step=step;input.value=prefs[key];input.oninput=()=>{prefs[key]=Number(input.value);savePrefs();};wrap.append(el('span',label),input);return wrap;};
  const soundBox=el('fieldset');soundBox.append(el('legend','Sonidos'),check('Respuesta de ADI lista','answer'),check('Mensaje enviado','sent'),check('Error de conexión','error'),range('Volumen','volume',0,1,.05));
- const restBox=el('fieldset');restBox.append(el('legend','Descanso de ADI (segundos sin actividad)'),range('Reposo','restSec',15,300,15),range('Cansancio','tiredSec',30,600,15),range('Sueño','sleepSec',60,900,30));
+ const restBox=el('fieldset');restBox.append(el('legend','Descanso de ADI (minutos sin actividad)'),range('Descanso','restMin',1,10,1),range('Dormida','sleepMin',2,30,1),range('Sueños','dreamMin',5,60,1),
+  check('Sueños animados','dreams'),check('Guiños ocasionales','winks'),check('Despertar ante alertas','wakeOnAlert'));
  const voiceBox=el('fieldset');voiceBox.append(el('legend','Voz'));if(synth){voiceBox.append(check('Leer un resumen breve automáticamente','autoRead'),range('Velocidad','rate',.7,1.4,.05),range('Volumen de voz','voiceVolume',0,1,.05));}else voiceBox.append(el('small','Este navegador no ofrece lectura por voz.','ai-empty-note'));
  voiceBox.append(check('Permitir síntesis remota con el texto de la respuesta','remoteVoice'));
  const revokeMic=button('Revocar permiso de dictado en ADI',()=>{
@@ -9754,7 +9764,7 @@ async function renderAdminAdi(){
  const insightBox=el('section',undefined,'ax-insights'),insightHead=el('header'),insightList=el('div',undefined,'ax-insight-list');const insightsStatus=el('small','','ax-muted');insightsStatus.setAttribute('role','status');insightHead.append(el('h3','Centro de alertas'),insightsStatus);insightBox.append(insightHead,insightList);for(let n=0;n<3;n++)insightList.append(el('div',undefined,'ax-insight ax-skeleton'));rail.append(ops,insightBox);
  const actBox=el('section',undefined,'ax-activity'),actHead=el('header'),actBody=el('div',undefined,'ax-activity-body'),actPic=el('span',undefined,'ax-activity-pic'),actImg=el('img'),actText=el('div',undefined,'ax-activity-text');
  actImg.alt='';actImg.decoding='async';actImg.loading='lazy';actPic.append(actImg);actHead.append(el('h3','Actividad de ADI'));actBody.append(actPic,actText);actBox.append(actHead,actBody);actBox.setAttribute('aria-live','polite');
- paintActivity=()=>{const resting=['rest','tired','sleep'].includes(presence);actBox.dataset.state=presence;const src='/static/adi-crystal/'+(presence==='sleep'?'adi-sleep':'adi')+'.webp?v=5.2';if(actImg.getAttribute('src')!==src)actImg.src=src;
+ paintActivity=()=>{const resting=RESTING.has(presence);actBox.dataset.state=presence;const src='/static/adi-crystal/'+(presence==='sleep'?'adi-sleep':'adi')+'.webp?v=5.2';if(actImg.getAttribute('src')!==src)actImg.src=src;
   actText.replaceChildren(el('strong',resting?'Modo descanso automático':labels[presence]||'Disponible'),el('small',resting?'El monitoreo continúa activo.':'Monitoreo activo · datos reales cada 30 s','ax-muted'));};
  paintActivity();
  const intBox=el('section',undefined,'ax-integrations'),intHead=el('header'),intList=el('ul',undefined,'ax-int-list');intHead.append(el('h3','Estado operativo'),el('small','Última comprobación registrada','ax-muted'));intBox.append(intHead,intList);
@@ -9767,7 +9777,7 @@ async function renderAdminAdi(){
    const signature=JSON.stringify(d.items.map(({detected_at,...item})=>item));
    if(signature===insightsSignature)return;
    insightsSignature=signature;
-   if(d.items.some(item=>item.priority==='critica')&&['idle','rest','sleep','waking'].includes(presence)){
+   if(d.items.some(item=>item.priority==='critica')&&(CALM.has(presence)||(prefs.wakeOnAlert!==false&&(RESTING.has(presence)||presence==='waking')))){
     activityAt=Date.now();setState('error','Hay alertas críticas en el centro de alertas');
    }
    const openKeys=new Set([...insightList.querySelectorAll('details[open]')].map(node=>node.dataset.key));
@@ -9959,7 +9969,7 @@ async function renderAdminAdi(){
   const typing=el('article',undefined,'ax-msg ax-adi ax-typing');typing.append(el('span','Analizando solicitud','ax-typing-text'),el('i'),el('i'),el('i'));log.append(typing);stick(true);setState('consulting','Analizando solicitud…');
   try{const result=await api('/api/adi/admin',payload);if(my!==ticket)return;typing.remove();
    if(replace)replace.remove();const node=bubble({id:result.message_id,role:'adi',content:result.answer,links:result.links,created_at:result.created_at,steps:result.steps,sources:result.sources,consulted_at:result.consulted_at});
-   if(mine&&result.user_message_id)mine.dataset.id=result.user_message_id;setCurrent(result.conversation);paintLive(result.live,null);paintService(result.service);sound('answer');loadHistory();setState(result.source==='documentacion'?'surprise':result.service?.level==='rojo'?'concern':'success','Respuesta lista');if(prefs.autoRead&&node.listen&&!document.hidden&&!recognizer&&compositionAtSend===compositionVersion&&!input.value.trim()&&!replace){
+   if(mine&&result.user_message_id)mine.dataset.id=result.user_message_id;setCurrent(result.conversation);paintLive(result.live,null);paintService(result.service);sound('answer');loadHistory();setState(result.source==='documentacion'?'surprise':result.service?.level==='rojo'?'concern':/\b(gracias|excelente|genial|perfecto)\b/i.test(text||'')?'excited':'happy','Respuesta lista');if(prefs.autoRead&&node.listen&&!document.hidden&&!recognizer&&compositionAtSend===compositionVersion&&!input.value.trim()&&!replace){
     // Solo un resumen breve; el botón Escuchar conserva la lectura completa.
     const plain=adiSpeechText(result.answer),sentences=plain.match(/[^.!?]+[.!?]+|[^.!?]+$/g)||[plain];
     const short=sentences.slice(0,2).join('').trim();
@@ -9982,7 +9992,7 @@ async function renderAdminAdi(){
  let mountCrystal=null,crystalHost=null;
  const placeCrystal=()=>{if(!mountCrystal||!shell.isConnected)return;const host=shell.querySelector('.ax-orb-hero')||orb;if(host===crystalHost&&host.isConnected)return;
   crystal?.destroy();crystal=null;crystalHost=host;try{crystal=mountCrystal(host,readCrystal);}catch{crystal=null;}};
- import('/static/adi-crystal/avatar.js?v=5.1').then(({mount})=>{mountCrystal=mount;placeCrystal();}).catch(()=>{});
+ import('/static/adi-crystal/avatar.js?v=6.0').then(({mount})=>{mountCrystal=mount;placeCrystal();}).catch(()=>{});
  new MutationObserver(()=>placeCrystal()).observe(log,{childList:true});
  const view2=window.visualViewport,listeners=new AbortController(),port=()=>{const height=view2?.height||innerHeight;let node=shell.parentElement;while(node&&node!==document.body&&!/(auto|scroll)/.test(getComputedStyle(node).overflowY))node=node.parentElement;if(!node||node===document.body)return{top:0,bottom:height,offset:shell.getBoundingClientRect().top+scrollY};const box=node.getBoundingClientRect();return{top:Math.max(0,box.top),bottom:Math.min(height,box.bottom),offset:shell.getBoundingClientRect().top-box.top+node.scrollTop};},room=()=>{const area=port(),height=area.bottom-area.top;return{area,size:Math.max(Math.min(460,height-12),height-area.offset-14)};};
  let wasNarrow=matchMedia('(max-width:900px)').matches,autoClosed=!!startSide&&matchMedia('(max-width:900px)').matches;function fit(){if(!shell.isConnected)return;const nowNarrow=matchMedia('(max-width:900px)').matches;if(nowNarrow&&!wasNarrow&&prefs.side){prefs.side=false;autoClosed=true;paintSide();}else if(!nowNarrow&&wasNarrow&&autoClosed){prefs.side=true;autoClosed=false;paintSide();}wasNarrow=nowNarrow;if(lastSvc)paintService(lastSvc);shell.style.setProperty('--ax-h',shell.dataset.full==='true'?(view2?.height||innerHeight)+'px':Math.floor(room().size)+'px');}const reveal=()=>{const box=chat.getBoundingClientRect(),area=port();if(box.bottom>area.bottom||box.top<area.top)chat.scrollIntoView({block:box.height>area.bottom-area.top-20?'end':'nearest'});};
@@ -10002,6 +10012,8 @@ async function renderAdminAdi(){
  cleanup.observe(root,{childList:true});
  const timer=setInterval(()=>{refresh();loadInsights();},30000),clock=setInterval(tick,1000);
  await refresh();
+ // Saludo visual una vez por sesión (sin voz: «Saludos espontáneos por voz: No»).
+ try{if(!sessionStorage.getItem('ordenes-pro:adi-greeted')){sessionStorage.setItem('ordenes-pro:adi-greeted','1');if(presence==='idle')setPresence('greeting',2600);}}catch{}
  if(!shell.isConnected)return;
  await Promise.all([current?openConversation(current.id):(log.append(welcome()),loadHistory()),loadInsights(true)]);
  if(shell.isConnected){fit();reveal();}

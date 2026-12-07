@@ -11,7 +11,10 @@ const poses = {
   tired:      [0.05, 0, 0.20, 0, 0.66, -0.16],
   sleep:      [0.07, 0, 0, 0, 1, -0.21],
   waking:     [0.35, 0, 0.86, 0, 0, 0.10],
-  speaking:   [0.28, 0, 0.25, 0, 0, 0]
+  speaking:   [0.28, 0, 0.25, 0, 0, 0],
+  happy:      [0.92, 0, 0.30, 0, 0.06, 0.06],
+  greeting:   [0.86, 0, 0.62, 0, 0, 0.12],
+  excited:    [1, 0, 0.85, 0, 0, 0.15]
 };
 
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -229,7 +232,7 @@ export function mount(host, read, {allowSoftware = false, interactionTarget = ho
   canvas.setAttribute('aria-hidden', 'true');
   let structure, frame = 0, delay = 0, visible = true, loading = false, failed = false;
   let last = 0, movedUntil = 0, blinkAt = Infinity, slowFrames = 0;
-  let pointerX = 0, pointerY = 0, gazeX = 0, gazeY = 0, mouthOpen = 0;
+  let pointerX = 0, pointerY = 0, gazeX = 0, gazeY = 0, mouthOpen = 0, winkAt = 0, winkSide = 0, greeted = false;
   const pose = [...poses.idle];
 
   function stop() {
@@ -266,7 +269,7 @@ export function mount(host, read, {allowSoftware = false, interactionTarget = ho
     frame = 0;
     if (!ready() || !structure) return;
     const {renderer, scene, camera, model, haze, dream, glitter, eyes, brows, mouth} = structure;
-    const {state, voice} = read(now);
+    const {state, voice, dreaming = false, winks = true} = read(now);
     const interval = now - last;
     const elapsed = Math.min(100, last ? interval : 16.7);
     last = now;
@@ -281,15 +284,28 @@ export function mount(host, read, {allowSoftware = false, interactionTarget = ho
     const active = state === 'speaking' || state === 'listening' || now < movedUntil;
     if (now > blinkAt + 180) blinkAt = now + 3300 + Math.random() * 3700;
     const blink = now >= blinkAt ? Math.max(0, Math.sin(Math.PI * (now - blinkAt) / 180)) : 0;
-    const close = clamp(Math.max(eyelids, blink));
+    // Guiños ocasionales (solo despierta y tranquila) y uno al saludar; nunca mientras habla, escucha o duerme.
+    const calm = state === 'idle' || state === 'happy' || state === 'greeting' || state === 'excited';
+    if (state === 'greeting' && !greeted) { greeted = true; winkAt = now + 600; winkSide = 1; }
+    if (state !== 'greeting') greeted = false;
+    if (!winkAt && winks && calm) { winkAt = now + 25000 + Math.random() * 35000; winkSide = Math.random() < 0.5 ? 0 : 1; }
+    if (winkAt && (!winks || !calm) && state !== 'greeting') winkAt = 0;
+    const wink = winkAt && now >= winkAt ? Math.max(0, Math.sin(Math.PI * Math.min(1, (now - winkAt) / 420))) : 0;
+    if (winkAt && now > winkAt + 420) winkAt = 0;
+    const winking = wink > 0;
+    const closeBoth = clamp(Math.max(eyelids, blink));
     const drift = subdued ? 0 : Math.sin(now / 1800) * 0.19;
     gazeX += (pointerX + drift - gazeX) * easing;
     gazeY += (pointerY - gazeY) * easing;
-    mouthOpen += ((state === 'speaking' ? clamp(voice || 0) : state === 'surprise' ? 0.55 : ['idle', 'success', 'waking'].includes(state) ? 0.2 : yawn) - mouthOpen) * (1 - Math.exp(-elapsed / 39));
+    mouthOpen += ((state === 'speaking' ? clamp(voice || 0) : state === 'surprise' ? 0.55 : state === 'excited' ? 0.5 : state === 'greeting' ? 0.32 : ['idle', 'success', 'waking', 'happy'].includes(state) ? 0.2 : yawn) - mouthOpen) * (1 - Math.exp(-elapsed / 39));
+    // Respiración simulada: más lenta y profunda al dormir.
+    const breath = 1 + Math.sin(now / (sleeping ? 2600 : subdued ? 2000 : 1600)) * (sleeping ? 0.012 : 0.007);
+    model.scale.setScalar(breath);
 
     model.rotation.set(gazeY * -0.05, gazeX * 0.13, tilt);
     model.position.y += ((subdued ? -0.06 : 0) - model.position.y) * easing;
-    for (const {eye, sclera, gaze, socket, lashes} of eyes) {
+    for (const [side, {eye, sclera, gaze, socket, lashes}] of eyes.entries()) {
+      const close = clamp(Math.max(closeBoth, side === winkSide ? wink : 0));
       eye.scale.y = 1 - close * 0.54;
       morph(sclera, 'Blink', close);
       morph(socket, 'Blink', close);
@@ -305,8 +321,10 @@ export function mount(host, read, {allowSoftware = false, interactionTarget = ho
     morph(mouth, 'Smile', smile * (1 - mouthOpen * 0.55));
     morph(mouth, 'Frown', concern);
     morph(mouth, 'Open', mouthOpen);
-    haze.material.uniforms.intensity.value = 0.58 - eyelids * 0.25;
-    dream.visible = eyelids > 0.55 && (sleeping || active);
+    // Pulso luminoso según la actividad (piensa, trabaja, habla) y luz reducida en descanso.
+    const busy = state === 'consulting' || state === 'working' || state === 'speaking';
+    haze.material.uniforms.intensity.value = 0.58 - eyelids * 0.25 + (busy ? Math.sin(now / 380) * 0.07 : 0) + (state === 'excited' ? 0.08 : 0);
+    dream.visible = eyelids > 0.55 && sleeping && dreaming;
     glitter.material.uniforms.time.value = now / 970;
     glitter.material.uniforms.density.value = 0.76 + eyelids * 0.15;
     dream.rotation.z = Math.sin(now / 3200) * 0.19;
@@ -340,9 +358,10 @@ export function mount(host, read, {allowSoftware = false, interactionTarget = ho
       }
     }
     host.dataset.crystal = '3d';
-    if (active || blink > 0) schedule(lightDevice ? 28 : 0);
-    else if (sleeping) schedule(83);
-    else if (!subdued) schedule(Math.max(20, blinkAt - now));
+    if (active || blink > 0 || winking || busy || state === 'excited' || state === 'greeting') schedule(lightDevice ? 28 : 0);
+    else if (sleeping) schedule(dreaming ? 66 : 100);    // menos cuadros dormida (10–15 por segundo)
+    else if (subdued) schedule(80);
+    else schedule(Math.max(20, Math.min(50, blinkAt - now, (winkAt || Infinity) - now)));   // ~20 cuadros/s para la respiración
   }
 
   async function start() {

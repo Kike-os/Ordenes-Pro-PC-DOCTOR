@@ -104,17 +104,24 @@ class AssistantBrowser(unittest.TestCase):
                     prefs.click()
                     if width == 1366:
                         expect(page.locator('.ax-conn')).to_contain_text('Información actualizada')
-                        page.clock.fast_forward(130000)
-                        expect(status).to_have_text('Cansada')  # 120 s: cansancio con bostezo
-                        page.clock.fast_forward(70000)
-                        expect(status).to_have_text('Durmiendo')
+                        # La sesión se cierra a los 15 min sin actividad: para ver los sueños, se configuran a los 6 min.
+                        page.evaluate("""()=>{const r=[...document.querySelectorAll('.ax-prefs label.ai-range')].find(l=>l.textContent.trim()==='Sueños').querySelector('input');r.value='6';r.dispatchEvent(new Event('input'))}""")
+                        page.clock.fast_forward(125000)
+                        expect(status).to_have_text('Descansando')  # Premium 6.0: 2 min
+                        page.wait_for_function("()=>getComputedStyle(document.querySelector('.ax-orb-hero .ax-cup')).opacity==='1'")
+                        page.clock.fast_forward(185000)
+                        expect(status).to_have_text('Durmiendo')  # 5 min
                         page.evaluate("""document.dispatchEvent(new CustomEvent('ordenes:notice', {detail:{kind:'error'}}))""")
-                        expect(status).to_have_text('Alerta')
-                        page.clock.fast_forward(130000)
-                        expect(status).to_have_text('Cansada')  # 120 s: cansancio con bostezo
-                        page.clock.fast_forward(70000)
+                        expect(status).to_have_text('Alerta')  # «Despertar ante alertas: Sí»
+                        page.clock.fast_forward(125000)
+                        expect(status).to_have_text('Descansando')
+                        page.clock.fast_forward(185000)
                         expect(status).to_have_text('Durmiendo')
                         expect(page.locator('.ax-orb-hero')).to_have_attribute('data-state', 'sleep')  # el avatar grande sigue el mismo estado
+                        page.clock.fast_forward(70000)
+                        expect(status).to_have_text('Soñando')  # sueños animados
+                        expect(page.locator('.ax-orb-hero')).to_have_attribute('data-dream', '1')
+                        page.wait_for_function("()=>getComputedStyle(document.querySelector('.ax-orb-hero .ax-dreams')).opacity==='1'")
                         expect(page.locator('.ax-activity-text')).to_contain_text('Modo descanso automático')  # v1.25.9: panel derecho
                         expect(page.locator('.ax-activity-text')).to_contain_text('El monitoreo continúa activo.')
                         expect(page.locator('a.ax-int')).to_have_count(3)

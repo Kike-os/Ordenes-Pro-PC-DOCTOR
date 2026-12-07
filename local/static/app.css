@@ -16484,3 +16484,19 @@ body[data-page=dashboard] :is(.action-center,.agenda-bar,.opr-acts) :is(button,a
 /* En pantallas estrechas las barras densas conservan el área táctil mínima de 44 px (accesibilidad). */
 @container action-center (max-width: 660px){body[data-page=dashboard] .action-center :is(button,a):is(.primary,.secondary):not(.sab){min-height:44px}}
 @media(max-width:520px){body[data-page=dashboard] :is(.action-center,.agenda-bar,.opr-acts) :is(button,a):is(.primary,.secondary):not(.sab){min-height:44px}}
+/* ── ADI Assistant Premium 6.0 · Smart Sleep: taza de café (descanso), almohada y Zzz (dormida), estrellas y corazones (sueños) */
+.ax-orb-hero{position:relative}
+.ax-orb-hero .ax-cup,.ax-orb-hero .ax-pillow,.ax-orb-hero .ax-dreams{position:absolute;pointer-events:none;opacity:0;transition:opacity .8s ease}
+.ax-orb-hero .ax-cup{right:-8%;bottom:2%;z-index:3;display:grid;place-items:center;width:28%;aspect-ratio:1;border-radius:50%;background:#2a1b52e6;box-shadow:0 0 0 1px #f0abfc55}
+.ax-orb-hero .ax-cup svg{width:62%;height:62%;color:#fbcfe8}
+.ax-orb-hero .ax-pillow{left:6%;right:6%;bottom:-6%;z-index:0;height:26%;border-radius:50%;background:radial-gradient(ellipse at 50% 35%,#fbcfe8,#f472b6 70%,#db2777);filter:blur(.4px)}
+.ax-orb-hero .ax-dreams{inset:-10% -14% auto auto;z-index:3;display:flex;gap:4px;font-style:normal}
+.ax-orb-hero .ax-dreams i{font-style:normal;font-size:clamp(10px,1.4vw,15px);color:#f9a8d4;text-shadow:0 0 6px #ec4899;animation:ax-dream-float 4s ease-in-out infinite}
+.ax-orb-hero .ax-dreams i:nth-child(2){color:#fda4af;animation-delay:1.2s}.ax-orb-hero .ax-dreams i:nth-child(3){color:#c4b5fd;animation-delay:2.4s}
+@keyframes ax-dream-float{0%,100%{transform:translateY(0);opacity:.35}50%{transform:translateY(-6px);opacity:1}}
+.ax-orb-hero[data-state=rest] .ax-cup{opacity:1}
+.ax-orb-hero[data-state=sleep] .ax-pillow{opacity:.9}
+.ax-orb-hero[data-state=sleep][data-dream] .ax-dreams{opacity:1}
+.ax-orb-hero[data-state=sleep][data-dream] .ax-dream{opacity:.55}
+@media(prefers-reduced-motion:reduce){.ax-orb-hero .ax-dreams i{animation:none;opacity:.8}.ax-orb-hero .ax-cup,.ax-orb-hero .ax-pillow,.ax-orb-hero .ax-dreams{transition:none}}
+[data-motion=paused] .ax-orb-hero .ax-dreams i{animation-play-state:paused}
