@@ -2267,6 +2267,7 @@ class Handler(BaseHTTPRequestHandler):
                 import adi_exec,adi_lab
                 return self.reply(200,{'enabled':bool(adi_ai.openai_key()),'message':'ADI responde consultas operativas desde datos autorizados.','live':adi.snapshot(c,reception_now()),'service':adi_exec.service(c,reception_now()),
                                        'user':{'first_name':(user['name'] or '').split(' ')[0]},'history_ready':adi_exec.installed(c),
+                                       'integrations':adi_exec.integrations_status(c,reception_now()),
                                        'extra':{'lab_installed':adi_lab.installed(c),'transfers_pending':c.execute("SELECT COUNT(*) FROM bank_transfers WHERE status='pendiente'").fetchone()[0]}})
             if path == '/api/portal/settings':
                 # Portal seguro del cliente: qué puede ver y descargar el cliente (permisos independientes por acción). Solo administración.

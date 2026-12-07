@@ -9215,9 +9215,9 @@ async function renderAdminAdi(){
  const prefsButton=iconBtn('Preferencias de sonido y voz',ic.gear,()=>{panel.hidden=!panel.hidden;prefsButton.setAttribute('aria-expanded',String(!panel.hidden));}),fullBtn=iconBtn('Pantalla completa (ADI Executive Workspace)',axI.full,()=>toggleFull());
  sideBtn.setAttribute('aria-controls','ax-side');railBtn.setAttribute('aria-controls','ax-rail');railBtn.setAttribute('aria-expanded','false');prefsButton.setAttribute('aria-expanded','false');fullBtn.setAttribute('aria-pressed','false');
  tools.append(sideBtn,railBtn,prefsButton,fullBtn);head.append(idBox,tools);
- const presenceEvents=new AbortController(),state=el('span','Disponible','ax-presence');state.setAttribute('role','status');const presLine=el('span',undefined,'ax-presline');presLine.append(state,el('small','Premium 5.0','ax-edition'));names.append(presLine);
+ const presenceEvents=new AbortController(),state=el('span','Disponible','ax-presence');state.setAttribute('role','status');const presLine=el('span',undefined,'ax-presline');presLine.append(state,el('small','Living Intelligence 5.0','ax-edition'));names.append(presLine);
  const labels={idle:'Disponible',listening:'Escuchando',consulting:'Pensando',speaking:'Comunicando',working:'Trabajando',rest:'Descansando',tired:'Cansada',sleep:'Durmiendo',waking:'Despertando',error:'Alerta',success:'Éxito',concern:'Preocupada',surprise:'Sorprendida'};
- let presence='idle',activityAt=Date.now(),presenceUntil=0,crystal;
+ let presence='idle',activityAt=Date.now(),presenceUntil=0,crystal,paintActivity=null;
  function readCrystal(now=performance.now()){
   let jaw=0;
   if(presence==='speaking'){
@@ -9232,7 +9232,7 @@ async function renderAdminAdi(){
  function setPresence(value,hold=0){
   presenceUntil=hold?Date.now()+hold:0;
   if(presence===value)return;
-  presence=value;orb.dataset.state=value;for(const o of shell.querySelectorAll('.ax-orb-hero'))o.dataset.state=value;state.textContent=labels[value];crystal?.wake();
+  presence=value;orb.dataset.state=value;for(const o of shell.querySelectorAll('.ax-orb-hero'))o.dataset.state=value;state.textContent=labels[value];crystal?.wake();paintActivity?.();
  }
  function clearPresence(value){if(presence===value)setPresence('idle');}
  function noteActivity(){
@@ -9316,9 +9316,20 @@ async function renderAdminAdi(){
   opsGrid.append(card('Laboratorio ADI',x.lab_installed?'Habilitado':'Pendiente',ic.work,'#orders?active=1',
    x.lab_installed?'Mediciones y conocimiento desde una orden':'Requiere migración 131',x.lab_installed?'ok':'warn'));
   opsGrid.removeAttribute('aria-busy');lastOk=Date.now();failures=0;paintConn();};
- const refresh=async()=>{if(document.hidden||!shell.isConnected||syncing||Date.now()<retryAt)return;syncing=true;paintConn();try{const d=await api('/api/adi/admin');failures=0;retryAt=0;paintLive(d.live,d.extra);paintService(d.service);historyReady=d.history_ready!==false;}catch(error){failures++;retryAt=Date.now()+Math.min(120000,15000*2**Math.min(failures,3));lastError=error instanceof TypeError?'red':'service';}finally{syncing=false;paintConn();}};
+ const refresh=async()=>{if(document.hidden||!shell.isConnected||syncing||Date.now()<retryAt)return;syncing=true;paintConn();try{const d=await api('/api/adi/admin');failures=0;retryAt=0;paintLive(d.live,d.extra);paintService(d.service);paintIntegrations(d.integrations);historyReady=d.history_ready!==false;}catch(error){failures++;retryAt=Date.now()+Math.min(120000,15000*2**Math.min(failures,3));lastError=error instanceof TypeError?'red':'service';}finally{syncing=false;paintConn();}};
  // ── ADI Intelligence Insights
  const insightBox=el('section',undefined,'ax-insights'),insightHead=el('header'),insightList=el('div',undefined,'ax-insight-list');const insightsStatus=el('small','','ax-muted');insightsStatus.setAttribute('role','status');insightHead.append(el('h3','Centro de alertas'),insightsStatus);insightBox.append(insightHead,insightList);for(let n=0;n<3;n++)insightList.append(el('div',undefined,'ax-insight ax-skeleton'));rail.append(ops,insightBox);
+ const actBox=el('section',undefined,'ax-activity'),actHead=el('header'),actBody=el('div',undefined,'ax-activity-body'),actPic=el('span',undefined,'ax-activity-pic'),actImg=el('img'),actText=el('div',undefined,'ax-activity-text');
+ actImg.alt='';actImg.decoding='async';actImg.loading='lazy';actPic.append(actImg);actHead.append(el('h3','Actividad de ADI'));actBody.append(actPic,actText);actBox.append(actHead,actBody);actBox.setAttribute('aria-live','polite');
+ paintActivity=()=>{const resting=['rest','tired','sleep'].includes(presence);actBox.dataset.state=presence;const src='/static/adi-crystal/'+(presence==='sleep'?'adi-sleep':'adi')+'.webp?v=5.2';if(actImg.getAttribute('src')!==src)actImg.src=src;
+  actText.replaceChildren(el('strong',resting?'Modo descanso automático':labels[presence]||'Disponible'),el('small',resting?'El monitoreo continúa activo.':'Monitoreo activo · datos reales cada 30 s','ax-muted'));};
+ paintActivity();
+ const intBox=el('section',undefined,'ax-integrations'),intHead=el('header'),intList=el('ul',undefined,'ax-int-list');intHead.append(el('h3','Estado operativo'),el('small','Última comprobación registrada','ax-muted'));intBox.append(intHead,intList);
+ for(const name of ['WhatsApp Business','AZUR','Base de datos']){const li=el('li',undefined,'ax-int ax-skeleton');li.append(el('span',name));intList.append(li);}
+ const paintIntegrations=items=>{if(!Array.isArray(items))return;intList.replaceChildren();for(const it of items){const li=el('li'),a=el('a',undefined,'ax-int');a.href=it.href;a.dataset.state=it.state;
+   const dot=el('i',undefined,'ax-int-dot'),txt=el('span',undefined,'ax-int-text');txt.append(el('strong',it.name),el('small',it.label));a.append(dot,txt,systemIcon('m9 18 6-6-6-6'));
+   a.title=it.name+': '+it.label+(it.checked_at?' · comprobado '+formatOrderDate(it.checked_at):' · sin comprobación reciente');a.setAttribute('aria-label',a.title+'. Abrir el módulo');li.append(a);intList.append(li);}};
+ rail.prepend(intBox,actBox);
  let insightsAt=0,insightsBusy=false,insightsRetryAt=0,insightsSignature='';async function loadInsights(force){if(insightsBusy||document.hidden||Date.now()<insightsRetryAt||(!force&&Date.now()-insightsAt<60000))return;insightsBusy=true;insightList.setAttribute('aria-busy','true');try{const d=await api('/api/adi/admin/insights');insightsAt=Date.now();insightsStatus.textContent=d.scheduled_at?'Última revisión programada: '+formatOrderDate(d.scheduled_at):'';
    const signature=JSON.stringify(d.items.map(({detected_at,...item})=>item));
    if(signature===insightsSignature)return;
@@ -9394,7 +9405,11 @@ async function renderAdminAdi(){
   const sug=el('div',undefined,'ax-suggest');sug.setAttribute('aria-label','Consultas sugeridas');for(const text of suggestions()){const b=button('',()=>ask(text),'ax-chip');b.append(systemIcon(axI.spark),el('span',text));sug.append(b);}
   const deps=el('div',undefined,'ax-deps');for(const[title,icon,items]of departments){const d=el('section',undefined,'ax-dep'),h=el('h4');h.append(systemIcon(icon),el('span',title));const list=el('div',undefined,'ax-dep-items');
    for(const[label,target]of items){if(target.startsWith('#')){const a=el('a',label,'ax-dep-item ax-dep-link');a.href=target;a.title='Abrir el módulo';list.append(a);}else{const b=button(label,()=>ask(target),'ax-dep-item');b.title=target;list.append(b);}}d.append(h,list);deps.append(d);}
-  box.append(hello,cards,quick,el('h4','Consultas sugeridas','ax-section'),sug,el('h4','Accesos por departamento','ax-section'),deps);return box;}
+  const talk=el('div',undefined,'ax-hero-talk'),b1=el('div',undefined,'ax-bubble'),links=el('p',undefined,'ax-bubble-links');
+  b1.append(el('p','¿Revisamos primero las citas pendientes?'));for(const[label,go]of [['Ver citas','#appointments'],['Revisar órdenes','#orders?active=1']]){const a=el('a',label);a.href=go;links.append(a);}
+  links.append(button('Consulta técnica',()=>ask('Consulta técnica: BIOS y UEFI'),'ax-bubble-link'));b1.append(links);
+  const b2=el('div',undefined,'ax-bubble');b2.append(el('p','Puedo ayudarte con el diagnóstico, BIOS y electrónica.'));talk.append(b1,b2);
+  box.append(hello,el('h4','Resumen de hoy','ax-section ax-today'),cards,quick,talk,el('h4','Consultas sugeridas','ax-section'),sug,el('h4','Accesos por departamento','ax-section'),deps);return box;}
  // Tarjetas de la bienvenida con los mismos datos reales del monitor (sin estimaciones); «—» mientras no hay datos.
  function fillHero(data){heroLive=data||heroLive;if(!heroLive)return;const put=(k,v)=>{const a=shell.querySelector('.ax-hero-card[data-k="'+k+'"]');if(!a)return;a.querySelector('strong').textContent=String(v??'—');a.dataset.zero=String(!v);};
   put('citas',heroLive.appointments_today);put('vencidas',heroLive.overdue);}
@@ -9441,7 +9456,7 @@ async function renderAdminAdi(){
  async function openConversation(id){const load=++conversationLoad;ticket++;working(false);stopDictation();stopSpeech();if(matchMedia('(max-width:900px)').matches&&prefs.side&&shell.dataset.side!=='hidden'){prefs.side=false;paintSide();}if(!id){setCurrent(null);log.replaceChildren(welcome());loadHistory();input.focus();return;}try{const data=await api('/api/adi/conversations/'+id);if(load!==conversationLoad||!shell.isConnected)return;setCurrent({id:data.conversation.id,title:data.conversation.title});log.replaceChildren();data.messages.forEach(message=>bubble(message,false));stick(true);loadHistory();}catch(error){if(load!==conversationLoad||!shell.isConnected)return;setCurrent(null);log.replaceChildren(welcome());loadHistory();}}
  // ── Compositor
  const form=el('form',undefined,'ax-composer');form.dataset.noAdi='';const input=el('textarea'),bar=el('div',undefined,'ax-bar'),hint=el('small','Enter para enviar · Shift+Enter para nueva línea','ax-hint'),count=el('small','','ax-count'),send=el('button','','primary ax-send'),halt=el('button','','ax-stop');
- input.setAttribute('aria-label','Mensaje para ADI');input.placeholder='Conversa conmigo…';input.title='Pregunta sobre el taller, BIOS, electrónica, informática o administración';input.maxLength=2000;input.rows=2;input.autocomplete='off';input.setAttribute('enterkeyhint','send');
+ input.setAttribute('aria-label','Mensaje para ADI');input.placeholder='Escribe o habla con ADI…';input.title='Pregunta sobre el taller, BIOS, electrónica, informática o administración';input.maxLength=2000;input.rows=2;input.autocomplete='off';input.setAttribute('enterkeyhint','send');
  send.type='submit';send.setAttribute('aria-label','Enviar mensaje');send.title='Enviar';send.append(systemIcon(ic.send));halt.type='button';halt.hidden=true;halt.append(systemIcon(axI.square),el('span','Detener'));halt.setAttribute('aria-label','Detener la respuesta');
  // El editor arranca compacto y crece con el texto hasta 200 px; después desplaza su contenido.
  const draftKey='ordenes-pro:adi-draft:'+currentUser.username;let draftTimer=null;try{input.value=sessionStorage.getItem(draftKey)||'';}catch{}

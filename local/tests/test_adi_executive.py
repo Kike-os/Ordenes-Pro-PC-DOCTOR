@@ -178,5 +178,32 @@ class AdiExecutiveTests(base.AdiAdminDataTests):
         keys = [i['key'] for i in self.request('/api/adi/admin/insights', cookie=cookie)['body']['items']]
         self.assertIn('entregas_por_vencer', keys)
 
+    def test_x08_estado_operativo_solo_con_comprobaciones_reales(self):
+        """v1.25.9: el panel «Estado operativo» usa lo último comprobado y guardado; sin comprobación o desactualizado = «Por verificar»."""
+        cookie, csrf, *_ = self.workshop()
+        get = lambda: {i['key']: i for i in self.request('/api/adi/admin', cookie=cookie)['body']['integrations']}
+        with patch('urllib.request.urlopen', side_effect=AssertionError('Sin red')):
+            first = get()
+        self.assertEqual(list(first), ['whatsapp', 'azur', 'database'])
+        self.assertNotIn('ok', {i['state'] for i in first.values()})
+        self.assertEqual(first['whatsapp']['label'], 'Por verificar')
+        now = app.reception_now()
+        with app.connect() as c:
+            c.execute("INSERT OR REPLACE INTO system_state(key,value) VALUES('whatsapp_check',?)", (json.dumps({'checked_at': now.isoformat(timespec='seconds'), 'ok': True}),))
+            c.execute("INSERT OR REPLACE INTO system_state(key,value) VALUES('db_guardian_state',?)",
+                      (json.dumps({'level': 'verde', 'reason': 'ok', 'checked_at': now.isoformat(timespec='seconds')}),))
+            c.commit()
+        fresh = get()
+        self.assertEqual((fresh['whatsapp']['state'], fresh['whatsapp']['label']), ('ok', 'Operativo'))
+        self.assertEqual(fresh['database']['label'], 'Operativo')
+        old = (now - timedelta(days=5)).isoformat(timespec='seconds')
+        with app.connect() as c:
+            c.execute("UPDATE system_state SET value=? WHERE key='whatsapp_check'", (json.dumps({'checked_at': old, 'ok': True}),))
+            c.execute("UPDATE system_state SET value=? WHERE key='db_guardian_state'", (json.dumps({'level': 'verde', 'checked_at': old}),))
+            c.commit()
+        stale = get()
+        self.assertEqual(stale['whatsapp']['label'], 'Por verificar')
+        self.assertEqual(stale['database']['label'], 'Por verificar')
+
 if __name__ == '__main__':
     unittest.main()

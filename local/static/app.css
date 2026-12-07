@@ -15672,3 +15672,33 @@ body[data-page=dashboard] .ax .ax-send:hover{background:linear-gradient(135deg,#
 .ax-orb.ax-orb-hero .adi-crystal-still,.ax-orb.ax-orb-hero[data-crystal] .adi-crystal-canvas{transform:scale(1.08)}
 .ax-orb.ax-orb-hero[data-state=sleep] .adi-crystal-nap{transform:scale(1.08)}
 @media(max-width:520px){.ax-head .ax-orb.ai-orb{width:44px;height:44px}}
+
+/* ── ADI Living Intelligence 5.0 · v1.25.9: Estado operativo, Actividad de ADI, Resumen de hoy y sugerencias (solo dentro de .ax) */
+.ax-integrations header,.ax-activity header{display:flex;flex-direction:column;gap:2px;margin-bottom:8px}.ax-integrations h3,.ax-activity h3{margin:0;font-size:13.5px;color:#F1F5F9}
+.ax-int-list{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.ax-int-list>li.ax-int{min-height:48px;border-radius:12px}
+.ax-int{display:flex;align-items:center;gap:10px;min-height:48px;padding:8px 10px;border:1px solid var(--ax-line);border-radius:12px;background:#0B1628;color:#E2E8F0;text-decoration:none;transition:border-color .2s}
+.ax-int:hover{border-color:#c084fc88}.ax-int:focus-visible{outline:2px solid #f0abfc;outline-offset:2px}
+.ax-int-dot{flex:none;width:10px;height:10px;border-radius:50%;background:#64748B;box-shadow:0 0 0 3px #64748B33}
+.ax-int[data-state=ok] .ax-int-dot{background:var(--ax-green);box-shadow:0 0 0 3px #10B98133}
+.ax-int[data-state=warn] .ax-int-dot{background:var(--ax-amber);box-shadow:0 0 0 3px #F59E0B33}
+.ax-int[data-state=error] .ax-int-dot{background:var(--ax-red);box-shadow:0 0 0 3px #EF444433}
+.ax-int-text{display:flex;flex-direction:column;min-width:0;flex:1}.ax-int-text strong{font-size:13px;font-weight:600}.ax-int-text small{font-size:11.5px;color:#94A3B8}
+.ax-int[data-state=ok] .ax-int-text small{color:#6EE7B7}.ax-int[data-state=warn] .ax-int-text small{color:#FCD34D}.ax-int[data-state=error] .ax-int-text small{color:#FCA5A5}
+.ax-int>svg{flex:none;width:16px;height:16px;color:#c4b5fd}
+.ax-activity-body{display:flex;align-items:center;gap:12px;padding:10px;border:1px solid #c084fc44;border-radius:14px;background:linear-gradient(135deg,#2a1b5299,#1a123899)}
+.ax-activity-pic{flex:none;display:grid;place-items:center;width:64px;height:64px;border-radius:50%;overflow:hidden;background:radial-gradient(circle at 50% 40%,#f0abfc33,transparent 70%)}
+.ax-activity-pic img{width:100%;height:100%;object-fit:contain}
+.ax-activity-text{display:flex;flex-direction:column;gap:2px;min-width:0}.ax-activity-text strong{font-size:13.5px;color:#F5F3FF}.ax-activity-text small{font-size:11.5px;line-height:1.35}
+.ax-activity[data-state=sleep] .ax-activity-pic img,.ax-activity[data-state=rest] .ax-activity-pic img,.ax-activity[data-state=tired] .ax-activity-pic img{opacity:.85}
+.ax-welcome .ax-today{display:flex;align-items:center;gap:8px;margin:14px 2px 0}
+.ax-welcome .ax-today::before{content:"";width:4px;height:16px;border-radius:2px;background:linear-gradient(180deg,#f472b6,#a855f7)}
+.ax-hero-talk{display:flex;flex-direction:column;align-items:flex-start;gap:8px;margin-top:14px}
+.ax-bubble{max-width:min(520px,100%);padding:10px 14px;border:1px solid #c084fc44;border-radius:4px 16px 16px 16px;background:#1a1238cc;color:#F5F3FF}
+.ax-bubble p{margin:0;font-size:13.5px;line-height:1.5}
+.ax-bubble-links{display:flex;flex-wrap:wrap;gap:4px 0;margin-top:6px!important}
+.ax-bubble-links>*{display:inline-flex;align-items:center;min-height:32px;padding:0 10px;border:0;background:none;color:#f0abfc;font:inherit;font-size:13px;font-weight:600;text-decoration:none;cursor:pointer}
+.ax-bubble-links>*:first-child{padding-left:0}.ax-bubble-links>*+*{border-left:1px solid #c084fc55}
+.ax-bubble-links>*:hover{text-decoration:underline}.ax-bubble-links>*:focus-visible{outline:2px solid #f0abfc;outline-offset:2px;border-radius:4px}
+@media(prefers-reduced-motion:reduce){.ax-int{transition:none}}
+@media (max-width:520px){.ax-edition{display:none}}

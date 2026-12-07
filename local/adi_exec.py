@@ -751,3 +751,49 @@ def redact(text):
 
 def installed(c):
     return c.execute("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name IN ('adi_admin_flags','adi_admin_meta','adi_admin_feedback')").fetchone()[0] == 3
+
+
+def integrations_status(c, now):
+    """Estado operativo para ADI (v1.25.9): SOLO lo último comprobado y guardado por cada módulo, sin llamadas de red. Nunca muestra
+    «Operativo» sin una comprobación real y reciente: sin comprobación, desactualizada o ilegible = «Por verificar»."""
+    from datetime import datetime
+    def age_hours(stamp):
+        try:
+            then = datetime.fromisoformat(str(stamp))
+            return (now.replace(tzinfo=None) - then.replace(tzinfo=None)).total_seconds() / 3600
+        except (TypeError, ValueError):
+            return None
+    levels = {'verde': ('ok', 'Operativo'), 'amarillo': ('warn', 'Advertencia'), 'rojo': ('error', 'Con fallas'), 'gris': ('unknown', 'Por verificar'), 'azul': ('warn', 'Aplicando migraciones')}
+    out = []
+
+    def add(key, name, state, label, checked, href):
+        out.append({'key': key, 'name': name, 'state': state, 'label': label, 'checked_at': checked or '', 'href': href})
+    try:
+        import whatsapp_business
+        last = whatsapp_business.last_check(c)
+        hours = age_hours(last.get('checked_at')) if last else None
+        if not last or hours is None or hours > 48:
+            add('whatsapp', 'WhatsApp Business', 'unknown', 'Por verificar', last.get('checked_at') if last else '', '#settings')
+        else:
+            add('whatsapp', 'WhatsApp Business', 'ok' if last.get('ok') else 'error', 'Operativo' if last.get('ok') else 'Con fallas', last['checked_at'], '#settings')
+    except Exception:
+        add('whatsapp', 'WhatsApp Business', 'unknown', 'Por verificar', '', '#settings')
+    try:
+        import fiscal_status
+        st = fiscal_status.status(c, now)
+        if not st.get('configured'):
+            add('azur', 'AZUR', 'unknown', 'Sin configurar', '', '#invoicing')
+        else:
+            state, label = levels.get(st.get('level'), levels['gris'])
+            add('azur', 'AZUR', state, label, st.get('checked_at'), '#invoicing')
+    except Exception:
+        add('azur', 'AZUR', 'unknown', 'Por verificar', '', '#invoicing')
+    try:
+        import db_guardian
+        st = db_guardian.status(c, now)
+        hours = age_hours(st.get('checked_at'))
+        state, label = levels.get(st.get('level'), levels['gris']) if hours is not None and hours <= 48 else levels['gris']
+        add('database', 'Base de datos', state, label, st.get('checked_at'), '#system')
+    except Exception:
+        add('database', 'Base de datos', 'unknown', 'Por verificar', '', '#system')
+    return out

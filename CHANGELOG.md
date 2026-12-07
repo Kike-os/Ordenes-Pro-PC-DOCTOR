@@ -4,6 +4,18 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.25.9 — 2026-12-07 14:10 (UTC-05:00)
+
+ADI Living Intelligence 5.0: diseño de la imagen aprobada con estado operativo real y actividad de ADI.
+
+### Nuevas funcionalidades
+
+- ADI: panel «Estado operativo» con WhatsApp Business, AZUR y base de datos según su última comprobación guardada («Por verificar» si no hay una reciente) y tarjeta «Actividad de ADI» con el modo descanso.
+
+### Mejoras realizadas
+
+- Bienvenida de ADI con «Resumen de hoy», sugerencias en burbujas (Ver citas, Revisar órdenes, Consulta técnica), compositor «Escribe o habla con ADI…» y edición Living Intelligence 5.0 en el encabezado.
+
 ## v1.25.8 — 2026-12-07 10:35 (UTC-05:00)
 
 Avatar ADI Crystal con ojos azul marino profundo, cejas y sonrisa, fiel a la imagen aprobada, y tamaño más contenido.

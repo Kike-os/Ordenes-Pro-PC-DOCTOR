@@ -115,6 +115,10 @@ class AssistantBrowser(unittest.TestCase):
                         page.clock.fast_forward(70000)
                         expect(status).to_have_text('Durmiendo')
                         expect(page.locator('.ax-orb-hero')).to_have_attribute('data-state', 'sleep')  # el avatar grande sigue el mismo estado
+                        expect(page.locator('.ax-activity-text')).to_contain_text('Modo descanso automático')  # v1.25.9: panel derecho
+                        expect(page.locator('.ax-activity-text')).to_contain_text('El monitoreo continúa activo.')
+                        expect(page.locator('a.ax-int')).to_have_count(3)
+                        expect(page.locator('a.ax-int[data-state=ok]')).to_have_count(0)  # sin comprobaciones guardadas: nunca «Operativo»
                         page.wait_for_timeout(400)
                         with page.expect_request(lambda req: req.url.endswith('/api/adi/admin')):
                             page.clock.run_for(31000)
