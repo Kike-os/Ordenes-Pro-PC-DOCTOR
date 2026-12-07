@@ -6,11 +6,11 @@ Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas
 
 ## v1.25.8 — 2026-12-07 10:35 (UTC-05:00)
 
-Avatar ADI Crystal con ojos azules, cejas y sonrisa abierta, fiel a la imagen aprobada.
+Avatar ADI Crystal con ojos azul marino profundo, cejas y sonrisa, fiel a la imagen aprobada, y tamaño más contenido.
 
 ### Nuevas funcionalidades
 
-- Avatar ADI Crystal según la imagen aprobada: ojos azules con brillos, pestañas, cejas y sonrisa abierta; al dormir cierra los ojos también en equipos sin aceleración gráfica.
+- Avatar ADI Crystal según la imagen aprobada: ojos azul marino profundo con aro luminoso, pupila grande, brillos, pestañas, cejas y sonrisa; al dormir cierra los ojos también en equipos sin aceleración gráfica.
 
 ### Mejoras realizadas
 

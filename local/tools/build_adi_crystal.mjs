@@ -119,12 +119,14 @@ for (const [side, sign] of [['Left', -1], ['Right', 1]]) {
   const irisMesh = sphere(gaze, 'Iris' + side, iris, [0, 0, 0.149], [0.214, 0.232, 0.080], 40);
   const irisPosition = irisMesh.geometry.attributes.position;
   const irisColors = new Float32Array(irisPosition.count * 3);
-  const navy = new THREE.Color(0x1f4fc8), azure = new THREE.Color(0x6cc0ff);  // v1.25.8: iris azul brillante (imagen aprobada)
+  // v1.25.8: tono del iris configurable para comparar (IRIS_DARK, IRIS_LIGHT, IRIS_RIM); por defecto, el elegido.
+  const navy = new THREE.Color(Number(process.env.IRIS_DARK || 0x0a1a5c)), azure = new THREE.Color(Number(process.env.IRIS_LIGHT || 0x2f74ec));
   for (let i = 0; i < irisPosition.count; i++) {
     const x = irisPosition.getX(i) / 0.214, y = irisPosition.getY(i) / 0.232;
     const angle = Math.atan2(y, x), streak = Math.sin(angle * 29 + Math.sin(angle * 17));
-    const color = navy.clone().lerp(azure, THREE.MathUtils.clamp(0.51 + 0.25 * streak - y * 0.32, 0, 1));
-    color.multiplyScalar(1 - 0.38 * THREE.MathUtils.smoothstep(Math.hypot(x, y), 0.90, 1));
+    // Más oscuro arriba y en el borde, más luminoso abajo (estilo de la imagen aprobada).
+    const color = navy.clone().lerp(azure, THREE.MathUtils.clamp(0.36 + 0.16 * streak - y * 0.62, 0, 1));
+    color.multiplyScalar(1 - Number(process.env.IRIS_RIM || 0.62) * THREE.MathUtils.smoothstep(Math.hypot(x, y), 0.80, 1));
     color.toArray(irisColors, i * 3);
   }
   irisMesh.geometry.setAttribute('color', new THREE.BufferAttribute(irisColors, 3));
@@ -138,7 +140,8 @@ for (const [side, sign] of [['Left', -1], ['Right', 1]]) {
       [x + sign * flare, y + 0.061 + i * 0.009, 0.118]
     ], 0.012 - i * 0.0006);
   }
-  sphere(gaze, 'Pupil' + side, pupil, [0, 0, 0.198], [0.112, 0.124, 0.064]);  // pupila menor: se ve el iris azul
+  const pupilScale = Number(process.env.PUPIL || 0.142);
+  sphere(gaze, 'Pupil' + side, pupil, [0, 0, 0.198], [pupilScale, pupilScale * 1.1, 0.064]);  // pupila marcada, se ve el iris
   sphere(gaze, 'Catchlight' + side, glint, [0.066, 0.090, 0.248], [0.066, 0.052, 0.011], 14);
   sphere(gaze, 'Glint' + side, glint, [-0.085, -0.070, 0.245], [0.030, 0.024, 0.008], 10);
   sphere(model, 'Brow' + side, liner, [sign * 0.34, 0.51, 0.69], [0.14, 0.021, 0.030], 20, {

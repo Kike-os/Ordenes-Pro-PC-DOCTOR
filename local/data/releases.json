@@ -12,10 +12,10 @@
       "date": "2026-12-07T10:35:34-05:00",
       "type": "patch",
       "status": "publicada",
-      "summary": "Avatar ADI Crystal con ojos azules, cejas y sonrisa abierta, fiel a la imagen aprobada.",
+      "summary": "Avatar ADI Crystal con ojos azul marino profundo, cejas y sonrisa, fiel a la imagen aprobada, y tamaño más contenido.",
       "changes": {
         "features": [
-          "Avatar ADI Crystal según la imagen aprobada: ojos azules con brillos, pestañas, cejas y sonrisa abierta; al dormir cierra los ojos también en equipos sin aceleración gráfica."
+          "Avatar ADI Crystal según la imagen aprobada: ojos azul marino profundo con aro luminoso, pupila grande, brillos, pestañas, cejas y sonrisa; al dormir cierra los ojos también en equipos sin aceleración gráfica."
         ],
         "improvements": [
           "El avatar 3D se dibuja con la resolución de su tamaño real: nítido en la bienvenida y liviano en equipos modestos.",
