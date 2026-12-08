@@ -15729,3 +15729,9 @@ body[data-page=dashboard] .equip-pay .primary:hover{background:linear-gradient(1
 @container (max-width:250px){.fin40-body{grid-template-columns:1fr}.fin40-ring{justify-self:start}}
 .fin40-ring strong{margin-top:0}.fin40-ring small{margin-top:26px;position:absolute}
 @media(prefers-reduced-motion:reduce){.fin40-arc{transition:none}}
+.pay-quick{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}
+.pay-quick-btn{min-height:34px;padding:0 12px;border:1px solid #3a4b6b;border-radius:8px;background:#0f1a2c;color:#dbe4f3;font:inherit;font-size:13px;font-weight:650;cursor:pointer}
+.pay-quick-btn:hover{border-color:#f472b6}.pay-quick-btn[aria-pressed=true]{border-color:#ec4899;background:#3b0f2a;color:#fce7f3}
+.pay-quick-btn:focus-visible{outline:2px solid #f9a8d4;outline-offset:2px}
+.pay-preview{grid-column:1/-1;margin:0;padding:8px 10px;border-radius:8px;border:1px solid #33466b;background:#0e1828;font-size:13px;color:#c9d6ee;font-variant-numeric:tabular-nums}
+.pay-preview[data-state=ok]{border-color:#34D39966;color:#6EE7B7}.pay-preview[data-state=warn]{border-color:#F5B54466;color:#FCD9A0}.pay-preview[data-state=bad]{border-color:#F8717166;color:#FCA5A5}

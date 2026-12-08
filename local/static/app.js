@@ -5771,7 +5771,8 @@ function paymentsSection(order){const section=el('section',undefined,'workspace-
  if(admin()&&!delivered&&m.paid_cents>0){const refund=button('Registrar devolución',()=>refundPayment(order),'secondary equip-pay-refund');refund.prepend(systemIcon('M3 12a9 9 0 1 0 3-6.7L3 8 M3 3v5h5'));section.append(refund);}
  if(admin())section.append(invoiceBlock(order));
  return section;}
-function payNow(){const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16);}
+// Hora actual de Ecuador (America/Guayaquil) para los campos de fecha de pago: el servidor valida en esa zona, no en la del equipo.
+function payNow(){return new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Guayaquil',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date()).replace(' ','T').slice(0,16);}
 // Ventana de registro: pago completo o abono, forma de pago (incluido el pago mixto), cuenta receptora según el banco, referencia y fecha.
 // Logotipo de un banco (static/bancos, procedencia en su README) o sus iniciales si no hay archivo.
 const bankLogoFiles=[['pichincha','pichincha'],['guayaquil','guayaquil'],['pacífico','pacifico'],['pacifico','pacifico'],['produbanco','produbanco']];
@@ -5833,7 +5834,15 @@ function paymentDialog(order,{canPayUnit,canPayOrder,multiple,whole,unitName}){c
  function sync(){const full=type.value==='completo';if(full)amount.value=(limit()/100).toFixed(2).replace('.',',');amount.readOnly=full;const mixed=method.value==='mixto',bankish=['transferencia','deposito'].includes(method.value);
   mix.hidden=!mixed;bankBox.hidden=!(bankish||method.value==='cheque'||(mixed&&mixBank()));bankPart.hidden=!bankish||!accounts.length;none.hidden=!(bankish||(mixed&&mixBank()))||accounts.length>0;refGrid.hidden=!(bankish||method.value==='cheque');proofWrap.hidden=!(bankish||(mixed&&mixBank()));
   if(mixed&&!lines.childElementCount){addLine('efectivo');addLine('transferencia');}paintMix();paintMethods();due.replaceChildren(el('small','Saldo pendiente'),el('b',equipmentMoney(limit())));key=financeKey();}
- for(const node of [type,scope,method])node.addEventListener('change',sync);amount.addEventListener('input',()=>{paintMix();key=financeKey();});sync();
+ // Payment & Balance 4.0: atajos de importe y vista previa del nuevo saldo (el servidor vuelve a validar todo al registrar).
+ const quick=el('div',undefined,'pay-quick'),preview=el('p','','pay-preview');quick.setAttribute('role','group');quick.setAttribute('aria-label','Importe rápido');preview.setAttribute('aria-live','polite');
+ const setShare=pct=>{if(pct===100){type.value='completo';}else{type.value='abono';if(pct)amount.value=(Math.floor(limit()*pct/100)/100).toFixed(2).replace('.',',');}type.dispatchEvent(new Event('change',{bubbles:true}));if(!pct){amount.select();amount.focus();}paintPreview();};
+ for(const[label,pct]of [['Saldo completo',100],['25 %',25],['50 %',50],['Otro valor',0]]){const b=el('button',label,'pay-quick-btn');b.type='button';b.dataset.pct=String(pct);b.onclick=()=>setShare(pct);quick.append(b);}
+ const paintPreview=()=>{const v=parse(amount.value),bal=limit();if(Number.isNaN(v)||v<=0){preview.textContent='Saldo actual '+equipmentMoney(bal)+' · indica el valor recibido.';preview.dataset.state='';return;}
+  const left=bal-v;preview.textContent='Saldo actual '+equipmentMoney(bal)+' · recibe '+equipmentMoney(v)+' · '+(left<0?'supera el saldo en '+equipmentMoney(-left):'nuevo saldo '+equipmentMoney(left));preview.dataset.state=left<0?'bad':left===0?'ok':'warn';
+  for(const b of quick.children){const p=Number(b.dataset.pct);b.setAttribute('aria-pressed',String(p===100?type.value==='completo':p&&type.value!=='completo'&&v===Math.floor(bal*p/100)));}};
+ amount.closest('.inv-field').after(quick,preview);
+ for(const node of [type,scope,method])node.addEventListener('change',()=>{sync();paintPreview();});amount.addEventListener('input',()=>{paintMix();key=financeKey();paintPreview();});sync();paintPreview();
  const save=el('button',undefined,'primary inv-btn');save.type='submit';save.append(invIcon('circle-check'),el('span','Registrar pago'));form.append(msg,invDialogActions(dialog,save));
  form.addEventListener('submit',async event=>{event.preventDefault();clear();if(save.disabled)return;const value=parse(amount.value);
   if(Number.isNaN(value)||value<=0){fail({message:'Indica un monto mayor que cero con hasta dos decimales.',fields:{amount:'Monto no válido.'}});amount.focus();return;}
@@ -6531,7 +6540,7 @@ async function coveragePay(d,done){const dialog=invDialog('Registrar pago al pro
  field('amount','Importe pagado (USD)',{mode:'decimal',max:12,required:true,value:d.pending_cents?(d.pending_cents/100).toFixed(2):'',hint:d.pending_cents!==undefined?'Pendiente con el proveedor: '+quoteMoney(d.pending_cents):''});
  const method=field('method','Método',{options:Object.entries(d.methods||{}),required:true});const account=field('bank_account_id','Cuenta bancaria',{options:[['','Selecciona…'],...accounts.map(a=>[String(a.id),a.bank+' · '+a.type_label+' · '+a.number])]});
  field('reference','Referencia bancaria',{max:60});field('supplier_document','Factura o documento del proveedor',{max:60,required:true,value:d.supplier_document||''});
- const now=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,16);field('paid_at','Fecha y hora del pago',{type:'datetime-local',value:now});
+ field('paid_at','Fecha y hora del pago',{type:'datetime-local',value:payNow()});
  const file=el('input');file.type='file';file.accept='image/jpeg,image/png,application/pdf';const fb=el('label',undefined,'inv-field');fb.append(el('span','Comprobante del proveedor (JPG, PNG o PDF, hasta 5 MB)'),file);form.append(fb);
  const sync=()=>{const show=['transferencia','deposito'].includes(method.value);account.closest('.inv-field').hidden=!show;form.elements.reference.closest('.inv-field').hidden=!show;};method.addEventListener('change',sync);sync();
  const save=el('button',undefined,'primary inv-btn');save.type='submit';save.append(invIcon('circle-check'),el('span','Registrar pago'));form.append(msg,invDialogActions(dialog,save));const key=cjKey();

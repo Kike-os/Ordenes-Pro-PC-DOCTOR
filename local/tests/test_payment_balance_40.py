@@ -1,6 +1,14 @@
 """Payment & Balance Premium 4.0 · Financial Status Engine: subestados calculados en el servidor y en centavos, sin cambiar el saldo.
 Base temporal y datos ficticios; nada se envía ni se factura."""
+import os
 import unittest
+from http.server import ThreadingHTTPServer
+from threading import Thread
+
+try:
+    from playwright.sync_api import sync_playwright
+except ImportError:
+    sync_playwright = None
 
 import app
 import equipment
@@ -54,6 +62,39 @@ class FinancialStatusTests(test_invoicing.InvoiceFlowTests):
             detail = equipment.status_detail(c, order['id'], reception_now())
         self.assertIn('vencido', [f['code'] for f in detail['flags']])
         self.assertEqual({k: detail[k] for k in before}, before)          # el motor no altera la única fuente del saldo
+
+
+    @unittest.skipUnless(sync_playwright, 'Playwright no está instalado')
+    def test_fs4_formulario_atajo_50_y_vista_previa(self):
+        cookie, csrf, post, order = self.paid_order(25102, pay=False)
+        post('/api/orders/%d/payments' % order['id'], amount='145,35', method='efectivo')
+        server = ThreadingHTTPServer(('127.0.0.1', 0), app.Handler)
+        Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        base = 'http://127.0.0.1:%d' % server.server_port
+        os.environ['APP_URL'] = base
+        browser = self.enterContext(sync_playwright()).chromium.launch()
+        self.addCleanup(browser.close)
+        context = browser.new_context(viewport={'width': 390, 'height': 900}, timezone_id='Europe/Madrid')   # equipo en otra zona horaria
+        name, value = cookie.split('=', 1)
+        context.add_cookies([{'name': name, 'value': value.split(';')[0], 'url': base}])
+        page = context.new_page()
+        errors = []
+        page.on('pageerror', lambda e: errors.append(str(e)))
+        page.goto(base + '/#orders?id=%d' % order['id'])
+        page.wait_for_selector('.fin40-ring', timeout=30000)
+        self.assertEqual(page.locator('.fin40-ring strong').text_content(), '57,9 %')
+        page.get_by_role('button', name='Registrar pago').first.click()
+        page.locator('.pay-quick-btn', has_text='50 %').click()
+        self.assertEqual(page.locator('.pay-preview').text_content(), 'Saldo actual $105,67 · recibe $52,83 · nuevo saldo $52,84')
+        page.locator('form.pay-form button[type=submit]').click()          # Registrar pago → confirmación
+        page.get_by_text('¿Registrar este pago?').wait_for(timeout=10000)
+        page.get_by_role('button', name='Registrar pago').last.click()
+        page.wait_for_function("()=>document.querySelector('.finance-card-amount')?.textContent==='$52,84'", timeout=30000)
+        self.assertEqual(self.detail(cookie, order)['balance_cents'], 5284)   # el servidor registró exactamente el 50 % truncado
+        self.assertEqual(page.evaluate('()=>document.documentElement.scrollWidth-innerWidth'), 0)
+        self.assertEqual(errors, [])
 
 
 if __name__ == '__main__':
