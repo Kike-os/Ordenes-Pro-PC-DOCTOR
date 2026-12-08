@@ -8,7 +8,7 @@ import db_migrations
 # Tablas financieras que deben impedir el borrado directo (prohibición de eliminar movimientos confirmados).
 MUST_GUARD = ('advances', 'advance_refunds', 'bank_transfers', 'card_vouchers', 'cash_adjustments', 'cash_counts', 'cash_movements', 'cash_session_closings',
               'cash_session_reopenings', 'cash_sessions', 'credit_notes', 'credit_note_items', 'invoice_items', 'invoice_payments', 'invoice_sequences', 'invoices',
-              'order_payments', 'payment_commitments', 'proformas', 'bank_statements', 'bank_statement_lines')
+              'order_payments', 'payment_commitments', 'proformas', 'bank_statements', 'bank_statement_lines', 'payment_refund_requests')
 
 
 def _tables(c):

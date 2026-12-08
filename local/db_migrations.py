@@ -76,7 +76,7 @@ def _statements(sql):
 #   aplicación; procedimiento manual con respaldo.
 RISK_ORDER = ('bajo', 'medio', 'alto', 'critico')
 RISK_LABELS = {'bajo': 'Bajo', 'medio': 'Medio', 'alto': 'Alto', 'critico': 'Crítico'}
-FINANCIAL = {'cash_sessions', 'cash_movements', 'cash_session_closings', 'cash_counts', 'cash_adjustments', 'cash_session_reopenings', 'cash_settings',
+FINANCIAL = {'payment_refund_requests', 'cash_sessions', 'cash_movements', 'cash_session_closings', 'cash_counts', 'cash_adjustments', 'cash_session_reopenings', 'cash_settings',
              'advances', 'advance_refunds', 'credit_notes', 'credit_note_items', 'invoices', 'invoice_items', 'invoice_payments', 'invoice_sequences',
              'order_payments', 'payment_commitments', 'bank_transfers', 'bank_accounts', 'card_vouchers', 'financial_rates', 'financial_movements',
              'proformas', 'quotes', 'license_sales'}

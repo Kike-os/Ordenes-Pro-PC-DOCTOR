@@ -2792,7 +2792,9 @@ class Handler(BaseHTTPRequestHandler):
                 result['device_code']=row['device_code'] or ''
                 found=quotes.authorized(c,row['id']);result['authorized_items']=found['items'] if found else [];result['authorization']=quotes.authorization(c,row['id'],row['status'])
                 result['unit_code']=next((unit['unit_code'] for unit in result['group']['units'] if unit['id']==row['id']),'') if result['group']['multiple'] else ''
-                result['payments']=equipment.payments(c,row['id']);result['money']=equipment.status_detail(c,row['id'],reception_now()) or equipment.money(c,row['id']);result['payment_methods']=equipment.METHODS;result['pay_methods']=equipment.PAY_METHODS
+                result['payments']=equipment.payments(c,row['id']);result['money']=equipment.status_detail(c,row['id'],reception_now()) or equipment.money(c,row['id']);
+                import refund_requests;result['refund_requests']=refund_requests.listing(c,row['id']) if user['role'] in ('administrador','tecnico') else None
+                result['payment_methods']=equipment.METHODS;result['pay_methods']=equipment.PAY_METHODS
                 try:
                     import banking as _banking
                     result['statuses']=equipment.statuses(c,row['id']);result['bank_accounts']=_banking.listing(c,active_only=True)
@@ -7098,6 +7100,27 @@ class Handler(BaseHTTPRequestHandler):
                         audit(c,user['id'],'payment_receipt_mail_failed',oid);return self.reply(502,{'error':'El recibo no se envió: '+str(error)})
                     audit(c,user['id'],'payment_receipt_mail_sent',oid);order_workspace.event(c,oid,user['id'],reception_now(),'payment','Recibo '+code+' enviado al correo del cliente.')
                     return self.reply(200,{'ok':True,'recipient':email,'message':'Recibo enviado a '+email+'. El servidor de correo aceptó el mensaje.'})
+                refund_route=re.fullmatch(r'/api/orders/([0-9]{1,9})/refund-requests(?:/([0-9]{1,9}))?',path)
+                if refund_route:
+                    # Payment & Balance 4.0: solicitud de devolución (personal) y aprobación o rechazo (administración). Nunca modifica el pago original.
+                    import refund_requests
+                    if user['role'] not in ('administrador','tecnico'):return self.reply(403,{'error':'Acceso no permitido.'})
+                    if not refund_requests.installed(c):return self.reply(409,{'error':'Las solicitudes de devolución requieren la migración 146 (Sistema → Migraciones).'})
+                    oid=int(refund_route[1])
+                    try:
+                        if refund_route[2]:
+                            result=refund_requests.decide(c,oid,int(refund_route[2]),data,user,reception_now());status=200
+                            text='Devolución %s %s.'%(result['code'],result['status'])+(' Motivo: '+str(data.get('reason','')).strip()[:200] if result['status']=='rechazada' else '')
+                            audit(c,user['id'],'refund_request_'+('approved' if result['status']=='aprobada' else 'rejected'),oid)
+                        else:
+                            result=refund_requests.request(c,oid,data,user,reception_now());status=200 if result.get('duplicate') else 201
+                            text='Solicitud de devolución %s por %s.'%(result['code'],equipment.usd(result['amount_cents']))
+                            if not result.get('duplicate'):audit(c,user['id'],'refund_requested',oid)
+                    except refund_requests.RefundError as error:
+                        c.rollback();return self.reply(error.status,{'error':str(error),'fields':error.fields})
+                    if not result.get('duplicate'):order_workspace.event(c,oid,user['id'],reception_now(),'payment',text)
+                    c.commit();result['finance']=equipment.finance(c,oid);result['refund_requests']=refund_requests.listing(c,oid)
+                    return self.reply(status,result)
                 if payment_route:
                     # Movimientos financieros: pagos (de un equipo o generales de la orden) los registra el personal; devoluciones y
                     # anulaciones (con motivo) son de administración. Nunca se borran ni cambian el estado técnico del equipo.

@@ -102,5 +102,75 @@ class FinancialStatusTests(test_invoicing.InvoiceFlowTests):
         self.assertEqual(errors, [])
 
 
+    def role(self, name):
+        with app.connect() as c:
+            c.execute('UPDATE users SET role=? WHERE id=?', (name, self.uid))
+            c.commit()
+
+    def test_fs5_devolucion_solicitada_aprobada_rechazada_y_con_tope(self):
+        cookie, csrf, post, order = self.paid_order(10000)
+        oid = order['id']
+        pay = self.request('/api/orders/%d' % oid, cookie=cookie)['body']['order']['payments'][0]
+        path = '/api/orders/%d/refund-requests' % oid
+        self.role('tecnico')                                              # solicita el personal
+        first = post(path, payment_id=str(pay['id']), amount='60,00', method='efectivo', reason='Cliente desiste de una parte (ficticio)', request_key='refund-key-000000000001')
+        self.assertEqual(first['status'], 201)
+        again = post(path, payment_id=str(pay['id']), amount='60,00', method='efectivo', reason='Cliente desiste de una parte (ficticio)', request_key='refund-key-000000000001')
+        self.assertEqual((again['status'], again['body']['id']), (200, first['body']['id']))   # doble clic: la misma solicitud
+        over = post(path, payment_id=str(pay['id']), amount='40,01', method='efectivo', reason='Excede lo disponible del pago')
+        self.assertEqual(over['status'], 400)                             # 100,00 − 60,00 pendiente = 40,00 disponibles
+        self.assertIn('$40,00', over['body']['error'])
+        self.assertEqual(post(path, payment_id=str(pay['id']), amount='10,00', method='efectivo', reason='ab')['status'], 400)   # motivo obligatorio
+        rid = first['body']['id']
+        self.assertEqual(post(path + '/%d' % rid, action='approve')['status'], 403)             # el técnico no aprueba
+        second = post(path, payment_id=str(pay['id']), amount='40,00', method='efectivo', reason='Segunda solicitud ficticia')['body']['id']
+        self.role('administrador')
+        self.assertEqual(post(path + '/%d' % second, action='reject', reason='x')['status'], 400)   # rechazo con motivo
+        self.assertEqual(post(path + '/%d' % second, action='reject', reason='No corresponde (ficticio)')['status'], 200)
+        done = post(path + '/%d' % rid, action='approve')
+        self.assertEqual((done['status'], done['body']['status']), (200, 'aprobada'))
+        self.assertEqual(post(path + '/%d' % rid, action='approve')['status'], 409)              # decidida: no cambia
+        detail = self.request('/api/orders/%d' % oid, cookie=cookie)['body']['order']
+        self.assertEqual((detail['money']['balance_cents'], detail['money']['refunded_cents']), (6000, 6000))
+        original = next(p for p in detail['payments'] if p['id'] == pay['id'])
+        self.assertEqual((original['amount_cents'], original['voided_at']), (10000, None))      # el pago original no se toca
+        self.assertEqual([r['status'] for r in detail['refund_requests']], ['rechazada', 'aprobada'])
+        self.assertEqual(post(path, payment_id=str(pay['id']), amount='40,01', method='efectivo', reason='Excede tras la aprobación')['status'], 400)
+        with app.connect() as c, self.assertRaises(Exception):
+            c.execute('DELETE FROM payment_refund_requests')                 # nunca se borran
+
+
+    @unittest.skipUnless(sync_playwright, 'Playwright no está instalado')
+    def test_fs6_devolucion_desde_la_pantalla(self):
+        cookie, csrf, post, order = self.paid_order(10000)
+        server = ThreadingHTTPServer(('127.0.0.1', 0), app.Handler)
+        Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        base = 'http://127.0.0.1:%d' % server.server_port
+        os.environ['APP_URL'] = base
+        browser = self.enterContext(sync_playwright()).chromium.launch()
+        self.addCleanup(browser.close)
+        context = browser.new_context(viewport={'width': 1366, 'height': 900})
+        name, value = cookie.split('=', 1)
+        context.add_cookies([{'name': name, 'value': value.split(';')[0], 'url': base}])
+        page = context.new_page()
+        errors = []
+        page.on('pageerror', lambda e: errors.append(str(e)))
+        page.goto(base + '/#orders?id=%d' % order['id'])
+        page.locator('.pay-history summary').click()
+        page.get_by_role('button', name='Solicitar devolución').click()
+        page.locator('form.refund-req input').fill('25,00')
+        page.locator('form.refund-req textarea').fill('Cliente pidió devolver un accesorio (ficticio)')
+        page.get_by_role('button', name='Enviar solicitud').click()
+        page.wait_for_selector('.refund-req-row[data-status=pendiente]', timeout=30000)
+        page.locator('.refund-req-acts').get_by_role('button', name='Aprobar').click()
+        page.get_by_role('button', name='Aprobar devolución').click()
+        page.wait_for_selector('.refund-req-row[data-status=aprobada]', timeout=30000)
+        page.wait_for_function("()=>document.querySelector('.finance-card-amount')?.textContent==='$25,00'", timeout=30000)
+        self.assertEqual(self.detail(cookie, order)['balance_cents'], 2500)
+        self.assertEqual(errors, [])
+
+
 if __name__ == '__main__':
     unittest.main()
