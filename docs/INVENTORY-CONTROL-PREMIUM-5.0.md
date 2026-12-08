@@ -1,0 +1,52 @@
+# Inventory Control Premium 5.0 · Centro de Inventario
+
+Pedido del 09/12/2026. Integra **Kardex Inventory Premium 4.0** (auditoría en [KARDEX-INVENTORY-PREMIUM-4.0.md](KARDEX-INVENTORY-PREMIUM-4.0.md)).
+Rama `kardex-premium-4.0` desde **v1.27.0**. Ninguna fase borra ni reescribe movimientos: toda corrección es compensatoria y auditada.
+
+## Fase 1 — Auditoría (09/12/2026)
+
+### Componentes
+
+- **Servidor:** `inventory.py` (movimientos, costo promedio, compras, proveedores), `inventory_center.py` (catálogo, fichas, unidades,
+  Kardex, reservas, traslados, reportes, garantías), `purchase_intake.py` (ingreso desde XML), `licenses*.py` (licencias digitales).
+- **Interfaz:** `static/inventory.js` (Centro de Inventario completo) y sus estilos en `app.css`.
+- **API:** 39 rutas `/api/inventory/*` (panel, catálogo, ficha, registro, salida, reservas, traslados, Kardex, reportes, series,
+  garantías, licencias, compras, proveedores, etiquetas, reinicio y archivo).
+- **Tablas:** `inventory_items/units/movements/movement_units/reservations/transfers/cost_corrections/events/categories/brands/
+  families/prefixes`, `catalog_items/price_history`, `purchases/purchase_items/purchase_reversals/purchase_files`, `suppliers`,
+  `supplier_item_codes` y las tablas de licencias.
+- **Pruebas existentes:** `test_inventory*`, `test_purchase_intake`, `test_smart_catalog*`, `test_catalog_*`, `test_license_*`.
+
+### Ya existe y se conserva
+
+| Pedido | Estado |
+|---|---|
+| §4 Navegación lateral | Grupos Resumen, Productos, Compras, Operaciones y Control; plegable con preferencia guardada; sección activa marcada |
+| §6 Buscador | Productos, unidades por serie o código y licencias; acepta lectores USB (actúan como teclado) |
+| §8 Ficha | Resumen, Unidades y series, Ventas y precios, Garantías, Kardex e historial |
+| §9 Ingreso | Proveedor, varias partidas, series, confirmación, `request_key`, transacción; ingreso desde XML de factura |
+| §10 Salidas | Motivos venta, uso en orden, devolución a proveedor, ajuste, baja; series; vínculo con la orden; sin superar lo disponible |
+| §14 Costos | Costo promedio ponderado móvil en centavos enteros; margen sobre el precio neto; historial de precios aparte del costo |
+| §16 Licencias | Claves cifradas, enmascaradas y con permisos (License Management 5.0) |
+| §18 Integración | Reserva no descuenta; consumo en orden vinculado; venta y factura sin doble salida; reversión de compra compensatoria |
+
+### Errores confirmados (además de los 8 del Kardex 4.0)
+
+9. **Búsqueda de licencias con la hora del servidor** (`datetime.now()` sin zona) en lugar de la hora de Ecuador.
+10. **El buscador no encuentra documentos de compra** (§6).
+11. **No existe el recargo sobre costo**: solo el margen sobre el precio, sin separar ambos conceptos (§14).
+
+### Falta (nuevo)
+
+- §13 **Conteo físico y conciliación**: no existe. Necesita tablas nuevas (sesión de conteo, líneas, aprobación) → **migración aditiva**.
+- §4 Accesos de menú para Reservas, Ajustes, Conteo físico, Auditoría y Rentabilidad (hoy dentro de Movimientos, Kardex y Reportes).
+- §7 Paginación del catálogo en el servidor y selección de columnas; §5 gráficos de entradas y salidas, y de valoración.
+- §11 Estados de unidad «Entregado», «Instalado» y «En garantía» (hoy: disponible, reservada, vendida, consumida, devuelta, baja).
+- §19 ADI Inventory Intelligence: existencias negativas, series ≠ unidades, baja rotación, variaciones de costo, reposición.
+
+## Plan por fases (cada una se prueba antes de seguir)
+
+1. Auditoría (esta página). 2. Kardex y valor único: errores 1–8 (exportación y paginación completas, valor exacto en ficha, columnas,
+series plegadas, responsable en la exportación). 3. Catálogo y fichas. 4. Compras, salidas y series. 5. Conteo físico y conciliación
+(migración aditiva con respaldo). 6. Licencias, proveedores y garantías. 7. ADI Inventory Intelligence. 8. Seguridad, rendimiento y
+pruebas finales. Cada fase terminada y probada se publica como versión propia.
