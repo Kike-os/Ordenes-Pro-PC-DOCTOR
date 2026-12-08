@@ -8,6 +8,29 @@
   },
   "releases": [
     {
+      "version": "1.26.0",
+      "date": "2026-12-07T20:39:31-05:00",
+      "type": "minor",
+      "status": "publicada",
+      "summary": "Payment & Balance Premium 4.0 (primera entrega): saldo, pagos rápidos, historial con filtros y devoluciones con aprobación.",
+      "changes": {
+        "features": [
+          "Pagos y saldo: devoluciones con solicitud del personal y aprobación o rechazo de administración, con tope por pago original; al aprobar se registra una devolución nueva y el pago original no cambia (requiere aplicar la migración 146 desde Sistema).",
+          "Registrar pago: botones Saldo completo, 25 %, 50 % y Otro valor, con vista previa del nuevo saldo antes de confirmar."
+        ],
+        "improvements": [
+          "Tarjeta de saldo compacta con indicador circular del porcentaje pagado, último pago y avisos calculados por el servidor (pago en revisión, saldo vencido, devolución parcial o total, saldo a favor); historial de pagos con filtros y tarjetas sin desplazamiento horizontal."
+        ],
+        "fixes": [
+          "La fecha del pago se propone en hora de Ecuador: antes, un equipo con otra zona horaria podía recibir «Fecha futura» al registrar el pago."
+        ],
+        "security": [],
+        "performance": []
+      },
+      "published_by": "Kike-os",
+      "authorized_by": "Kike-os"
+    },
+    {
       "version": "1.25.10",
       "date": "2026-12-07T18:58:30-05:00",
       "type": "patch",

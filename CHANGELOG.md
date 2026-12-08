@@ -4,6 +4,23 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.26.0 — 2026-12-07 20:39 (UTC-05:00)
+
+Payment & Balance Premium 4.0 (primera entrega): saldo, pagos rápidos, historial con filtros y devoluciones con aprobación.
+
+### Nuevas funcionalidades
+
+- Pagos y saldo: devoluciones con solicitud del personal y aprobación o rechazo de administración, con tope por pago original; al aprobar se registra una devolución nueva y el pago original no cambia (requiere aplicar la migración 146 desde Sistema).
+- Registrar pago: botones Saldo completo, 25 %, 50 % y Otro valor, con vista previa del nuevo saldo antes de confirmar.
+
+### Mejoras realizadas
+
+- Tarjeta de saldo compacta con indicador circular del porcentaje pagado, último pago y avisos calculados por el servidor (pago en revisión, saldo vencido, devolución parcial o total, saldo a favor); historial de pagos con filtros y tarjetas sin desplazamiento horizontal.
+
+### Errores corregidos
+
+- La fecha del pago se propone en hora de Ecuador: antes, un equipo con otra zona horaria podía recibir «Fecha futura» al registrar el pago.
+
 ## v1.25.10 — 2026-12-07 18:58 (UTC-05:00)
 
 Corrección del ambiente mostrado al generar la factura desde la orden.
