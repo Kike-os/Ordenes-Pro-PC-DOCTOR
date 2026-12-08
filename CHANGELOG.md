@@ -4,6 +4,22 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.28.0 — 2026-12-08 08:24 (UTC-05:00)
+
+Inventory Control Premium 5.0 (primera entrega): Kardex corregido y compacto, catálogo y ficha del producto.
+
+### Nuevas funcionalidades
+
+- Kardex compacto: paginación del servidor, series plegadas, fila de detalle con auditoría y filtros avanzados con contador. Catálogo paginado en el servidor con acciones contextuales y archivo auditado.
+
+### Mejoras realizadas
+
+- Ficha del producto con la pestaña Compras y costos; margen sobre el precio y recargo sobre el costo se muestran por separado.
+
+### Errores corregidos
+
+- Kardex: la exportación incluye todos los movimientos filtrados, el valor del inventario coincide entre la ficha y el Kardex, y el PDF indica quién lo generó.
+
 ## v1.27.0 — 2026-12-08 07:12 (UTC-05:00)
 
 Payment & Balance Premium 4.0 (segunda entrega): panel AZUR en la orden y revisiones financieras de ADI.

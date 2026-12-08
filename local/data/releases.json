@@ -8,6 +8,28 @@
   },
   "releases": [
     {
+      "version": "1.28.0",
+      "date": "2026-12-08T08:24:09-05:00",
+      "type": "minor",
+      "status": "publicada",
+      "summary": "Inventory Control Premium 5.0 (primera entrega): Kardex corregido y compacto, catálogo y ficha del producto.",
+      "changes": {
+        "features": [
+          "Kardex compacto: paginación del servidor, series plegadas, fila de detalle con auditoría y filtros avanzados con contador. Catálogo paginado en el servidor con acciones contextuales y archivo auditado."
+        ],
+        "improvements": [
+          "Ficha del producto con la pestaña Compras y costos; margen sobre el precio y recargo sobre el costo se muestran por separado."
+        ],
+        "fixes": [
+          "Kardex: la exportación incluye todos los movimientos filtrados, el valor del inventario coincide entre la ficha y el Kardex, y el PDF indica quién lo generó."
+        ],
+        "security": [],
+        "performance": []
+      },
+      "published_by": "Kike-os",
+      "authorized_by": "Kike-os"
+    },
+    {
       "version": "1.27.0",
       "date": "2026-12-08T07:12:04-05:00",
       "type": "minor",
