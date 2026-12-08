@@ -77,3 +77,9 @@ pruebas finales. Cada fase terminada y probada se publica como versión propia.
   aprueba con motivo y cada diferencia genera un ajuste compensatorio (`inventory.move`, `request_key` por línea, sin doble ajuste). Si las
   existencias cambiaron después del conteo, se pide recontar. Conteos y líneas no se borran. Sin la migración 147 la sección lo indica.
   Pruebas `test_ic6`–`test_ic8` (320, 390 y 1366 px).
+- **Fase 6 (garantías, proveedores y licencias, migración 148 aditiva):** vista de garantías con dos pestañas, **otorgadas al
+  cliente** (PC-DOCTOR y fabricante, con el responsable que registró la salida) y **de compra** (la del proveedor, solo si se registra con
+  sus fechas; nunca se estima). Reclamaciones del cliente o al proveedor con historial inmutable (abierta → en proceso → resuelta o
+  rechazada, con resolución obligatoria). Aviso de vencimientos en 30 días. Ficha del proveedor con pestaña **Garantías**. Errores 9 y 10:
+  el buscador usa la hora de Ecuador para las licencias y encuentra documentos de compra (número, proveedor o RUC). Licencias: ya
+  cumplían (claves cifradas, enmascaradas, fuera de exportaciones). Pruebas `test_ic9` y `test_ic10` (320, 390 y 1366 px).

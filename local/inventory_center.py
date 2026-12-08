@@ -696,9 +696,13 @@ def units(c, item_id=None, q='', status=''):
     return [dict(r, status_label=inventory.UNIT_STATUS[r['status']], trace=trace_state(r, today), trace_label=TRACE[trace_state(r, today)]) for r in rows]
 
 
+def _now():
+    from reception import reception_now   # hora de Ecuador, no la del servidor
+    return reception_now()
+
+
 def _today():
-    from reception import reception_now
-    return reception_now().date()
+    return _now().date()
 
 
 def unit_detail(c, unit_id):
@@ -2142,14 +2146,18 @@ def review(c, now):
 def search(c, q):
     q = re.sub(r'\s+', ' ', str(q or '')).strip()[:80]
     if len(q) < 2:
-        return {'products': [], 'units': [], 'licenses': []}
+        return {'products': [], 'units': [], 'licenses': [], 'purchases': []}
     unit_rows = units(c, q=q)[:20]
     found = products(c, q)[:20]
     import licenses
     words = q.lower().split()
-    lic = [{'id': p['id'], 'name': p['name'], 'brand': p['brand'], 'available': p['stock'].get('disponible', 0)} for p in licenses.products(c, __import__('datetime').datetime.now())
+    lic = [{'id': p['id'], 'name': p['name'], 'brand': p['brand'], 'available': p['stock'].get('disponible', 0)} for p in licenses.products(c, _now())
            if all(w in (p['name'] + ' ' + (p['brand'] or '')).lower() for w in words)][:10]
-    return {'products': found, 'units': unit_rows, 'licenses': lic}
+    # Documentos de compra: número de factura o ingreso, proveedor o RUC (también los anulados, con su estado).
+    import inventory as inv
+    buys = [{'id': r['id'], 'document_number': r['document_number'], 'supplier': r['supplier'], 'issue_date': r['issue_date'], 'status': r['status'],
+             'status_label': r['status_label'], 'total_cents': r['total_cents']} for r in inv.purchases(c, '', q)[:10]]
+    return {'products': found, 'units': unit_rows, 'licenses': lic, 'purchases': buys}
 
 
 def reports(c):

@@ -532,7 +532,24 @@ def supplier_sheet(c, supplier_id):
     done = [p for p in purchases if p['status'] == 'recibida']
     events = [dict(r) for r in c.execute('SELECT event,detail,actor,created_at FROM inventory_events WHERE supplier_id=? ORDER BY id DESC LIMIT 60', (supplier['id'],))]
     return {'supplier': dict(supplier), 'purchases': purchases, 'products': sorted(prices.values(), key=lambda p: p.get('last_date', ''), reverse=True), 'documents': files_of(c, supplier_id=supplier['id']),
-            'count': len(done), 'total_cents': sum(p['total_cents'] for p in done), 'last_date': done[0]['issue_date'] if done else '', 'events': events}
+            'count': len(done), 'total_cents': sum(p['total_cents'] for p in done), 'last_date': done[0]['issue_date'] if done else '', 'events': events,
+            'warranties': _supplier_warranties(c, supplier['id'])}
+
+
+def _supplier_warranties(c, supplier_id):
+    """Garantías de compra registradas con este proveedor y sus reclamaciones (Inventory Control 5.0, migración 148)."""
+    import inventory_warranties
+    if not inventory_warranties.installed(c):
+        return []
+    from inventory_center import _coverage, _today
+    today, out = _today(), []
+    rows = c.execute('SELECT w.*,u.internal_code,u.serial,g.name product FROM inventory_purchase_warranties w JOIN inventory_units u ON u.id=w.unit_id '
+                     'JOIN inventory_items i ON i.id=u.item_id JOIN catalog_items g ON g.id=i.catalog_id WHERE w.supplier_id=? ORDER BY w.ends_on DESC LIMIT 500', (supplier_id,)).fetchall()
+    claims = inventory_warranties._claims(c, [r['unit_id'] for r in rows])
+    for r in rows:
+        out.append({'unit_id': r['unit_id'], 'product': r['product'], 'internal_code': r['internal_code'], 'serial': r['serial'], 'document': r['document'],
+                    'coverage': _coverage(r['starts_on'], r['ends_on'], today), 'claims': len([k for k in claims.get(r['unit_id'], []) if k['kind'] == 'proveedor'])})
+    return out
 
 
 def product_suppliers(c, item_id):

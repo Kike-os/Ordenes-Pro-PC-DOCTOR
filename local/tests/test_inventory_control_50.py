@@ -320,6 +320,101 @@ class InventoryControlTests(test_inventory_center.InventoryCenterTests):
         self.assertEqual(self.get('/api/inventory/products/%d' % bulk)['body']['product']['stock'], 4)   # contar no cambia existencias
         self.assertEqual(errors, [])
 
+    def test_ic9_garantias_de_compra_cliente_y_reclamaciones(self):
+        self.admin()
+        made = self.new(self.category('SSD M.2 NVMe', 'Almacenamiento'), 'Samsung', 'Garantía', units=['GW-1', 'GW-2'], warranty_store_qty='1',
+                        warranty_store_unit='anios', warranty_store_from='venta')
+        item = made['body']['item']['id']
+        u = [x['id'] for x in made['body']['units']]
+        client = self.client()
+        self.assertEqual(self.post('/api/inventory/exit', item_id=str(item), reason='venta', unit_ids=json.dumps([u[0]]), client_id=str(client), delivered='0')['status'], 200)
+        found = self.get('/api/inventory/search?q=%s' % 'Garant')['body']
+        self.assertIn('purchases', found)
+        today = app.reception_now().date()
+        bad = self.post('/api/inventory/units/%d' % u[1], action='purchase_warranty', starts_on=today.isoformat(), ends_on='2000-01-01')
+        self.assertEqual((bad['status'], list(bad['body']['fields'])), (400, ['ends_on']))
+        soon = today.fromordinal(today.toordinal() + 10).isoformat()
+        self.assertEqual(self.post('/api/inventory/units/%d' % u[1], action='purchase_warranty', starts_on=today.isoformat(), ends_on=soon, document='FAC-PROV-1')['status'], 200)
+        supplier = self.post('/api/inventory/suppliers', action='save', name='Proveedor Garantías', identification=test_purchase_intake.RUC)['body']['id']
+        self.assertEqual(self.post('/api/inventory/units/%d' % u[1], action='purchase_warranty', starts_on=today.isoformat(), ends_on=soon, document='FAC-PROV-1',
+                                   supplier_id=str(supplier))['status'], 200)                            # corrección (misma unidad, sin duplicar)
+        sheet = self.get('/api/inventory/suppliers/%d' % supplier)['body']['warranties']
+        self.assertEqual([(w['unit_id'], w['coverage']['state']) for w in sheet], [(u[1], 'por_vencer')])
+        sup = self.get('/api/inventory/warranties?view=proveedor')['body']
+        self.assertEqual([(r['unit_id'], r['document'], r['coverage']['state']) for r in sup['rows']], [(u[1], 'FAC-PROV-1', 'por_vencer')])
+        self.assertTrue(sup['rows'][0]['responsible'])
+        cli = self.get('/api/inventory/warranties?view=cliente')['body']
+        row = next(r for r in cli['rows'] if r['unit_id'] == u[0])
+        self.assertTrue(row['responsible'])                                                              # quien registró la venta
+        self.assertNotIn(u[1], [r['unit_id'] for r in cli['rows']])                                      # la de compra no se mezcla
+        self.assertEqual(self.post('/api/inventory/units/%d' % u[1], action='claim', kind='cliente', reason='No enciende')['status'], 409)   # no se entregó a un cliente
+        opened = self.post('/api/inventory/units/%d' % u[0], action='claim', kind='cliente', reason='No enciende', request_key='reclamo-prueba-0001')
+        self.assertEqual(opened['status'], 200, opened['body'])
+        again = self.post('/api/inventory/units/%d' % u[0], action='claim', kind='cliente', reason='No enciende', request_key='reclamo-prueba-0001')['body']
+        self.assertEqual(again['id'], opened['body']['id'])
+        url = '/api/inventory/warranty-claims/%d' % opened['body']['id']
+        self.assertEqual(self.post(url, status='resuelta', note='')['status'], 400)                       # resolución obligatoria
+        self.assertEqual(self.post(url, status='en_proceso', note='Enviado al proveedor')['status'], 200)
+        self.assertEqual(self.post(url, status='abierta')['status'], 409)
+        self.assertEqual(self.post(url, status='resuelta', note='Reemplazo entregado')['status'], 200)
+        claims = next(r for r in self.get('/api/inventory/warranties?view=cliente')['body']['rows'] if r['unit_id'] == u[0])['claims']
+        self.assertEqual([e['status'] for e in claims[0]['history']], ['abierta', 'en_proceso', 'resuelta'])
+        self.assertEqual((claims[0]['status'], claims[0]['resolution']), ('resuelta', 'Reemplazo entregado'))
+        tech = self.technician()
+        self.assertEqual(self.request('/api/inventory/units/%d' % u[0], {'action': 'claim', 'kind': 'cliente', 'reason': 'Prueba técnica'}, cookie=tech[0], csrf=tech[1])['status'], 403)
+        with app.connect() as c:
+            with self.assertRaises(sqlite3.DatabaseError):
+                c.execute('DELETE FROM inventory_warranty_claim_events')
+            import inventory_warranties
+            self.assertEqual(inventory_warranties.expiring(c, today)['proveedor'], 1)
+
+    @unittest.skipUnless(sync_playwright, 'Playwright no está instalado')
+    def test_ic10_pantalla_de_garantias(self):
+        self.admin()
+        made = self.new(self.category('SSD M.2 NVMe', 'Almacenamiento'), 'Samsung', 'Pantalla garantía', units=['PG-1', 'PG-2'], warranty_store_qty='1',
+                        warranty_store_unit='anios', warranty_store_from='venta')
+        item = made['body']['item']['id']
+        u = [x['id'] for x in made['body']['units']]
+        self.assertEqual(self.post('/api/inventory/exit', item_id=str(item), reason='venta', unit_ids=json.dumps([u[0]]), client_id=str(self.client()), delivered='0')['status'], 200)
+        self.assertEqual(self.post('/api/inventory/units/%d' % u[0], action='claim', kind='cliente', reason='Pantalla con líneas verticales')['status'], 200)
+        server = ThreadingHTTPServer(('127.0.0.1', 0), app.Handler)
+        Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        base = 'http://127.0.0.1:%d' % server.server_port
+        os.environ['APP_URL'] = base
+        browser = self.enterContext(sync_playwright()).chromium.launch()
+        self.addCleanup(browser.close)
+        name, value = self.cookie.split('=', 1)
+        errors = []
+        for width in (1366, 390, 320):
+            context = browser.new_context(viewport={'width': width, 'height': 900})
+            context.add_cookies([{'name': name, 'value': value.split(';')[0], 'url': base}])
+            page = context.new_page()
+            page.on('pageerror', lambda e: errors.append(str(e)))
+            page.goto(base + '/#inventory')
+            page.wait_for_selector('.ic-shell', timeout=30000)
+            page.evaluate('()=>{centerState.warranty={view:"cliente",state:"",q:""};centerGo("garantias")}')
+            page.wait_for_selector('.ic-claims', timeout=30000)
+            self.assertIn('Pantalla con líneas verticales', page.locator('.ic-claim').first.text_content())
+            if width == 1366:
+                page.get_by_role('button', name='De compra (proveedor)').click()
+                page.get_by_role('button', name='Registrar garantía de compra').click()
+                page.locator('dialog[open] [name=unit]').fill('PG-2')
+                page.locator('dialog[open] [name=starts_on]').fill('2026-01-01')
+                page.locator('dialog[open] [name=ends_on]').fill('2028-01-01')
+                page.locator('dialog[open] button[type=submit]').click()
+                page.wait_for_selector('.ic-war-list li', timeout=30000)
+                self.assertIn('Garantía del proveedor', page.locator('.ic-war-list').text_content())
+                page.get_by_role('button', name='Otorgadas al cliente').click()
+                page.wait_for_selector('.ic-claims', timeout=30000)
+            overflow = page.evaluate('()=>document.documentElement.scrollWidth-document.documentElement.clientWidth')
+            self.assertLessEqual(overflow, 0, 'desbordamiento horizontal a %d px' % width)
+            if os.environ.get('IC_SHOTS'):
+                page.locator('.ic-war-list').screenshot(path=os.path.join(os.environ['IC_SHOTS'], 'garantias-%d.png' % width))
+            context.close()
+        self.assertEqual(errors, [])
+
 
 if __name__ == '__main__':
     unittest.main()

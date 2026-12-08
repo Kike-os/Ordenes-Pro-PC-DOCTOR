@@ -3371,7 +3371,11 @@ class Handler(BaseHTTPRequestHandler):
                         if found:return self.reply(200,counts.report(c,int(found[1])))
                         return self.reply(404,{'error':'No encontrado.'})
                     if path=='/api/inventory/reservations':return self.reply(200,{'rows':center.reservations(c,arg('status') or 'activa')})
-                    if path=='/api/inventory/warranties':return self.reply(200,center.warranties(c,now.date(),arg('state'),arg('q')))
+                    if path=='/api/inventory/warranties':
+                        if arg('view'):   # vista centralizada (5.0): garantías al cliente o de compra, responsable y reclamaciones
+                            import inventory_warranties
+                            return self.reply(200,inventory_warranties.center(c,now.date(),arg('view'),arg('state'),arg('q')))
+                        return self.reply(200,center.warranties(c,now.date(),arg('state'),arg('q')))
                     if path=='/api/inventory/licenses':return self.reply(200,center.licenses_tree(c,now))
                     if path=='/api/inventory/search':return self.reply(200,center.search(c,arg('q')))
                     if path=='/api/inventory/reports':return self.reply(200,center.reports(c))
@@ -5332,6 +5336,12 @@ class Handler(BaseHTTPRequestHandler):
                             elif action=='reenter':result={'id':purchase_intake.reenter_unit(c,unit_ref,data,user,now)}
                             elif action=='restore':result={'movement':purchase_intake.restore_unit(c,unit_ref,data,user,now)}
                             elif action=='release':result={'id':purchase_intake.release_serial(c,unit_ref,data.get('reason'),user,now)}
+                            elif action=='purchase_warranty':
+                                import inventory_warranties
+                                result=inventory_warranties.set_purchase(c,unit_ref,data,user,now)
+                            elif action=='claim':
+                                import inventory_warranties
+                                result=inventory_warranties.open_claim(c,unit_ref,data,user,now)
                             else:c.rollback();return self.reply(400,{'error':'Acción inválida.'})
                         elif path=='/api/inventory/reservations':
                             import inventory_center as center
@@ -5349,6 +5359,9 @@ class Handler(BaseHTTPRequestHandler):
                                 elif action=='submit':result=counts.submit(c,count_id,user,now)
                                 elif action in ('approve','reject','void'):result=counts.decide(c,count_id,data,user,now)
                                 else:c.rollback();return self.reply(400,{'error':'Acción inválida.'})
+                        elif re.fullmatch(r'/api/inventory/warranty-claims/([0-9]{1,9})',path):
+                            import inventory_warranties
+                            result=inventory_warranties.update_claim(c,path.rsplit('/',1)[1],data,user,now)
                         elif path=='/api/inventory/transfer':
                             import inventory_center as center
                             result={'moved':center.transfer(c,data,user,now)}
