@@ -2793,7 +2793,8 @@ class Handler(BaseHTTPRequestHandler):
                 found=quotes.authorized(c,row['id']);result['authorized_items']=found['items'] if found else [];result['authorization']=quotes.authorization(c,row['id'],row['status'])
                 result['unit_code']=next((unit['unit_code'] for unit in result['group']['units'] if unit['id']==row['id']),'') if result['group']['multiple'] else ''
                 result['payments']=equipment.payments(c,row['id']);result['money']=equipment.status_detail(c,row['id'],reception_now()) or equipment.money(c,row['id']);
-                import refund_requests;result['refund_requests']=refund_requests.listing(c,row['id']) if user['role'] in ('administrador','tecnico') else None
+                import refund_requests
+                result['refund_requests']=refund_requests.listing(c,row['id']) if user['role'] in ('administrador','tecnico') else None
                 result['payment_methods']=equipment.METHODS;result['pay_methods']=equipment.PAY_METHODS
                 try:
                     import banking as _banking
