@@ -264,8 +264,11 @@ PRODUCT_SQL = ('SELECT i.*,g.name,g.code catalog_code,g.price_cents,g.descriptio
 
 
 def _product_dict(c, r, with_cost=True):
-    cost = inventory.average_cost(c, r['id']) if with_cost else 0
+    # Costo promedio y valor EXACTO del saldo (el mismo del Kardex): existencias × promedio redondeado podía diferir en centavos.
+    history = inventory.valuation(c, r['id']) if with_cost else []
+    cost = history[-1][2] if history else 0
     stock = r['stock']
+    exact = history[-1][3] if history and stock > 0 else 0
     path = (r['parent_name'] + ' › ' + r['category_name']) if r['parent_name'] else (r['category_name'] or 'Sin categoría')
     units = {}
     if r['tracking'] == 'serie':
@@ -281,7 +284,7 @@ def _product_dict(c, r, with_cost=True):
             'out': stock <= 0, 'location': r['location'], 'active': r['active'], 'warranty_terms': r['warranty_terms'] if 'warranty_terms' in r.keys() else '',
             'barcode': r['barcode'] if 'barcode' in r.keys() else '', 'max_stock': r['max_stock'] if 'max_stock' in r.keys() else 0,
             'over_max': bool('max_stock' in r.keys() and r['max_stock'] and stock > r['max_stock']),
-            'price_cents': r['price_cents'], 'average_cost_cents': cost, 'value_cents': max(0, stock) * cost, 'description': r['description'] or '',
+            'price_cents': r['price_cents'], 'average_cost_cents': cost, 'value_cents': exact, 'description': r['description'] or '',
             'warranty_store': {'qty': r['warranty_store_qty'], 'unit': r['warranty_store_unit'], 'from': r['warranty_store_from'], 'label': period_label(r['warranty_store_qty'], r['warranty_store_unit'])},
             'warranty_maker': {'qty': r['warranty_maker_qty'], 'unit': r['warranty_maker_unit'], 'from': r['warranty_maker_from'], 'label': period_label(r['warranty_maker_qty'], r['warranty_maker_unit'])},
             'units': units}
@@ -1248,7 +1251,10 @@ def _period_before(start, end):
     return (a - timedelta(days=span)).isoformat(), (a - timedelta(days=1)).isoformat()
 
 
-def kardex(c, filters=None):
+SCREEN_LIMIT = 2000   # solo para las listas rápidas (últimos movimientos); la pantalla del Kardex pagina y la exportación lleva todo
+
+
+def kardex(c, filters=None, limit=-1):
     """Kardex valorizado (costo promedio ponderado móvil) con reservas, traslados y correcciones de costo auditadas. El saldo se calcula sobre
     todo el historial del producto y después se aplican los filtros: el saldo mostrado siempre es el real. Las salidas conservan el costo
     aplicado en su momento; una corrección de costo no borra el movimiento original: se muestra como fila propia con su motivo."""
@@ -1264,6 +1270,13 @@ def kardex(c, filters=None):
     has_extra = _has_column(c, 'inventory_movements', 'supplier_id')
     has_sale = _has_column(c, 'inventory_movements', 'client_id')
     rows, stock_now, value_now, opening, chosen = [], 0, 0, 0, []
+    # Una sola consulta por tabla (antes: varias por movimiento): unidades de cada movimiento, proveedores, clientes y cliente de la unidad.
+    moved_units = {}
+    for r in c.execute('SELECT x.movement_id,u.id,u.internal_code,u.serial,u.location FROM inventory_movement_units x JOIN inventory_units u ON u.id=x.unit_id ORDER BY u.id'):
+        moved_units.setdefault(r['movement_id'], []).append({'id': r['id'], 'internal_code': r['internal_code'], 'serial': r['serial'], 'location': r['location']})
+    supplier_names = {r[0]: r[1] for r in c.execute('SELECT id,name FROM suppliers')} if has_extra else {}
+    client_names = {r[0]: r[1] for r in c.execute('SELECT id,name FROM clients')}
+    unit_client = {r[0]: r[1] for r in c.execute('SELECT id,client_id FROM inventory_units WHERE client_id IS NOT NULL')}
     # Los productos archivados (limpieza autorizada) no aparecen en el Kardex general, el panel ni la revisión; su historial se consulta
     # desde su ficha (filtro por producto) o pidiendo expresamente incluir los archivados.
     hidden = set() if _id(f.get('item_id')) or str(f.get('archived') or '') == '1' else archived_ids(c)
@@ -1279,15 +1292,15 @@ def kardex(c, filters=None):
         timeline, moved_at = [], {}
         history = inventory.valuation(c, item['id'])
         for m, balance, avg, value, applied in history:
-            units_ = [dict(r) for r in c.execute('SELECT u.id,u.internal_code,u.serial,u.location FROM inventory_movement_units x JOIN inventory_units u ON u.id=x.unit_id WHERE x.movement_id=? ORDER BY u.id', (m['id'],))]
+            units_ = [dict(u) for u in moved_units.get(m['id'], [])]
             moved_at[m['id']] = m['created_at']
             party = ''
             if has_extra and m['supplier_id']:
-                party = (c.execute('SELECT name FROM suppliers WHERE id=?', (m['supplier_id'],)).fetchone() or [''])[0]
+                party = supplier_names.get(m['supplier_id'], '')
             if has_sale and m['client_id']:
-                party = (c.execute('SELECT name FROM clients WHERE id=?', (m['client_id'],)).fetchone() or [''])[0]
+                party = client_names.get(m['client_id'], '')
             if not party and m['direction'] == -1 and units_:
-                party = (c.execute('SELECT k.name FROM inventory_units u JOIN clients k ON k.id=u.client_id WHERE u.id=?', (units_[0]['id'],)).fetchone() or [''])[0]
+                party = client_names.get(unit_client.get(units_[0]['id']), '')
             mk, mlabel = MOVE_KINDS[m['reason']]
             pending = m['direction'] == 1 and not applied and m['reason'] in ('inicial', 'compra', 'ajuste_entrada')
             document = _reference(c, m) or ((m['document'] if has_extra else '') or '')
@@ -1379,7 +1392,19 @@ def kardex(c, filters=None):
     if start and end:
         a, b = _period_before(start, end)
         previous = summary([r for r in rows if keep(r, a, b)])
-    return {'rows': out[-2000:], 'totals': totals, 'previous': previous, 'truncated': len(out) > 2000}
+    limit = SCREEN_LIMIT if limit == -1 else limit
+    return {'rows': out[-limit:] if limit else out, 'totals': totals, 'previous': previous, 'truncated': bool(limit) and len(out) > limit}
+
+
+def kardex_page(c, filters, page, size=25):
+    """Una página del Kardex (más recientes primero) calculada en el servidor sobre TODOS los movimientos filtrados."""
+    data = kardex(c, filters, limit=None)
+    rows = data.pop('rows')[::-1]
+    size = max(10, min(100, size))
+    pages = max(1, -(-len(rows) // size))
+    page = max(1, min(page, pages))
+    data.update(rows=rows[(page - 1) * size:page * size], page=page, pages=pages, size=size, total=len(rows), truncated=False)
+    return data
 
 
 KARDEX_COLUMNS = ['Fecha', 'Producto', 'SKU', 'Categoría', 'Marca', 'Serie / código', 'Movimiento', 'Entrada', 'Salida', 'Saldo anterior', 'Saldo', 'Costo unitario', 'Valor del movimiento', 'Costo promedio',
@@ -1490,7 +1515,7 @@ def report(c, kind, f):
             raise InventoryError('Elige el producto del reporte.', fields={'item_id': 'Producto obligatorio.'})
         if kind == 'categoria' and not _id(f.get('category_id')):
             raise InventoryError('Elige la categoría del reporte.', fields={'category_id': 'Categoría obligatoria.'})
-        data = kardex(c, f)
+        data = kardex(c, f, limit=None)   # la exportación lleva TODOS los movimientos filtrados
         rows = data['rows'] if kind != 'ajustes' else [r for r in data['rows'] if r.get('kind') in ('ajuste', 'devolucion') or r['type'] == 'correccion']
         t = data['totals']
         totals = 'Movimientos: %d · Unidades ingresadas: %d · Unidades retiradas: %d · Valor de entradas: %s · Valor de salidas: %s · Existencias: %d · Valor actual: %s' % (
@@ -1500,7 +1525,7 @@ def report(c, kind, f):
             totals += ' · Saldo inicial: %d · Saldo final: %d' % (t['opening'], t['closing'])
         return title, KARDEX_COLUMNS, [_kardex_cells(r) for r in rows], [58, 104, 50, 0, 0, 92, 72, 30, 30, 34, 30, 46, 50, 0, 50, 70, 60, 54, 0], totals
     if kind == 'periodo':
-        data = kardex(c, dict(f, type=''))
+        data = kardex(c, dict(f, type=''), limit=None)
         per = {}
         for r in data['rows']:
             row = per.setdefault(r['item_id'], {'product': r['product'], 'sku': r['sku'], 'category': r['category'], 'in': 0, 'out': 0, 'in_c': 0, 'out_c': 0, 'last': r['balance'], 'value': r['balance_cents']})
@@ -1518,11 +1543,11 @@ def report(c, kind, f):
         return (title, ['Producto', 'SKU', 'Categoría', 'Marca', 'Existencias', 'Reservadas', 'Costo promedio', 'Valor', 'Precio de venta', 'Estado'], rows,
                 [150, 66, 120, 66, 46, 46, 56, 56, 56, 50], 'Productos: %d · Unidades: %d · Valor total: %s' % (len(rows), sum(r[4] for r in rows), usd(round(sum(r[7] for r in rows) * 100))))
     if kind == 'sin_costo':
-        data = kardex(c, dict(f, type=''))
+        data = kardex(c, dict(f, type=''), limit=None)
         rows = [[r['at'][:16].replace('T', ' '), r['product'], r['sku'], r['label'], r['entry'], _units_text(r['units']), r['actor']] for r in data['rows'] if r.get('cost_pending') and not r.get('corrected')]
         return (title, ['Fecha', 'Producto', 'SKU', 'Movimiento', 'Unidades', 'Serie / código', 'Responsable'], rows, [70, 190, 80, 90, 50, 180, 90],
                 'Entradas sin costo: %d · Unidades: %d. Indica el costo real con «Corregir costo» (queda auditado).' % (len(rows), sum(r[4] for r in rows)))
-    data = kardex(c, f)
+    data = kardex(c, f, limit=None)
     per = {}
     for r in data['rows']:
         row = per.setdefault(r['actor'], [r['actor'], 0, 0, 0, 0, 0])
@@ -1548,7 +1573,7 @@ def report_csv(columns, rows):
 MONEY_WORDS = ('Costo', 'Valor', 'Precio', 'Importe', 'Monto')
 
 
-def report_pdf(title, filters, columns, rows, widths, totals, now, area='Centro de Inventario'):
+def report_pdf(title, filters, columns, rows, widths, totals, now, area='Centro de Inventario', by=''):
     """PDF A4 horizontal: logo original, título, fecha de generación, filtros, tabla paginada con encabezado repetido en una franja,
     filas alternas con su separador debajo de TODA la fila (nunca sobre una segunda línea), importes alineados a la derecha, totales y
     «Página n de N». Una celda de más de tres líneas termina en «…» en lugar de cortarse sin aviso."""
@@ -1596,7 +1621,7 @@ def report_pdf(title, filters, columns, rows, widths, totals, now, area='Centro 
         pdf.page()
         pdf.logo(left, 18, 66)
         pdf.text(title, left + 80, 22, 15, True, BLUE)
-        for k, piece in enumerate(measure.wrap('Generado el %s · %s' % (now.strftime('%d/%m/%Y %H:%M'), filters), right - left - 80, 8)[:2]):
+        for k, piece in enumerate(measure.wrap('Generado el %s%s · %s' % (now.strftime('%d/%m/%Y %H:%M'), (' por ' + by) if by else '', filters), right - left - 80, 8)[:2]):
             pdf.text(piece, left + 80, 44 + k * 10, 8, False, GRAY)
         pdf.box(left, top, right - left, head_h, (.91, .94, .98))
         x = left

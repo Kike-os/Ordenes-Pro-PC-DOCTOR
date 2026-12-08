@@ -3209,7 +3209,9 @@ class Handler(BaseHTTPRequestHandler):
                     kardex_filters=lambda:{k:arg(k) for k in ('from','to','category_id','brand_id','item_id','serial','type','user_id','archived')}
                     if path=='/api/inventory/kardex':
                         filters=kardex_filters();filters['document']=arg('document')
-                        return self.reply(200,dict(center.kardex(c,filters),types=center.KARDEX_TYPES,reports=center.REPORTS,users=[dict(r) for r in c.execute("SELECT id,name FROM users ORDER BY name")]))
+                        # Con «page» la pantalla recibe una página calculada sobre TODOS los movimientos filtrados (más recientes primero).
+                        data=center.kardex_page(c,filters,int(arg('page')),int(arg('size') or 25)) if arg('page').isdigit() and (arg('size') or '25').isdigit() else center.kardex(c,filters)
+                        return self.reply(200,dict(data,types=center.KARDEX_TYPES,reports=center.REPORTS,users=[dict(r) for r in c.execute("SELECT id,name FROM users ORDER BY name")]))
                     found=re.fullmatch(r'/api/inventory/products/([0-9]{1,9})/sheet',path)
                     if found:return self.reply(200,center.product_sheet(c,found[1],now))
                     if path=='/api/inventory/licenses/table':return self.reply(200,center.licenses_table(c,now))
@@ -3225,7 +3227,7 @@ class Handler(BaseHTTPRequestHandler):
                         if found[2]=='xlsx':return self.reply(200,center.xlsx(title,columns,rows),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',filename=name+'-'+day+'.xlsx')
                         if found[2]=='csv':return self.reply(200,center.report_csv(columns,rows).encode('utf-8'),'text/csv; charset=utf-8',filename=name+'-'+day+'.csv')
                         audit(c,user['id'],'inventory_report_pdf');c.commit()
-                        return self.reply(200,center.report_pdf(title,center.filters_text(c,filters),columns,rows,widths,totals,now),'application/pdf',filename=name+'-'+day+'.pdf')
+                        return self.reply(200,center.report_pdf(title,center.filters_text(c,filters),columns,rows,widths,totals,now,by=user['name']),'application/pdf',filename=name+'-'+day+'.pdf')
                     if path=='/api/inventory/reservations':return self.reply(200,{'rows':center.reservations(c,arg('status') or 'activa')})
                     if path=='/api/inventory/warranties':return self.reply(200,center.warranties(c,now.date(),arg('state'),arg('q')))
                     if path=='/api/inventory/licenses':return self.reply(200,center.licenses_tree(c,now))

@@ -134,7 +134,7 @@ async function centerMovements(panel){const res=await api('/api/inventory/reserv
   ['lock','Reservar','Aparta unidades o cantidad para una orden, presupuesto o cliente.',()=>centerReserveDialog()],['map-pin','Trasladar','Cambia la ubicación física sin cambiar las existencias.',()=>centerTransferDialog()],
   ['calendar','Registrar entrega','Fecha la entrega de unidades vendidas y empieza su garantía.',()=>centerDeliveryPicker()]]){const b=button('',run,'ic-action');const m=el('span',undefined,'inv-kpi-icon');m.append(invIcon(icon));const t=el('div');t.append(el('strong',title),el('small',text));b.append(m,t);actions.append(b);}
  panel.append(actions);const sec=el('section',undefined,'inv-card ic-card');sec.append(centerCardHead('Reservas activas','lock',res.rows.length?res.rows.length+'':'Ninguna'));sec.append(res.rows.length?centerReservationList(res.rows,()=>centerMovements(panel)):el('p','No hay reservas activas.','ic-card-empty'));panel.append(sec);
- const last=el('section',undefined,'inv-card');last.append(centerCardHead('Últimos movimientos','scroll-text','Kardex completo en su pestaña'));last.append(recent.rows.length?centerKardexTable(recent.rows.slice(-30).reverse(),true):el('p','Sin movimientos.','ic-card-empty'));panel.append(last);}
+ const last=el('section',undefined,'inv-card');last.append(centerCardHead('Últimos movimientos','scroll-text','Kardex completo en su pestaña'));last.append(recent.rows.length?centerKardexTable(recent.rows.slice(-30).reverse(),true,true):el('p','Sin movimientos.','ic-card-empty'));panel.append(last);}
 async function centerItemPicker(field,itemId,onPick,filter){const rows=(await api('/api/inventory/products')).rows.filter(p=>p.active&&(!filter||filter(p)));const pick=field('item_id','Producto',{required:true,options:[['','Selecciona…'],...rows.map(p=>[String(p.id),p.name+' · '+p.available+' disp.'])],value:itemId?String(itemId):''});
  pick.addEventListener('change',()=>onPick(pick.value));if(pick.value)onPick(pick.value);return pick;}
 function centerUnitPicker(box,units,{scanLabel='Escanea o elige las unidades'}={}){box.replaceChildren();const chosen=new Set(),scan=el('input'),note=el('small','','inv-form-note');scan.placeholder='Escanea la serie o el código interno y pulsa Enter';scan.autocomplete='off';scan.setAttribute('aria-label',scanLabel);
@@ -655,7 +655,7 @@ async function centerSalida(panel){const recent=await api('/api/inventory/kardex
  const actions=el('div',undefined,'ic-actions-grid');for(const[icon,title,text,run]of [['hand-coins','Vender producto','Unidad específica, cliente, precio y descuento autorizados.',()=>centerSellPicker()],['arrow-up-from-line','Otra salida','Consumo en una orden técnica, devolución al proveedor, ajuste o baja.',()=>centerExitDialog()],
   ['lock','Reservar','Aparta unidades para un cliente u orden sin descontarlas.',()=>centerReserveDialog()],['calendar','Registrar entrega','Fecha la entrega de unidades vendidas y empieza su garantía.',()=>centerDeliveryPicker()]]){
   const b=button('',run,'ic-action');const m=el('span',undefined,'inv-kpi-icon');m.append(invIcon(icon));const t=el('div');t.append(el('strong',title),el('small',text));b.append(m,t);actions.append(b);}panel.append(actions);
- const last=el('section',undefined,'inv-card');last.append(centerCardHead('Últimas salidas','scroll-text',recent.rows.length+' en total'));last.append(recent.rows.length?centerKardexTable(recent.rows.slice(-20).reverse(),true):el('p','Sin salidas registradas.','ic-card-empty'));panel.append(last);}
+ const last=el('section',undefined,'inv-card');last.append(centerCardHead('Últimas salidas','scroll-text',recent.rows.length+' en total'));last.append(recent.rows.length?centerKardexTable(recent.rows.slice(-20).reverse(),true,true):el('p','Sin salidas registradas.','ic-card-empty'));panel.append(last);}
 async function centerSellPicker(){const rows=(await api('/api/inventory/products')).rows.filter(p=>p.active&&p.available>0);const dialog=invDialog('Vender producto'),{form,field}=invForm('bank-form inv-sheet-form');
  if(!rows.length){dialog.append(el('p','No hay productos con unidades disponibles.','inv-form-note'));return;}field('item_id','Producto',{required:true,options:[['','Selecciona…'],...rows.map(p=>[String(p.id),p.name+' · '+p.available+' disp.'])]});
  const go_=el('button','Continuar','primary');go_.type='submit';form.append(invDialogActions(dialog,go_));dialog.append(form);form.addEventListener('submit',event=>{event.preventDefault();if(!form.elements.item_id.value)return;dialog.close();centerSellDialog(form.elements.item_id.value);});}
@@ -663,45 +663,71 @@ async function centerSellPicker(){const rows=(await api('/api/inventory/products
 function centerPeriod(key){const fmt=d=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Guayaquil'}).format(d),today=new Date(),day=864e5;
  if(key==='hoy')return[fmt(today),fmt(today)];if(key==='7')return[fmt(new Date(today-6*day)),fmt(today)];if(key==='30')return[fmt(new Date(today-29*day)),fmt(today)];
  if(key==='mes'){const t=fmt(today);return[t.slice(0,8)+'01',t];}return null;}
-function centerKardexTable(rows,compact,expandable){const columns=compact?['Fecha','Producto','Movimiento','Cant.','Saldo','Responsable']:['','Fecha','Producto','Movimiento','Documento','Entrada','Salida','Saldo anterior','Saldo posterior','Costo unit.','Valor','Responsable','Acciones'];
+// Kardex Inventory Premium 4.0 · tabla compacta. Movimientos físicos (entradas y salidas) y eventos administrativos (reserva, traslado,
+// corrección de costo y cambio de precio: sin efecto en existencias ni en el costo) se distinguen por estilo, no por textos largos.
+const kardexShort={precio:'Cambio de precio',correccion:'Corrección de costo'};
+function kardexWhen(at){const d=new Date(at);if(Number.isNaN(d.getTime()))return el('span',String(at||'—'));const o={timeZone:'America/Guayaquil'};const box=el('span',undefined,'ic-when');
+ box.append(el('span',new Intl.DateTimeFormat('es-EC',{...o,day:'2-digit',month:'short',year:'numeric'}).format(d)),el('small',new Intl.DateTimeFormat('es-EC',{...o,hour:'2-digit',minute:'2-digit'}).format(d)));return box;}
+function kardexKind(r){const kind=el('span',kardexShort[r.type]||r.label,'ic-move');kind.dataset.kind=r.kind||r.type;if(r.stock_effect===false)kind.dataset.admin='true';if(kardexShort[r.type])kind.title=r.label;return kind;}
+function kardexSeries(units){if(!units?.length)return null;const d=el('details',undefined,'ic-series');d.append(el('summary',units.length===1?'1 serie registrada':units.length+' series registradas'));
+ const ul=el('ul');for(const u of units)ul.append(el('li',u.serial?u.serial+' · '+u.internal_code:u.internal_code));d.append(ul);return d;}
+function centerKardexTable(rows,compact,withProduct){
+ const columns=compact?['','Fecha y hora',...(withProduct?['Producto']:[]),'Movimiento','Documento','Entrada','Salida','Saldo','Costo','Responsable']:['','Fecha y hora','Producto y código','Movimiento','Documento','Entrada','Salida','Saldo','Costo unit.','Acciones'];
  const wrap=el('div',undefined,'ic-scroll ic-kardex-wrap'),table=el('table',undefined,'ic-table ic-kardex'+(compact?' is-compact':'')),thead=el('thead'),hr=el('tr'),tbody=el('tbody');
- for(const c of columns){const th=el('th',c);th.scope='col';hr.append(th);}thead.append(hr);
- for(const r of rows){const units=r.units.map(u=>u.serial?u.serial+' · '+u.internal_code:u.internal_code).join(', ');const kind=el('span',r.label,'ic-move');kind.dataset.kind=r.kind||r.type;
-  const prod=el('div',undefined,'ic-name');prod.append(el('strong',r.product),el('small',[r.code&&'Cód. '+r.code,r.sku&&r.sku!==r.code&&'SKU '+r.sku,units].filter(Boolean).join(' · ')||r.category));
-  // Correcciones de costo y cambios de precio: filas propias que no mueven existencias (la entrada y la salida quedan vacías).
-  if(r.stock_effect===false&&['correccion','precio'].includes(r.type))kind.append(' ',invoiceChip('descartado','Sin efecto en existencias'));
-  const qty=r.entry?'+'+r.entry:r.exit?'−'+r.exit:r.reserved?'('+r.reserved+')':'';
-  if(compact){const tr=centerRow([['Fecha',formatOrderDate(r.at)],['Producto',r.product],['Movimiento',kind],['Cant.',qty],['Saldo',String(r.balance)],['Responsable',r.actor]]);tr.dataset.type=r.type;tbody.append(tr);continue;}
-  const money=['entrada','salida'].includes(r.type),cost=el('span',money?centerMoney(r.unit_cost_cents):r.type==='correccion'?centerMoney(r.old_cost_cents)+' → '+centerMoney(r.new_cost_cents):r.type==='precio'?'Precio '+centerMoney(r.old_price_cents)+' → '+centerMoney(r.new_price_cents):'—');if(r.cost_pending&&!r.corrected)cost.append(' ',invoiceChip('pendiente','Costo pendiente'));if(r.corrected)cost.title='Costo corregido (registrado originalmente: '+centerMoney(r.original_cost_cents)+')';
+ columns.forEach((c,i)=>{const th=el('th',c);th.scope='col';if(!i){th.append(el('span','Detalle','sr-only'));}if(['Entrada','Salida','Saldo','Costo','Costo unit.'].includes(c))th.dataset.num='true';hr.append(th);});thead.append(hr);
+ for(const r of rows){const money=['entrada','salida'].includes(r.type),kind=kardexKind(r);
+  const cost=el('span',money?centerMoney(r.unit_cost_cents):r.type==='correccion'?centerMoney(r.new_cost_cents):r.type==='precio'?centerMoney(r.new_price_cents):'—');if(r.cost_pending&&!r.corrected)cost.append(' ',invoiceChip('pendiente','Costo pendiente'));if(r.corrected)cost.title='Costo corregido (registrado originalmente: '+centerMoney(r.original_cost_cents)+')';
   const toggle=invIconBtn('Detalle del movimiento','chevron-right',()=>{const open_=detail.hidden;detail.hidden=!open_;toggle.setAttribute('aria-expanded',String(open_));});toggle.setAttribute('aria-expanded','false');toggle.classList.add('ic-expand');
-  const acts=el('div',undefined,'ic-acts');acts.append(invIconBtn('Ficha de '+r.product,'eye',()=>centerProductDialog(r.item_id,'kardex')));if(r.cost_pending&&!r.corrected&&r.movement_id)acts.append(invIconBtn('Corregir costo','pencil',()=>centerCostDialog(r.movement_id,r.product+' · '+formatOrderDate(r.at)+'.',()=>renderInventoryCenter())));
-  const tr=centerRow([['Detalle',toggle],['Fecha',formatOrderDate(r.at)],['Producto',prod],['Movimiento',kind],['Documento',r.document||'—'],['Entrada',r.entry?String(r.entry):''],['Salida',r.exit?String(r.exit):''],
-   ['Saldo anterior',String(r.balance_before??r.balance)],['Saldo posterior',String(r.balance)],['Costo unit.',cost],['Valor',money?centerMoney(r.line_cents):''],['Responsable',r.actor||'—'],['Acciones',acts]]);tr.dataset.type=r.type;
+  const num=v=>{const s=el('span',v);s.className='ic-num';return s;};
+  const cells=[['Detalle',toggle],['Fecha y hora',kardexWhen(r.at)]];
+  if(compact&&withProduct)cells.push(['Producto',r.product]);
+  if(!compact){const prod=el('div',undefined,'ic-name');prod.append(el('strong',r.product),el('small',[r.code&&'Cód. '+r.code,r.sku&&r.sku!==r.code&&'SKU '+r.sku].filter(Boolean).join(' · ')||r.category));const series=kardexSeries(r.units);if(series)prod.append(series);cells.push(['Producto y código',prod]);}
+  cells.push(['Movimiento',kind],['Documento',r.document||'—'],['Entrada',num(r.entry?'+'+r.entry:'')],['Salida',num(r.exit?'−'+r.exit:'')],['Saldo',num(String(r.balance))],[compact?'Costo':'Costo unit.',cost]);
+  if(compact)cells.push(['Responsable',r.actor||'—']);
+  else{const acts=el('div',undefined,'ic-acts');acts.append(invIconBtn('Ficha de '+r.product,'eye',()=>centerProductDialog(r.item_id,'kardex')));if(r.cost_pending&&!r.corrected&&r.movement_id)acts.append(invIconBtn('Corregir costo','pencil',()=>centerCostDialog(r.movement_id,r.product+' · '+formatOrderDate(r.at)+'.',()=>renderInventoryCenter())));cells.push(['Acciones',acts]);}
+  const tr=centerRow(cells);tr.dataset.type=r.type;if(r.stock_effect===false)tr.dataset.admin='true';
   const detail=el('tr',undefined,'ic-detail-row');detail.hidden=true;const td=el('td');td.colSpan=columns.length;detail.append(td);
-  td.append(centerFacts([['Fecha y hora',new Date(r.at).toLocaleString('es-EC',{timeZone:'America/Guayaquil'})],['Documento',r.document||'—'],[r.type==='entrada'?'Proveedor':'Cliente',r.party||'—'],['Responsable',r.actor],
-   ['Costo aplicado',money?centerMoney(r.unit_cost_cents)+(r.corrected?' (corregido; registrado '+centerMoney(r.original_cost_cents)+')':''):'—'],['Costo promedio',centerMoney(r.average_cents)],['Valor del saldo',centerMoney(r.balance_cents)],['Ubicación',r.location||'—'],
-   ['Unidades',units||'—'],['Observaciones',r.note||'—'],...(r.sale_price_cents!=null&&r.sale_price_cents!==undefined?[['Precio de venta',centerMoney(r.sale_price_cents)]]:[])]));tbody.append(tr,detail);}
+  const facts=[['Identificador de auditoría',r.id],['Fecha y hora',new Date(r.at).toLocaleString('es-EC',{timeZone:'America/Guayaquil'})],['Responsable',r.actor||'Sistema'],['Documento relacionado',r.document||'—'],[r.type==='entrada'?'Proveedor':'Cliente',r.party||'—'],
+   ['Existencias anteriores',String(r.balance_before??r.balance)],['Existencias posteriores',String(r.balance)]];
+  if(money)facts.push(['Costo aplicado',centerMoney(r.unit_cost_cents)+(r.corrected?' (corregido; registrado '+centerMoney(r.original_cost_cents)+')':'')],['Costo total',centerMoney(r.line_cents)]);
+  if(r.type==='correccion')facts.push(['Costo anterior',centerMoney(r.old_cost_cents)],['Costo nuevo',centerMoney(r.new_cost_cents)]);
+  if(r.type==='precio')facts.push(['Precio anterior',centerMoney(r.old_price_cents)],['Precio nuevo',centerMoney(r.new_price_cents)],['Efecto','Sin efecto en existencias ni en el costo']);
+  facts.push(['Costo promedio',centerMoney(r.average_cents)],['Valor del saldo',centerMoney(r.balance_cents)],['Ubicación',r.location||'—']);
+  if(r.sale_price_cents!=null)facts.push(['Precio de venta',centerMoney(r.sale_price_cents)]);
+  facts.push(['Observaciones',r.note||'—']);td.append(centerFacts(facts));if(compact){const series=kardexSeries(r.units);if(series){series.open=true;td.append(series);}}
+  tbody.append(tr,detail);}
  table.append(thead,tbody);wrap.append(table);return wrap;}
 async function centerKardex(panel){const f=centerState.kardex;const query=Object.fromEntries(Object.entries(f).filter(([k,v])=>v&&!['period','page'].includes(k)));
- const[data,products]=await Promise.all([api('/api/inventory/kardex?'+new URLSearchParams(query)),api('/api/inventory/products').then(d=>d.rows)]);panel.replaceChildren();
+ const[data,products]=await Promise.all([api('/api/inventory/kardex?'+new URLSearchParams({...query,page:String(f.page||1),size:'25'})),api('/api/inventory/products').then(d=>d.rows)]);panel.replaceChildren();
  const qs=new URLSearchParams(query).toString();
  const menu=el('details',undefined,'ic-export'),sum=el('summary');sum.append(invIcon('download'),el('span','Exportar'),invIcon('chevron-down'));menu.append(sum);const list=el('div',undefined,'ic-menu-list');
  for(const[label,icon,ext]of [['Exportar Excel','file-spreadsheet','xlsx'],['Generar reporte PDF','file-text','pdf'],['Descargar CSV','download','csv']]){const a=el('a',undefined,'ic-menu-item');a.href='/api/inventory/report.'+ext+'?kind=general'+(qs?'&'+qs:'');a.append(invIcon(icon),el('span',label));list.append(a);}menu.append(list);
  menu.addEventListener('keydown',event=>{if(event.key==='Escape'&&menu.open){event.stopPropagation();menu.open=false;sum.focus();}});
  panel.append(invSectionHead('Kardex de Inventario','Control de entradas, salidas, existencias y valoración de mercadería (costo promedio ponderado móvil). Los movimientos no se modifican: las correcciones quedan auditadas.',menu,invBtn('Actualizar','refresh-cw',()=>centerKardex(panel))));
- // Filtros compactos.
- const form=el('form',undefined,'ic-kardex-filters');form.addEventListener('submit',e=>e.preventDefault());const fld=(label,node,keyName,wide)=>{const b=el('label',undefined,'inv-field'+(wide?' is-wide':''));b.append(el('span',label),node);form.append(b);node.value=f[keyName]||'';
+ // Filtros: los principales a la vista; los secundarios en «Filtros avanzados» con el número de filtros activos. Cada filtro activo se
+ // puede quitar por separado (chips) o todos a la vez.
+ const form=el('form',undefined,'ic-kardex-filters'),more=el('details',undefined,'ic-kardex-more'),moreBody=el('div',undefined,'ic-kardex-filters is-more');form.addEventListener('submit',e=>e.preventDefault());
+ const secondary=['category_id','brand_id','user_id','document','archived'],labels={};
+ const fld=(label,node,keyName,wide)=>{labels[keyName]=[label,node];const b=el('label',undefined,'inv-field'+(wide?' is-wide':''));b.append(el('span',label),node);(secondary.includes(keyName)?moreBody:form).append(b);node.value=f[keyName]||'';
   node.addEventListener('change',()=>{f[keyName]=node.value.trim();f.page=1;if(keyName==='period'){const r=centerPeriod(node.value);if(r){[f.from,f.to]=r;}else if(!node.value){f.from=f.to='';}}centerKardex(panel);});return node;};
  const period=el('select');for(const[v,t]of [['','Todo el historial'],['hoy','Hoy'],['7','Últimos 7 días'],['30','Últimos 30 días'],['mes','Este mes'],['custom','Personalizado']])period.add(new Option(t,v));fld('Período',period,'period');
  if(f.period==='custom'){for(const[k,l]of [['from','Desde'],['to','Hasta']]){const d=el('input');d.type='date';fld(l,d,k);}}
- fld('Categoría',centerCategoryOptions(el('select'),{value:f.category_id}),'category_id');const b=el('select');b.add(new Option('Todas',''));for(const x of centerTax.brands)b.add(new Option(x.name,String(x.id)));fld('Marca',b,'brand_id');
  const p=el('select');p.add(new Option('Todos',''));for(const x of products)p.add(new Option(x.name,String(x.id)));fld('Producto',p,'item_id',true);const serial=el('input');serial.placeholder='Serie o código';serial.maxLength=60;fld('Serie o código',serial,'serial');
- const t=el('select');t.add(new Option('Todos',''));for(const[k,v]of Object.entries(data.types))t.add(new Option(v,k));fld('Movimiento',t,'type');const u=el('select');u.add(new Option('Todos',''));for(const x of data.users)u.add(new Option(x.name,String(x.id)));fld('Responsable',u,'user_id');
+ const t=el('select');t.add(new Option('Todos',''));for(const[k,v]of Object.entries(data.types))t.add(new Option(v,k));fld('Movimiento',t,'type');
+ fld('Categoría',centerCategoryOptions(el('select'),{value:f.category_id}),'category_id');const b=el('select');b.add(new Option('Todas',''));for(const x of centerTax.brands)b.add(new Option(x.name,String(x.id)));fld('Marca',b,'brand_id');
+ const u=el('select');u.add(new Option('Todos',''));for(const x of data.users)u.add(new Option(x.name,String(x.id)));fld('Responsable',u,'user_id');
  const doc=el('input');doc.placeholder='Orden, factura, compra…';doc.maxLength=60;fld('Documento',doc,'document');
  const arch=el('select');arch.add(new Option('Ocultar',''));arch.add(new Option('Incluir','1'));fld('Productos archivados',arch,'archived');
- form.append(invBtn('Limpiar filtros','x',()=>{centerState.kardex={period:'',from:'',to:'',category_id:'',brand_id:'',item_id:'',serial:'',type:'',user_id:'',document:'',archived:'',page:1};centerKardex(panel);}));panel.append(form);
+ const active=Object.keys(labels).filter(k=>f[k]&&!(k==='from'||k==='to')&&!(k==='period'&&!f.period)),activeMore=active.filter(k=>secondary.includes(k)).length;
+ const moreSum=el('summary');moreSum.append(invIcon('sliders-horizontal'),el('span','Filtros avanzados'+(activeMore?' ('+activeMore+')':'')));more.append(moreSum,moreBody);more.open=activeMore>0;form.append(more);
+ const clearAll=()=>{centerState.kardex={period:'',from:'',to:'',category_id:'',brand_id:'',item_id:'',serial:'',type:'',user_id:'',document:'',archived:'',page:1};centerKardex(panel);};
+ if(active.length){const chips=el('div',undefined,'ic-filter-chips');chips.setAttribute('aria-label','Filtros activos');chips.append(el('span',active.length+' filtro'+(active.length===1?'':'s')+' activo'+(active.length===1?'':'s'),'ic-muted'));
+  for(const k of active){const[label,node]=labels[k];const shown=node.tagName==='SELECT'?node.selectedOptions[0]?.textContent:f[k];const chip=el('button',undefined,'ic-chip');chip.type='button';chip.setAttribute('aria-label','Quitar filtro '+label);chip.append(el('span',label+': '+shown),invIcon('x'));
+   chip.addEventListener('click',()=>{f[k]='';if(k==='period'){f.from=f.to='';}f.page=1;centerKardex(panel);});chips.append(chip);}
+  chips.append(invBtn('Limpiar todo','x',clearAll));form.append(chips);}
+ panel.append(form);
  const tt=data.totals,prev=data.previous,vary=(now_,before)=>{if(!prev||before===undefined)return null;const diff=now_-before,s=el('span',undefined,'ic-vary');s.dataset.dir=diff>0?'up':diff<0?'down':'flat';s.append(invIcon(diff>0?'trending-up':diff<0?'trending-down':'arrow-left-right'),el('span',(diff>0?'+':'')+diff+' vs. período anterior'));return s;};
- panel.append(centerKpiGrid([['scroll-text','Movimientos',String(tt.rows),data.truncated?'Se muestran los 2000 más recientes':'Registros con los filtros','blue',null,vary(tt.rows,prev?.rows)],['arrow-down-to-line','Unidades ingresadas',String(tt.entries),centerMoney(tt.entry_cents)+' al costo','green',null,vary(tt.entries,prev?.entries)],
+ panel.append(centerKpiGrid([['scroll-text','Movimientos',String(tt.rows),'Registros con los filtros','blue',null,vary(tt.rows,prev?.rows)],['arrow-down-to-line','Unidades ingresadas',String(tt.entries),centerMoney(tt.entry_cents)+' al costo','green',null,vary(tt.entries,prev?.entries)],
   ['arrow-up-from-line','Unidades retiradas',String(tt.exits),centerMoney(tt.exit_cents)+' al costo','red',null,vary(tt.exits,prev?.exits)],['boxes','Saldo de existencias',String(tt.stock_units),tt.opening!==undefined?'Inicial '+tt.opening+' · final del período '+tt.closing:'Unidades actuales','teal'],
   ['circle-dollar-sign','Valor actual del inventario',centerMoney(tt.stock_cents),tt.cost_pending?tt.cost_pending+' entrada'+(tt.cost_pending===1?'':'s')+' con costo pendiente':'Al costo promedio ponderado',tt.cost_pending?'amber':'magenta']]));
  // Ficha Kardex por producto.
@@ -710,8 +736,8 @@ async function centerKardex(panel){const f=centerState.kardex;const query=Object
     ['Saldo inicial del período',tt.opening!==undefined?String(tt.opening):'Desde el inicio'],['Entradas',String(tt.entries)],['Salidas',String(tt.exits)],['Ajustes',String(tt.adjustments)],['Saldo final',String(tt.closing!==undefined?tt.closing:prod.stock)]]));
    const open_=invBtn('Ver ficha y unidades','eye',()=>centerProductDialog(prod.id,'unidades'));open_.classList.add('ic-card-action');card.append(open_);panel.append(card);}}
  if(!data.rows.length){panel.append(invEmpty('scroll-text','Sin movimientos con estos filtros','Cambia el período o los filtros para ver más.'));return;}
- const rows=[...data.rows].reverse(),size=25,pages=Math.max(1,Math.ceil(rows.length/size));f.page=Math.min(f.page||1,pages);
- panel.append(centerKardexTable(rows.slice((f.page-1)*size,f.page*size),false,true),centerPager(f.page,pages,rows.length,n=>{f.page=n;centerKardex(panel);}));}
+ f.page=data.page;   // página calculada en el servidor sobre todos los movimientos filtrados (más recientes primero)
+ panel.append(centerKardexTable(data.rows,false),centerPager(data.page,data.pages,data.total,n=>{f.page=n;centerKardex(panel);}));}
 // ---- Licencias digitales: tabla compacta con filtros (sin claves) ----
 async function centerLicenses(panel){const data=await api('/api/inventory/licenses/table'),s=centerState.licenses,t=data.totals;panel.replaceChildren();
  panel.append(invSectionHead('Licencias digitales','Categoría → Marca → Producto → Edición, con las existencias reales del módulo Licencias (no hay un segundo inventario). Las claves se guardan cifradas y solo se ven en Licencias.',invBtn('Registrar licencias','key-round',()=>go('licenses'),'primary')),
