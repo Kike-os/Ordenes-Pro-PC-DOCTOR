@@ -3365,13 +3365,13 @@ class Handler(BaseHTTPRequestHandler):
                         return self.reply(200,center.report_pdf(title,center.filters_text(c,filters),columns,rows,widths,totals,now,by=user['name']),'application/pdf',filename=name+'-'+day+'.pdf')
                     if path.startswith('/api/inventory/counts'):
                         # Conteo físico (migración 147): lista, conciliación y exportación. Solo lectura.
-                        import inventory_counts as counts
-                        counts.require(c)
-                        if path=='/api/inventory/counts':return self.reply(200,{'rows':counts.listing(c),'statuses':counts.STATUS})
+                        import inventory_counts
+                        inventory_counts.require(c)
+                        if path=='/api/inventory/counts':return self.reply(200,{'rows':inventory_counts.listing(c),'statuses':inventory_counts.STATUS})
                         found=re.fullmatch(r'/api/inventory/counts/([0-9]{1,9})(\.csv)?',path)
                         if found and found[2]:
-                            rep=counts.report(c,int(found[1]));return self.reply(200,counts.report_csv(rep).encode('utf-8'),'text/csv; charset=utf-8',filename='conciliacion-'+rep['count']['code'].lower()+'.csv')
-                        if found:return self.reply(200,counts.report(c,int(found[1])))
+                            rep=inventory_counts.report(c,int(found[1]));return self.reply(200,inventory_counts.report_csv(rep).encode('utf-8'),'text/csv; charset=utf-8',filename='conciliacion-'+rep['count']['code'].lower()+'.csv')
+                        if found:return self.reply(200,inventory_counts.report(c,int(found[1])))
                         return self.reply(404,{'error':'No encontrado.'})
                     if path=='/api/inventory/reservations':return self.reply(200,{'rows':center.reservations(c,arg('status') or 'activa')})
                     if path=='/api/inventory/warranties':
@@ -5353,14 +5353,14 @@ class Handler(BaseHTTPRequestHandler):
                             else:c.rollback();return self.reply(400,{'error':'Acción inválida.'})
                         elif path=='/api/inventory/counts' or re.fullmatch(r'/api/inventory/counts/([0-9]{1,9})',path):
                             # Conteo físico: registrar no cambia existencias; solo «approve» genera movimientos compensatorios auditados.
-                            import inventory_counts as counts
-                            counts.require(c)
-                            if path=='/api/inventory/counts':result=counts.create(c,data,user,now)
+                            import inventory_counts
+                            inventory_counts.require(c)
+                            if path=='/api/inventory/counts':result=inventory_counts.create(c,data,user,now)
                             else:
                                 count_id=int(path.rsplit('/',1)[1])
-                                if action=='record':result=counts.record(c,count_id,data,user,now)
-                                elif action=='submit':result=counts.submit(c,count_id,user,now)
-                                elif action in ('approve','reject','void'):result=counts.decide(c,count_id,data,user,now)
+                                if action=='record':result=inventory_counts.record(c,count_id,data,user,now)
+                                elif action=='submit':result=inventory_counts.submit(c,count_id,user,now)
+                                elif action in ('approve','reject','void'):result=inventory_counts.decide(c,count_id,data,user,now)
                                 else:c.rollback();return self.reply(400,{'error':'Acción inválida.'})
                         elif re.fullmatch(r'/api/inventory/warranty-claims/([0-9]{1,9})',path):
                             import inventory_warranties
