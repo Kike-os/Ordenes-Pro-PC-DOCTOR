@@ -8,6 +8,25 @@
   },
   "releases": [
     {
+      "version": "1.25.10",
+      "date": "2026-12-07T18:58:30-05:00",
+      "type": "patch",
+      "status": "publicada",
+      "summary": "Corrección del ambiente mostrado al generar la factura desde la orden.",
+      "changes": {
+        "features": [],
+        "improvements": [],
+        "fixes": [
+          "Facturación en la orden: el aviso «Orden totalmente pagada» muestra el ambiente real del servidor (producción o pruebas); antes decía «ambiente de pruebas» si no se había abierto antes el módulo de Facturación.",
+          "Facturación en la orden: ya no dice «Orden totalmente pagada» si hay saldo; muestra el saldo pendiente calculado por el servidor (el mismo de «Pagos y saldo») y que se factura como venta a crédito."
+        ],
+        "security": [],
+        "performance": []
+      },
+      "published_by": "Kike-os",
+      "authorized_by": "Kike-os"
+    },
+    {
       "version": "1.25.9",
       "date": "2026-12-07T14:10:23-05:00",
       "type": "patch",

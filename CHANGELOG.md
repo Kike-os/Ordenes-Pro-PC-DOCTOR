@@ -4,6 +4,15 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.25.10 — 2026-12-07 18:58 (UTC-05:00)
+
+Corrección del ambiente mostrado al generar la factura desde la orden.
+
+### Errores corregidos
+
+- Facturación en la orden: el aviso «Orden totalmente pagada» muestra el ambiente real del servidor (producción o pruebas); antes decía «ambiente de pruebas» si no se había abierto antes el módulo de Facturación.
+- Facturación en la orden: ya no dice «Orden totalmente pagada» si hay saldo; muestra el saldo pendiente calculado por el servidor (el mismo de «Pagos y saldo») y que se factura como venta a crédito.
+
 ## v1.25.9 — 2026-12-07 14:10 (UTC-05:00)
 
 ADI Living Intelligence 5.0: diseño de la imagen aprobada con estado operativo real y actividad de ADI.
