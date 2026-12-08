@@ -3348,6 +3348,9 @@ class Handler(BaseHTTPRequestHandler):
                     if found:return self.reply(200,center.product_sheet(c,found[1],now))
                     if path=='/api/inventory/licenses/table':return self.reply(200,center.licenses_table(c,now))
                     if path=='/api/inventory/review':return self.reply(200,center.review(c,now))
+                    if path=='/api/inventory/intelligence':   # ADI Inventory Intelligence 5.0: solo lectura
+                        import inventory_intelligence
+                        return self.reply(200,inventory_intelligence.analyze(c,now))
                     if path=='/api/inventory/archive':return self.reply(200,center.archive_preview(c))
                     if path=='/api/inventory/reinitialize':return self.reply(200,center.reinit_preview(c,(q.get('ids',[''])[0] or '')[:1200]))
                     if path=='/api/inventory/reinit-batches':return self.reply(200,{'rows':center.reinit_batches(c)})

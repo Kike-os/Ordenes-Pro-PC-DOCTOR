@@ -38,7 +38,7 @@ TOOLS = [
     {'type': 'function', 'name': 'cartera', 'strict': True, 'description': 'Cartera (ADI Smart Collections): capital pendiente, vencido, pago al retirar, conciliación y las cuentas con pago vencido o compromiso incumplido.', 'parameters': _obj()},
     {'type': 'function', 'name': 'atencion_clientes', 'strict': True, 'description': 'Atención a clientes: conversaciones que esperan a un asesor, solicitudes de atención humana abiertas, métricas del centro de atención y estado de WhatsApp.', 'parameters': _obj()},
     {'type': 'function', 'name': 'repuestos', 'strict': True, 'description': 'Órdenes en espera de repuesto, con días de espera.', 'parameters': _obj()},
-    {'type': 'function', 'name': 'inventario_bajo', 'strict': True, 'description': 'Productos del inventario agotados o bajo el mínimo.', 'parameters': _obj()},
+    {'type': 'function', 'name': 'inventario_bajo', 'strict': True, 'description': 'Inventario (solo lectura): productos agotados o bajo el mínimo, resumen del inventario, series repetidas, existencias inconsistentes, movimientos posiblemente duplicados, baja rotación, variaciones de costo, garantías por vencer y sugerencias de reposición con su base de cálculo. ADI no puede mover existencias, cambiar costos ni aprobar ajustes.', 'parameters': _obj()},
     {'type': 'function', 'name': 'infraestructura', 'strict': True, 'description': 'Estado verificado de la base de datos (Database Guardian, migraciones pendientes), Smart Fiscal Status, AZUR (sin secretos), respaldos, Mail Pro y WhatsApp.', 'parameters': _obj()},
     {'type': 'function', 'name': 'plazos', 'strict': True, 'description': 'Plazos reales próximos y vencidos: entregas estimadas (vencidas y en 24 h), presupuestos por vencer, equipos que superaron el plazo de retiro y compromisos de pago próximos.', 'parameters': _obj()},
     {'type': 'function', 'name': 'cancelaciones', 'strict': True, 'description': 'Cancelaciones de reparaciones: por estado (solicitada, pendiente de liquidación, pendiente de retiro, cerrada), motivos frecuentes, valores recuperados y devoluciones.', 'parameters': _obj()},
@@ -146,7 +146,21 @@ def repuestos(c, now):
 def inventario_bajo(c, now):
     import inventory
     alerts = inventory.overview(c, now)['alerts']
-    return {'total': len(alerts), 'productos': [{k: r.get(k) for k in ('code', 'name', 'stock', 'min_stock') if k in r} for r in alerts[:30]]}
+    out = {'total': len(alerts), 'productos': [{k: r.get(k) for k in ('code', 'name', 'stock', 'min_stock') if k in r} for r in alerts[:30]]}
+    try:   # ADI Inventory Intelligence 5.0: hallazgos verificables, sin claves ni datos de clientes
+        import inventory_intelligence
+        a = inventory_intelligence.analyze(c, now)
+        short = lambda rows, keys: [{k: r.get(k) for k in keys} for r in rows[:10]]
+        out['inteligencia'] = {'resumen': a['resumen'], 'reposicion': short(a['reposicion'], ('name', 'stock', 'min_stock', 'suggested', 'basis')),
+                               'series_repetidas': a['series_repetidas'][:10], 'inconsistencias': short(a['inconsistencias'], ('name', 'detail')),
+                               'movimientos_duplicados': short(a['movimientos_duplicados'], ('name', 'detail', 'movements')),
+                               'baja_rotacion': short(a['baja_rotacion'], ('name', 'stock', 'last_exit')),
+                               'variaciones_costo': short(a['variaciones_costo'], ('name', 'previous_cents', 'last_cents', 'change_bp', 'at')),
+                               'garantias_por_vencer': a['garantias_por_vencer'],
+                               'nota': 'Sugerencias informativas. Solo una persona autorizada registra compras, ajustes o cambios de costo.'}
+    except Exception as error:
+        print('adi-exec inventario inteligencia', type(error).__name__, flush=True)
+    return out
 
 
 @_safe
@@ -302,7 +316,12 @@ RULES = {'ordenes_vencidas': ('alta', 'Operaciones técnicas'), 'ordenes_sin_mov
          'caja_referencias_repetidas': ('media', 'Auditoría financiera'),
          # Payment & Balance Premium 4.0: pagos de órdenes y devoluciones con aprobación.
          'pagos_orden_posible_duplicado': ('alta', 'Auditoría financiera'), 'devoluciones_por_decidir': ('media', 'Finanzas y contabilidad'),
-         'devolucion_sin_nota_credito': ('media', 'Facturación electrónica')}
+         'devolucion_sin_nota_credito': ('media', 'Facturación electrónica'),
+         # ADI Inventory Intelligence 5.0 (Inventory Control Premium 5.0 · Fase 7): solo lectura sobre el inventario real.
+         'inventario_agotado': ('media', 'Inventario y logística'), 'inventario_series_repetidas': ('alta', 'Inventario y logística'),
+         'inventario_inconsistente': ('alta', 'Inventario y logística'), 'inventario_movimiento_duplicado': ('media', 'Inventario y logística'),
+         'inventario_variacion_costo': ('media', 'Inventario y logística'), 'inventario_baja_rotacion': ('informativa', 'Inventario y logística'),
+         'inventario_garantias_por_vencer': ('informativa', 'Inventario y logística'), 'inventario_reposicion': ('informativa', 'Inventario y logística')}
 
 
 def insights(c, now):
@@ -397,6 +416,34 @@ def insights(c, now):
         if n:
             add('inventario_bajo', 'Productos con inventario bajo', 'baja', '%d productos están agotados o bajo el mínimo.' % n, [], 'Existencias frente al mínimo de cada ficha.',
                 'Revisa las compras pendientes.', '#inventory')
+        import inventory_intelligence
+        a = inventory_intelligence.analyze(c, now)
+        names = lambda rows: [r['name'] for r in rows]
+        if a['agotados']:
+            add('inventario_agotado', 'Productos agotados', 'media', '%d productos sin existencias.' % len(a['agotados']), names(a['agotados']),
+                'Existencias en 0 o menos con mínimo definido o con ventas recientes.', 'Revisa la reposición sugerida en el Centro de Inventario.', '#inventory')
+        if a['series_repetidas']:
+            add('inventario_series_repetidas', 'Series repetidas en el inventario', 'alta', '%d números de serie aparecen en más de una unidad.' % len(a['series_repetidas']),
+                [r['serial'] for r in a['series_repetidas']], 'Series normalizadas (mayúsculas y sin espacios).', 'Revisa el control de series; ADI no corrige unidades.', '#inventory')
+        if a['inconsistencias']:
+            add('inventario_inconsistente', 'Existencias inconsistentes', 'alta', '%d productos con existencias negativas o distintas de sus unidades con serie.' % len(a['inconsistencias']),
+                names(a['inconsistencias']), 'Kardex frente a unidades disponibles y reservadas.', 'Haz un conteo físico; los ajustes solo se aplican al aprobarlo.', '#inventory')
+        if a['movimientos_duplicados']:
+            add('inventario_movimiento_duplicado', 'Movimientos posiblemente duplicados', 'media', '%d pares de movimientos iguales en menos de 2 minutos.' % len(a['movimientos_duplicados']),
+                names(a['movimientos_duplicados']), 'Mismo producto, motivo, cantidad y usuario.', 'Revisa el Kardex; una corrección es un movimiento compensatorio.', '#inventory')
+        if a['variaciones_costo']:
+            add('inventario_variacion_costo', 'Variaciones de costo relevantes', 'media', '%d productos con un costo de compra que difiere 20 %% o más del promedio.' % len(a['variaciones_costo']),
+                names(a['variaciones_costo']), 'Último costo de compra (30 días) frente al costo promedio anterior.', 'Confirma el documento; ADI no cambia costos ni precios.', '#inventory')
+        if a['baja_rotacion']:
+            add('inventario_baja_rotacion', 'Productos con baja rotación', 'informativa', '%d productos con existencias y sin ventas ni uso en 90 días.' % len(a['baja_rotacion']),
+                names(a['baja_rotacion']), 'Última salida por venta o uso en orden.', 'Considera promociones o revisar el mínimo.', '#inventory')
+        due = a['garantias_por_vencer']
+        if due['cliente'] or due['proveedor']:
+            add('inventario_garantias_por_vencer', 'Garantías próximas a vencer', 'informativa', '%d al cliente y %d de compra vencen en 30 días.' % (due['cliente'], due['proveedor']), [],
+                'Fechas de garantía registradas (no estimadas).', 'Revisa la vista de garantías.', '#inventory')
+        if a['reposicion']:
+            add('inventario_reposicion', 'Reposición sugerida', 'informativa', '%d productos bajo el mínimo con cantidad sugerida.' % len(a['reposicion']),
+                ['%s: %d' % (r['name'], r['suggested']) for r in a['reposicion']], 'Mínimo − existencias + consumo de 30 días.', 'Registra la compra si la apruebas.', '#inventory')
 
     def infra():
         import db_guardian

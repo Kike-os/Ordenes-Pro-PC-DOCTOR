@@ -415,6 +415,80 @@ class InventoryControlTests(test_inventory_center.InventoryCenterTests):
             context.close()
         self.assertEqual(errors, [])
 
+    def test_ic11_adi_inventory_intelligence_solo_lectura(self):
+        self.admin()
+        low = self.product('Bajo mínimo', 1, '10,00')                                              # mínimo 1 del ayudante: subo el mínimo
+        with app.connect() as c:
+            c.execute('UPDATE inventory_items SET min_stock=5 WHERE id=?', (low,))
+            c.commit()
+        jump = self.product('Costo variable', 2, '10,00')
+        self.assertEqual(self.more(jump, quantity=1, cost='15,00', reason='compra')['status'], 200)
+        made = self.new(self.category('SSD M.2 NVMe', 'Almacenamiento'), 'Samsung', 'Inteligencia', units=['AI-1', 'AI-2'])
+        serial_item = made['body']['item']['id']
+        sold = made['body']['units'][0]['id']
+        self.assertEqual(self.post('/api/inventory/exit', item_id=str(serial_item), reason='venta', unit_ids=json.dumps([sold]), client_id=str(self.client()), delivered='0')['status'], 200)
+        with app.connect() as c:                                                                       # caso histórico: serie repetida en una unidad vendida
+            c.execute("UPDATE inventory_units SET serial='AI-2',serial_key='' WHERE id=?", (sold,))
+            c.commit()
+            import inventory_intelligence
+            before = (c.execute('SELECT COUNT(*) FROM inventory_movements').fetchone()[0], c.total_changes)
+            a = inventory_intelligence.analyze(c, app.reception_now())
+            self.assertEqual(c.execute('SELECT COUNT(*) FROM inventory_movements').fetchone()[0], before[0])
+            self.assertEqual(c.total_changes, before[1])                                               # solo lectura
+        rep = {r['item_id']: r for r in a['reposicion']}
+        self.assertEqual((rep[low]['suggested'], rep[low]['consumption']), (4, 0))                     # 5 − 1 + 0
+        self.assertIn('Mínimo 5', rep[low]['basis'])
+        self.assertIn(jump, [r['item_id'] for r in a['variaciones_costo']])
+        change = next(r for r in a['variaciones_costo'] if r['item_id'] == jump)
+        self.assertEqual((change['previous_cents'], change['last_cents'], change['change_bp']), (1000, 1500, 5000))
+        self.assertIn('AI-2', [r['serial'] for r in a['series_repetidas']])
+        self.assertNotIn(serial_item, [r['item_id'] for r in a['inconsistencias']])                   # 1 en existencia = 1 unidad
+        api = self.get('/api/inventory/intelligence')['body']
+        self.assertEqual(api['resumen']['productos'], a['resumen']['productos'])
+        import adi_exec
+        with app.connect() as c:
+            keys = {i['key'] for i in adi_exec.insights(c, app.reception_now())['items']}
+            tool = adi_exec.inventario_bajo(c, app.reception_now())
+        self.assertTrue({'inventario_series_repetidas', 'inventario_variacion_costo', 'inventario_reposicion'} <= keys)
+        self.assertIn('nota', tool['inteligencia'])
+        self.assertNotIn('KASP', json.dumps(tool))                                                     # sin claves de licencias
+        tech = self.technician()
+        self.assertEqual(self.request('/api/inventory/intelligence', cookie=tech[0])['status'], 403)
+
+    @unittest.skipUnless(sync_playwright, 'Playwright no está instalado')
+    def test_ic12_alertas_con_adi_inventory_intelligence(self):
+        self.admin()
+        low = self.product('Alerta intel', 1, '10,00')
+        with app.connect() as c:
+            c.execute('UPDATE inventory_items SET min_stock=6 WHERE id=?', (low,))
+            c.commit()
+        server = ThreadingHTTPServer(('127.0.0.1', 0), app.Handler)
+        Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        base = 'http://127.0.0.1:%d' % server.server_port
+        os.environ['APP_URL'] = base
+        browser = self.enterContext(sync_playwright()).chromium.launch()
+        self.addCleanup(browser.close)
+        name, value = self.cookie.split('=', 1)
+        errors = []
+        for width in (1366, 320):
+            context = browser.new_context(viewport={'width': width, 'height': 900})
+            context.add_cookies([{'name': name, 'value': value.split(';')[0], 'url': base}])
+            page = context.new_page()
+            page.on('pageerror', lambda e: errors.append(str(e)))
+            page.goto(base + '/#inventory')
+            page.wait_for_selector('.ic-shell', timeout=30000)
+            page.evaluate('()=>centerGo("alertas")')
+            page.wait_for_selector('.ic-intel', timeout=30000)
+            page.locator('.ic-intel-group summary', has_text='Reposición sugerida').click()
+            self.assertIn('Alerta intel: 5 u.', page.locator('.ic-intel').text_content())
+            self.assertLessEqual(page.evaluate('()=>document.documentElement.scrollWidth-document.documentElement.clientWidth'), 0)
+            if os.environ.get('IC_SHOTS'):
+                page.locator('.ic-intel').screenshot(path=os.path.join(os.environ['IC_SHOTS'], 'intel-%d.png' % width))
+            context.close()
+        self.assertEqual(errors, [])
+
 
 if __name__ == '__main__':
     unittest.main()

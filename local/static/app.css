@@ -18997,3 +18997,8 @@ body[data-page=dashboard] .ic-claim-head{display:flex;flex-wrap:wrap;align-items
 body[data-page=dashboard] .ic-claim p{margin:0;font-size:13px;overflow-wrap:anywhere}
 body[data-page=dashboard] .ic-claim-history{margin:0;padding-left:18px;color:#94A3B8;font-size:12.5px;overflow-wrap:anywhere}
 @media (max-width:720px){body[data-page=dashboard] .ic-war-head{grid-template-columns:minmax(0,1fr)}body[data-page=dashboard] .ic-war-head .ic-acts{grid-column:1;grid-row:auto;display:flex;flex-wrap:wrap;gap:6px}}
+/* ADI Inventory Intelligence 5.0 (Alertas del Centro de Inventario). */
+body[data-page=dashboard] .ic-intel-list{display:grid;gap:6px}
+body[data-page=dashboard] .ic-intel-group>summary{cursor:pointer;font-weight:600;font-size:13.5px;color:#93C5FD}
+body[data-page=dashboard] .ic-intel-group ul{margin:6px 0 4px;padding-left:18px;font-size:13px;overflow-wrap:anywhere}
+body[data-page=dashboard] .ic-intel-note{margin:6px 0 0;font-size:12.5px}

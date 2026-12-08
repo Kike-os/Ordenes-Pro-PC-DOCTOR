@@ -375,8 +375,9 @@ async function centerPanel(panel){const data=await api('/api/inventory/center'),
  grid.append(alerts,act,war);panel.append(grid);}
 function centerCardHead(title,icon,note){const head=el('header',undefined,'inv-card-head ic-card-head'),t=el('div');const h=el('h3');h.append(invIcon(icon),el('span',title));t.append(h);if(note)t.append(el('small',note));head.append(t);return head;}
 // ---- Alertas y revisión de datos ----
-async function centerAlerts(panel){const[data,review]=await Promise.all([api('/api/inventory/products'),api('/api/inventory/review')]);panel.replaceChildren();
+async function centerAlerts(panel){const[data,review,intel]=await Promise.all([api('/api/inventory/products'),api('/api/inventory/review'),api('/api/inventory/intelligence').catch(()=>null)]);panel.replaceChildren();
  panel.append(invSectionHead('Alertas','Agotado: sin existencias · Crítico: por debajo del mínimo · En el mínimo: igual al mínimo. Desactiva las alertas de los productos sin reposición automática.'));
+ if(intel)panel.append(centerIntelligence(intel));
  const active=data.rows.filter(p=>p.active);
  for(const[state,title,note]of [['agotado','Agotados','Sin existencias.'],['critico','Stock crítico','Por debajo del mínimo configurado.'],['minimo','En el mínimo','Pendientes de reposición.']]){
   const list=active.filter(p=>p.stock_state===state);const sec=el('section',undefined,'inv-card');sec.append(centerCardHead(title,state==='agotado'?'circle-x':'triangle-alert',list.length+' · '+note));
@@ -1079,3 +1080,14 @@ async function centerCountSheet(panel,id){const data=await api('/api/inventory/c
  if(k.status==='en_revision'){bar.append(button('Aprobar ajustes',decide('approve','Aprobar el conteo '+k.code,'Aprobar y ajustar','Cada diferencia se registra como un ajuste de entrada o de salida al costo promedio vigente, con este motivo. Nada se borra.'),'primary'),button('Rechazar',decide('reject','Rechazar el conteo '+k.code,'Rechazar','No se ajusta nada. Puedes crear un conteo nuevo para recontar.'),'secondary'));}
  if(open||k.status==='en_revision')bar.append(button('Anular',decide('void','Anular el conteo '+k.code,'Anular','El conteo queda anulado con su historial; no se ajusta nada.'),'secondary danger'));
  if(bar.childElementCount)panel.append(bar);}
+
+// ADI Inventory Intelligence 5.0: hallazgos verificables de solo lectura. ADI sugiere; una persona autorizada decide y registra.
+function centerIntelligence(a){const sec=el('section',undefined,'inv-card ic-intel'),r=a.resumen;sec.append(centerCardHead('ADI Inventory Intelligence','scan-barcode',r.productos+(r.productos===1?' producto · ':' productos · ')+r.unidades+(r.unidades===1?' unidad · ':' unidades · ')+centerMoney(r.valor_cents)));
+ const groups=[['reposicion','Reposición sugerida',x=>x.name+': '+x.suggested+' u. · '+x.basis],['inconsistencias','Existencias inconsistentes',x=>x.name+': '+x.detail],['series_repetidas','Series repetidas',x=>x.serial+' · '+x.n+' unidades'],
+  ['movimientos_duplicados','Movimientos posiblemente duplicados',x=>x.name+': '+x.detail],['variaciones_costo','Variaciones de costo',x=>x.name+': '+centerMoney(x.previous_cents)+' → '+centerMoney(x.last_cents)+' ('+(x.change_bp>0?'+':'')+(x.change_bp/100).toLocaleString('es-EC',{maximumFractionDigits:1})+' %) · '+x.at],
+  ['baja_rotacion','Baja rotación (90 días)',x=>x.name+' · '+x.stock+' u.'+(x.last_exit?' · última salida '+x.last_exit:' · sin salidas')]];
+ const list=el('div',undefined,'ic-intel-list');let any=false;
+ for(const[key,title,line]of groups){const rows=a[key]||[];if(!rows.length)continue;any=true;const d=el('details',undefined,'ic-intel-group');d.append(el('summary',title+' ('+rows.length+')'));const ul=el('ul');for(const x of rows.slice(0,20))ul.append(el('li',line(x)));d.append(ul);list.append(d);}
+ const due=a.garantias_por_vencer||{};if(due.cliente||due.proveedor){any=true;list.append(el('p','Garantías que vencen en 30 días: '+(due.cliente||0)+' al cliente · '+(due.proveedor||0)+' de compra.','ic-intel-note'));}
+ if(!any)list.append(el('p','Sin hallazgos en los datos actuales.','ic-card-empty'));
+ sec.append(list,el('p','ADI solo sugiere: no cambia existencias, costos ni movimientos. Las decisiones se registran en su sección.','ic-muted ic-intel-note'));return sec;}

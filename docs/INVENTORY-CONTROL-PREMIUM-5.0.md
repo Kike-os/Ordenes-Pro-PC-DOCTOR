@@ -83,3 +83,9 @@ pruebas finales. Cada fase terminada y probada se publica como versión propia.
   rechazada, con resolución obligatoria). Aviso de vencimientos en 30 días. Ficha del proveedor con pestaña **Garantías**. Errores 9 y 10:
   el buscador usa la hora de Ecuador para las licencias y encuentra documentos de compra (número, proveedor o RUC). Licencias: ya
   cumplían (claves cifradas, enmascaradas, fuera de exportaciones). Pruebas `test_ic9` y `test_ic10` (320, 390 y 1366 px).
+- **Fase 7 (ADI Inventory Intelligence, solo lectura):** `inventory_intelligence.analyze` detecta agotados, bajo el mínimo, series
+  repetidas, existencias negativas o distintas de las unidades con serie, movimientos posiblemente duplicados (mismo producto, motivo,
+  cantidad y usuario en 2 minutos), baja rotación (90 días sin ventas ni uso), variaciones de costo ≥ 20 % y garantías por vencer, y
+  sugiere reposición con su base de cálculo (mínimo − existencias + consumo de 30 días). Alertas en el centro de notificaciones de ADI
+  (reglas `inventario_*`, sin bloquear la pantalla), consulta de ADI ampliada y tarjeta en **Alertas**. ADI no escribe: no mueve
+  existencias, no cambia costos ni aprueba ajustes; sin claves ni datos de clientes. Pruebas `test_ic11` y `test_ic12`.
