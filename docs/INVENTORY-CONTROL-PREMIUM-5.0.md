@@ -71,3 +71,9 @@ pruebas finales. Cada fase terminada y probada se publica como versión propia.
   al precio CON IVA y salía inflado; ahora usa el precio sin IVA y muestra también el recargo. **Corregido:** la garantía de la ficha de
   la unidad usaba la fecha del servidor; ahora la de Ecuador. Salida «Transferencia a otra ubicación» lleva al traslado (no descuenta).
 
+- **Fase 5 (conteo físico, migración 147 aditiva):** sesiones de conteo con foto de las existencias al crearse (todo o una
+  categoría), cantidad física a granel y escaneo de series o códigos internos (lector USB), conciliación con sobrantes, faltantes, valor al
+  costo promedio, unidades no encontradas y escaneadas sin existencia, exportación CSV. Contar no cambia existencias; solo administración
+  aprueba con motivo y cada diferencia genera un ajuste compensatorio (`inventory.move`, `request_key` por línea, sin doble ajuste). Si las
+  existencias cambiaron después del conteo, se pide recontar. Conteos y líneas no se borran. Sin la migración 147 la sección lo indica.
+  Pruebas `test_ic6`–`test_ic8` (320, 390 y 1366 px).

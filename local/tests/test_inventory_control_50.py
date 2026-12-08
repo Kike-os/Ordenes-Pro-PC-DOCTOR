@@ -2,6 +2,7 @@
 rol, archivo auditado desde el catálogo y pestaña «Compras y costos». Base temporal y datos ficticios."""
 import json
 import os
+import sqlite3
 import unittest
 from http.server import ThreadingHTTPServer
 from threading import Thread
@@ -183,6 +184,140 @@ class InventoryControlTests(test_inventory_center.InventoryCenterTests):
         self.assertEqual(page.locator('.pi-line .pi-margin').first.text_content(), 'Precio sin IVA $20,00 · utilidad $7,00 · margen 35,0 % · recargo 53,8 %')
         if os.environ.get('IC_SHOTS'):
             page.screenshot(path=os.path.join(os.environ['IC_SHOTS'], 'compra-costo-anterior.png'))
+        self.assertEqual(errors, [])
+
+    def count_rest(self, url, items, lines):
+        for item in items:                                     # el resto de productos de la base de prueba, sin diferencias
+            if lines[item]['tracking'] == 'serie':
+                for unit in lines[item]['missing_units']:
+                    self.assertEqual(self.post(url, action='record', scan=unit['internal_code'])['status'], 200)
+                self.assertEqual(self.post(url, action='record', item_id=str(item), done='1')['status'], 200)
+            else:
+                self.assertEqual(self.post(url, action='record', item_id=str(item), counted=str(lines[item]['expected']))['status'], 200)
+
+    def test_ic6_conteo_fisico_concilia_y_ajusta_solo_al_aprobar(self):
+        self.admin()
+        bulk = self.product('Conteo granel', 10, '10,00')
+        made = self.new(self.category('SSD M.2 NVMe', 'Almacenamiento'), 'Samsung', 'Conteo serie', units=['CF-1', 'CF-2', 'CF-3'], cost='30,00')
+        serial_item = made['body']['item']['id']
+        units = {x['serial']: x['id'] for x in made['body']['units']}
+        stock = lambda item: self.get('/api/inventory/products/%d' % item)['body']['product']['stock']
+        self.assertEqual(self.post('/api/inventory/counts', title='x')['status'], 400)
+        created = self.post('/api/inventory/counts', title='Conteo de prueba', request_key='conteo-prueba-000001')
+        self.assertEqual(created['status'], 200, created['body'])
+        cid = created['body']['id']
+        again = self.post('/api/inventory/counts', title='Conteo de prueba', request_key='conteo-prueba-000001')['body']
+        self.assertEqual((again['id'], again.get('duplicate')), (cid, True))                             # reintento: no se duplica
+        url = '/api/inventory/counts/%d' % cid
+        rep = self.get(url)['body']
+        lines = {ln['item_id']: ln for ln in rep['lines']}
+        self.assertEqual((lines[bulk]['expected'], lines[serial_item]['expected']), (10, 3))
+        self.assertEqual(self.post(url, action='record', item_id=str(serial_item), counted='3')['status'], 409)   # con serie: se escanea
+        self.assertEqual(self.post(url, action='record', item_id=str(bulk), counted='-1')['status'], 400)
+        self.assertEqual(self.post(url, action='record', item_id=str(bulk), counted='8', note='Dos cajas vacías')['status'], 200)
+        for serial in ('CF-1', ' cf-2 '):
+            self.assertEqual(self.post(url, action='record', scan=serial)['status'], 200)
+        self.assertEqual(self.post(url, action='record', scan='NO-EXISTE')['status'], 404)
+        others = [ln['item_id'] for ln in rep['lines'] if ln['item_id'] not in (bulk, serial_item)]
+        self.assertEqual(self.post(url, action='record', item_id=str(serial_item), done='1')['status'], 200)
+        if others:
+            self.assertEqual(self.post(url, action='submit')['status'], 409)                            # faltan productos por contar
+        self.count_rest(url, others, lines)
+        self.assertEqual((stock(bulk), stock(serial_item)), (10, 3))                                    # contar no cambia existencias
+        rep = self.get(url)['body']
+        lines = {ln['item_id']: ln for ln in rep['lines']}
+        self.assertEqual((lines[bulk]['difference'], lines[bulk]['difference_cents']), (-2, -2000))
+        self.assertEqual([u['serial'] for u in lines[serial_item]['missing_units']], ['CF-3'])
+        self.assertEqual((rep['totals']['shortage'], rep['totals']['shortage_cents']), (3, 5000))
+        csv = self.request(url + '.csv', cookie=self.cookie)
+        self.assertEqual(csv['status'], 200)
+        sub = self.post(url, action='submit')
+        self.assertEqual(sub['status'], 200, sub['body'])
+        self.assertEqual(self.post(url, action='submit')['status'], 409)                                # ya enviado
+        self.assertEqual(self.post(url, action='record', item_id=str(bulk), counted='9')['status'], 409)  # congelado en revisión
+        self.assertEqual(self.post(url, action='approve', reason='')['status'], 400)                     # motivo obligatorio
+        tech = self.technician()
+        self.assertEqual(self.request(url, {'action': 'approve', 'reason': 'Revisado'}, cookie=tech[0], csrf=tech[1])['status'], 403)
+        done = self.post(url, action='approve', reason='Revisión mensual de bodega')
+        self.assertEqual(done['status'], 200, done['body'])
+        self.assertEqual(len(done['body']['movements']), 2)
+        self.assertEqual((stock(bulk), stock(serial_item)), (8, 2))                                     # ajustes compensatorios
+        with app.connect() as c:
+            self.assertNotIn(c.execute('SELECT status FROM inventory_units WHERE id=?', (units['CF-3'],)).fetchone()[0], ('disponible', 'reservada'))
+            kinds = [r[0] for r in c.execute('SELECT reason FROM inventory_movements WHERE id IN (%s)' % ','.join(map(str, done['body']['movements'])))]
+            self.assertEqual(sorted(kinds), ['ajuste_salida', 'ajuste_salida'])
+            with self.assertRaises(sqlite3.DatabaseError):
+                c.execute('DELETE FROM inventory_counts WHERE id=?', (cid,))
+        again = self.post(url, action='approve', reason='Revisión mensual de bodega')
+        self.assertEqual(again['status'], 409)                                                          # no se ajusta dos veces
+        self.assertEqual((stock(bulk), stock(serial_item)), (8, 2))
+        listing = self.get('/api/inventory/counts')['body']['rows']
+        self.assertEqual((listing[0]['code'], listing[0]['status']), ('CF-%06d' % cid, 'aprobada'))
+
+    def test_ic7_conteo_pide_recontar_si_las_existencias_cambiaron(self):
+        self.admin()
+        bulk = self.product('Cambia', 5, '10,00')
+        cid = self.post('/api/inventory/counts', title='Conteo con cambios')['body']['id']
+        url = '/api/inventory/counts/%d' % cid
+        lines = {ln['item_id']: ln for ln in self.get(url)['body']['lines']}
+        self.assertEqual(self.post(url, action='record', item_id=str(bulk), counted='6')['status'], 200)
+        self.count_rest(url, [i for i in lines if i != bulk], lines)
+        self.assertEqual(self.post(url, action='submit')['status'], 200)
+        self.assertEqual(self.more(bulk, quantity=2, cost='10,00')['status'], 200)                     # entra mercadería después de contar
+        refused = self.post(url, action='approve', reason='Aprobación de prueba')
+        self.assertEqual(refused['status'], 409)
+        self.assertIn('vuelve a contar', refused['body']['error'])
+        self.assertEqual(self.get('/api/inventory/products/%d' % bulk)['body']['product']['stock'], 7)
+        self.assertEqual(self.post(url, action='reject', reason='Recontar tras la compra')['status'], 200)
+        self.assertEqual(self.get(url)['body']['count']['status'], 'rechazada')
+
+    @unittest.skipUnless(sync_playwright, 'Playwright no está instalado')
+    def test_ic8_pantalla_de_conteo_fisico(self):
+        self.admin()
+        bulk = self.product('Pantalla granel', 4, '10,00')
+        made = self.new(self.category('SSD M.2 NVMe', 'Almacenamiento'), 'Samsung', 'Pantalla serie', units=['PS-1', 'PS-2'], cost='30,00')
+        server = ThreadingHTTPServer(('127.0.0.1', 0), app.Handler)
+        Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        base = 'http://127.0.0.1:%d' % server.server_port
+        os.environ['APP_URL'] = base
+        browser = self.enterContext(sync_playwright()).chromium.launch()
+        self.addCleanup(browser.close)
+        name, value = self.cookie.split('=', 1)
+        errors = []
+        for width in (1366, 390, 320):
+            context = browser.new_context(viewport={'width': width, 'height': 900})
+            context.add_cookies([{'name': name, 'value': value.split(';')[0], 'url': base}])
+            page = context.new_page()
+            page.on('pageerror', lambda e: errors.append(str(e)))
+            page.goto(base + '/#inventory')
+            page.wait_for_selector('.ic-shell', timeout=30000)
+            page.evaluate('()=>{countOpen=null;centerGo("conteo")}')
+            page.wait_for_selector('.inv-section-head h3:text("Conteo físico")', timeout=30000)
+            if width == 1366:
+                page.get_by_role('button', name='Nuevo conteo').click()
+                page.locator('dialog[open] [name=title]').fill('Conteo de pantalla')
+                page.get_by_role('button', name='Crear conteo').click()
+                page.wait_for_selector('.ic-count-scan input', timeout=30000)
+                page.locator('.ic-count-scan input').fill('PS-1')
+                page.locator('.ic-count-scan input').press('Enter')
+                page.wait_for_selector('.ic-count-live[data-tone=ok]', timeout=30000)
+                self.assertIn('PS-1 registrada', page.locator('.ic-count-live').text_content())
+                field = page.locator('.ic-count-table tr', has_text='Pantalla granel').locator('input')
+                field.fill('3')
+                field.dispatch_event('change')
+                page.wait_for_selector('tr[data-diff=faltante]', timeout=30000)
+            else:
+                page.get_by_role('button', name='Abrir el conteo CF-', exact=False).first.click()
+                page.wait_for_selector('.ic-count-table', timeout=30000)
+            overflow = page.evaluate('()=>document.documentElement.scrollWidth-document.documentElement.clientWidth')
+            self.assertLessEqual(overflow, 0, 'desbordamiento horizontal a %d px' % width)
+            if os.environ.get('IC_SHOTS'):
+                page.screenshot(path=os.path.join(os.environ['IC_SHOTS'], 'conteo-%d.png' % width), full_page=True)
+                page.locator('.ic-count-table').screenshot(path=os.path.join(os.environ['IC_SHOTS'], 'conteo-tabla-%d.png' % width))
+            context.close()
+        self.assertEqual(self.get('/api/inventory/products/%d' % bulk)['body']['product']['stock'], 4)   # contar no cambia existencias
         self.assertEqual(errors, [])
 
 

@@ -18962,3 +18962,29 @@ body[data-page=dashboard] .operations-home .ops-overdue-more{color:#cbd5e1;font-
  #operations-activity.trk8 .tracking-carousel .trk8-table .tracking-who-tech{white-space:normal;overflow:visible}
 }
 @media(prefers-reduced-motion:reduce){.tracking-pro .trk8 .tracking-carousel .trk8-table .tracking-actions button{transition:none}.tracking-pro .trk8 .tracking-carousel .trk8-table .tracking-actions button:hover{transform:none}}
+/* Inventory Control 5.0 · Conteo físico: resumen, escáner, tabla (tarjetas cuando no alcanza el ancho) y acciones. */
+body[data-page=dashboard] .ic-count-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:4px 0 12px}
+body[data-page=dashboard] .ic-count-facts>div{display:grid;gap:4px;padding:10px 12px;border:1px solid #ffffff1f;border-radius:10px;background:#ffffff08}
+body[data-page=dashboard] .ic-count-facts small{color:#94A3B8;font-size:12px}
+body[data-page=dashboard] .ic-count-warn{color:#F5B544}
+body[data-page=dashboard] .ic-count-scan{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px;margin:0 0 4px}
+body[data-page=dashboard] .ic-count-scan .inv-field{flex:1 1 220px;max-width:420px}
+body[data-page=dashboard] .ic-count-live{min-height:20px;margin:0 0 10px;font-size:13px}
+body[data-page=dashboard] .ic-count-live[data-tone=ok]{color:#6EE7B7}body[data-page=dashboard] .ic-count-live[data-tone=warn]{color:#FCA5A5;font-weight:600}
+body[data-page=dashboard] .ic-count-table td small{display:block;color:#94A3B8;font-size:12px}
+body[data-page=dashboard] .ic-count-table td input{width:96px;max-width:100%}
+body[data-page=dashboard] .ic-count-table tr[data-diff=faltante] td:nth-child(4){color:#FCA5A5;font-weight:600}
+body[data-page=dashboard] .ic-count-table tr[data-diff=sobrante] td:nth-child(4){color:#6EE7B7;font-weight:600}
+body[data-page=dashboard] .ic-count-table td:nth-child(n+2){text-align:right;white-space:nowrap}
+body[data-page=dashboard] .ic-count-done{margin-left:8px;padding:4px 10px;font-size:12.5px}
+body[data-page=dashboard] .ic-count-units summary{cursor:pointer;color:#F5B544;font-size:12.5px}
+body[data-page=dashboard] .ic-count-units ul{margin:4px 0;padding-left:18px;font-size:12.5px}
+body[data-page=dashboard] .ic-count-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:12px}
+body[data-page=dashboard] .ic-count-export{display:inline-flex;align-items:center;gap:6px;text-decoration:none}
+@media (max-width:720px){
+ body[data-page=dashboard] .ic-table.ic-count-table td:first-child,body[data-page=dashboard] .ic-table.ic-count-list td:first-child{display:block}
+ body[data-page=dashboard] .ic-table.ic-count-table td:first-child::before,body[data-page=dashboard] .ic-table.ic-count-list td:first-child::before,body[data-page=dashboard] .ic-table.ic-count-list td[data-label=""]::before{content:none}
+ body[data-page=dashboard] .ic-table.ic-count-table td{text-align:left;white-space:normal;overflow-wrap:normal}
+ body[data-page=dashboard] .ic-table.ic-count-table td:nth-child(3){grid-template-columns:minmax(92px,auto) auto auto;justify-content:start}
+ body[data-page=dashboard] .ic-count-actions>*{flex:1 1 140px}
+}
