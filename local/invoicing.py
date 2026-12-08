@@ -325,6 +325,43 @@ def eligibility(c, kind, source_id):
         import equipment
         money = equipment.money(c, source_id)
         out['payment'] = {k: money[k] for k in ('budget_cents', 'paid_cents', 'balance_cents', 'credit_cents', 'state', 'state_label')}
+        out['fiscal'] = fiscal_panel(c, existing)
+    return out
+
+
+def fiscal_panel(c, inv):
+    """Panel AZUR de la orden (Payment & Balance Premium 4.0): SOLO lo guardado. No consulta a AZUR ni emite nada.
+    Estado SRI de la factura, autorización, último evento registrado, incidencias, notas de crédito y el último estado conocido
+    de la conexión con AZUR (Smart Fiscal Status)."""
+    out = {'integration': None, 'invoice': None}
+    try:
+        import fiscal_status
+        from reception import reception_now
+        st = fiscal_status.status(c, reception_now())
+        out['integration'] = {'level': st['level'], 'label': st['label'], 'reason': st.get('reason', ''), 'checked_at': st.get('checked_at', ''), 'configured': st['configured']}
+    except Exception:
+        out['integration'] = None   # base sin el monitor fiscal: no se inventa un estado
+    if not inv:
+        return out
+    inv = dict(inv)
+    last = c.execute('SELECT event,detail,created_at FROM invoice_events WHERE invoice_id=? ORDER BY id DESC LIMIT 1', (inv['id'],)).fetchone()
+    try:
+        messages = json.loads(inv.get('sri_messages') or '[]')
+    except ValueError:
+        messages = []
+    incidents = [{'origin': str(m.get('origen', '')), 'code': str(m.get('codigo', '') or m.get('identificador', '')),
+                  'message': str(m.get('mensaje', '') or m.get('informacionAdicional', ''))[:300], 'at': str(m.get('fecha', ''))}
+                 for m in messages[-5:] if isinstance(m, dict)][::-1]
+    try:
+        notes = [dict(r) for r in c.execute("SELECT id,status,scope,total_cents,created_at FROM credit_notes WHERE invoice_id=? AND status!='descartado' ORDER BY id", (inv['id'],))]
+    except sqlite3.OperationalError:
+        notes = []
+    import fiscal_status
+    out['invoice'] = {'id': inv['id'], 'number': number(inv), 'status': inv['status'], 'sri_label': fiscal_status.invoice_state(inv)['label'],
+                      'environment': 'produccion' if inv['environment'] == '2' else 'pruebas', 'total_cents': inv['total_cents'],
+                      'authorization_number': inv.get('authorization_number') or '', 'authorized_at': inv.get('authorized_at') or '',
+                      'emitted_at': inv.get('emitted_at') or '', 'provider': inv.get('provider') or '',
+                      'last_event': dict(last) if last else None, 'incidents': incidents, 'credit_notes': notes}
     return out
 
 

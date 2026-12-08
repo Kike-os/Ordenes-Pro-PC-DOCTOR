@@ -299,7 +299,10 @@ RULES = {'ordenes_vencidas': ('alta', 'Operaciones técnicas'), 'ordenes_sin_mov
          'notas_credito_pendientes': ('informativa', 'Facturación electrónica'),
          'notas_credito_inconsistentes': ('alta', 'Facturación electrónica'),
          'anticipos_superan_factura': ('alta', 'Auditoría financiera'),
-         'caja_referencias_repetidas': ('media', 'Auditoría financiera')}
+         'caja_referencias_repetidas': ('media', 'Auditoría financiera'),
+         # Payment & Balance Premium 4.0: pagos de órdenes y devoluciones con aprobación.
+         'pagos_orden_posible_duplicado': ('alta', 'Auditoría financiera'), 'devoluciones_por_decidir': ('media', 'Finanzas y contabilidad'),
+         'devolucion_sin_nota_credito': ('media', 'Facturación electrónica')}
 
 
 def insights(c, now):
@@ -633,6 +636,39 @@ def insights(c, now):
                     'Grupos con misma referencia e importe en una caja: %d.' % len(rows), ['CJM-' + r['codes'] for r in rows],
                     'Caja, dirección, método, cuenta, referencia e importe de movimientos vigentes.',
                     'Contrasta los comprobantes antes de registrar cualquier corrección.', '#invoicing')
+        if {'order_payments', 'orders'} <= tables:
+            # Mismo equipo, ámbito, forma de pago e importe, registrados con menos de 10 minutos de diferencia y en operaciones distintas
+            # (un pago mixto comparte operación y no cuenta). Puede ser legítimo: ADI solo pide revisarlo.
+            rows = c.execute(
+                "SELECT DISTINCT o.id,o.code FROM order_payments a JOIN order_payments b ON b.order_id=a.order_id AND b.id>a.id AND b.scope=a.scope "
+                "AND b.method=a.method AND b.amount_cents=a.amount_cents AND b.kind='pago' AND COALESCE(b.voided_at,'')='' "
+                "AND (COALESCE(a.operation_id,'')='' OR COALESCE(b.operation_id,'')<>a.operation_id) AND abs(julianday(b.created_at)-julianday(a.created_at))<=10.0/1440 "
+                "JOIN orders o ON o.id=a.order_id WHERE a.kind='pago' AND COALESCE(a.voided_at,'')='' AND a.created_at>=? ORDER BY o.id DESC",
+                (ago(days=30),)).fetchall()
+            if rows:
+                add('pagos_orden_posible_duplicado', 'Posibles pagos duplicados en órdenes', 'alta',
+                    'Órdenes con dos pagos iguales (importe y forma de pago) registrados con menos de 10 minutos de diferencia: %d.' % len(rows),
+                    [r['code'] for r in rows], 'Importe, forma de pago, ámbito y hora de cada pago vigente (30 días).',
+                    'Confirma con el comprobante si son pagos distintos; si no, anula el duplicado con su motivo.', '#orders',
+                    [{'label': r['code'], 'href': '#orders?id=%d' % r['id']} for r in rows[:8]])
+        if {'payment_refund_requests', 'orders'} <= tables:
+            rows = c.execute("SELECT r.id,o.id oid,o.code FROM payment_refund_requests r JOIN orders o ON o.id=r.order_id WHERE r.status='pendiente' AND r.requested_at<=? ORDER BY r.id",
+                             (ago(hours=24),)).fetchall()
+            if rows:
+                add('devoluciones_por_decidir', 'Devoluciones solicitadas sin decisión (más de 24 horas)', 'media',
+                    'Solicitudes de devolución pendientes de aprobación: %d.' % len(rows), ['DV-%06d · %s' % (r['id'], r['code']) for r in rows],
+                    'Estado de cada solicitud de devolución.', 'Apruébala o recházala con su motivo desde la orden.', '#orders',
+                    [{'label': 'DV-%06d' % r['id'], 'href': '#orders?id=%d' % r['oid']} for r in rows[:8]])
+            if {'invoices', 'credit_notes'} <= tables:
+                rows = c.execute("SELECT DISTINCT o.id,o.code FROM payment_refund_requests r JOIN orders o ON o.id=r.order_id "
+                                 "JOIN invoices i ON i.source_kind='orden' AND i.source_id=r.order_id AND i.status='autorizado' "
+                                 "WHERE r.status='aprobada' AND NOT EXISTS (SELECT 1 FROM credit_notes n WHERE n.invoice_id=i.id AND n.status<>'descartado') ORDER BY o.id").fetchall()
+                if rows:
+                    add('devolucion_sin_nota_credito', 'Devoluciones aprobadas en órdenes facturadas sin nota de crédito', 'media',
+                        'Órdenes con factura autorizada y devolución aprobada, sin nota de crédito registrada: %d.' % len(rows), [r['code'] for r in rows],
+                        'Factura autorizada de la orden, devoluciones aprobadas y notas de crédito registradas.',
+                        'Evalúa con contabilidad si corresponde una nota de crédito (no siempre es obligatoria).', '#orders',
+                        [{'label': r['code'], 'href': '#orders?id=%d' % r['id']} for r in rows[:8]])
         audit_items = []
         if 'cash_movements' in tables:
             n = c.execute("SELECT COUNT(*) FROM cash_movements WHERE voided_at<>'' AND voided_at>=?", (ago(days=7),)).fetchone()[0]

@@ -4,6 +4,18 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.27.0 — 2026-12-08 07:12 (UTC-05:00)
+
+Payment & Balance Premium 4.0 (segunda entrega): panel AZUR en la orden y revisiones financieras de ADI.
+
+### Nuevas funcionalidades
+
+- Panel AZUR en la orden: estado SRI, autorización, último evento, incidencias, notas de crédito y estado de la conexión con AZUR, solo con lo registrado (no consulta ni emite).
+
+### Mejoras realizadas
+
+- ADI revisa pagos posiblemente duplicados en órdenes, devoluciones sin decisión por más de 24 horas y devoluciones aprobadas en órdenes facturadas sin nota de crédito.
+
 ## v1.26.0 — 2026-12-07 20:39 (UTC-05:00)
 
 Payment & Balance Premium 4.0 (primera entrega): saldo, pagos rápidos, historial con filtros y devoluciones con aprobación.

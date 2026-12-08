@@ -1,5 +1,6 @@
 """Payment & Balance Premium 4.0 · Financial Status Engine: subestados calculados en el servidor y en centavos, sin cambiar el saldo.
 Base temporal y datos ficticios; nada se envía ni se factura."""
+import json
 import os
 import unittest
 from http.server import ThreadingHTTPServer
@@ -170,6 +171,90 @@ class FinancialStatusTests(test_invoicing.InvoiceFlowTests):
         page.wait_for_function("()=>document.querySelector('.finance-card-amount')?.textContent==='$25,00'", timeout=30000)
         self.assertEqual(self.detail(cookie, order)['balance_cents'], 2500)
         self.assertEqual(errors, [])
+
+    def eligibility(self, cookie, order):
+        return self.request('/api/invoicing/eligibility?kind=orden&id=%d' % order['id'], cookie=cookie)['body']
+
+    def test_fs7_panel_azur_solo_lo_registrado(self):
+        cookie, csrf, post, order = self.paid_order(10000)
+        info = self.eligibility(cookie, order)
+        self.assertIsNone(info['fiscal']['invoice'])                          # sin factura: no se inventa nada
+        self.assertEqual(info['fiscal']['integration']['level'], 'gris')      # sin comprobación registrada (no se consulta a AZUR)
+        inv = post('/api/invoicing/draft', kind='orden', id=str(order['id']))['body']['invoice']['id']
+        messages = [{'origen': 'SRI', 'codigo': '%d' % n, 'mensaje': 'Mensaje ficticio %d' % n, 'fecha': '2026-12-0%dT10:00:00-05:00' % n} for n in range(1, 8)]
+        with app.connect() as c:
+            c.execute("UPDATE invoices SET status='rechazado',sri_messages=? WHERE id=?", (json.dumps(messages), inv))
+            c.commit()
+        panel = self.eligibility(cookie, order)['fiscal']['invoice']
+        self.assertEqual((panel['id'], panel['status'], panel['sri_label'], panel['environment']), (inv, 'rechazado', 'Rechazada por el SRI', 'pruebas'))
+        self.assertEqual([m['code'] for m in panel['incidents']], ['7', '6', '5', '4', '3'])   # las 5 más recientes primero
+        self.assertEqual(panel['credit_notes'], [])
+        self.assertTrue(panel['last_event'])
+        with app.connect() as c:
+            c.execute("UPDATE users SET role='tecnico' WHERE id=?", (self.uid,))
+            c.commit()
+        self.assertEqual(self.request('/api/invoicing/eligibility?kind=orden&id=%d' % order['id'], cookie=cookie)['status'], 403)   # solo administración
+
+    def test_fs8_adi_pagos_duplicados_y_devoluciones(self):
+        import adi_exec
+        cookie, csrf, post, order = self.paid_order(10000, pay=False)
+        keys = lambda: {i['key']: i for i in adi_exec.insights(app.connect(), reception_now())['items']}
+        self.assertNotIn('pagos_orden_posible_duplicado', keys())
+        for n in (1, 2):
+            self.assertEqual(post('/api/orders/%d/payments' % order['id'], amount='10,00', method='efectivo', request_key='pay-dup-key-00000000%d' % n)['status'], 201)
+        found = keys()['pagos_orden_posible_duplicado']
+        self.assertEqual((found['priority'], found['records']), ('alta', [order['code']]))
+        self.assertEqual(found['targets'][0]['href'], '#orders?id=%d' % order['id'])
+        pay = self.request('/api/orders/%d' % order['id'], cookie=cookie)['body']['order']['payments'][0]
+        path = '/api/orders/%d/refund-requests' % order['id']
+        rid = post(path, payment_id=str(pay['id']), amount='5,00', method='efectivo', reason='Prueba ficticia de devolución')['body']['id']
+        self.assertNotIn('devoluciones_por_decidir', keys())                  # recién solicitada: todavía no es una alerta
+        with app.connect() as c:
+            c.execute("UPDATE payment_refund_requests SET requested_at='2026-01-01T09:00:00-05:00' WHERE id=?", (rid,))
+            c.commit()
+        self.assertEqual(keys()['devoluciones_por_decidir']['records'], ['DV-%06d · %s' % (rid, order['code'])])
+        inv = post('/api/invoicing/draft', kind='orden', id=str(order['id']))['body']['invoice']['id']
+        with app.connect() as c:
+            c.execute("UPDATE invoices SET status='autorizado' WHERE id=?", (inv,))
+            c.commit()
+        self.assertEqual(post(path + '/%d' % rid, action='approve')['status'], 200)
+        now = keys()
+        self.assertNotIn('devoluciones_por_decidir', now)
+        self.assertEqual(now['devolucion_sin_nota_credito']['records'], [order['code']])
+
+    @unittest.skipUnless(sync_playwright, 'Playwright no está instalado')
+    def test_fs9_panel_azur_en_pantalla_sin_desbordar(self):
+        cookie, csrf, post, order = self.paid_order(10000)
+        inv = post('/api/invoicing/draft', kind='orden', id=str(order['id']))['body']['invoice']['id']
+        with app.connect() as c:
+            c.execute("UPDATE invoices SET status='rechazado',sri_messages=? WHERE id=?",
+                      (json.dumps([{'origen': 'SRI', 'codigo': '35', 'mensaje': 'ARCHIVO NO CUMPLE ESTRUCTURA XML (ficticio, texto largo para comprobar el ajuste en pantallas pequeñas)'}]), inv))
+            c.commit()
+        server = ThreadingHTTPServer(('127.0.0.1', 0), app.Handler)
+        Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        base = 'http://127.0.0.1:%d' % server.server_port
+        os.environ['APP_URL'] = base
+        browser = self.enterContext(sync_playwright()).chromium.launch()
+        self.addCleanup(browser.close)
+        name, value = cookie.split('=', 1)
+        for width in (320, 1366):
+            context = browser.new_context(viewport={'width': width, 'height': 900})
+            context.add_cookies([{'name': name, 'value': value.split(';')[0], 'url': base}])
+            page = context.new_page()
+            errors = []
+            page.on('pageerror', lambda e: errors.append(str(e)))
+            page.goto(base + '/#orders?id=%d' % order['id'])
+            page.wait_for_selector('.azur-panel', timeout=30000)
+            text = page.locator('.azur-panel').text_content()
+            for expected in ('Rechazada por el SRI', 'Pruebas', 'Conexión AZUR', 'SRI 35', 'ARCHIVO NO CUMPLE'):
+                self.assertIn(expected, text)
+            if os.environ.get('PAY40_SHOTS'):
+                page.locator('.inv-order-block').screenshot(path=os.path.join(os.environ['PAY40_SHOTS'], 'azur-panel-%d.png' % width))
+            self.assertEqual(page.evaluate('()=>document.documentElement.scrollWidth-innerWidth'), 0)
+            self.assertEqual(errors, [])
+            context.close()
 
 
 if __name__ == '__main__':

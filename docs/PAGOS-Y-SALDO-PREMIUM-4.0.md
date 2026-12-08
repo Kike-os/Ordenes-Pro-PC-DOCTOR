@@ -29,3 +29,13 @@ saldo como venta a crédito. Ahora `GET /api/invoicing/eligibility` devuelve `pa
 2. Motor: subestados calculados y una sola respuesta financiera para todas las tarjetas. 3. Rediseño compacto (tarjeta de saldo con
 indicador circular, formulario con atajos, historial con filtros). 4. Devoluciones con aprobación y panel AZUR en la orden.
 5. ADI y auditoría ampliada. 6. Migración solo si hace falta (con respaldo). 7. Batería completa, capturas y autorización.
+
+## Entregas
+
+- **v1.26.0 (09/12/2026):** motor de subestados (`equipment.status_detail`), tarjeta de saldo con indicador circular, atajos 25 % / 50 % /
+  saldo completo con vista previa, historial con filtros y tarjetas en móvil, devoluciones con solicitud y aprobación (migración 146).
+- **v1.27.0:** panel AZUR en la orden (`invoicing.fiscal_panel`, solo lo registrado: estado SRI, autorización, último evento, las 5
+  incidencias más recientes, notas de crédito y el último estado conocido de la conexión; no consulta a AZUR ni emite) y reglas de ADI
+  de solo lectura: `pagos_orden_posible_duplicado` (mismo importe, forma de pago y ámbito en menos de 10 minutos, en operaciones
+  distintas), `devoluciones_por_decidir` (más de 24 horas) y `devolucion_sin_nota_credito` (factura autorizada y devolución aprobada
+  sin nota de crédito; se pide evaluarla, no siempre es obligatoria).

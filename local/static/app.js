@@ -11173,11 +11173,23 @@ function paintInvoice(dialog,body,data){const inv=data.invoice,s=data.settings,d
  if(inv.order_id){actions.append(button('Ver la orden',()=>{dialog.close();go('orders',new URLSearchParams({id:String(inv.order_id)}));},'secondary'));}
  body.append(actions);}
 // Bloque en «Pagos y saldo» de la orden: generar la factura cuando el equipo está totalmente pagado (o ver la que ya existe).
+// Payment & Balance Premium 4.0 · Panel AZUR de la orden: solo lo registrado (estado SRI, autorización, último evento, incidencias,
+// notas de crédito y el último estado conocido de la conexión). No consulta a AZUR ni emite: eso sigue en Facturación.
+function azurOrderPanel(fiscal){const box=el('section',undefined,'azur-panel'),inv=fiscal.invoice,net=fiscal.integration;box.setAttribute('aria-label','Estado fiscal de la orden');
+ const rows=el('dl',undefined,'azur-panel-data');const row=(k,v)=>{if(!v)return;const r=el('div');r.append(el('dt',k),el('dd',v));rows.append(r);};
+ if(inv){row('Estado SRI',inv.sri_label);row('Ambiente',inv.environment==='produccion'?'Producción':'Pruebas');row('Autorización',inv.authorization_number?inv.authorization_number:'');
+  row('Autorizada',inv.authorized_at?formatOrderDate(inv.authorized_at):'');row('Emitida',inv.emitted_at?formatOrderDate(inv.emitted_at):'');
+  row('Último evento',inv.last_event?inv.last_event.event+' · '+formatOrderDate(inv.last_event.created_at):'');
+  row('Notas de crédito',inv.credit_notes.length?inv.credit_notes.map(n=>'NC #'+n.id+' · '+quoteMoney(n.total_cents)+' · '+n.status).join(' · '):'Ninguna');}
+ if(net){const r=el('div',undefined,'azur-panel-net');r.dataset.level=net.level;r.append(el('dt','Conexión AZUR'),el('dd',net.label+(net.checked_at?' · comprobada '+formatOrderDate(net.checked_at):' · sin comprobación registrada')));rows.append(r);}
+ box.append(rows);
+ if(inv&&inv.incidents.length){const list=el('ul',undefined,'azur-panel-incidents');list.setAttribute('aria-label','Incidencias registradas');for(const m of inv.incidents){const li=el('li');li.append(el('strong',[m.origin,m.code].filter(Boolean).join(' ')||'Incidencia'),el('span',m.message));list.append(li);}box.append(el('small','Incidencias registradas','azur-panel-title'),list);}
+ return box;}
 function invoiceBlock(order){const box=el('div',undefined,'inv-order-block');box.append(el('small','Comprobando facturación…','equip-pay-note'));
  api('/api/invoicing/eligibility?'+new URLSearchParams({kind:'orden',id:String(order.id)})).then(info=>{box.replaceChildren();
   // El ambiente lo dice el servidor en cada consulta (antes dependía de haber abierto Facturación y mostraba «pruebas» en producción).
   if(typeof info.test_mode==='boolean')invoiceProduction=info.test_mode===false;const mark=el('span',undefined,'inv-order-mark');mark.append(systemIcon(invoiceGlyph));const copy=el('div');
-  if(info.invoice){copy.append(el('strong','Factura '+(info.invoice.number||'en borrador')),invoiceChip(info.invoice.status,info.invoice.status_label+(info.invoice.environment==='2'?'':' · pruebas')));box.append(mark,copy,button('Ver factura',()=>openInvoice(info.invoice.id),'secondary'));return;}
+  if(info.invoice){copy.append(el('strong','Factura '+(info.invoice.number||'en borrador')),invoiceChip(info.invoice.status,info.invoice.status_label+(info.invoice.environment==='2'?'':' · pruebas')));box.append(mark,copy);if(info.fiscal)box.append(azurOrderPanel(info.fiscal));box.append(button('Ver factura',()=>openInvoice(info.invoice.id),'secondary'));return;}
   if(info.can_generate){const pay=info.payment,due=pay?.balance_cents||0,payText=!pay?'Estado de cobro no disponible':pay.state==='pagado'||pay.state==='credito'?'Orden totalmente pagada':due>0?'Saldo pendiente '+quoteMoney(due)+' · se factura con el saldo como venta a crédito':pay.state_label;
    box.dataset.payment=pay?.state||'';copy.append(el('strong','Facturación electrónica'),el('small',payText+' · total '+quoteMoney(info.total_cents)+(invoiceProduction?' · producción':' · ambiente de pruebas')));const gen=button('',async()=>{gen.disabled=true;try{const data=await api('/api/invoicing/draft',{kind:'orden',id:String(order.id)});await openInvoice(data.invoice.id,data);box.replaceWith(invoiceBlock(order));}catch(error){notify(error.message);gen.disabled=false;}},'primary');gen.append(systemIcon(invoiceGlyph),el('span','Generar factura electrónica'));box.append(mark,copy,gen);return;}
   copy.append(el('strong','Facturación electrónica'),el('small',(info.blockers||[]).join(' ')||'Esta orden todavía no se puede facturar.'));box.dataset.blocked='true';box.append(mark,copy);}).catch(()=>box.remove());
