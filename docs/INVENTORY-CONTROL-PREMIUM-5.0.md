@@ -50,3 +50,17 @@ Rama `kardex-premium-4.0` desde **v1.27.0**. Ninguna fase borra ni reescribe mov
 series plegadas, responsable en la exportación). 3. Catálogo y fichas. 4. Compras, salidas y series. 5. Conteo físico y conciliación
 (migración aditiva con respaldo). 6. Licencias, proveedores y garantías. 7. ADI Inventory Intelligence. 8. Seguridad, rendimiento y
 pruebas finales. Cada fase terminada y probada se publica como versión propia.
+
+## Avance
+
+- **Fase 2 (Kardex, `6d0094c`):** errores 1–8 corregidos. Paginación del servidor (`kardex_page`), exportación con todos los
+  movimientos filtrados, valor exacto único en ficha, catálogo, reportes y Kardex, «Generado … por <usuario>» en el PDF, tabla compacta con
+  series plegadas, etiquetas cortas y fila con identificador de auditoría; ficha sin columna Producto; filtros principales, «Filtros
+  avanzados (n)» y chips; tarjetas cuando el ancho disponible no alcanza (sin columnas financieras ocultas). Pruebas `test_kardex_premium_40`.
+- **Fase 3 (catálogo y ficha):** orden y página del catálogo en el servidor (`catalog_page`); columnas Físicas, Reservadas y
+  Disponibles; acciones contextuales (ver, editar, series, entrada, salida, vender, reservar, Kardex, garantía, etiqueta, archivar) con
+  las de administración solo para administración y validadas en el servidor; archivar desde el catálogo con el archivo auditado
+  existente (motivo y palabra de confirmación). Ficha con la pestaña **Compras y costos** (costo promedio, último costo y proveedor,
+  proveedores, entradas con corrección de costo): el Kardex ya no repite las entradas. **Margen** (utilidad ÷ precio sin IVA) y
+  **recargo** (utilidad ÷ costo) separados; sin costo registrado no se calcula el recargo. Pruebas `test_inventory_control_50`.
+

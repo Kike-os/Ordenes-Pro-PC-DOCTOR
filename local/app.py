@@ -3199,6 +3199,8 @@ class Handler(BaseHTTPRequestHandler):
                     if path=='/api/inventory/taxonomy':return self.reply(200,center.taxonomy(c))
                     if path=='/api/inventory/products':
                         counts={};rows=center.products(c,arg('q'),arg('category'),arg('brand'),arg('state'),arg('view'),counts)
+                        if arg('page').isdigit() and (arg('size') or '15').isdigit():   # catálogo: orden y página en el servidor
+                            return self.reply(200,dict(center.catalog_page(rows,arg('sort') or 'name',-1 if arg('dir')=='-1' else 1,int(arg('page')),int(arg('size') or 15)),counts=counts,views=center.PRODUCT_VIEWS))
                         return self.reply(200,{'rows':rows,'counts':counts,'views':center.PRODUCT_VIEWS})
                     found=re.fullmatch(r'/api/inventory/products/([0-9]{1,9})',path)
                     if found:return self.reply(200,{'product':center.product(c,found[1]),'units':center.units(c,found[1]),'reservations':[r for r in center.reservations(c) if r['item_id']==int(found[1])]})

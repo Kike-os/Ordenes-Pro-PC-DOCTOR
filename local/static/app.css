@@ -15826,4 +15826,19 @@ body[data-page=dashboard] .ic-kardex td{font-size:13px;padding-top:7px;padding-b
  .ic-kardex:not(.is-compact) .ic-detail-row[hidden]{display:none}.ic-kardex:not(.is-compact) .ic-detail-row:not([hidden]),.ic-kardex:not(.is-compact) .ic-detail-row>td{display:block}
  .ic-kardex .ic-name{max-width:none}
 }
+/* Inventory Control 5.0 · catálogo: existencias físicas, reservadas y disponibles como columnas numéricas propias. */
+body[data-page=dashboard] .ic-catalog td:is([data-label=Reservadas],[data-label=Disponibles]),body[data-page=dashboard] .ic-catalog th:has(.ic-sort) .ic-num{text-align:right;font-variant-numeric:tabular-nums}
+/* Catálogo: con poco ancho (menú lateral abierto o muchas columnas elegidas) pasa a tarjetas en vez de desplazarse de lado. */
+.ic-catalog-wrap{container:cat / inline-size}
+@container cat (max-width:1080px){
+ .ic-catalog thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+ .ic-catalog,.ic-catalog tbody{display:block;width:100%}
+ .ic-catalog tr:not(.ic-detail-row){display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px 14px;padding:10px 12px;border-top:1px solid #17243A}
+ .ic-catalog tbody tr:first-child{border-top:0}
+ body[data-page=dashboard] .ic-catalog td{display:grid;gap:2px;align-content:start;padding:0;border:0;min-width:0!important;text-align:left!important;overflow-wrap:anywhere}
+ .ic-catalog td:not([data-label="Producto y modelo"]):not([data-label=Acciones])::before{content:attr(data-label);font-size:10.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--inv-soft)}
+ .ic-catalog td[data-label="Producto y modelo"]{grid-column:1/-1}.ic-catalog td[data-label=Acciones]{grid-column:-2/-1;justify-self:end;align-self:end}
+ .ic-catalog .ic-detail-row[hidden]{display:none}.ic-catalog .ic-detail-row:not([hidden]),.ic-catalog .ic-detail-row>td{display:block}
+}
+.ic-sheet-tabs .inv-tab span{white-space:normal;text-align:center;line-height:1.2}
 

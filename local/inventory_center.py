@@ -351,6 +351,23 @@ def products(c, q='', category_id='', brand_id='', state='', view='', counts=Non
     return out
 
 
+CATALOG_SORT = {'name': lambda p: p['name'].lower(), 'sku': lambda p: p['sku'] or '', 'category': lambda p: p['category'], 'brand': lambda p: p['brand'].lower(),
+                'stock': lambda p: p['stock'], 'reserved': lambda p: p['reserved'], 'available': lambda p: p['available'], 'cost': lambda p: p['average_cost_cents'],
+                'price': lambda p: p['price_cents'], 'margin': lambda p: -10 ** 9 if p.get('margin_bp') is None else p['margin_bp'],
+                'state': lambda p: ['agotado', 'critico', 'minimo', 'normal'].index(p['stock_state']), 'supplier': lambda p: p.get('last_supplier') or '', 'entry': lambda p: p.get('last_entry') or ''}
+
+
+def catalog_page(rows, sort='name', direction=1, page=1, size=15):
+    """Orden y página del catálogo calculados en el servidor (orden estable; a igualdad, por nombre e identificador)."""
+    key = CATALOG_SORT.get(sort, CATALOG_SORT['name'])
+    ordered = sorted(rows, key=lambda p: (p['name'].lower(), p['id']))
+    ordered.sort(key=key, reverse=direction < 0)
+    size = max(5, min(100, size))
+    pages = max(1, -(-len(ordered) // size))
+    page = max(1, min(page, pages))
+    return {'rows': ordered[(page - 1) * size:page * size], 'total': len(ordered), 'page': page, 'pages': pages, 'size': size}
+
+
 def _with_purchase_facts(c, item):
     """Último proveedor, fecha y costo de ingreso, y margen sobre el precio sin IVA. Sin precio de venta no se informa margen."""
     entry = c.execute("SELECT m.id,m.created_at,m.unit_cost_cents,COALESCE(s.name,'') supplier FROM inventory_movements m LEFT JOIN suppliers s ON s.id=m.supplier_id WHERE m.item_id=? AND m.direction=1 AND m.reason IN ('compra','inicial','ajuste_entrada') ORDER BY m.id DESC LIMIT 1", (item['id'],)).fetchone()
@@ -806,7 +823,9 @@ def pricing(c, item):
     margin = net - cost
     keys = item.keys() if hasattr(item, 'keys') else item
     return {'price_cents': price, 'net_cents': net, 'tax_rate_bp': rate, 'tax_cents': price - net, 'cost_cents': cost, 'margin_cents': margin,
-            'margin_bp': (margin * 10000 // net) if net else None, 'min_price_cents': item.get('min_price_cents', 0) if isinstance(item, dict) else 0,
+            'margin_bp': (margin * 10000 // net) if net else None,
+            # Margen = utilidad ÷ precio sin IVA; recargo = utilidad ÷ costo. Son conceptos distintos (un 50 % de recargo es un 33,33 % de margen).
+            'markup_bp': (margin * 10000 // cost) if cost > 0 and net else None, 'min_price_cents': item.get('min_price_cents', 0) if isinstance(item, dict) else 0,
             'max_discount_bp': item.get('max_discount_bp', 0) if isinstance(item, dict) else 0}
 
 
