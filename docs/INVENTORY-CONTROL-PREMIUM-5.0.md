@@ -89,3 +89,12 @@ pruebas finales. Cada fase terminada y probada se publica como versión propia.
   sugiere reposición con su base de cálculo (mínimo − existencias + consumo de 30 días). Alertas en el centro de notificaciones de ADI
   (reglas `inventario_*`, sin bloquear la pantalla), consulta de ADI ampliada y tarjeta en **Alertas**. ADI no escribe: no mueve
   existencias, no cambia costos ni aprueba ajustes; sin claves ni datos de clientes. Pruebas `test_ic11` y `test_ic12`.
+- **Fase 8 (navegación, panel, seguridad y rendimiento):** menú por grupos del pedido (Resumen, Productos con Garantías, Compras,
+  Operaciones con Reservas y traslados, Ajustes y Conteo físico, Control y análisis con Kardex, Auditoría, Reportes, Rentabilidad y
+  Configuración), sin opciones duplicadas; el acceso anterior «Movimientos» abre «Reservas y traslados». **Ajustes** reutiliza el
+  Kardex y los diálogos existentes. **Auditoría**: bitácora paginada en el servidor (usuario, fecha, operación, detalle, identificador).
+  **Rentabilidad**: ingreso sin IVA del precio registrado en cada venta menos el costo aplicado del Kardex; ventas sin precio no se
+  estiman. Panel con existencias físicas y reservadas, y gráficos (entradas y salidas por mes, valor por categoría, rotación) solo con
+  datos suficientes, con leyenda, valor al pasar el cursor y tabla equivalente; paleta corporativa validada para daltonismo.
+  Rendimiento: ADI Inventory Intelligence analiza 500 productos y 10 000 movimientos en 0,25 s (instantánea de 60 s). Todas las rutas
+  nuevas son de administración y validadas en el servidor. Pruebas `test_ic13`–`test_ic15`.

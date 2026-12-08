@@ -19002,3 +19002,22 @@ body[data-page=dashboard] .ic-intel-list{display:grid;gap:6px}
 body[data-page=dashboard] .ic-intel-group>summary{cursor:pointer;font-weight:600;font-size:13.5px;color:#93C5FD}
 body[data-page=dashboard] .ic-intel-group ul{margin:6px 0 4px;padding-left:18px;font-size:13px;overflow-wrap:anywhere}
 body[data-page=dashboard] .ic-intel-note{margin:6px 0 0;font-size:12.5px}
+/* Inventory Control 5.0 §5 · Gráficos del panel (barras finas, datos reales) y §4 · Auditoría, Rentabilidad y paginación. */
+body[data-page=dashboard] .ic-charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:14px;margin-top:14px}
+body[data-page=dashboard] .ic-chart-legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12.5px;color:var(--inv-muted)}
+body[data-page=dashboard] .ic-chart-legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+body[data-page=dashboard] .ic-chart-plot{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:6px;align-items:end;height:170px;margin:10px 0 4px;border-bottom:1px solid var(--inv-line)}
+body[data-page=dashboard] .ic-chart-col{display:grid;grid-template-rows:1fr auto;height:100%;min-width:0}
+body[data-page=dashboard] .ic-chart-bars{display:flex;align-items:flex-end;justify-content:center;gap:2px;height:100%}
+body[data-page=dashboard] .ic-chart-bar{display:block;width:min(14px,40%);min-height:2px;border-radius:4px 4px 0 0}
+body[data-page=dashboard] .ic-chart-col small{padding-top:4px;font-size:11px;color:var(--inv-soft);text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body[data-page=dashboard] .ic-chart-table summary{cursor:pointer;font-size:12.5px;color:#93C5FD;margin-top:6px}
+body[data-page=dashboard] .ic-chart-table table{width:100%;font-size:12.5px;border-collapse:collapse;margin-top:6px}
+body[data-page=dashboard] .ic-chart-table th,body[data-page=dashboard] .ic-chart-table td{padding:3px 6px;text-align:left;border-bottom:1px solid #ffffff10}
+body[data-page=dashboard] .ic-chart-table td{text-align:right}
+body[data-page=dashboard] .ic-pager{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px;margin-top:12px;font-size:13px}
+body[data-page=dashboard] .ic-profit-filter{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px;margin:0 0 10px}
+body[data-page=dashboard] .ic-profit-filter .inv-field{flex:0 1 180px}
+body[data-page=dashboard] .ic-audit td:nth-child(4){overflow-wrap:anywhere}
+body[data-page=dashboard] .ic-chart{padding:14px 16px}
+body[data-page=dashboard] .ic-chart-bar.is-zero{min-height:0}

@@ -2058,6 +2058,38 @@ def license_code(c, product_id):
 
 # ---- Panel general, búsqueda y traslado futuro -----------------------------------------------------------------------------
 
+def _dashboard_charts(c, today, active):
+    """Datos REALES para los gráficos del panel (Inventory Control 5.0 §5). Cada serie se entrega solo si hay datos suficientes:
+    entradas y salidas por mes (6 meses, al menos 2 con movimientos), valor al costo por categoría y rotación (unidades vendidas o usadas
+    en 90 días). Las correcciones de costo y los cambios de precio no son movimientos y no cuentan."""
+    months = []
+    y, m = today.year, today.month
+    for _ in range(6):
+        months.append('%04d-%02d' % (y, m))
+        y, m = (y, m - 1) if m > 1 else (y - 1, 12)
+    months.reverse()
+    found = {r[0]: (r[1] or 0, r[2] or 0) for r in c.execute(
+        "SELECT substr(created_at,1,7) mes,SUM(CASE WHEN direction=1 THEN quantity END),SUM(CASE WHEN direction=-1 THEN quantity END) FROM inventory_movements "
+        "WHERE created_at>=? GROUP BY mes", (months[0] + '-01',))}
+    moves = [{'month': k, 'entries': found.get(k, (0, 0))[0], 'exits': found.get(k, (0, 0))[1]} for k in months]
+    by_cat = {}
+    for p in active:
+        if p['value_cents'] > 0:
+            top = p['category'].split(' › ')[0]
+            by_cat[top] = by_cat.get(top, 0) + p['value_cents']
+    ranked = sorted(by_cat.items(), key=lambda kv: -kv[1])
+    value = [{'name': k, 'value_cents': v} for k, v in ranked[:7]]
+    if len(ranked) > 7:
+        value.append({'name': 'Otras', 'value_cents': sum(v for _, v in ranked[7:])})
+    since = (today - timedelta(days=90)).isoformat()
+    names = {p['id']: p['name'] for p in active}
+    rotation = [{'name': names[r[0]], 'units': r[1]} for r in c.execute(
+        "SELECT item_id,SUM(quantity) n FROM inventory_movements WHERE direction=-1 AND reason IN ('venta','uso_orden') AND created_at>=? GROUP BY item_id ORDER BY n DESC", (since,))
+        if r[0] in names][:8]
+    return {'moves': moves if sum(1 for x in moves if x['entries'] or x['exits']) >= 2 else [], 'value': value if len(value) >= 2 else [],
+            'rotation': rotation if len(rotation) >= 2 else []}
+
+
 def dashboard(c, now):
     """Panel ejecutivo: indicadores, alertas (agotados, críticos y en el mínimo), actividad reciente y garantías por vencer."""
     today = now.date()
@@ -2075,7 +2107,9 @@ def dashboard(c, now):
     week = (today - timedelta(days=6)).isoformat()
     alerts = {state: [p for p in active if p['alerts_enabled'] and p['stock_state'] == state] for state in ('agotado', 'critico', 'minimo')}
     serial_units = sum(p['units'].get('disponible', 0) for p in active if p['tracking'] == 'serie')
-    return {'cards': {'products': len(active), 'available': sum(p['available'] for p in active), 'serial_units': serial_units,
+    return {'charts': _dashboard_charts(c, today, active),
+            'cards': {'products': len(active), 'available': sum(p['available'] for p in active), 'serial_units': serial_units,
+                      'physical': sum(max(0, p['stock']) for p in active), 'reserved': sum(p.get('reserved') or 0 for p in active),
                       'out': sum(1 for p in active if p['stock_state'] == 'agotado'), 'critical': sum(1 for p in active if p['stock_state'] == 'critico'),
                       'at_min': sum(1 for p in active if p['stock_state'] == 'minimo'), 'low': sum(1 for p in active if p['urgent']),
                       'value_cents': sum(p['value_cents'] for p in active), 'cost_pending': sum(1 for r in rows if r.get('cost_pending') and not r.get('corrected')),
@@ -2391,3 +2425,57 @@ def archive(c, data, user, now):
     c.execute('INSERT INTO inventory_reinit_batches(id,code,reason,items,summary,request_key,created_by,created_at) VALUES (?,?,?,?,?,?,?,?)',
               (bid, code, reason, json.dumps({'inventory': sorted(want_inv), 'catalog': sorted(want_cat)}), json.dumps(summary, ensure_ascii=False), key or None, user['id'], stamp(now)))
     return {'batch': code, 'rows': summary, 'duplicate': False}
+
+
+# ---- Inventory Control 5.0 §4: Rentabilidad y Auditoría (solo lectura) ----------------------------------------------------
+
+def profitability(c, date_from='', date_to=''):
+    """Rentabilidad REAL de las ventas registradas en el inventario: ingreso sin IVA (precio de venta registrado en cada salida), costo
+    aplicado (costo promedio vigente al salir, el mismo del Kardex), utilidad y margen. Las ventas sin precio registrado se cuentan aparte
+    y no se estiman. El IVA se descuenta con la tarifa guardada en la venta o, si no se guardó, con la tarifa vigente si el producto grava IVA."""
+    import quotes
+    rate_now = quotes.tax_rate(c)
+    lo = date_from if re.fullmatch(r'\d{4}-\d{2}-\d{2}', str(date_from or '')) else '0000-00-00'
+    hi = date_to if re.fullmatch(r'\d{4}-\d{2}-\d{2}', str(date_to or '')) else '9999-12-31'
+    rows = c.execute("SELECT m.item_id,g.name,g.taxed FROM inventory_movements m JOIN inventory_items i ON i.id=m.item_id JOIN catalog_items g ON g.id=i.catalog_id "
+                     "WHERE m.reason='venta' AND substr(m.created_at,1,10) BETWEEN ? AND ? GROUP BY m.item_id", (lo, hi)).fetchall()
+    out, totals = [], {'units': 0, 'revenue_cents': 0, 'cost_cents': 0, 'profit_cents': 0, 'unpriced': 0}
+    for r in rows:
+        line = {'item_id': r['item_id'], 'name': r['name'], 'units': 0, 'revenue_cents': 0, 'cost_cents': 0, 'unpriced': 0}
+        for m, _qty, _avg, _value, applied in inventory.valuation(c, r['item_id']):
+            if m['reason'] != 'venta' or not lo <= m['created_at'][:10] <= hi:
+                continue
+            price = m['sale_price_cents'] if 'sale_price_cents' in m.keys() else None
+            if price is None:
+                line['unpriced'] += m['quantity']
+                continue
+            rate = (m['tax_rate_bp'] if 'tax_rate_bp' in m.keys() and m['tax_rate_bp'] else 0) or (rate_now if r['taxed'] else 0)
+            net = (2 * price * 10000 + (10000 + rate)) // (2 * (10000 + rate)) if rate else price
+            line['units'] += m['quantity']
+            line['revenue_cents'] += net * m['quantity']
+            line['cost_cents'] += applied * m['quantity']
+        line['profit_cents'] = line['revenue_cents'] - line['cost_cents']
+        line['margin_bp'] = line['profit_cents'] * 10000 // line['revenue_cents'] if line['revenue_cents'] else None
+        for k in ('units', 'revenue_cents', 'cost_cents', 'profit_cents', 'unpriced'):
+            totals[k] += line[k]
+        out.append(line)
+    out.sort(key=lambda x: -x['profit_cents'])
+    totals['margin_bp'] = totals['profit_cents'] * 10000 // totals['revenue_cents'] if totals['revenue_cents'] else None
+    return {'rows': out, 'totals': totals, 'from': '' if lo == '0000-00-00' else lo, 'to': '' if hi == '9999-12-31' else hi}
+
+
+def audit_log(c, q='', page=1, size=50):
+    """Bitácora del inventario (inventory_events): usuario, fecha y hora, operación y detalle, más recientes primero, paginada."""
+    size = max(10, min(100, int(size)))
+    where, args = '', []
+    words = [w for w in re.sub(r'\s+', ' ', str(q or '')).strip()[:80].split(' ') if w]
+    if words:
+        where = ' WHERE ' + ' AND '.join('(event LIKE ? OR detail LIKE ? OR actor LIKE ?)' for _ in words)
+        for w in words:
+            args += ['%' + w + '%'] * 3
+    total = c.execute('SELECT COUNT(*) FROM inventory_events' + where, args).fetchone()[0]
+    pages = max(1, (total + size - 1) // size)
+    page = max(1, min(int(page), pages))
+    rows = [dict(r) for r in c.execute('SELECT id,event,detail,actor,created_at,item_id,unit_id,purchase_id,supplier_id FROM inventory_events' + where +
+                                       ' ORDER BY id DESC LIMIT ? OFFSET ?', args + [size, (page - 1) * size])]
+    return {'rows': rows, 'total': total, 'page': page, 'pages': pages}

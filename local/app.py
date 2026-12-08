@@ -3348,6 +3348,8 @@ class Handler(BaseHTTPRequestHandler):
                     if found:return self.reply(200,center.product_sheet(c,found[1],now))
                     if path=='/api/inventory/licenses/table':return self.reply(200,center.licenses_table(c,now))
                     if path=='/api/inventory/review':return self.reply(200,center.review(c,now))
+                    if path=='/api/inventory/profitability':return self.reply(200,center.profitability(c,arg('from'),arg('to')))
+                    if path=='/api/inventory/audit':return self.reply(200,center.audit_log(c,arg('q'),int(arg('page') or 1) if arg('page').isdigit() else 1))
                     if path=='/api/inventory/intelligence':   # ADI Inventory Intelligence 5.0: solo lectura
                         import inventory_intelligence
                         return self.reply(200,inventory_intelligence.analyze(c,now))

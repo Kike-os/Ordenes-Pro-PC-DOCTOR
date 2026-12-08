@@ -132,7 +132,7 @@ function centerImport(){const box=el('div',undefined,'ic-import-body'),file=el('
 // ---- Kardex ----
 // ---- Movimientos: salidas, reservas, traslados y entregas ----
 async function centerMovements(panel){const res=await api('/api/inventory/reservations'),recent=await api('/api/inventory/kardex');panel.replaceChildren();
- panel.append(invSectionHead('Movimientos','Una venta o un consumo confirmado genera una sola salida; la reserva no descuenta existencias. Un repuesto consumido en una orden no vuelve a descontarse al facturarla.'));
+ panel.append(invSectionHead('Reservas y traslados','Una venta o un consumo confirmado genera una sola salida; la reserva no descuenta existencias. Un repuesto consumido en una orden no vuelve a descontarse al facturarla.'));
  const actions=el('div',undefined,'ic-actions-grid');for(const[icon,title,text,run]of [['arrow-up-from-line','Registrar salida','Venta, consumo en una orden técnica, devolución al proveedor, ajuste o baja.',()=>centerExitDialog()],
   ['lock','Reservar','Aparta unidades o cantidad para una orden, presupuesto o cliente.',()=>centerReserveDialog()],['map-pin','Trasladar','Cambia la ubicación física sin cambiar las existencias.',()=>centerTransferDialog()],
   ['calendar','Registrar entrega','Fecha la entrega de unidades vendidas y empieza su garantía.',()=>centerDeliveryPicker()]]){const b=button('',run,'ic-action');const m=el('span',undefined,'inv-kpi-icon');m.append(invIcon(icon));const t=el('div');t.append(el('strong',title),el('small',text));b.append(m,t);actions.append(b);}
@@ -299,7 +299,7 @@ async function centerConfig(panel){const tax=await centerTaxonomy(true);panel.re
  const move=el('section',undefined,'inv-card ic-card');move.append(centerCardHead('Traslado futuro a producción','upload','Pendiente de autorización'));
  const pkg=el('a',undefined,'secondary inv-btn');pkg.href='/api/inventory/export.json';pkg.append(invIcon('download'),el('span','Descargar paquete de traslado (JSON)'));
  move.append(el('p','Lo que registres aquí no se mezcla con producción. El paquete conserva categorías, prefijos, fichas, unidades con sus códigos y series, y todo el Kardex, para una importación controlada que solo se hará con tu autorización. No incluye claves de licencias ni datos de clientes.','inv-form-note'),pkg);panel.append(move);}
-Object.assign(invIcons,{receipt:'<path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 17.5v-11"/>',info:'<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',ellipsis:'<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>',
+Object.assign(invIcons,{history:'<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>',receipt:'<path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 17.5v-11"/>',info:'<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',ellipsis:'<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>',
  'chevron-down':'<path d="m6 9 6 6 6-6"/>','chevron-right':'<path d="m9 18 6-6-6-6"/>','chevron-up':'<path d="m18 15-6-6-6 6"/>','panel-left':'<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/>',
  'arrow-up-down':'<path d="m21 16-4 4-4-4"/><path d="M17 20V4"/><path d="m3 8 4-4 4 4"/><path d="M7 4v16"/>','refresh-cw':'<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
  'circle-alert':'<circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/>','trending-up':'<polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/>',
@@ -310,10 +310,10 @@ let centerState={tab:'panel',catalog:{q:'',category:'',brand:'',state:'',view:'a
 let centerTax=null;
 // Navegación por grupos (menú lateral plegable en escritorio; desplegable en celulares). Las rutas internas se conservan.
 const centerGroups=[['Resumen',[['panel','Panel general','layout-dashboard'],['alertas','Alertas','triangle-alert']]],
- ['Productos',[['catalogo','Catálogo','package'],['categorias','Categorías y marcas','tags'],['licencias','Licencias digitales','key-round']]],
+ ['Productos',[['catalogo','Catálogo','package'],['categorias','Categorías y marcas','tags'],['licencias','Licencias digitales','key-round'],['garantias','Garantías','shield-check']]],
  ['Compras',[['ingreso','Nuevo ingreso','package-plus'],['compras','Historial de compras','shopping-cart'],['proveedores','Proveedores','truck'],['series','Control de series','scan-barcode']]],
- ['Operaciones',[['registrar','Registrar mercadería','package-plus'],['salida','Registrar salida','arrow-up-from-line'],['inicial','Inventario inicial','clipboard-list'],['movimientos','Movimientos','arrow-left-right'],['conteo','Conteo físico','list-checks'],['kardex','Kardex','scroll-text']]],
- ['Control',[['garantias','Garantías','shield-check'],['reportes','Reportes','chart-column'],['config','Configuración','settings']]]];
+ ['Operaciones',[['registrar','Registrar mercadería','package-plus'],['salida','Registrar salida','arrow-up-from-line'],['inicial','Inventario inicial','clipboard-list'],['reservas','Reservas y traslados','lock'],['ajustes','Ajustes','sliders-horizontal'],['conteo','Conteo físico','list-checks']]],
+ ['Control y análisis',[['kardex','Kardex','scroll-text'],['auditoria','Auditoría','history'],['reportes','Reportes','chart-column'],['rentabilidad','Rentabilidad','circle-dollar-sign'],['config','Configuración','settings']]]];
 const centerTabs=centerGroups.flatMap(([,items])=>items);
 const centerUnitTone={disponible:'autorizado',reservada:'enviado',vendida:'pendiente',consumida:'pendiente',devuelta:'descartado',baja:'rechazado'};
 const centerStateTone={agotado:'rechazado',critico:'pendiente',minimo:'enviado',normal:'autorizado'};
@@ -322,11 +322,12 @@ function centerGo(tab){centerState.tab=tab;renderInventoryCenter().then(()=>$('m
 function centerPref(key,fallback){try{return JSON.parse(localStorage.getItem('ic-'+key))??fallback;}catch{return fallback;}}
 function centerSetPref(key,value){try{localStorage.setItem('ic-'+key,JSON.stringify(value));}catch{}}
 async function renderInventoryCenter(){const root=$('module-content');try{await centerTaxonomy();}catch(error){root.replaceChildren(el('p',error.message,'empty-module'));return;}
+ if(centerState.tab==='movimientos')centerState.tab='reservas';   // acceso anterior: misma pantalla, ahora «Reservas y traslados»
  const tab=centerTabs.find(t=>t[0]===centerState.tab)||centerTabs[0];centerState.tab=tab[0];
  const shell=el('div',undefined,'inv-module ic-module ic-shell'),main=el('div',undefined,'ic-main'),panel=el('div',undefined,'inv-panel');panel.setAttribute('aria-label',tab[1]);panel.id='ic-section';
  shell.dataset.collapsed=String(!!centerPref('nav-collapsed',false));main.append(centerSearch(),panel);shell.append(centerNav(),main);root.replaceChildren(shell);
  const run={ingreso:centerIntake,compras:purchasesPanel,proveedores:suppliersPanel,series:centerSerials,panel:centerPanel,alertas:centerAlerts,categorias:centerCategories,catalogo:centerCatalog,registrar:p=>centerRegister(p,'compra'),inicial:p=>centerRegister(p,'inicial'),salida:centerSalida,
-  kardex:centerKardex,movimientos:centerMovements,conteo:centerCounts,licencias:centerLicenses,garantias:centerWarranties,reportes:centerReports,config:centerConfig}[tab[0]];
+  kardex:centerKardex,movimientos:centerMovements,reservas:centerMovements,ajustes:centerAdjustments,auditoria:centerAudit,rentabilidad:centerProfit,conteo:centerCounts,licencias:centerLicenses,garantias:centerWarranties,reportes:centerReports,config:centerConfig}[tab[0]];
  panel.append(el('p','Cargando…','empty-module'));try{await run(panel);}catch(error){panel.replaceChildren(el('p',error.message,'empty-module'));}}
 function centerNav(){const nav=el('nav',undefined,'ic-nav');nav.setAttribute('aria-label','Secciones del Centro de Inventario');const current=centerTabs.find(t=>t[0]===centerState.tab);
  const toggle=button('',()=>{const shell=nav.closest('.ic-shell');const next=shell.dataset.collapsed!=='true';shell.dataset.collapsed=String(next);centerSetPref('nav-collapsed',next);toggle.setAttribute('aria-expanded',String(!next));},'ic-nav-collapse');
@@ -357,7 +358,8 @@ async function centerPanel(panel){const data=await api('/api/inventory/center'),
   ['circle-x','Productos agotados',String(k.out),k.out?'Sin existencias':'Ninguno agotado',k.out?'red':'green','alertas'],['triangle-alert','Stock crítico',String(k.critical),(k.at_min?k.at_min+' en el mínimo · ':'')+'por debajo del mínimo',k.critical?'amber':'green','alertas'],
   ['circle-dollar-sign','Inventario valorizado',centerMoney(k.value_cents),k.cost_pending?k.cost_pending+' entrada'+(k.cost_pending===1?'':'s')+' sin costo':'Costo promedio ponderado',k.cost_pending?'amber':'magenta',k.cost_pending?'alertas':'reportes'],
   ['key-round','Licencias disponibles',String(k.licenses),'Del módulo Licencias','blue','licencias'],['shield-check','Garantías por vencer',String(k.warranties_soon),'PC-DOCTOR · próximos 30 días',k.warranties_soon?'amber':'green','garantias'],
-  ['scroll-text','Movimientos recientes',String(k.moves_week),'Entradas y salidas · 7 días','teal','kardex']]));
+  ['scroll-text','Movimientos recientes',String(k.moves_week),'Entradas y salidas · 7 días','teal','kardex'],
+  ['boxes','Existencias físicas',String(k.physical??0),'Todas las unidades en bodega','blue','catalogo'],['lock','Unidades reservadas',String(k.reserved??0),'Apartadas; aún no se descuentan','amber','reservas']]));
  const quick=el('div',undefined,'ic-quick');quick.append(invBtn('Nuevo ingreso','package-plus',()=>centerGo('ingreso'),'primary'),invBtn('Importar factura XML','file-text',()=>intakeOpen(null,'xml')),invBtn('Ingreso manual','pencil',()=>centerGo('registrar')),invBtn('Historial de compras','shopping-cart',()=>centerGo('compras')),invBtn('Proveedores','truck',()=>centerGo('proveedores')),invBtn('Control de series','scan-barcode',()=>centerGo('series')),invBtn('Kardex','scroll-text',()=>centerGo('kardex')),invBtn('Registrar salida','arrow-up-from-line',()=>centerExitDialog()),invBtn('Inventario inicial','clipboard-list',()=>centerGo('inicial')),invBtn('Buscar o escanear','scan-barcode',()=>document.querySelector('.ic-search input')?.focus()));panel.append(quick);
  if(!k.products){panel.append(invEmpty('package','Todavía no hay productos registrados','Empieza con «Inventario inicial»: elige la categoría, crea el producto, escanea las series y guarda. Cada unidad recibe su código interno.',invBtn('Inventario inicial','clipboard-list',()=>centerGo('inicial'),'primary')));return;}
  const grid=el('div',undefined,'ic-areas');
@@ -372,7 +374,21 @@ async function centerPanel(panel){const data=await api('/api/inventory/center'),
  const war=el('section',undefined,'inv-card ic-card');war.append(centerCardHead('Garantías','shield-check','Próximos vencimientos · PC-DOCTOR'));
  if(data.expiring.length){const ul=el('ul',undefined,'ic-mini');for(const u of data.expiring){const li=el('li'),b=button('',()=>centerUnitDialog(u.id),'ic-hit');b.append(el('strong',u.product),el('span',u.internal_code+(u.client?' · '+u.client:'')),el('b',u.days_left+' días'));li.append(b);ul.append(li);}war.append(ul);}
  else war.append(el('p','Ninguna garantía de PC-DOCTOR vence en los próximos 30 días.','ic-card-empty'));
- grid.append(alerts,act,war);panel.append(grid);}
+ grid.append(alerts,act,war);panel.append(grid);const charts=centerCharts(data.charts||{});if(charts)panel.append(charts);}
+// Inventory Control 5.0 §5: gráficos con datos reales del servidor (solo aparecen cuando hay datos suficientes). Barras finas con valor al
+// pasar el cursor o enfocar, leyenda cuando hay dos series y una tabla equivalente para lectores de pantalla y para quien prefiera números.
+function centerBarChart(title,rows,series,format){const sec=el('section',undefined,'inv-card ic-chart');sec.append(centerCardHead(title,'chart-column',''));
+ if(series.length>1){const legend=el('div',undefined,'ic-chart-legend');for(const s of series){const i=el('span');const sw=el('i');sw.style.background=s.color;i.append(sw,s.label);legend.append(i);}sec.append(legend);}
+ const max=Math.max(1,...rows.flatMap(r=>series.map(s=>r[s.key]||0)));const plot=el('div',undefined,'ic-chart-plot');plot.setAttribute('aria-hidden','true');plot.style.setProperty('--n',String(rows.length));
+ for(const r of rows){const col=el('div',undefined,'ic-chart-col'),bars=el('div',undefined,'ic-chart-bars');for(const s of series){const v=r[s.key]||0,b=el('span',undefined,'ic-chart-bar');b.style.height=(v/max*100)+'%';if(!v)b.classList.add('is-zero');b.style.background=s.color;b.title=r.label+' · '+s.label+': '+format(v);bars.append(b);}
+  col.append(bars,el('small',r.label));plot.append(col);}sec.append(plot);
+ const table=el('details',undefined,'ic-chart-table'),t=el('table');table.append(el('summary','Ver como tabla'));const head=el('tr');head.append(el('th',''),...series.map(s=>el('th',s.label)));t.append(head);
+ for(const r of rows){const tr=el('tr');tr.append(el('th',r.label),...series.map(s=>el('td',format(r[s.key]||0))));t.append(tr);}table.append(t);sec.append(table);return sec;}
+function centerCharts(ch){const out=[],units=v=>v.toLocaleString('es-EC')+' u.',month=m=>new Date(m+'-15T12:00:00').toLocaleDateString('es-EC',{month:'short',year:'2-digit'});
+ if(ch.moves?.length)out.push(centerBarChart('Entradas y salidas por mes',ch.moves.map(m=>({...m,label:month(m.month)})),[{key:'entries',label:'Entradas',color:'#3B82F6'},{key:'exits',label:'Salidas',color:'#1BAAAA'}],units));
+ if(ch.value?.length)out.push(centerBarChart('Valor al costo por categoría',ch.value.map(v=>({...v,label:v.name})),[{key:'value_cents',label:'Valor',color:'#3B82F6'}],v=>centerMoney(v)));
+ if(ch.rotation?.length)out.push(centerBarChart('Rotación · más vendidos o usados (90 días)',ch.rotation.map(v=>({...v,label:v.name})),[{key:'units',label:'Unidades',color:'#3B82F6'}],units));
+ if(!out.length)return null;const grid=el('div',undefined,'ic-charts');grid.append(...out);return grid;}
 function centerCardHead(title,icon,note){const head=el('header',undefined,'inv-card-head ic-card-head'),t=el('div');const h=el('h3');h.append(invIcon(icon),el('span',title));t.append(h);if(note)t.append(el('small',note));head.append(t);return head;}
 // ---- Alertas y revisión de datos ----
 async function centerAlerts(panel){const[data,review,intel]=await Promise.all([api('/api/inventory/products'),api('/api/inventory/review'),api('/api/inventory/intelligence').catch(()=>null)]);panel.replaceChildren();
@@ -1091,3 +1107,36 @@ function centerIntelligence(a){const sec=el('section',undefined,'inv-card ic-int
  const due=a.garantias_por_vencer||{};if(due.cliente||due.proveedor){any=true;list.append(el('p','Garantías que vencen en 30 días: '+(due.cliente||0)+' al cliente · '+(due.proveedor||0)+' de compra.','ic-intel-note'));}
  if(!any)list.append(el('p','Sin hallazgos en los datos actuales.','ic-card-empty'));
  sec.append(list,el('p','ADI solo sugiere: no cambia existencias, costos ni movimientos. Las decisiones se registran en su sección.','ic-muted ic-intel-note'));return sec;}
+
+// Inventory Control 5.0 §4 · Ajustes: reutiliza el Kardex (tipo «Ajustes y bajas») y los diálogos existentes. Nada se borra: un ajuste es
+// un movimiento compensatorio; las diferencias de un conteo físico se ajustan al aprobarlo.
+let adjustPage=1;
+async function centerAdjustments(panel){const data=await api('/api/inventory/kardex?'+new URLSearchParams({type:'k:ajuste',page:String(adjustPage),size:'25'}));panel.replaceChildren();
+ panel.append(invSectionHead('Ajustes','Entradas y salidas por ajuste, bajas y devoluciones. Cada ajuste queda en el Kardex con su motivo y responsable; nunca se modifica un movimiento anterior.'));
+ const actions=el('div',undefined,'ic-actions-grid');for(const[icon,title,text,run]of [['arrow-up-from-line','Ajuste de salida o baja','Pérdida, daño o diferencia encontrada: elige el motivo en la salida.',()=>centerExitDialog()],
+  ['package-plus','Ajuste de entrada','Mercadería encontrada: regístrala con el motivo «Ajuste (entrada)».',()=>centerGo('registrar')],['list-checks','Conteo físico','Cuenta, concilia y ajusta solo al aprobar.',()=>centerGo('conteo')]]){
+  const b=button('',run,'ic-action');const m=el('span',undefined,'inv-kpi-icon');m.append(invIcon(icon));const t=el('div');t.append(el('strong',title),el('small',text));b.append(m,t);actions.append(b);}panel.append(actions);
+ const sec=el('section',undefined,'inv-card');sec.append(centerCardHead('Ajustes registrados','scroll-text',data.total+' en total'));
+ sec.append(data.rows.length?centerKardexTable(data.rows,true,true):el('p','Todavía no hay ajustes.','ic-card-empty'));
+ if(data.pages>1){const nav=el('div',undefined,'ic-pager');const prev=button('Anterior',()=>{adjustPage--;centerAdjustments(panel);},'secondary'),next=button('Siguiente',()=>{adjustPage++;centerAdjustments(panel);},'secondary');prev.disabled=data.page<=1;next.disabled=data.page>=data.pages;nav.append(prev,el('span','Página '+data.page+' de '+data.pages),next);sec.append(nav);}
+ panel.append(sec);}
+// §4 · Auditoría: bitácora del inventario (quién, cuándo, qué y detalle), paginada en el servidor.
+let auditState={q:'',page:1};
+async function centerAudit(panel){const data=await api('/api/inventory/audit?'+new URLSearchParams({q:auditState.q,page:String(auditState.page)}));panel.replaceChildren();
+ panel.append(invSectionHead('Auditoría','Registro de operaciones del inventario: usuario, fecha y hora, operación y detalle. Solo lectura; no se puede editar ni borrar.'));
+ const box=el('label',undefined,'inv-search'),search=el('input');box.append(invIcon('search'),search);search.type='search';search.placeholder='Usuario, operación o detalle';search.value=auditState.q;search.setAttribute('aria-label','Buscar en la auditoría');
+ let typing=null;search.addEventListener('input',()=>{clearTimeout(typing);typing=setTimeout(()=>{auditState={q:search.value.trim(),page:1};centerAudit(panel).then(()=>{const a=panel.querySelector('.inv-search input');a?.focus();a?.setSelectionRange(a.value.length,a.value.length);});},350);});
+ panel.append(box);if(!data.rows.length){panel.append(el('p','Sin registros con esa búsqueda.','empty-module'));return;}
+ panel.append(centerTable(['Fecha y hora','Usuario','Operación','Detalle','Identificador'],data.rows.map(r=>centerRow([['Fecha y hora',formatOrderDate(Date.parse(r.created_at))],['Usuario',r.actor||'Sistema'],['Operación',r.event.replace(/_/g,' ')],['Detalle',r.detail],['Identificador','e'+r.id]])),'ic-audit'));
+ if(data.pages>1){const nav=el('div',undefined,'ic-pager');const prev=button('Anterior',()=>{auditState.page--;centerAudit(panel);},'secondary'),next=button('Siguiente',()=>{auditState.page++;centerAudit(panel);},'secondary');prev.disabled=data.page<=1;next.disabled=data.page>=data.pages;nav.append(prev,el('span','Página '+data.page+' de '+data.pages+' · '+data.total+' registros'),next);panel.append(nav);}}
+// §4 · Rentabilidad: ventas con precio registrado frente al costo aplicado en el Kardex. Sin precio registrado no se estima nada.
+let profitState={from:'',to:''};
+async function centerProfit(panel){const data=await api('/api/inventory/profitability?'+new URLSearchParams(profitState)),t=data.totals;panel.replaceChildren();
+ panel.append(invSectionHead('Rentabilidad','Ingreso sin IVA según el precio registrado en cada venta, menos el costo promedio aplicado al salir (el mismo del Kardex).'));
+ const bar=el('form',undefined,'ic-profit-filter');for(const[k,l]of [['from','Desde'],['to','Hasta']]){const f=el('label',undefined,'inv-field'),i=el('input');i.type='date';i.name=k;i.value=profitState[k];f.append(el('span',l),i);bar.append(f);}
+ const go_=el('button','Aplicar','primary');go_.type='submit';bar.append(go_);bar.addEventListener('submit',e=>{e.preventDefault();profitState={from:bar.elements.from.value,to:bar.elements.to.value};centerProfit(panel);});panel.append(bar);
+ const pct=bp=>bp==null?'—':(bp/100).toLocaleString('es-EC',{minimumFractionDigits:1,maximumFractionDigits:1})+' %';
+ panel.append(centerFacts([['Unidades vendidas',String(t.units)],['Ingreso sin IVA',centerMoney(t.revenue_cents)],['Costo',centerMoney(t.cost_cents)],['Utilidad',centerMoney(t.profit_cents)],['Margen',pct(t.margin_bp)]]));
+ if(t.unpriced)panel.append(el('p',t.unpriced+' unidad(es) vendida(s) sin precio registrado: no se incluyen en el cálculo.','inv-form-note ic-count-warn'));
+ if(!data.rows.length){panel.append(el('p','No hay ventas registradas en el período.','empty-module'));return;}
+ panel.append(centerTable(['Producto','Unidades','Ingreso sin IVA','Costo','Utilidad','Margen'],data.rows.map(r=>centerRow([['Producto',button(r.name,()=>centerProductDialog(r.item_id),'text-action')],['Unidades',String(r.units)+(r.unpriced?' (+'+r.unpriced+' sin precio)':'')],['Ingreso sin IVA',centerMoney(r.revenue_cents)],['Costo',centerMoney(r.cost_cents)],['Utilidad',centerMoney(r.profit_cents)],['Margen',pct(r.margin_bp)]])),'ic-profit'));}

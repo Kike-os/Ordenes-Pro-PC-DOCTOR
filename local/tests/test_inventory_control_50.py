@@ -489,6 +489,105 @@ class InventoryControlTests(test_inventory_center.InventoryCenterTests):
             context.close()
         self.assertEqual(errors, [])
 
+    def test_ic13_rentabilidad_auditoria_y_graficos_con_datos_reales(self):
+        self.admin()
+        item = self.product('Rentable', 4, '10,00', price='23,00')                                    # 23,00 con IVA 15 % → 20,00 sin IVA
+        sold = self.post('/api/inventory/exit', item_id=str(item), reason='venta', quantity='2', unit_price='23,00', client_id=str(self.client()))
+        self.assertEqual(sold['status'], 200, sold['body'])
+        prof = self.get('/api/inventory/profitability')['body']
+        row = next(r for r in prof['rows'] if r['item_id'] == item)
+        self.assertEqual((row['units'], row['revenue_cents'], row['cost_cents'], row['profit_cents'], row['margin_bp']), (2, 4000, 2000, 2000, 5000))
+        self.assertEqual(self.get('/api/inventory/profitability?from=2000-01-01&to=2000-01-31')['body']['rows'], [])
+        audit = self.get('/api/inventory/audit')['body']
+        self.assertGreater(audit['total'], 0)
+        self.assertEqual(audit['rows'], sorted(audit['rows'], key=lambda r: -r['id']))
+        self.assertLessEqual(self.get('/api/inventory/audit?q=zzzz-no-existe')['body']['total'], 0)
+        panel = self.get('/api/inventory/center')['body']
+        self.assertEqual(panel['cards']['physical'] - panel['cards']['reserved'] >= 0, True)
+        charts = panel['charts']
+        self.assertEqual(charts['moves'], [])                                                          # un solo mes con datos: sin gráfico
+        self.assertTrue(all(v['value_cents'] > 0 for v in charts['value']))
+        tech = self.technician()
+        for path in ('/api/inventory/profitability', '/api/inventory/audit'):
+            self.assertEqual(self.request(path, cookie=tech[0])['status'], 403)
+
+    @unittest.skipUnless(sync_playwright, 'Playwright no está instalado')
+    def test_ic14_menu_por_grupos_y_secciones_nuevas(self):
+        self.admin()
+        item = self.product('Menú', 3, '10,00')
+        self.assertEqual(self.post('/api/inventory/exit', item_id=str(item), reason='ajuste_salida', quantity='1', note='Prueba de ajuste')['status'], 200)
+        server = ThreadingHTTPServer(('127.0.0.1', 0), app.Handler)
+        Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        base = 'http://127.0.0.1:%d' % server.server_port
+        os.environ['APP_URL'] = base
+        browser = self.enterContext(sync_playwright()).chromium.launch()
+        self.addCleanup(browser.close)
+        name, value = self.cookie.split('=', 1)
+        errors = []
+        for width in (1366, 320):
+            context = browser.new_context(viewport={'width': width, 'height': 900})
+            context.add_cookies([{'name': name, 'value': value.split(';')[0], 'url': base}])
+            page = context.new_page()
+            page.on('pageerror', lambda e: errors.append(str(e)))
+            page.goto(base + '/#inventory')
+            page.wait_for_selector('.ic-shell', timeout=30000)
+            groups = page.locator('.ic-nav-title').all_text_contents()
+            self.assertEqual(groups, ['Resumen', 'Productos', 'Compras', 'Operaciones', 'Control y análisis'])
+            tabs = page.evaluate('()=>[...document.querySelectorAll(".ic-nav-item")].map(b=>b.dataset.tab)')
+            self.assertEqual(len(tabs), len(set(tabs)))                                                 # sin opciones duplicadas
+            for tab, text in (('ajustes', 'Ajustes registrados'), ('auditoria', 'Auditoría'), ('rentabilidad', 'Rentabilidad'), ('movimientos', 'Reservas y traslados')):
+                page.evaluate('t=>centerGo(t)', tab)
+                page.wait_for_selector('.inv-section-head h3:text("%s"), .ic-card-head:has-text("%s")' % (text, text), timeout=30000)
+                self.assertLessEqual(page.evaluate('()=>document.documentElement.scrollWidth-document.documentElement.clientWidth'), 0, '%s a %d px' % (tab, width))
+                if os.environ.get('IC_SHOTS'):
+                    page.screenshot(path=os.path.join(os.environ['IC_SHOTS'], 'menu-%s-%d.png' % (tab, width)))
+            self.assertEqual(page.evaluate('()=>centerState.tab'), 'reservas')                           # el acceso anterior lleva a la misma pantalla
+            context.close()
+        self.assertEqual(errors, [])
+
+    @unittest.skipUnless(sync_playwright, 'Playwright no está instalado')
+    def test_ic15_graficos_del_panel(self):
+        self.admin()
+        item = self.product('Gráfico', 6, '10,00')
+        self.assertEqual(self.post('/api/inventory/exit', item_id=str(item), reason='venta', quantity='2', unit_price='35,00', client_id=str(self.client()))['status'], 200)
+        other = self.product('Gráfico B', 3, '20,00')
+        self.assertEqual(self.post('/api/inventory/exit', item_id=str(other), reason='venta', quantity='1', unit_price='35,00', client_id=str(self.client()))['status'], 200)
+        with app.connect() as c:                                                                      # base temporal: la primera entrada fue el mes anterior
+            first = c.execute('SELECT MIN(id) FROM inventory_movements WHERE item_id=?', (item,)).fetchone()[0]
+            c.execute('DROP TRIGGER IF EXISTS inventory_movements_no_update')
+            before = (app.reception_now().replace(day=1) - __import__('datetime').timedelta(days=3)).isoformat(timespec='seconds')
+            c.execute('UPDATE inventory_movements SET created_at=? WHERE id=?', (before, first))
+            c.commit()
+        charts = self.get('/api/inventory/center')['body']['charts']
+        self.assertEqual(sum(1 for m in charts['moves'] if m['entries'] or m['exits']), 2)
+        self.assertEqual(len(charts['rotation']), 2)
+        server = ThreadingHTTPServer(('127.0.0.1', 0), app.Handler)
+        Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        base = 'http://127.0.0.1:%d' % server.server_port
+        os.environ['APP_URL'] = base
+        browser = self.enterContext(sync_playwright()).chromium.launch()
+        self.addCleanup(browser.close)
+        name, value = self.cookie.split('=', 1)
+        errors = []
+        for width in (1366, 390, 320):
+            context = browser.new_context(viewport={'width': width, 'height': 900})
+            context.add_cookies([{'name': name, 'value': value.split(';')[0], 'url': base}])
+            page = context.new_page()
+            page.on('pageerror', lambda e: errors.append(str(e)))
+            page.goto(base + '/#inventory')
+            page.wait_for_selector('.ic-charts', timeout=30000)
+            self.assertEqual(page.locator('.ic-chart').count(), sum(1 for k in ('moves', 'value', 'rotation') if charts[k]))   # sin datos suficientes, sin gráfico
+            self.assertEqual(page.locator('.ic-chart').first.locator('.ic-chart-legend span').all_text_contents(), ['Entradas', 'Salidas'])
+            self.assertLessEqual(page.evaluate('()=>document.documentElement.scrollWidth-document.documentElement.clientWidth'), 0)
+            if os.environ.get('IC_SHOTS'):
+                page.locator('.ic-charts').screenshot(path=os.path.join(os.environ['IC_SHOTS'], 'charts-%d.png' % width))
+            context.close()
+        self.assertEqual(errors, [])
+
 
 if __name__ == '__main__':
     unittest.main()
