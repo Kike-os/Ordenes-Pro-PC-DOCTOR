@@ -5755,6 +5755,7 @@ function paymentsSection(order){const section=el('section',undefined,'workspace-
  if(rows.length){const det=el('details',undefined,'pay-history'),sum=el('summary');sum.append(invIcon('scroll-text'),el('span','Historial de pagos ('+rows.length+')'));det.dataset.orderFold='payments';det.append(sum);
   const wrap=el('div',undefined,'inv-table-wrap'),table=el('table',undefined,'inv-table pay-table'),thead=el('thead'),hr=el('tr'),tbody=el('tbody');for(const h of ['Fecha y hora','Recibo','Importe','Método','Referencia','Responsable','Estado','Acciones']){const th=el('th',h);th.scope='col';hr.append(th);}thead.append(hr);
   for(const pay of rows){const tr=el('tr'),cell=(label,...nodes)=>{const td=el('td');td.dataset.label=label;td.append(...nodes);tr.append(td);return td;};if(pay.voided_at)tr.dataset.voided='true';
+   tr.dataset.kind=pay.voided_at?'anulado':pay.kind||'pago';tr.dataset.method=pay.method||'';tr.dataset.day=String(pay.paid_at||pay.created_at||'').slice(0,10);
    const amount=(pay.kind==='devolucion'?'− ':'')+equipmentMoney(pay.amount_cents);const state=pay.voided_at?'Anulado':pay.kind==='devolucion'?'Devolución':pay.kind==='asignacion'?'Asignado de un pago general':pay.transfer_status?{pendiente:'Pendiente de verificar',confirmado:'Confirmado',conciliado:'Conciliado',rechazado:'Rechazado'}[pay.transfer_status]:pay.voucher_status?'Voucher: '+pay.voucher_status.replace(/_/g,' '):'Registrado';
    cell('Fecha y hora',formatOrderDate(pay.paid_at||pay.created_at));cell('Recibo',el('code',pay.receipt||'—'));cell('Importe',amount).className='inv-num';cell('Método',(pay.method_label||order.payment_methods[pay.method]||pay.method)+(pay.bank?' · '+pay.bank:'')+(pay.operation_id?' · mixto':''));
    cell('Referencia',pay.reference||pay.note||'—');cell('Responsable',pay.actor||'—');cell('Estado',el('span',state+(pay.general?' · general':''),'pay-state'));
@@ -5767,7 +5768,15 @@ function paymentsSection(order){const section=el('section',undefined,'workspace-
    if(pay.method==='tarjeta'&&pay.kind==='pago'&&!pay.voided_at&&!pay.voucher_id)acts.append(button('Registrar voucher',()=>voucherDialog({payment_id:pay.id,amount_cents:pay.amount_cents,label:'Pago '+(pay.receipt||'')+' de la orden '+order.code},()=>refreshOrderFinance(order.id)),'text-action'));
    if(pay.free_cents>0&&m.balance_cents>0&&!delivered&&!pay.voided_at)acts.append(button('Asignar a '+(unitName||'este equipo'),event=>assignPayment(order,pay,event.currentTarget),'text-action'));
    if(admin()&&!pay.voided_at&&!delivered&&pay.kind!=='asignacion')acts.append(button('Anular',()=>voidPayment(order,pay),'text-action'));tbody.append(tr);}
-  table.append(thead,tbody);wrap.append(table);det.append(wrap);section.append(det);}
+  table.append(thead,tbody);wrap.append(table);
+  // Payment & Balance 4.0: filtros por tipo de movimiento, forma de pago y fechas (solo filtran la vista; nada se borra).
+  const bar=el('div',undefined,'pay-filters'),pick=(label,options)=>{const w=el('label',undefined,'pay-filter'),sel=el('select');for(const[v,t]of options)sel.add(new Option(t,v));w.append(el('span',label),sel);bar.append(w);sel.addEventListener('change',apply);return sel;},
+   dateF=label=>{const w=el('label',undefined,'pay-filter'),i=el('input');i.type='date';w.append(el('span',label),i);bar.append(w);i.addEventListener('change',apply);return i;};
+  const kinds=[['','Todos'],['pago','Pagos'],['devolucion','Devoluciones'],['asignacion','Asignaciones'],['anulado','Anulados']].filter(([v])=>!v||rows.some(p=>(p.voided_at?'anulado':p.kind||'pago')===v));
+  const methodsSeen=[...new Set(rows.map(p=>p.method).filter(Boolean))];
+  const fKind=pick('Movimiento',kinds),fMethod=pick('Forma de pago',[['','Todas'],...methodsSeen.map(k=>[k,(order.pay_methods||{})[k]||order.payment_methods?.[k]||k])]),fFrom=dateF('Desde'),fTo=dateF('Hasta'),shown=el('small','','pay-filter-count');shown.setAttribute('aria-live','polite');bar.append(shown);
+  function apply(){let n=0;for(const tr of tbody.children){const ok=(!fKind.value||tr.dataset.kind===fKind.value)&&(!fMethod.value||tr.dataset.method===fMethod.value)&&(!fFrom.value||tr.dataset.day>=fFrom.value)&&(!fTo.value||tr.dataset.day<=fTo.value);tr.hidden=!ok;if(ok)n++;}shown.textContent=n===rows.length?rows.length+' movimientos':n+' de '+rows.length+' movimientos';}
+  if(rows.length>1)det.append(bar);det.append(wrap);apply();section.append(det);}
  if(admin()&&!delivered&&m.paid_cents>0){const refund=button('Registrar devolución',()=>refundPayment(order),'secondary equip-pay-refund');refund.prepend(systemIcon('M3 12a9 9 0 1 0 3-6.7L3 8 M3 3v5h5'));section.append(refund);}
  if(admin())section.append(invoiceBlock(order));
  return section;}

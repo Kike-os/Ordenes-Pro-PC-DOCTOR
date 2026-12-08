@@ -15735,3 +15735,22 @@ body[data-page=dashboard] .equip-pay .primary:hover{background:linear-gradient(1
 .pay-quick-btn:focus-visible{outline:2px solid #f9a8d4;outline-offset:2px}
 .pay-preview{grid-column:1/-1;margin:0;padding:8px 10px;border-radius:8px;border:1px solid #33466b;background:#0e1828;font-size:13px;color:#c9d6ee;font-variant-numeric:tabular-nums}
 .pay-preview[data-state=ok]{border-color:#34D39966;color:#6EE7B7}.pay-preview[data-state=warn]{border-color:#F5B54466;color:#FCD9A0}.pay-preview[data-state=bad]{border-color:#F8717166;color:#FCA5A5}
+.pay-history{container-type:inline-size}
+.pay-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));align-items:end;gap:6px 8px;margin:8px 0}
+.pay-filter{display:grid;gap:2px;min-width:0;font-size:12px;color:#94A3B8}
+body[data-page=dashboard] .pay-filters .pay-filter select,body[data-page=dashboard] .pay-filters .pay-filter input{height:34px;min-height:34px;padding:0 8px;border-radius:8px;font-size:13px;font-weight:500}
+.pay-filter-count{grid-column:1/-1;font-size:12px;color:#94A3B8}
+.pay-table tr[hidden]{display:none}
+/* Sección angosta (móvil o columna lateral): cada movimiento es una tarjeta compacta, sin desplazamiento horizontal. */
+@container (max-width:720px){
+ body[data-page=dashboard] .pay-history .inv-table-wrap{overflow:visible;border:0;background:none}
+ body[data-page=dashboard] .pay-history .pay-table{min-width:0;width:100%;border:0}.pay-history .pay-table thead{display:none}
+ body[data-page=dashboard] .pay-history .pay-table tbody{display:block}
+ body[data-page=dashboard] .pay-history .pay-table tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px;margin:0 0 8px;padding:8px 10px;border:1px solid #2A3D5E;border-radius:10px;background:#0E1828}
+ body[data-page=dashboard] .pay-history .pay-table tr[hidden]{display:none}
+ body[data-page=dashboard] .pay-history .pay-table td,body[data-page=dashboard] .pay-history .pay-table td.inv-num{display:grid;gap:0;padding:0;border:0;background:none;font-size:13px;line-height:1.35;text-align:left;overflow-wrap:anywhere}
+ body[data-page=dashboard] .pay-history .pay-table td::before{content:attr(data-label);font-size:11px;color:#7D8DA6}
+ body[data-page=dashboard] .pay-history .pay-table td[data-label=Importe]{font-weight:800;color:#F1F5F9}
+ body[data-page=dashboard] .pay-history .pay-table td.pay-acts{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:0 12px;padding-top:4px;border-top:1px solid #1E2D47}body[data-page=dashboard] .pay-history .pay-table td.pay-acts::before{display:none}
+ body[data-page=dashboard] .pay-history .pay-table td.pay-acts>*{min-height:30px}
+}

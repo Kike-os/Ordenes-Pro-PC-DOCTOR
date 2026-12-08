@@ -93,6 +93,11 @@ class FinancialStatusTests(test_invoicing.InvoiceFlowTests):
         page.get_by_role('button', name='Registrar pago').last.click()
         page.wait_for_function("()=>document.querySelector('.finance-card-amount')?.textContent==='$52,84'", timeout=30000)
         self.assertEqual(self.detail(cookie, order)['balance_cents'], 5284)   # el servidor registró exactamente el 50 % truncado
+        page.locator('.pay-history summary').click()
+        self.assertEqual(page.locator('.pay-filter-count').text_content(), '2 movimientos')
+        page.locator('.pay-filters input[type=date]').first.fill('2000-01-01')
+        page.locator('.pay-filters input[type=date]').last.fill('2000-01-02')   # ningún pago en esas fechas: se ocultan, no se borran
+        self.assertEqual(page.locator('.pay-filter-count').text_content(), '0 de 2 movimientos')
         self.assertEqual(page.evaluate('()=>document.documentElement.scrollWidth-innerWidth'), 0)
         self.assertEqual(errors, [])
 
