@@ -15702,3 +15702,30 @@ body[data-page=dashboard] .ax .ax-send:hover{background:linear-gradient(135deg,#
 .ax-bubble-links>*:hover{text-decoration:underline}.ax-bubble-links>*:focus-visible{outline:2px solid #f0abfc;outline-offset:2px;border-radius:4px}
 @media(prefers-reduced-motion:reduce){.ax-int{transition:none}}
 @media (max-width:520px){.ax-edition{display:none}}
+
+/* ── Payment & Balance Premium 4.0 · tarjeta compacta (solo dentro de «Pagos y saldo») */
+.finance-card.fin40{gap:8px;padding:12px;border-radius:10px}
+.finance-card.fin40 .finance-card-amount{font-size:clamp(22px,6cqi,28px)}
+.finance-card.fin40 .finance-card-state{font-size:13px}
+.fin40-body{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 14px;align-items:center;padding-top:8px;border-top:1px solid var(--fin-line)}
+.fin40-ring{position:relative;display:grid;place-items:center;width:68px;height:68px}
+.fin40-ring svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+.fin40-ring circle{fill:none;stroke-width:3.2;stroke-linecap:round}
+.fin40-track{stroke:#ffffff1a}
+.fin40-arc{stroke:var(--fin-ink);transition:stroke-dasharray .9s ease}
+.fin40-ring strong{position:relative;margin-top:6px;font-size:13px;font-weight:800;line-height:1;color:#F1F5F9;font-variant-numeric:tabular-nums}
+.fin40-ring small{position:relative;margin-top:-14px;font-size:10px;color:var(--fin-soft)}
+.fin40-side{display:grid;gap:4px;min-width:0}
+.fin40-nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:0}
+.fin40-nums dt{font-size:11px;color:var(--fin-soft)}.fin40-nums dd{margin:0;font-size:14px;font-weight:750;color:#F1F5F9;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.fin40-last{font-size:12px;color:var(--fin-soft)}
+.fin40-chips{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}
+.fin40-flag{display:inline-flex;align-items:center;padding:3px 10px;border-radius:999px;border:1px solid #64748b66;font-size:12px;font-weight:650;color:#CBD5E1}
+.fin40-flag[data-tone=bad]{border-color:#F8717166;color:#FCA5A5}.fin40-flag[data-tone=warn]{border-color:#F5B54466;color:#FCD9A0}
+.fin40-flag[data-tone=ok]{border-color:#34D39966;color:#6EE7B7}.fin40-flag[data-tone=info]{border-color:#60A5FA66;color:#93C5FD}
+.equip-pay>.equip-pay-note{display:block;margin:6px 0}
+body[data-page=dashboard] .equip-pay .primary{min-height:36px;border-color:transparent;background:linear-gradient(135deg,#db2777,#be185d)}
+body[data-page=dashboard] .equip-pay .primary:hover{background:linear-gradient(135deg,#ec4899,#db2777)}
+@container (max-width:250px){.fin40-body{grid-template-columns:1fr}.fin40-ring{justify-self:start}}
+.fin40-ring strong{margin-top:0}.fin40-ring small{margin-top:26px;position:absolute}
+@media(prefers-reduced-motion:reduce){.fin40-arc{transition:none}}
