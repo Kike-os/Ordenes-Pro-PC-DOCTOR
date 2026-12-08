@@ -11,6 +11,7 @@ Corrección del ambiente mostrado al generar la factura desde la orden.
 ### Errores corregidos
 
 - Facturación en la orden: el aviso «Orden totalmente pagada» muestra el ambiente real del servidor (producción o pruebas); antes decía «ambiente de pruebas» si no se había abierto antes el módulo de Facturación.
+- Facturación en la orden: ya no dice «Orden totalmente pagada» si hay saldo; muestra el saldo pendiente calculado por el servidor (el mismo de «Pagos y saldo») y que se factura como venta a crédito.
 
 ## v1.25.9 — 2026-12-07 14:10 (UTC-05:00)
 

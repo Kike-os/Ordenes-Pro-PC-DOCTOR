@@ -318,8 +318,14 @@ def eligibility(c, kind, source_id):
     """Para la interfaz: si se puede generar la factura de esta operación y, si ya existe, cuál es."""
     existing = current(c, kind, source_id)
     found = source(c, kind, source_id)
-    return {'invoice': brief(existing) if existing else None, 'can_generate': not found['blockers'] and bool(found['lines']), 'blockers': found['blockers'],
-            'total_cents': totals(found['lines'])['total_cents'] if found['lines'] else 0, 'test_mode': TEST_MODE}
+    out = {'invoice': brief(existing) if existing else None, 'can_generate': not found['blockers'] and bool(found['lines']), 'blockers': found['blockers'],
+           'total_cents': totals(found['lines'])['total_cents'] if found['lines'] else 0, 'test_mode': TEST_MODE}
+    if kind == 'orden':
+        # Estado de cobro calculado por el servidor (la misma fuente que «Pagos y saldo»): la interfaz nunca decide si la orden está pagada.
+        import equipment
+        money = equipment.money(c, source_id)
+        out['payment'] = {k: money[k] for k in ('budget_cents', 'paid_cents', 'balance_cents', 'credit_cents', 'state', 'state_label')}
+    return out
 
 
 def brief(row):
