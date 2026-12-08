@@ -61,6 +61,38 @@ def money(c,order_id):
     return {**summary(*((row['budget'],row['paid']) if row else (0,0))),'surcharge_cents':row['surcharge'] if row else 0}
 
 
+
+FLAGS={'en_revision':('Pago en revisión','info'),'vencido':('Saldo vencido','bad'),'devolucion_parcial':('Devolución parcial','warn'),
+       'devolucion_total':('Devolución total','warn'),'saldo_a_favor':('Saldo a favor','ok')}
+
+
+def status_detail(c,order_id,now):
+    """Payment & Balance 4.0 · Financial Status Engine: el estado de `money` (única fuente del saldo) con subestados calculados en el
+    servidor y en centavos enteros. No cambia el saldo: un pago por verificar sigue contando como hoy, pero se marca «en revisión».
+    Las tablas opcionales que falten (migraciones sin aplicar) se omiten, nunca se dan por correctas."""
+    base=money(c,order_id)
+    main=root(c,order_id)
+    if not main:return None
+    own="((p.order_id=? AND p.scope='equipo') OR (p.order_id=? AND p.scope='general'))"
+    args=(order_id,main['id'])
+    row=c.execute("SELECT COALESCE(SUM(CASE WHEN p.kind='pago' THEN p.amount_cents END),0) paid,COALESCE(SUM(CASE WHEN p.kind='devolucion' THEN p.amount_cents END),0) refunded,"
+                  "MAX(CASE WHEN p.kind='pago' THEN COALESCE(NULLIF(p.paid_at,''),p.created_at) END) last FROM order_payments p WHERE p.voided_at IS NULL AND "+own,args).fetchone()
+    tables={r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('bank_transfers','payment_commitments')")}
+    review=c.execute("SELECT COALESCE(SUM(p.amount_cents),0) FROM order_payments p JOIN bank_transfers t ON t.payment_id=p.id WHERE t.status='pendiente' AND p.voided_at IS NULL AND "+own,
+                     args).fetchone()[0] if 'bank_transfers' in tables else 0
+    status=c.execute('SELECT status FROM orders WHERE id=?',(order_id,)).fetchone()['status']
+    today=now.date().isoformat()
+    late=bool(c.execute("SELECT 1 FROM payment_commitments WHERE order_id IN (?,?) AND status IN ('activo','reprogramado') AND due_date<?",(order_id,main['id'],today)).fetchone()) if 'payment_commitments' in tables else False
+    flags=[]
+    if review:flags.append('en_revision')
+    if base['balance_cents']>0 and (status=='entregado' or late):flags.append('vencido')
+    if row['refunded']:flags.append('devolucion_total' if row['refunded']>=row['paid'] else 'devolucion_parcial')
+    if base['credit_cents']:flags.append('saldo_a_favor')
+    budget=base['budget_cents']
+    return dict(base,percent_bp=min(10000,max(0,base['paid_cents'])*10000//budget) if budget>0 else None,review_cents=review,refunded_cents=row['refunded'],
+                last_payment_at=row['last'] or '',flags=[{'code':f,'label':FLAGS[f][0],'tone':FLAGS[f][1]} for f in flags])
+
+
 def _base(c,payment_ids):
     """Importe de unos pagos sin su recargo por tarjeta (para reconocer un reintento con el mismo importe que se pidió)."""
     ids=[int(i) for i in payment_ids]
