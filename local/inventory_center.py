@@ -658,6 +658,27 @@ UNIT_SQL = ('SELECT u.*,g.name product,i.sku,i.tracking,b.name brand,c.name clie
             'JOIN catalog_items g ON g.id=i.catalog_id LEFT JOIN inventory_brands b ON b.id=i.brand_id LEFT JOIN clients c ON c.id=u.client_id LEFT JOIN orders o ON o.id=u.order_id')
 
 
+# Inventory Control 5.0 · estado de trazabilidad de cada unidad, DERIVADO de los datos registrados (no cambia el estado guardado):
+# una unidad consumida en una orden está instalada en el equipo del cliente; una vendida y entregada con la garantía de PC-DOCTOR vigente
+# está en garantía; vendida y entregada sin garantía vigente, entregada; vendida sin entregar, vendida.
+TRACE = {'disponible': 'Disponible', 'reservado': 'Reservado', 'vendido': 'Vendido', 'entregado': 'Entregado', 'instalado': 'Instalado en equipo',
+         'en_garantia': 'En garantía', 'devuelto': 'Devuelto al proveedor', 'baja': 'Dado de baja'}
+
+
+def trace_state(u, today):
+    status = u['status']
+    if status in ('disponible', 'baja'):
+        return status
+    if status in ('reservada', 'devuelta'):
+        return {'reservada': 'reservado', 'devuelta': 'devuelto'}[status]
+    if status == 'consumida':
+        return 'instalado'
+    to = str(u['store_warranty_to'] or '')
+    if u['delivered_at'] and to and to >= today.isoformat():
+        return 'en_garantia'
+    return 'entregado' if u['delivered_at'] else 'vendido'
+
+
 def units(c, item_id=None, q='', status=''):
     where, args = [], []
     if _id(item_id):
@@ -671,7 +692,13 @@ def units(c, item_id=None, q='', status=''):
         where.append('(u.serial_key LIKE ? OR u.internal_code LIKE ?)')
         args += ['%' + key + '%', '%' + key + '%']
     rows = c.execute(UNIT_SQL + (' WHERE ' + ' AND '.join(where) if where else '') + ' ORDER BY u.id DESC LIMIT 500', args).fetchall()
-    return [dict(r, status_label=inventory.UNIT_STATUS[r['status']]) for r in rows]
+    today = _today()
+    return [dict(r, status_label=inventory.UNIT_STATUS[r['status']], trace=trace_state(r, today), trace_label=TRACE[trace_state(r, today)]) for r in rows]
+
+
+def _today():
+    from reception import reception_now
+    return reception_now().date()
 
 
 def unit_detail(c, unit_id):
@@ -683,7 +710,21 @@ def unit_detail(c, unit_id):
         "SELECT m.id,m.created_at,m.direction,m.reason,m.note,COALESCE(s.name,'Sistema') actor FROM inventory_movement_units x JOIN inventory_movements m ON m.id=x.movement_id "
         'LEFT JOIN users s ON s.id=m.created_by WHERE x.unit_id=? ORDER BY m.id', (row['id'],))]
     out['events'] = [dict(r) for r in c.execute('SELECT event,detail,actor,created_at FROM inventory_events WHERE unit_id=? ORDER BY id DESC', (row['id'],))]
-    out['warranty'] = _unit_warranty(c, row, date.today())
+    out['warranty'] = _unit_warranty(c, row, _today())   # hora de Ecuador (antes: fecha del servidor)
+    out['trace'] = trace_state(row, _today())
+    out['trace_label'] = TRACE[out['trace']]
+    # Historial cronológico único: movimientos, eventos y reservas de la unidad, del más antiguo al más reciente.
+    timeline = [{'at': m['created_at'], 'kind': 'movimiento', 'label': m['reason_label'], 'detail': m['note'] or '', 'actor': m['actor'], 'ref': 'm%d' % m['id']} for m in out['movements']]
+    timeline += [{'at': e['created_at'], 'kind': 'evento', 'label': e['event'], 'detail': e['detail'] or '', 'actor': e['actor'] or 'Sistema', 'ref': ''} for e in out['events']]
+    try:
+        for r in c.execute("SELECT r.id,r.created_at,r.closed_at,r.status,r.reference,COALESCE(s.name,'Sistema') actor FROM inventory_reservations r LEFT JOIN users s ON s.id=r.created_by "
+                           'WHERE r.id=? OR r.movement_id IN (SELECT movement_id FROM inventory_movement_units WHERE unit_id=?)', (row['reservation_id'] if 'reservation_id' in row.keys() else 0, row['id'])):
+            timeline.append({'at': r['created_at'], 'kind': 'reserva', 'label': 'Reserva', 'detail': r['reference'] or '', 'actor': r['actor'], 'ref': 'r%d' % r['id']})
+            if r['status'] == 'liberada' and r['closed_at']:
+                timeline.append({'at': r['closed_at'], 'kind': 'reserva', 'label': 'Liberación de reserva', 'detail': r['reference'] or '', 'actor': r['actor'], 'ref': 'l%d' % r['id']})
+    except Exception:
+        pass
+    out['timeline'] = sorted(timeline, key=lambda t: (t['at'], t['ref']))
     import purchase_intake
     out['lock'], out['serial_lock'] = purchase_intake.unit_lock(c, row), purchase_intake.serial_lock(row)
     raw = c.execute('SELECT serial_key FROM inventory_units WHERE id=?', (row['id'],)).fetchone()['serial_key']

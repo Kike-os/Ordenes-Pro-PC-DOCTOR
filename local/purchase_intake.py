@@ -699,14 +699,21 @@ def serial_panel(c, q='', state='', view=''):
                      + ('WHERE ' + ' AND '.join(where) + ' ' if where else '') + 'ORDER BY u.id DESC LIMIT 300', args).fetchall()
     out = []
     codes = {i: inventory.archive_code(c, i) for i in archived}
+    import inventory_center
+    today = inventory_center._today()
     for r in rows:
         lock = unit_lock(c, r)
         out_of_stock = r['status'] in inventory.OUT_STATUSES
         out.append({'id': r['id'], 'internal_code': r['internal_code'], 'serial': r['serial'], 'product': r['product'], 'brand': r['brand'] or '', 'status': r['status'], 'status_label': inventory.UNIT_STATUS[r['status']],
+                    'trace': inventory_center.trace_state(r, today), 'trace_label': inventory_center.TRACE[inventory_center.trace_state(r, today)],
                     'location': r['location'], 'supplier': r['supplier'], 'document': r['document'] or '', 'lock': lock, 'serial_lock': serial_lock(r), 'created_at': r['created_at'],
                     'archived': codes.get(r['item_id'], ''), 'serial_free': bool(r['serial']) and not r['serial_key'],
                     'can_restore': out_of_stock and not codes.get(r['item_id']) and bool(r['item_active']), 'can_release': out_of_stock and bool(r['serial_key'])})
-    return {'rows': out, 'missing': counts['sin_serie'], 'statuses': inventory.UNIT_STATUS, 'view': view, 'views': SERIAL_VIEWS, 'counts': counts}
+    # Series repetidas en el historial (misma serie normalizada en más de una unidad, de cualquier producto). La regla de la base ya impide
+    # dos unidades EN EXISTENCIA con la misma serie; esto señala los casos históricos para revisarlos, sin cambiar nada.
+    dupes = [dict(r) for r in c.execute("SELECT REPLACE(UPPER(serial),' ','') serial,COUNT(*) n,GROUP_CONCAT(internal_code,', ') codes FROM inventory_units "
+                                         "WHERE serial<>'' GROUP BY REPLACE(UPPER(serial),' ','') HAVING COUNT(*)>1 ORDER BY n DESC LIMIT 50")]
+    return {'rows': out, 'missing': counts['sin_serie'], 'statuses': inventory.UNIT_STATUS, 'view': view, 'views': SERIAL_VIEWS, 'counts': counts, 'duplicates': dupes}
 
 
 def inventory_archived(c):

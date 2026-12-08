@@ -15839,6 +15839,11 @@ body[data-page=dashboard] .ic-catalog td:is([data-label=Reservadas],[data-label=
  .ic-catalog .ic-detail-row[hidden]{display:none}.ic-catalog .ic-detail-row:not([hidden]),.ic-catalog .ic-detail-row>td{display:block}
 }
 .ic-sheet-tabs .inv-tab span{white-space:normal;text-align:center;line-height:1.2}
+.pi-cost-hint{grid-column:1/-1;font-size:12px;color:var(--inv-soft,#94A3B8)}.pi-cost-hint[data-warn=true]{color:#F5B544}
+.ic-timeline ol{display:grid;gap:6px;margin:8px 0 0;padding:0 0 0 14px;border-left:2px solid var(--inv-line,#1E2D47);list-style:none}
+.ic-timeline li{display:grid;gap:1px;font-size:12.5px}.ic-timeline time{color:var(--inv-soft,#94A3B8);font-size:11.5px}.ic-timeline li span{color:var(--inv-muted,#94A3B8);overflow-wrap:anywhere}
+.ic-timeline li[data-kind=reserva] strong{color:#C4B5FD}.ic-timeline li[data-kind=evento] strong{color:#7DD9D9}
+.ic-dupes{border-color:#F5B54466}.ic-dupes>summary{cursor:pointer;color:#F5B544;font-size:13px}.ic-dupes ul{margin:6px 0;padding-left:18px;font-size:12.5px}
 
 /* Privacy Center 2.0 · panel administrativo en Seguridad → Privacidad y datos (acotado a .pc20). */
 .pc20{min-width:0;max-width:100%;margin:16px 0;padding:16px;border:1px solid #2c405c;border-radius:14px;background:#0b1626}

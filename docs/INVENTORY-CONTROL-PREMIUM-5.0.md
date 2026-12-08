@@ -63,4 +63,11 @@ pruebas finales. Cada fase terminada y probada se publica como versión propia.
   existente (motivo y palabra de confirmación). Ficha con la pestaña **Compras y costos** (costo promedio, último costo y proveedor,
   proveedores, entradas con corrección de costo): el Kardex ya no repite las entradas. **Margen** (utilidad ÷ precio sin IVA) y
   **recargo** (utilidad ÷ costo) separados; sin costo registrado no se calcula el recargo. Pruebas `test_inventory_control_50`.
+- **Fase 4 (compras, salidas y series):** estado de trazabilidad de cada unidad **derivado** de lo registrado, sin cambiar el estado
+  guardado: disponible, reservado, vendido, entregado, instalado en equipo (consumida en una orden), en garantía (entregada con la
+  garantía de PC-DOCTOR vigente), devuelto y dado de baja. Historial cronológico único de la unidad (movimientos, eventos y reservas).
+  Series repetidas en el historial señaladas para revisión (la base ya impide dos en existencia). Ingreso de compra: costo anterior y
+  promedio de cada producto y aviso de diferencia de ±20 % (solo informa). **Corregido:** el margen del ingreso restaba el costo sin IVA
+  al precio CON IVA y salía inflado; ahora usa el precio sin IVA y muestra también el recargo. **Corregido:** la garantía de la ficha de
+  la unidad usaba la fecha del servidor; ahora la de Ecuador. Salida «Transferencia a otra ubicación» lleva al traslado (no descuenta).
 

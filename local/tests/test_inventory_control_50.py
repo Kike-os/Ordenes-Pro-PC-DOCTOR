@@ -1,5 +1,6 @@
 """Inventory Control Premium 5.0 · catálogo y ficha: orden y página en el servidor, margen frente a recargo, acciones contextuales por
 rol, archivo auditado desde el catálogo y pestaña «Compras y costos». Base temporal y datos ficticios."""
+import json
 import os
 import unittest
 from http.server import ThreadingHTTPServer
@@ -12,6 +13,7 @@ except ImportError:
 
 import app
 import test_inventory_center
+import test_purchase_intake
 
 
 class InventoryControlTests(test_inventory_center.InventoryCenterTests):
@@ -113,6 +115,75 @@ class InventoryControlTests(test_inventory_center.InventoryCenterTests):
                 page.screenshot(path=os.path.join(shots, 'ficha-compras-%d.png' % width))
             self.assertEqual(errors, [])
             context.close()
+
+    def test_ic4_trazabilidad_de_series_historial_y_duplicados(self):
+        self.admin()
+        made = self.new(self.category('SSD M.2 NVMe', 'Almacenamiento'), 'Samsung', '990 EVO', units=['TR-1', 'TR-2', 'TR-3', 'TR-4'], warranty_store_qty='1',
+                        warranty_store_unit='anios', warranty_store_from='entrega')
+        item = made['body']['item']['id']
+        u = [x['id'] for x in made['body']['units']]
+        client = self.client()
+        today = app.reception_now().date()
+        self.assertEqual(self.post('/api/inventory/exit', item_id=str(item), reason='venta', unit_ids=json.dumps([u[0]]), client_id=str(client), delivered='0')['status'], 200)
+        self.assertEqual(self.post('/api/inventory/exit', item_id=str(item), reason='venta', unit_ids=json.dumps([u[1]]), client_id=str(client), delivered='0')['status'], 200)
+        self.assertEqual(self.post('/api/inventory/delivery', unit_ids=json.dumps([u[1]]), delivered_at=today.isoformat())['status'], 200)
+        order = self.order('trace-0000001')
+        self.assertEqual(self.post('/api/inventory/exit', item_id=str(item), reason='uso_orden', unit_ids=json.dumps([u[2]]), order_code=order['code'])['status'], 200)
+        trace = {r['id']: r['trace'] for r in self.get('/api/inventory/units?item=%d' % item)['body']['rows']}
+        self.assertEqual([trace[i] for i in u], ['vendido', 'en_garantia', 'instalado', 'disponible'])   # derivado; el estado guardado no cambia
+        with app.connect() as c:
+            self.assertEqual(c.execute('SELECT status FROM inventory_units WHERE id=?', (u[1],)).fetchone()[0], 'vendida')
+            c.execute("UPDATE inventory_units SET store_warranty_to=? WHERE id=?", ((today.replace(year=today.year - 1)).isoformat(), u[1]))
+            c.commit()
+        detail = self.get('/api/inventory/units/%d' % u[1])['body']
+        self.assertEqual((detail['trace'], detail['trace_label']), ('entregado', 'Entregado'))          # garantía vencida: entregado
+        stamps = [t['at'] for t in detail['timeline']]
+        self.assertEqual(stamps, sorted(stamps))                                                          # historial cronológico
+        self.assertIn('Venta', [t['label'] for t in detail['timeline']])
+        serials = self.get('/api/inventory/serials?view=todas')['body']
+        self.assertEqual(serials['duplicates'], [])
+        with app.connect() as c:                                                                           # caso histórico: misma serie en otra unidad ya vendida
+            c.execute("UPDATE inventory_units SET serial='TR-4',serial_key='' WHERE id=?", (u[0],))
+            c.commit()
+        dupes = self.get('/api/inventory/serials?view=todas')['body']['duplicates']
+        self.assertEqual([(d['serial'], d['n']) for d in dupes], [('TR-4', 2)])
+
+    @unittest.skipUnless(sync_playwright, 'Playwright no está instalado')
+    def test_ic5_compra_muestra_costo_anterior_y_margen_sin_iva(self):
+        self.admin()
+        item = self.product('Costo anterior', 1, '10,00')
+        self.assertEqual(self.more(item, quantity=1, cost='10,00', reason='compra')['status'], 200)
+        made = self.post('/api/inventory/suppliers', action='save', name='Proveedor Ficticio', identification=test_purchase_intake.RUC)
+        self.assertEqual(made['status'], 200, made['body'])
+        server = ThreadingHTTPServer(('127.0.0.1', 0), app.Handler)
+        Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        base = 'http://127.0.0.1:%d' % server.server_port
+        os.environ['APP_URL'] = base
+        browser = self.enterContext(sync_playwright()).chromium.launch()
+        self.addCleanup(browser.close)
+        name, value = self.cookie.split('=', 1)
+        context = browser.new_context(viewport={'width': 1366, 'height': 900})
+        context.add_cookies([{'name': name, 'value': value.split(';')[0], 'url': base}])
+        page = context.new_page()
+        errors = []
+        page.on('pageerror', lambda e: errors.append(str(e)))
+        page.goto(base + '/#inventory')
+        page.wait_for_selector('.ic-shell', timeout=30000)
+        page.evaluate('([id,sid])=>purchaseEditor({supplier:{id:sid,name:"Proveedor Ficticio"},source:"sin_factura",done:()=>{}}).then(()=>{})', [item, made['body']['id']])
+        page.wait_for_selector('.pi-line select[data-k=item_id]', timeout=30000)
+        page.locator('.pi-line select[data-k=item_id]').first.select_option(str(item))
+        hint = page.locator('.pi-line .pi-cost-hint').first
+        self.assertEqual(hint.text_content(), 'Último costo $10,00 · promedio $10,00')
+        page.locator('.pi-line [data-k=unit_cost]').first.fill('13,00')
+        self.assertEqual(hint.get_attribute('data-warn'), 'true')
+        self.assertIn('diferencia de +30,0 %', hint.text_content())
+        page.locator('.pi-line [data-k=sale_price]').first.fill('23,00')                     # 23,00 con IVA 15 % → 20,00 sin IVA
+        self.assertEqual(page.locator('.pi-line .pi-margin').first.text_content(), 'Precio sin IVA $20,00 · utilidad $7,00 · margen 35,0 % · recargo 53,8 %')
+        if os.environ.get('IC_SHOTS'):
+            page.screenshot(path=os.path.join(os.environ['IC_SHOTS'], 'compra-costo-anterior.png'))
+        self.assertEqual(errors, [])
 
 
 if __name__ == '__main__':
