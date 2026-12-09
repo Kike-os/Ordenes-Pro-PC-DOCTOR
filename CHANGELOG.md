@@ -4,6 +4,14 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.28.1 — 2026-12-08 20:31 (UTC-05:00)
+
+Corrección del envío por WhatsApp del Diagnóstico técnico (error #131008 de Meta)
+
+### Errores corregidos
+
+- WhatsApp: el Diagnóstico técnico de Comunicación con el cliente usa la plantilla aprobada pcdoctor_resultado_tecnico_v1 con nombre, número de orden, trabajo realizado y recomendación (corrige el error #131008). Ninguna plantilla se envía con datos vacíos.
+
 ## v1.28.0 — 2026-12-08 08:24 (UTC-05:00)
 
 Inventory Control Premium 5.0 (primera entrega): Kardex corregido y compacto, catálogo y ficha del producto.
