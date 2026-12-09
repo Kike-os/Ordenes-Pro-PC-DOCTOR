@@ -41,7 +41,7 @@ TEMPLATES = {
     'pago': 'Recordatorio de pago',
 }
 META_TEMPLATE_BY_KEY = {
-    'diagnostico': 'pcdoctor_diagnostico_tecnico', 'novedad': 'pcdoctor_novedad_importante',
+    'diagnostico': 'pcdoctor_resultado_tecnico_v1', 'novedad': 'pcdoctor_novedad_importante',
     'reparacion': 'pcdoctor_reparacion_en_proceso', 'repuesto': 'pcdoctor_repuesto_necesario',
     'presupuesto': 'pcdoctor_presupuesto_pendiente', 'autorizacion': 'pcdoctor_solicitud_autorizacion',
     'completado': 'pcdoctor_reparacion_terminada', 'pruebas': 'pcdoctor_pruebas_realizadas',
@@ -49,6 +49,9 @@ META_TEMPLATE_BY_KEY = {
     'recepcion': 'pcdoctor_recepcion_equipo', 'estado': 'pcdoctor_actualizacion_servicio',
     'pago': 'pcdoctor_recordatorio_pago',
 }
+# Nombres anteriores de plantillas que ya no se envían: un borrador guardado con ese nombre usa la plantilla vigente.
+# 1.28.1: «pcdoctor_diagnostico_tecnico» fallaba con el error #131008 de Meta (faltaba un parámetro obligatorio).
+LEGACY_META_TEMPLATES = {'pcdoctor_diagnostico_tecnico': 'diagnostico'}
 # Plantilla sugerida según el tipo del seguimiento que se comunica.
 TEMPLATE_FOR_KIND = {'recepcion': 'novedad', 'diagnostico': 'diagnostico', 'novedad': 'novedad', 'repuesto': 'repuesto', 'presupuesto_enviado': 'presupuesto',
                      'esperando_autorizacion': 'autorizacion', 'presupuesto_aprobado': 'reparacion', 'presupuesto_rechazado': 'novedad', 'reparacion': 'reparacion',
@@ -751,6 +754,26 @@ def _template_detail(c, oid, data):
     return _text(data.get('template_detail') or data.get('body'), 450)
 
 
+def _param(value, limit=450):
+    """Variable de plantilla válida para Meta: sin saltos de línea, tabulaciones ni espacios repetidos."""
+    return re.sub(r'\s+', ' ', str(value or '')).strip()[:limit].strip()
+
+
+def _diagnosis_fields(c, oid, data, o):
+    """Trabajo realizado y recomendación para la plantilla de resultado técnico (solo textos para el cliente)."""
+    work, advice = [], []
+    for source in message_sources(c, oid, data):
+        if source['type'] != 'followup':
+            continue
+        row = c.execute('SELECT client_message,recommendation FROM order_followups WHERE id=? AND order_id=?', (source['id'], oid)).fetchone()
+        if row:
+            if _param(row['client_message']):
+                work.append(_param(row['client_message']))
+            if _param(row['recommendation']):
+                advice.append(_param(row['recommendation']))
+    return (_param(' · '.join(work)) or _param(o['findings']), _param(' · '.join(advice)) or _param(o['recommendations']))
+
+
 def _template_parameters(c, oid, data, key, o):
     """Variables numeradas de las plantillas aprobadas: nombre, orden y datos vigentes de la orden."""
     import equipment
@@ -765,10 +788,15 @@ def _template_parameters(c, oid, data, key, o):
         update = _template_detail(c, oid, dict(data, body='')) or o['status_label'] or o['status']
         return [name, code, _text(update, 450)]
     if key == 'diagnostico':
-        fault = _text(o['problem'] or detail, 450)
-        if not fault:
-            raise FollowupError('La plantilla de diagnóstico necesita la falla reportada en la orden.', 409)
-        return [name, code, device, fault]
+        # pcdoctor_resultado_tecnico_v1 (es_EC): {{1}} nombre, {{2}} número de orden, {{3}} trabajo realizado, {{4}} recomendación.
+        # Solo datos comunicables: el mensaje y la recomendación para el cliente de los seguimientos elegidos o, si no hay, el diagnóstico y
+        # las recomendaciones registrados en la orden. Nunca notas internas. Meta rechaza (#131008) una variable vacía: se valida antes.
+        work, advice = _diagnosis_fields(c, oid, data, o)
+        missing = [label for label, value in (('el nombre del cliente', name), ('el número de orden', code), ('el trabajo realizado', work), ('la recomendación', advice)) if not value]
+        if missing:
+            raise FollowupError('La plantilla de resultado técnico necesita ' + ' y '.join(missing) + '. Regístralo en el seguimiento o en el diagnóstico de la orden.', 409,
+                                {'template': 'Faltan datos para la plantilla.'})
+        return [name, code, work, advice]
     if key in ('novedad', 'autorizacion'):
         if not detail:
             raise FollowupError('Selecciona un seguimiento comunicable con el detalle que irá en la plantilla.', 409)
@@ -822,6 +850,7 @@ def send_whatsapp(c, oid, data, user, now, env=None):
     selected = str(data.get('template') or '').strip()
     reverse = {name: code for code, name in TEMPLATES.items()}
     reverse.update({name: code for code, name in META_TEMPLATE_BY_KEY.items()})
+    reverse.update(LEGACY_META_TEMPLATES)
     key_name = selected if selected in TEMPLATES else reverse.get(selected)
     template_mode = data.get('mode') == 'template'
     if not template_mode:
@@ -851,7 +880,10 @@ def send_whatsapp(c, oid, data, user, now, env=None):
             template_name = META_TEMPLATE_BY_KEY[key_name]
             language = 'es_EC'
             params = _template_parameters(c, oid, data, key_name, o)
-        components = [{'type': 'body', 'parameters': [{'type': 'text', 'text': str(p)} for p in params]}]
+        params = [_param(p, 1024) for p in params]
+        if not all(params):   # Meta responde #131008 si falta una variable: no se envía nada incompleto
+            raise FollowupError('Faltan datos para la plantilla aprobada «%s». Completa la orden y vuelve a intentarlo.' % template_name, 409, {'template': 'Faltan datos.'})
+        components = [{'type': 'body', 'parameters': [{'type': 'text', 'text': p} for p in params]}]
         if key_name == 'repuesto':
             # Esta plantilla de Meta tiene un botón URL dinámico además de sus cinco variables del cuerpo.
             # El valor del botón es el token del enlace público activo de seguimiento de esta orden.
