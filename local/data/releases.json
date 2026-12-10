@@ -8,6 +8,28 @@
   },
   "releases": [
     {
+      "version": "1.29.0",
+      "date": "2026-12-10T09:04:50-05:00",
+      "type": "minor",
+      "status": "publicada",
+      "summary": "PC-DOCTOR Privacy Center 2.0: Centro de Privacidad público, aviso de privacidad por WhatsApp y panel de privacidad",
+      "changes": {
+        "features": [
+          "Centro de Privacidad 2.0: página pública /privacidad con declaración, protección de datos, confidencialidad técnica, WhatsApp, uso responsable de IA, derechos, preferencias, solicitudes, historial de versiones y preguntas frecuentes",
+          "Aviso de privacidad de ADI por WhatsApp al primer contacto y tras cambios materiales, con botones Consultar privacidad, Continuar atención y Hablar con un asesor (apagado hasta que administración lo active)",
+          "Panel del Centro de Privacidad en Seguridad: indicadores reales, versiones con publicación administrativa, avisos, preferencias, solicitudes, automatización y auditoría"
+        ],
+        "improvements": [
+          "WhatsApp: PRIVACIDAD responde con la política vigente, MIS DATOS deriva a un asesor para verificar la identidad y BAJA/STOP revoca avisos y publicidad"
+        ],
+        "fixes": [],
+        "security": [],
+        "performance": []
+      },
+      "published_by": "Kike-os",
+      "authorized_by": "Kike-os"
+    },
+    {
       "version": "1.28.1",
       "date": "2026-12-08T20:31:21-05:00",
       "type": "patch",

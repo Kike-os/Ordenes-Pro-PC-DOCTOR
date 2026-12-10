@@ -4,6 +4,20 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.29.0 — 2026-12-10 09:04 (UTC-05:00)
+
+PC-DOCTOR Privacy Center 2.0: Centro de Privacidad público, aviso de privacidad por WhatsApp y panel de privacidad
+
+### Nuevas funcionalidades
+
+- Centro de Privacidad 2.0: página pública /privacidad con declaración, protección de datos, confidencialidad técnica, WhatsApp, uso responsable de IA, derechos, preferencias, solicitudes, historial de versiones y preguntas frecuentes
+- Aviso de privacidad de ADI por WhatsApp al primer contacto y tras cambios materiales, con botones Consultar privacidad, Continuar atención y Hablar con un asesor (apagado hasta que administración lo active)
+- Panel del Centro de Privacidad en Seguridad: indicadores reales, versiones con publicación administrativa, avisos, preferencias, solicitudes, automatización y auditoría
+
+### Mejoras realizadas
+
+- WhatsApp: PRIVACIDAD responde con la política vigente, MIS DATOS deriva a un asesor para verificar la identidad y BAJA/STOP revoca avisos y publicidad
+
 ## v1.28.1 — 2026-12-08 20:31 (UTC-05:00)
 
 Corrección del envío por WhatsApp del Diagnóstico técnico (error #131008 de Meta)
