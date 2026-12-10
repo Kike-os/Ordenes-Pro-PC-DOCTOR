@@ -9875,6 +9875,7 @@ async function renderPrivacyCenter(root){
  holder.append(kpis);
  holder.append(el('p',(pol.code||'')+' v'+(pol.version||'')+(pol.effective_date?' · '+pol.effective_date:'')+(pol.content_hash?' · huella '+String(pol.content_hash).slice(0,16)+'…':''),'config-note'));
  if(data.disclaimer)holder.append(el('p',data.disclaimer,'privacy-note'));
+ {const pc20=el('section',undefined,'pc20');holder.append(pc20);renderPrivacyCenter20(pc20);}
  holder.append(privacyAlertsBlock(data.v2,async()=>{holder.remove();await renderPrivacyCenter(root);}));
  const scopes=el('section',undefined,'privacy-center-block');scopes.append(el('h3','Alcances independientes (por defecto pendientes)'));
  const ul=el('ul',undefined,'privacy-scope-list');for(const s of data.scopes||[]){const li=el('li');li.append(el('strong',s.label),el('small',s.purpose||''));ul.append(li);}scopes.append(ul);holder.append(scopes);
@@ -9889,6 +9890,104 @@ async function renderPrivacyCenter(root){
  actions.append(button('Registrar incidencia global',async()=>{const title=await askText('Incidencia','Título','','Continuar',160);if(!title||title.trim().length<8)return;const description=await askText('Detalle','Sin datos sensibles innecesarios','','Registrar',2000);if(description===null)return;
   try{const r=await api('/api/privacy/incident',{category:'other',severity:'medium',title:title.trim(),description:String(description||'')});toast('Incidencia '+(r.incident?.code||'')+' abierta.','success');holder.remove();await renderPrivacyCenter(root);}catch(error){toast(error.message,'error');}},'secondary'));
  holder.append(actions);
+}
+// PC-DOCTOR Privacy Center 2.0 · panel administrativo (indicadores reales, versiones, avisos por WhatsApp, preferencias, solicitudes y auditoría).
+async function renderPrivacyCenter20(box){
+ box.textContent='';box.className='pc20';
+ let d;try{d=await api('/api/privacy/center');}catch(error){box.append(el('p',error.message,'config-note'));return;}
+ const head=el('div',undefined,'pc20-head');head.append(el('h3','Centro de Privacidad 2.0'),el('span',d.automation?.mode_label||'Apagado','pc20-mode pc20-mode-'+(d.automation?.mode||'apagado')));box.append(head);
+ if(!d.ready){box.append(el('p','Falta aplicar la migración 149 (Privacy Center 2.0). Créala desde Sistema → Base de datos después de un respaldo. Mientras tanto /privacidad muestra el borrador base y el aviso por WhatsApp no se envía.','privacy-note'));return;}
+ const reload=()=>renderPrivacyCenter20(box);
+ const tabs=el('div',undefined,'pc20-tabs');tabs.setAttribute('role','tablist');tabs.setAttribute('aria-label','Secciones del Centro de Privacidad');
+ const panel=el('div',undefined,'pc20-panel');panel.setAttribute('role','tabpanel');panel.tabIndex=0;
+ const sections=[['resumen','Resumen'],['versiones','Versiones'],['avisos','Avisos WhatsApp'],['preferencias','Preferencias'],['solicitudes','Solicitudes'],['automatizacion','Automatización'],['auditoria','Auditoría']];
+ const buttons=sections.map(([key,label],i)=>{const b=el('button',label,'pc20-tab');b.type='button';b.setAttribute('role','tab');b.id='pc20-tab-'+key;b.dataset.key=key;
+  b.addEventListener('click',()=>show(key));b.addEventListener('keydown',e=>{const k={ArrowRight:1,ArrowLeft:-1}[e.key];if(k){e.preventDefault();const n=buttons[(i+k+buttons.length)%buttons.length];n.focus();show(n.dataset.key);}});return b;});
+ tabs.append(...buttons);box.append(tabs,panel);
+ const fmt=v=>v?formatOrderDate(v):'—';
+ function table(cols,rows,empty){const wrap=el('div',undefined,'pc20-table-wrap');if(!rows.length){wrap.append(el('p',empty,'config-note'));return wrap;}
+  const t=el('table',undefined,'pc20-table');const hr=el('tr');cols.forEach(([h])=>hr.append(el('th',h)));t.append(el('thead'));t.tHead.append(hr);const tb=el('tbody');
+  for(const r of rows){const tr=el('tr');cols.forEach(([h,f])=>{const td=el('td');td.dataset.label=h;const v=f(r);if(v instanceof Node)td.append(v);else td.textContent=v==null||v===''?'—':String(v);tr.append(td);});tb.append(tr);}t.append(tb);wrap.append(t);return wrap;}
+ function show(key){
+  buttons.forEach(b=>{const on=b.dataset.key===key;b.setAttribute('aria-selected',on?'true':'false');b.tabIndex=on?0:-1;});panel.setAttribute('aria-labelledby','pc20-tab-'+key);panel.textContent='';
+  const k=d.kpis||{};
+  if(key==='resumen'){
+   const grid=el('div',undefined,'privacy-kpis');
+   for(const[label,value,tone]of [['Contactos registrados',k.contacts,'info'],['Contactos nuevos',k.new_contacts,'info'],['Informados de la versión vigente',k.informed_current,'ok'],['Con versión anterior',k.outdated,k.outdated?'warn':'ok'],['Avisos enviados (30 días)',k.sent_30d,'info'],['Entregados (30 días)',k.delivered_30d,'ok'],['Respuestas (30 días)',k.responses_30d,'info'],['Fallidos u omitidos (30 días)',k.failed_30d,k.failed_30d?'danger':'ok'],['Bajas (BAJA/STOP)',k.optouts,'warn'],['Publicidad autorizada',k.advertising_ok,'info'],['Solicitudes en trámite',k.open_requests,k.open_requests?'warn':'ok']]){
+    const card=el('div',undefined,'privacy-kpi');card.dataset.tone=tone;card.append(el('strong',String(value??0)),el('span',label));grid.append(card);}
+   panel.append(grid);
+   panel.append(el('p',d.current?('Versión vigente '+d.current.version+' · publicada '+fmt(d.current.published_at)+(d.current.legal_review==='revisada'?' · revisión jurídica registrada':' · pendiente de revisión jurídica')):'Aún no hay una versión publicada: /privacidad muestra el borrador base y rige el aviso v1.1.','config-note'));
+   const ch=d.choices_30d||{};const list=el('ul',undefined,'privacy-audit-list');for(const[label,n]of Object.entries(ch))list.append(el('li',label+': '+n));if(!list.children.length)list.append(el('li','Sin respuestas al aviso en los últimos 30 días.'));
+   panel.append(el('h4','Respuestas al aviso (30 días)'),list,el('p','Leer el aviso, no responder o elegir «Continuar atención» no se registran como consentimiento.','privacy-note'));
+  }
+  if(key==='versiones'){
+   panel.append(table([['Versión',r=>r.version],['Título',r=>r.title],['Estado',r=>r.status==='publicada'?'Publicada':'Borrador'],['Cambio material',r=>r.material?'Sí':'No'],['Revisión jurídica',r=>r.legal_review==='revisada'?'Revisada':'Pendiente'],['Publicada',r=>fmt(r.published_at)],
+    ['',r=>{const g=el('div',undefined,'pc20-row-actions');g.append(button(r.status==='borrador'?'Editar':'Usar como base',()=>editor(r.status==='borrador'?r:{...r,id:null,version:'',status:'borrador'}),'secondary'));
+     if(r.status==='borrador')g.append(button('Publicar',async()=>{const ok=await askText('Publicar versión '+r.version,'Las versiones anteriores se conservan. Escribe PUBLICAR para confirmar.','','Publicar',10);if(!ok)return;
+      try{await api('/api/privacy/center/version/'+r.id+'/publish',{confirm:String(ok)});toast('Versión '+r.version+' publicada.','success');reload();}catch(error){toast(error.message,'error');}},'primary'));return g;}]],
+    d.versions||[],'Sin versiones registradas. Crea la primera a partir del borrador base.'));
+   panel.append(button('Nueva versión',()=>editor(null),'primary'));
+   const host=el('div',undefined,'pc20-editor-host');panel.append(host);
+   function editor(row){host.textContent='';const form=el('form',undefined,'pc20-editor');form.noValidate=true;
+    form.append(el('h4',row&&row.id?'Editar borrador '+row.version:'Nueva versión'));
+    const latest=(d.versions||[]).find(v=>v.status==='publicada');
+    const version=field(form,'Versión','version',row?.version||'',{required:true,maxLength:20});
+    const title=field(form,'Título','title',row?.title||'Política de privacidad y protección de datos personales',{required:true,maxLength:160});
+    const changes=field(form,'Resumen de cambios','changes',row?.changes||'',{textarea:true,required:true,maxLength:1200});
+    const mat=el('label',undefined,'pc20-check');const matInput=el('input');matInput.type='checkbox';matInput.checked=!!row?.material;mat.append(matInput,document.createTextNode(' Cambio material: se volverá a informar a los contactos cuando escriban'));
+    const cons=el('label',undefined,'pc20-check');const consInput=el('input');consInput.type='checkbox';consInput.checked=!!row?.requires_consent;cons.append(consInput,document.createTextNode(' Requiere nuevo consentimiento (solo si legalmente corresponde)'));
+    const review=field(form,'Revisión jurídica','legal_review',row?.legal_review||'pendiente',{select:true});for(const[v,t]of [['pendiente','Pendiente'],['revisada','Revisada por asesoría jurídica']])review.append(Object.assign(el('option',t),{value:v}));review.value=row?.legal_review||'pendiente';
+    const content=field(form,'Contenido (secciones, preguntas y resumen para WhatsApp en formato JSON)','content',JSON.stringify(row?.content||latest?.content||d.base_content,null,1),{textarea:true,maxLength:60000});content.rows=14;content.classList.add('pc20-json');
+    form.append(mat,cons);const msg=el('p','','pc20-msg');msg.setAttribute('role','status');const actions=el('div',undefined,'pc20-row-actions');
+    actions.append(button('Guardar borrador',async()=>{msg.textContent='';form.querySelectorAll('[aria-invalid]').forEach(n=>n.removeAttribute('aria-invalid'));
+     const body={version:version.value.trim(),title:title.value.trim(),changes:changes.value.trim(),material:matInput.checked,requires_consent:consInput.checked,legal_review:review.value,content:content.value};
+     try{await api('/api/privacy/center/version'+(row&&row.id?'/'+row.id:''),body);toast('Borrador guardado. Publícalo cuando esté aprobado.','success');reload();}
+     catch(error){msg.textContent=error.message+(error.fields?' '+Object.values(error.fields).join(' '):'');for(const n of Object.keys(error.fields||{})){const i=form.elements[n];if(i)i.setAttribute('aria-invalid','true');}}},'primary'),button('Cancelar',()=>{host.textContent='';},'secondary'));
+    form.append(actions,msg);host.append(form);version.focus();}
+  }
+  if(key==='avisos'){
+   const bar=el('div',undefined,'pc20-filters');const q=el('input');q.type='search';q.placeholder='Buscar por cliente, número enmascarado o versión';q.setAttribute('aria-label','Buscar avisos');
+   const ev=el('select');ev.setAttribute('aria-label','Filtrar por evento');ev.append(Object.assign(el('option','Todos los eventos'),{value:''}));for(const[v,t]of Object.entries(d.event_labels||{}))ev.append(Object.assign(el('option',t),{value:v}));
+   const out=el('div');bar.append(q,ev);panel.append(bar,out);
+   const load=async()=>{out.textContent='Cargando…';try{const r=await api('/api/privacy/center/events?event='+encodeURIComponent(ev.value)+'&q='+encodeURIComponent(q.value.trim()));out.textContent='';
+    out.append(el('p',r.total+' evento(s)','config-note'),table([['Fecha',x=>fmt(x.created_at)],['Contacto',x=>(x.client||'Sin ficha')+' · '+(x.phone_masked||'')],['Tipo',x=>({bienvenida:'Bienvenida',actualizacion:'Actualización',consulta:'Consulta'})[x.notice_kind]||x.notice_kind],['Evento',x=>x.event_label],['Versión',x=>x.policy_version],['Detalle',x=>x.detail],['Base jurídica',x=>x.legal_basis]],r.items,'Sin eventos con estos filtros.'));}catch(error){out.textContent=error.message;}};
+   let timer;q.addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(load,300);});ev.addEventListener('change',load);load();
+  }
+  if(key==='preferencias'){
+   const bar=el('div',undefined,'pc20-filters');const q=el('input');q.type='search';q.placeholder='Buscar cliente o número enmascarado';q.setAttribute('aria-label','Buscar preferencias');
+   const pf=el('select');pf.setAttribute('aria-label','Filtrar por finalidad');pf.append(Object.assign(el('option','Todas las finalidades'),{value:''}));for(const[v,t]of Object.entries(d.purposes||{}))pf.append(Object.assign(el('option',t),{value:v}));
+   const out=el('div');bar.append(q,pf);panel.append(el('p','Registro inmutable. Un consentimiento específico se registra con su fuente y evidencia; nunca se presume.','privacy-note'),bar,out);
+   const load=async()=>{out.textContent='Cargando…';try{const r=await api('/api/privacy/center/preferences?purpose='+encodeURIComponent(pf.value)+'&q='+encodeURIComponent(q.value.trim()));out.textContent='';
+    out.append(table([['Fecha',x=>fmt(x.recorded_at)],['Contacto',x=>(x.client||'Sin ficha')+' · '+(x.phone_masked||'')],['Finalidad',x=>x.purpose_label],['Decisión',x=>x.decision_label],['Fuente',x=>x.source_label],['Versión',x=>x.policy_version],['Registró',x=>x.actor||'Cliente'],['Detalle',x=>x.detail]],r.items,'Sin preferencias registradas.'));}catch(error){out.textContent=error.message;}};
+   let timer;q.addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(load,300);});pf.addEventListener('change',load);load();
+   const form=el('form',undefined,'pc20-editor');form.noValidate=true;form.append(el('h4','Registrar consentimiento específico o revocación'));
+   const cid=field(form,'Nº de cliente (ficha)','client_id','',{required:true,maxLength:9});cid.inputMode='numeric';
+   const pur=field(form,'Finalidad','purpose','',{select:true});for(const[v,t]of Object.entries(d.purposes||{}))pur.append(Object.assign(el('option',t),{value:v}));
+   const dec=field(form,'Decisión del cliente','decision','',{select:true});dec.append(Object.assign(el('option','Elige la decisión'),{value:''}));for(const[v,t]of Object.entries(d.decisions||{}))dec.append(Object.assign(el('option',t),{value:v}));
+   const src=field(form,'Cómo la expresó','source','',{select:true});src.append(Object.assign(el('option','Elige la fuente'),{value:''}));for(const[v,t]of Object.entries(d.sources||{}))src.append(Object.assign(el('option',t),{value:v}));
+   const det=field(form,'Evidencia (obligatoria para aceptar)','detail','',{maxLength:300});const msg=el('p','','pc20-msg');msg.setAttribute('role','status');
+   form.append(button('Registrar',async()=>{msg.textContent='';try{await api('/api/privacy/center/preference',{client_id:cid.value.trim(),purpose:pur.value,decision:dec.value,source:src.value,detail:det.value.trim()});toast('Preferencia registrada.','success');form.reset();load();}catch(error){msg.textContent=error.message+(error.fields?' '+Object.values(error.fields).join(' '):'');}},'primary'),msg);
+   panel.append(form);
+  }
+  if(key==='solicitudes'){
+   panel.append(table([['Código',r=>r.code],['Tipo',r=>r.type_label],['Estado',r=>r.status_label],['Titular',r=>r.requester_name],['Vence',r=>r.due_at],['Recibida',r=>fmt(r.created_at)],
+    ['',r=>{if(['closed','rejected','answered'].includes(r.status))return '';return button('Actualizar',async()=>{const st=await askText('Estado de '+r.code,'Escribe: in_review, in_progress, answered, closed o rejected',r.status,'Continuar',20);if(!st)return;const resp=await askText('Respuesta al titular','Resumen de la respuesta (sin datos de otros clientes)',r.response||'','Guardar',4000);if(resp===null)return;
+     try{await api('/api/privacy/right/'+r.id,{status:String(st).trim(),response:String(resp||'')});toast('Solicitud actualizada.','success');reload();}catch(error){toast(error.message,'error');}},'secondary');}]],d.requests||[],'Sin solicitudes de privacidad.'));
+  }
+  if(key==='automatizacion'){
+   const a=d.automation||{};
+   panel.append(el('p','El aviso se envía solo como respuesta a un mensaje del cliente (ventana de 24 horas), una vez por contacto y de nuevo únicamente tras un cambio material. No hay envíos masivos.','privacy-note'));
+   const facts=el('ul',undefined,'privacy-audit-list');for(const t of ['Modo actual: '+(a.mode_label||'Apagado'),'Versión publicada: '+(a.published_version||'ninguna'),'Revisión jurídica: '+(a.legal_review==='revisada'?'registrada':'pendiente'),'Conexión WhatsApp: '+(a.whatsapp_ready?'configurada':'sin configurar'),'Número de prueba: '+(a.test_number_masked||'no configurado'),'Envíos masivos: deshabilitados'])facts.append(el('li',t));panel.append(facts);
+   const row=el('div',undefined,'pc20-row-actions');
+   for(const[v,t]of Object.entries(a.modes||{})){const b=button(t,async()=>{let confirm='';if(v==='activo'){confirm=await askText('Autorizar aviso a clientes','El aviso de privacidad se enviará automáticamente a quienes escriban al número corporativo. Escribe ACTIVAR para autorizarlo.','','Activar',10);if(!confirm)return;}
+     try{await api('/api/privacy/center/mode',{mode:v,confirm:String(confirm)});toast('Modo: '+t+'.','success');reload();}catch(error){toast(error.message,'error');}},v===a.mode?'primary':'secondary');b.setAttribute('aria-pressed',v===a.mode?'true':'false');row.append(b);}
+   panel.append(row);
+  }
+  if(key==='auditoria'){
+   panel.append(table([['Fecha',r=>fmt(r.created_at)],['Usuario',r=>r.actor||'Sistema'],['Evento',r=>r.event_type.replace('privacy_center_','').replace(/_/g,' ')],['Detalle',r=>r.detail]],d.audit||[],'Sin eventos de auditoría.'));
+  }
+ }
+ show('resumen');
 }
 // Configuración → Autorizaciones por equipo: apartados de cada categoría, excepción de datos y tipo de equipo de cada categoría.
 async function renderAuthorizationProfiles(root){const holder=el('div',undefined,'devauth');root.append(holder);

@@ -1470,7 +1470,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.cache_policy = 'public, max-age=86400'
                 return self.reply(200, preview.read_bytes(), 'image/png')
             return self.reply(404, {'error': 'Imagen no disponible.'})
-        files = {**{'/static/'+name:name for name in ('battery-widget.js','battery-widget.css','customer-device.js','customer-device.css','cre7.css','smart-links.css','notice-validation.js','notice-validation.css')}, '/static/label.css':'label.css','/static/tracking.css':'tracking.css','/static/design-tokens.css':'design-tokens.css','/static/public-identity.css':'public-identity.css','/static/public-identity.js':'public-identity.js','/static/licencias.css':'licencias.css','/static/licencias-5.css':'licencias-5.css','/static/app.css':'app.css','/static/app.js':'app.js','/static/i18n.js':'i18n.js','/static/service-picker.js':'service-picker.js','/static/licenses.js':'licenses.js','/static/inventory.js':'inventory.js','/static/sales.js':'sales.js','/static/reschedule.js':'reschedule.js','/static/form-validation.js':'form-validation.js','/static/appointments.js':'appointments.js','/static/pqrs.js':'pqrs.js','/static/pqrs-admin.js':'pqrs-admin.js','/static/adi-widget.js':'adi-widget.js','/static/adi-orb.js':'adi-orb.js','/static/ui-select.js':'ui-select.js','/static/ticket.css':'ticket.css','/static/phone-input.js':'phone-input.js','/static/phone-input.css':'phone-input.css','/static/libphonenumber-max.js':'libphonenumber-max.js','/static/seguimiento-a4.css':'seguimiento-a4.css','/static/portal.css':'portal.css','/static/ticket.js':'ticket.js','/static/quote.css':'quote.css','/static/quote-sign.js':'quote-sign.js','/static/quote-premium.css':'quote-premium.css','/static/quote-premium.js':'quote-premium.js','/static/echarts.min.js':'echarts.min.js','/static/logo-original.png':'logo-original.png',
+        files = {**{'/static/'+name:name for name in ('battery-widget.js','battery-widget.css','customer-device.js','customer-device.css','cre7.css','smart-links.css','notice-validation.js','notice-validation.css','privacy-center.js','privacy-center.css')}, '/static/label.css':'label.css','/static/tracking.css':'tracking.css','/static/design-tokens.css':'design-tokens.css','/static/public-identity.css':'public-identity.css','/static/public-identity.js':'public-identity.js','/static/licencias.css':'licencias.css','/static/licencias-5.css':'licencias-5.css','/static/app.css':'app.css','/static/app.js':'app.js','/static/i18n.js':'i18n.js','/static/service-picker.js':'service-picker.js','/static/licenses.js':'licenses.js','/static/inventory.js':'inventory.js','/static/sales.js':'sales.js','/static/reschedule.js':'reschedule.js','/static/form-validation.js':'form-validation.js','/static/appointments.js':'appointments.js','/static/pqrs.js':'pqrs.js','/static/pqrs-admin.js':'pqrs-admin.js','/static/adi-widget.js':'adi-widget.js','/static/adi-orb.js':'adi-orb.js','/static/ui-select.js':'ui-select.js','/static/ticket.css':'ticket.css','/static/phone-input.js':'phone-input.js','/static/phone-input.css':'phone-input.css','/static/libphonenumber-max.js':'libphonenumber-max.js','/static/seguimiento-a4.css':'seguimiento-a4.css','/static/portal.css':'portal.css','/static/ticket.js':'ticket.js','/static/quote.css':'quote.css','/static/quote-sign.js':'quote-sign.js','/static/quote-premium.css':'quote-premium.css','/static/quote-premium.js':'quote-premium.js','/static/echarts.min.js':'echarts.min.js','/static/logo-original.png':'logo-original.png',
                  '/favicon.ico':'favicon.ico','/static/favicon.ico':'favicon.ico','/static/favicon-16.png':'favicon-16.png','/static/favicon-32.png':'favicon-32.png','/static/logo-firma.png':'logo-firma.png','/static/favicon-48.png':'favicon-48.png',
                  '/apple-touch-icon.png':'apple-touch-icon.png','/apple-touch-icon-precomposed.png':'apple-touch-icon.png','/static/apple-touch-icon.png':'apple-touch-icon.png'}
         # Logotipos de marcas: solo nombres simples dentro de static/brands; si el archivo no existe la interfaz usa un icono genérico.
@@ -1559,6 +1559,14 @@ class Handler(BaseHTTPRequestHandler):
                 page='<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#060d19"><title>Novedades | Órdenes Pro</title><link rel="icon" href="/favicon.ico?v=2" sizes="48x48"><link rel="icon" type="image/png" sizes="16x16" href="/static/favicon-16.png?v=2"><link rel="icon" type="image/png" sizes="32x32" href="/static/favicon-32.png?v=2"><link rel="icon" type="image/png" sizes="48x48" href="/static/favicon-48.png?v=2"><link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png?v=2"><link rel="stylesheet" href="/static/app.css"></head><body data-page="conditions"><main class="conditions-document privacy-document changelog-document"><header><img src="/static/logo-original.png" alt="Logotipo oficial PC-DOCTOR" width="2826" height="2049"><div><span class="eyebrow">ÓRDENES PRO · PC-DOCTOR S.A.</span><h1>Novedades del sistema</h1></div></header><p class="conditions-version">Historial de versiones publicadas</p>'+''.join(parts)+'<footer><p><a href="/">Volver al inicio de sesión</a></p></footer></main></body></html>'
                 return self.reply(200,page,'text/html; charset=utf-8')
             if path == '/privacidad':
+                # Privacy Center 2.0: versión publicada o borrador base marcado. Sin la migración 149 se muestra el borrador base.
+                import privacy_center
+                return self.reply(200,privacy_center.render_page(privacy_center.public_view(c),corporate.settings()),'text/html; charset=utf-8')
+            if path == '/api/public/privacy':
+                import privacy_center
+                view=privacy_center.public_view(c)
+                return self.reply(200,{k:view[k] for k in ('version','title','published_at','draft','legal_review','content','history')})
+            if path == '/privacidad/v1.1':
                 company=corporate.settings();content=(ROOT/'templates'/'privacy.html').read_text()
                 for key,value in (('company',company['name']),('whatsapp',company['whatsapp']),('support_email',company['support_email'])):content=content.replace('{{'+key+'}}',html.escape(value,quote=True))
                 return self.reply(200,content,'text/html; charset=utf-8')
@@ -2170,6 +2178,18 @@ class Handler(BaseHTTPRequestHandler):
                 except order_battery.BatteryError as error:return self.reply(error.status,{'error':str(error)})
             # ADI Privacy Guard 2.0 · consultas de política, centro, alertas y ficha por orden.
             privacy_order_get=re.fullmatch(r'/api/orders/([0-9]{1,9})/privacy(?:/(audit|credentials|incidents|rights|history|links|alerts))?',path)
+            if path in ('/api/privacy/center','/api/privacy/center/events','/api/privacy/center/preferences'):
+                if user['role']!='administrador':
+                    return self.reply(403,{'error':'Solo administración consulta el Centro de Privacidad.'})
+                import privacy_center
+                query=parse_qs(urlsplit(self.path).query)
+                if path=='/api/privacy/center/events':
+                    try:offset=max(0,int(query.get('offset',['0'])[0]))
+                    except ValueError:offset=0
+                    return self.reply(200,privacy_center.list_events(c,event=query.get('event',[''])[0],q=query.get('q',[''])[0],offset=offset))
+                if path=='/api/privacy/center/preferences':
+                    return self.reply(200,privacy_center.list_preferences(c,purpose=query.get('purpose',[''])[0],q=query.get('q',[''])[0]))
+                return self.reply(200,privacy_center.dashboard(c,reception_now()))
             if path in ('/api/privacy','/api/privacy/policy','/api/privacy/dashboard','/api/privacy/alerts') or privacy_order_get:
                 if user['role'] not in ('administrador','tecnico'):
                     return self.reply(403,{'error':'Acceso no permitido.'})
@@ -4327,7 +4347,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(403, {'error':'Solicitud no autorizada.'})
             path = urlsplit(self.path).path
             workspace_post=bool(re.fullmatch(r'/api/orders/[0-9]+/workspace',path));quote_json=bool(re.fullmatch(r'/api/quotes/[0-9]+',path))
-            max_body=6200000 if re.fullmatch(r'/api/orders/[0-9]+/cancellation',path) else 1700000 if re.fullmatch(r'/api/catalog/[0-9]+/gallery',path) else 3700000 if path=='/api/public/pqrs/upload/part' else 65536 if path in ('/api/public/pqrs','/api/public/pqrs/reply') or re.fullmatch(r'/api/pqrs/[0-9]+',path) else 4200000 if re.fullmatch(r'/api/conditions/[0-9a-f]{32}/signed',path) else 2900000 if path=='/api/business-signature' else 3900000 if re.fullmatch(r'/api/orders/[0-9]+/followups',path) else 3700000 if re.fullmatch(r'/api/orders/[0-9]+/uploads',path) else 1600000 if path in ('/api/bank/statements/preview','/api/bank/statements/import') else 1500000 if path in ('/api/inventory/purchases/xml','/api/inventory/purchases/from-xml') else 1700000 if path in ('/api/cash/upload','/api/files/upload') else 65536 if path.startswith('/api/proformas') or path.startswith('/api/caja/') or re.fullmatch(r'/api/orders/[0-9]+/payments',path) or path=='/api/credit-notes' else 9000000 if path in ('/api/clients/import/preview','/api/clients/import/commit','/api/inventory/import/preview','/api/inventory/import/commit') else 200000 if path in ('/api/inventory/register','/api/invoicing/policies') else 1700000 if path=='/api/public/adi/listen' else 6000000 if path in ('/api/mail/send','/api/mail/draft') else 100000 if path in ('/api/conditions','/api/order-draft','/api/conditions/draft','/api/conditions/compare') else 3200000 if path in ('/api/licenses/new','/api/licenses/units','/api/licenses/units/bulk','/api/licenses/check','/api/licenses/products','/api/licenses/products/duplicate','/api/licenses/sales') or re.fullmatch(r'/api/licenses/sales/[0-9]+',path) else 1700000 if re.fullmatch(r'/api/orders/[0-9]+/photos',path) or path in ('/api/profile/photo','/api/mail/signature') or re.fullmatch(r'/api/catalog/[0-9]+/image',path) else (65536 if workspace_post or quote_json or path=='/api/mail/subject' else 16384)
+            max_body=6200000 if re.fullmatch(r'/api/orders/[0-9]+/cancellation',path) else 1700000 if re.fullmatch(r'/api/catalog/[0-9]+/gallery',path) else 3700000 if path=='/api/public/pqrs/upload/part' else 65536 if path in ('/api/public/pqrs','/api/public/pqrs/reply') or re.fullmatch(r'/api/pqrs/[0-9]+',path) else 4200000 if re.fullmatch(r'/api/conditions/[0-9a-f]{32}/signed',path) else 2900000 if path=='/api/business-signature' else 3900000 if re.fullmatch(r'/api/orders/[0-9]+/followups',path) else 3700000 if re.fullmatch(r'/api/orders/[0-9]+/uploads',path) else 1600000 if path in ('/api/bank/statements/preview','/api/bank/statements/import') else 1500000 if path in ('/api/inventory/purchases/xml','/api/inventory/purchases/from-xml') else 1700000 if path in ('/api/cash/upload','/api/files/upload') else 65536 if path.startswith('/api/proformas') or path.startswith('/api/caja/') or re.fullmatch(r'/api/orders/[0-9]+/payments',path) or path=='/api/credit-notes' else 9000000 if path in ('/api/clients/import/preview','/api/clients/import/commit','/api/inventory/import/preview','/api/inventory/import/commit') else 200000 if path in ('/api/inventory/register','/api/invoicing/policies') else 1700000 if path=='/api/public/adi/listen' else 6000000 if path in ('/api/mail/send','/api/mail/draft') else 100000 if path in ('/api/conditions','/api/order-draft','/api/conditions/draft','/api/conditions/compare') or re.fullmatch(r'/api/privacy/center/version(?:/[0-9]{1,9})?',path) else 3200000 if path in ('/api/licenses/new','/api/licenses/units','/api/licenses/units/bulk','/api/licenses/check','/api/licenses/products','/api/licenses/products/duplicate','/api/licenses/sales') or re.fullmatch(r'/api/licenses/sales/[0-9]+',path) else 1700000 if re.fullmatch(r'/api/orders/[0-9]+/photos',path) or path in ('/api/profile/photo','/api/mail/signature') or re.fullmatch(r'/api/catalog/[0-9]+/image',path) else (65536 if workspace_post or quote_json or path=='/api/mail/subject' else 16384)
             battery_post=re.fullmatch(r'/api/orders/([0-9]{1,9})/battery(/report)?',path)
             if battery_post:max_body=2_400_000 if not battery_post[2] else 1_350_000
             elif re.fullmatch(r'/api/orders/[0-9]{1,9}/adi-visual',path):max_body=1015000
@@ -4538,6 +4558,17 @@ class Handler(BaseHTTPRequestHandler):
                         if whatsapp_handoff.installed(c):whatsapp_handoff.request(c,conv['id'],reception_now(),'Solicitud desde el chat web',channel='web')
                     except Exception as error:print('web-handoff',type(error).__name__,flush=True)
                     return self.reply(200,{'ok':True,'mode':'human','state':'waiting'})
+                if path=='/api/public/privacy/request':
+                    # Privacy Center 2.0 · solicitud de derechos desde /privacidad. Límite por conexión; respuestas genéricas.
+                    import privacy_center
+                    ip=digest(self.client_address[0])
+                    if limited(c,'privacy-request-ip:'+ip,5,3600):return self.reply(429,{'error':'Demasiadas solicitudes. Intenta más tarde.'})
+                    try:
+                        result=privacy_center.public_request(c,data,reception_now(),self.client_address[0])
+                    except privacy_center.CenterError as error:
+                        return self.reply(error.status,{'error':str(error),'fields':error.fields})
+                    c.commit()
+                    return self.reply(201,result)
                 if path=='/api/public/pqrs' or path.startswith('/api/public/pqrs/'):
                     # 1.5.278 · PQRS públicas. Límites por conexión contra el abuso; los errores no revelan si una orden o un caso existen.
                     import pqrs
@@ -7573,6 +7604,28 @@ class Handler(BaseHTTPRequestHandler):
                     return self.reply(status,payload)
                 # ADI Privacy Guard 1.0 · mutaciones (autorizaciones, bóveda, derechos, incidencias).
                 privacy_post=re.fullmatch(r'/api/orders/([0-9]{1,9})/privacy(?:/(authorize|credential|incident|right|link))?',path)
+                center_post=re.fullmatch(r'/api/privacy/center/(version|mode|preference)(?:/([0-9]{1,9})(/publish)?)?',path)
+                if center_post:
+                    import privacy_center
+                    now=reception_now()
+                    try:
+                        kind,vid=center_post[1],center_post[2]
+                        if kind=='preference' and not vid:
+                            result={'ok':True,'preferences':privacy_center.record_preference(c,data,user,now)}
+                        elif kind=='mode' and not vid:
+                            result={'ok':True,'automation':privacy_center.set_mode(c,data,user,now)}
+                        elif kind=='version' and not vid:
+                            result={'ok':True,'version':privacy_center.create_draft(c,data,user,now)}
+                        elif kind=='version' and center_post[3]:
+                            result={'ok':True,'version':privacy_center.publish(c,int(vid),data,user,now)}
+                        elif kind=='version':
+                            result={'ok':True,'version':privacy_center.update_draft(c,int(vid),data,user,now)}
+                        else:
+                            return self.reply(404,{'error':'No encontrado.'})
+                    except privacy_center.CenterError as error:
+                        return self.reply(error.status,{'error':str(error),'fields':error.fields})
+                    audit(c,user['id'],'privacy_center_'+kind);c.commit()
+                    return self.reply(200,result)
                 privacy_admin=re.fullmatch(r'/api/privacy/(incident|right|alert)/([0-9]{1,9})',path)
                 if privacy_post or privacy_admin or path in ('/api/privacy/incident','/api/privacy/right','/api/privacy/alert'):
                     if user['role'] not in ('administrador','tecnico'):

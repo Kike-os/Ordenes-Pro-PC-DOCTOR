@@ -184,7 +184,28 @@ def handle(c, raw, signature, now, env=None):
                 # El historial guarda «[código de verificación]» y un resumen neutro, nunca el código ni los datos de la orden (también viaja a la IA).
                 turn = None
                 c.commit()  # la conversación y el registro de idempotencia quedan guardados: un fallo posterior solo deshace la solicitud
-                if staff:
+                # Privacy Center 2.0: botones del aviso y palabras PRIVACIDAD / MIS DATOS; aviso de privacidad al primer contacto o tras un
+                # cambio material (apagado por defecto). Un fallo aquí nunca interrumpe la atención.
+                privacy_turn = None
+                try:
+                    import privacy_center
+                    privacy_turn = privacy_center.inbound(c, number, msg, text, now)
+                    if privacy_turn is None:
+                        notice = privacy_center.send_notice(c, number, now, env)
+                        if notice:
+                            stamp_notice = wa.stamp(now)
+                            mid_notice = c.execute("INSERT INTO adi_messages(conversation_id,author,content,created_at) VALUES (?,'adi',?,?)",
+                                                   (conv['id'], notice['body'], stamp_notice)).lastrowid
+                            _receipt(lambda ms: ms.record_out(c, mid_notice, conv['id'], 'whatsapp', now, notice['provider']))
+                            c.commit()
+                except Exception as error:
+                    c.rollback()
+                    print('privacy-center', type(error).__name__, flush=True)
+                force_human = bool(privacy_turn and privacy_turn['human'])
+                my_data = bool(privacy_turn and privacy_turn.get('my_data'))
+                if privacy_turn and not force_human:
+                    turn = {'answer': privacy_turn['answer'], 'log_client': None, 'log_answer': None}
+                if staff and turn is None:
                     # Atención humana REAL: se confirma al cliente solo después de guardar la solicitud. Una queja o una espera larga también la crean.
                     level, labels, escalate = whatsapp_handoff.signals(c, text)
                     update_order = None
@@ -203,21 +224,27 @@ def handle(c, raw, signature, now, env=None):
                             c.rollback()
                             print('whatsapp-handoff', type(error).__name__, flush=True)
                             turn = {'answer': 'No pude registrar la solicitud de actualización en este momento. Inténtalo de nuevo en unos minutos.', 'log_client': None, 'log_answer': None}
-                    elif whatsapp_handoff.wants_human(text) or escalate:
+                    elif whatsapp_handoff.wants_human(text) or escalate or force_human:
                         try:
-                            row, created = whatsapp_handoff.request(c, conv['id'], now, 'Solicitud del cliente' if whatsapp_handoff.wants_human(text) else 'Escalada por ' + ', '.join(labels),
-                                                                    level, labels)
+                            reason = (privacy_turn['reason'] if force_human else
+                                      'Solicitud del cliente' if whatsapp_handoff.wants_human(text) else 'Escalada por ' + ', '.join(labels))
+                            row, created = whatsapp_handoff.request(c, conv['id'], now, reason, level, labels)
                             c.commit()
-                            turn = {'answer': whatsapp_handoff.confirmation(row, created), 'log_client': None, 'log_answer': None}
+                            answer_text = whatsapp_handoff.confirmation(row, created)
+                            if my_data:
+                                answer_text = privacy_center.MY_DATA_ANSWER % (answer_text, privacy_center.privacy_url())
+                            turn = {'answer': answer_text, 'log_client': None, 'log_answer': None}
                         except Exception as error:
                             c.rollback()
                             print('whatsapp-handoff', type(error).__name__, flush=True)
                             turn = {'answer': 'No pude registrar tu solicitud de atención en este momento. Por favor, inténtalo de nuevo en unos minutos o llámanos; '
                                               'no quiero decirte que te transferí sin haberlo hecho.', 'log_client': None, 'log_answer': None}
-                elif whatsapp_handoff.wants_human(text):
+                elif turn is None and (whatsapp_handoff.wants_human(text) or force_human):
                     # Sin la migración 116 no hay transferencia real: se dice con claridad, nunca se deja que la IA la «confirme».
-                    turn = {'answer': 'En este momento no puedo transferirte a un asesor por este chat. Por favor, comunícate con PC-DOCTOR S.A. por teléfono '
-                                      'o visítanos en el local; disculpa las molestias.', 'log_client': None, 'log_answer': None}
+                    no_transfer = ('En este momento no puedo transferirte a un asesor por este chat. Por favor, comunícate con PC-DOCTOR S.A. por teléfono '
+                                   'o visítanos en el local; disculpa las molestias.')
+                    turn = {'answer': privacy_center.MY_DATA_ANSWER % (no_transfer, privacy_center.privacy_url()) if my_data else no_transfer,
+                            'log_client': None, 'log_answer': None}
                 if turn is None:
                     try:
                         turn = whatsapp_identity.respond(c, conv['token_hash'], number, text, now, env)

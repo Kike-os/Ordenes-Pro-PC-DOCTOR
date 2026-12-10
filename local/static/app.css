@@ -15842,3 +15842,27 @@ body[data-page=dashboard] .ic-catalog td:is([data-label=Reservadas],[data-label=
 }
 .ic-sheet-tabs .inv-tab span{white-space:normal;text-align:center;line-height:1.2}
 
+/* Privacy Center 2.0 · panel administrativo en Seguridad → Privacidad y datos (acotado a .pc20). */
+.pc20{min-width:0;max-width:100%;margin:16px 0;padding:16px;border:1px solid #2c405c;border-radius:14px;background:#0b1626}
+.pc20-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.pc20-head h3{margin:0;font-size:17px}
+.pc20-mode{font-size:12px;padding:2px 10px;border-radius:999px;border:1px solid #2c405c;color:#9ab4d8}.pc20-mode-prueba{color:#fbbf24;border-color:#f59e0b66}.pc20-mode-activo{color:#34d399;border-color:#10b98166}
+.pc20-tabs{display:flex;gap:4px;margin:12px 0;overflow-x:auto;border-bottom:1px solid #223450;scrollbar-width:thin}
+.pc20-tab{flex:none;padding:8px 12px;border:0;border-bottom:2px solid transparent;background:none;color:#9ab4d8;font:inherit;font-size:14px;cursor:pointer}
+.pc20-tab[aria-selected=true]{color:#eef3ff;border-bottom-color:#5aa9e6}
+.pc20-tab:focus-visible,.pc20-panel:focus-visible{outline:2px solid #8bb8ff;outline-offset:2px}
+.pc20-panel{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-width:0}.pc20-panel h4{margin:6px 0 0}
+.pc20-filters{display:flex;gap:8px;flex-wrap:wrap}.pc20-filters input{flex:1 1 220px;min-width:0}.pc20-filters select{flex:0 1 220px;min-width:0}
+.pc20-table-wrap{overflow-x:auto;max-width:100%}
+.pc20-table{width:100%;border-collapse:collapse;font-size:13px}.pc20-table th,.pc20-table td{padding:7px 8px;border-bottom:1px solid #223450;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+.pc20-table th{color:#9ab4d8;font-weight:600;white-space:nowrap}
+.pc20-row-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.pc20-editor{display:grid;gap:10px;padding:14px;border:1px solid #2c405c;border-radius:12px;background:#0e1b2d}
+.pc20-editor label{display:grid;gap:4px;min-width:0}.pc20-editor .pc20-check{display:flex;gap:8px;align-items:flex-start}
+.pc20-editor [aria-invalid=true]{border-color:#f87171}
+.pc20-json{font-family:ui-monospace,Consolas,monospace;font-size:12px;min-height:220px}
+.pc20-msg{margin:0;color:#fca5a5;font-size:13px}
+:root[data-theme=light] .pc20{background:#fff;border-color:#d9e1ec}:root[data-theme=light] .pc20-editor{background:#f3f6fa;border-color:#d9e1ec}
+:root[data-theme=light] .pc20-tab{color:#55657c}:root[data-theme=light] .pc20-tab[aria-selected=true]{color:#0f1b2d;border-bottom-color:#14407a}
+:root[data-theme=light] .pc20-table th,:root[data-theme=light] .pc20-table td{border-color:#d9e1ec}
+@media (max-width:600px){.pc20{padding:12px}.pc20-table thead{display:none}.pc20-table tr{display:grid;padding:8px 0;border-bottom:1px solid #223450}.pc20-table td{display:grid;grid-template-columns:40% 1fr;gap:8px;border:0;padding:3px 4px}.pc20-table td::before{content:attr(data-label);color:#9ab4d8;font-weight:600}.pc20-table td[data-label=""]::before{content:none}.pc20-table td[data-label=""]{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){.pc20 *{transition:none!important;animation:none!important}}

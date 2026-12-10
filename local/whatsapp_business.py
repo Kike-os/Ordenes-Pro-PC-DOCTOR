@@ -1175,6 +1175,11 @@ def webhook(c, raw, signature, now, env=None):
         for change in entry.get('changes', []) or []:
             value = change.get('value', {}) or {}
             for st in value.get('statuses', []) or []:
+                try:  # Privacy Center 2.0: entregado/leído/fallido del aviso de privacidad, como eventos independientes e idempotentes
+                    import privacy_center
+                    changed += privacy_center.status(c, st, now)
+                except Exception as error:
+                    print('privacy-center status', type(error).__name__, flush=True)
                 try:  # Live Read Receipts: mensajes del centro de atención (ADI o asesor), enlazados por el id de WhatsApp
                     import message_status
                     err = (st.get('errors') or [{}])[0]
@@ -1235,6 +1240,12 @@ def webhook(c, raw, signature, now, env=None):
                     c.execute("INSERT INTO whatsapp_consents(phone,client_id,decision,source,detail,recorded_at,actor_id) VALUES (?,NULL,'rechazado','baja',?,?,NULL)",
                               (number, 'Mensaje del cliente: ' + _text(text, 60), stamp(now)))
                     changed += 1
+                if number and text and OPT_OUT.match(text):
+                    try:  # Privacy Center 2.0: la baja también revoca avisos y publicidad en las preferencias (sin duplicar)
+                        import privacy_center
+                        changed += privacy_center.record_optout(c, number, now)
+                    except Exception as error:
+                        print('privacy-center optout', type(error).__name__, flush=True)
     return changed
 
 

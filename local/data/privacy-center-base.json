@@ -1,0 +1,108 @@
+{
+  "version": "2.0",
+  "title": "Política de privacidad y protección de datos personales",
+  "draft_notice": "Borrador base pendiente de revisión jurídica y de validación de las prácticas reales de tratamiento. Mientras no se publique una versión aprobada, rige el aviso de privacidad v1.1.",
+  "lead": "En PC-DOCTOR S.A. tratamos tus datos personales con responsabilidad, solo para atender tus consultas y servicios técnicos, y conforme a la Ley Orgánica de Protección de Datos Personales del Ecuador (LOPDP) y su Reglamento General.",
+  "whatsapp_summary": "PC-DOCTOR S.A. usa tus datos solo para atender tus consultas y servicios técnicos. No usamos WhatsApp para publicidad sin tu autorización específica y nunca te pediremos contraseñas, códigos OTP ni datos bancarios por este medio. Puedes pedir acceso, rectificación, eliminación u oposición, y escribir BAJA para dejar de recibir avisos.",
+  "sections": [
+    {
+      "id": "declaracion",
+      "icon": "shield",
+      "title": "Declaración de privacidad",
+      "paragraphs": [
+        "El responsable del tratamiento de tus datos es PC-DOCTOR S.A., servicio técnico especializado. Para consultas sobre esta política o sobre tus datos puedes escribirnos a {{support_email}} o por WhatsApp al {{whatsapp}}.",
+        "Esta política explica qué datos recogemos cuando reservas una cita, registras una orden, presentas una solicitud o conversas con ADI, nuestra asistente virtual; para qué los usamos; con quién los compartimos y cómo puedes ejercer tus derechos."
+      ]
+    },
+    {
+      "id": "proteccion",
+      "icon": "lock",
+      "title": "Protección de datos personales",
+      "items": [
+        "Datos de identificación y contacto: nombre, teléfono o WhatsApp y, si decides indicarlos, correo electrónico y cédula o RUC.",
+        "Datos del servicio: tipo, marca, modelo y serie del equipo; descripción de la falla; diagnóstico; repuestos; número y estado de la orden; y fecha y hora de una cita.",
+        "Solicitudes y conversaciones: lo que escribes en una PQRS, en el chat o por WhatsApp, y la atención posterior de un asesor si la pides.",
+        "Datos técnicos mínimos: cookies necesarias para la sesión o el chat y registros de seguridad para prevenir abusos."
+      ],
+      "paragraphs": [
+        "Usamos los datos para gestionar citas, órdenes, repuestos, garantías, pagos y solicitudes; responder tus consultas; enviarte avisos del servicio que autorizaste; y mantener la seguridad del sistema. La base es la ejecución del servicio que solicitas, tu consentimiento cuando se requiere y el cumplimiento de obligaciones legales.",
+        "Conservamos los datos mientras dure el servicio y después por el plazo que exijan las obligaciones legales aplicables. Cuando dejan de ser necesarios se eliminan o se anonimizan.",
+        "Aplicamos medidas técnicas y organizativas: acceso por usuario y rol, sesiones protegidas, cifrado en tránsito (HTTPS), cifrado de credenciales temporales, registro de auditoría y minimización de datos."
+      ]
+    },
+    {
+      "id": "confidencialidad",
+      "icon": "tool",
+      "title": "Confidencialidad del servicio técnico",
+      "paragraphs": [
+        "El acceso técnico a tu equipo, la revisión de archivos, la copia de respaldo y el formateo son autorizaciones distintas: cada una se registra por separado en tu orden y solo se realiza la que autorizas.",
+        "El personal técnico accede únicamente a lo necesario para el diagnóstico y la reparación. No revisamos, copiamos ni compartimos tus archivos personales fuera de lo autorizado.",
+        "Si nos entregas una contraseña para la reparación, se guarda cifrada, con vencimiento y con registro de quién la consulta. Te recomendamos cambiarla al recibir tu equipo."
+      ]
+    },
+    {
+      "id": "whatsapp",
+      "icon": "chat",
+      "title": "Privacidad en WhatsApp Business",
+      "paragraphs": [
+        "Cuando nos escribes por WhatsApp, ADI te informa esta política la primera vez y de nuevo solo si hay un cambio importante. Leer el mensaje o no responder no significa que aceptes nada; elegir «Continuar atención» tampoco es una autorización publicitaria.",
+        "Los avisos automáticos de tu orden o cita solo se envían si los autorizaste. No usamos WhatsApp para publicidad sin una autorización específica y separada.",
+        "Para dejar de recibir avisos escribe BAJA o STOP. Escribe PRIVACIDAD para recibir un resumen de esta política o MIS DATOS para que un asesor atienda tu solicitud sobre tus datos.",
+        "Nunca te pediremos por WhatsApp contraseñas, códigos OTP, PIN ni datos bancarios o de tarjetas. Si alguien lo hace en nuestro nombre, no respondas y avísanos.",
+        "Para transmitir los mensajes compartimos con Meta Platforms, Inc. (WhatsApp) el número y el contenido de cada mensaje, y recibimos sus estados de entrega. Este proveedor puede procesar los datos fuera del Ecuador conforme a sus propias políticas."
+      ]
+    },
+    {
+      "id": "ia",
+      "icon": "spark",
+      "title": "Uso responsable de inteligencia artificial",
+      "paragraphs": [
+        "ADI es una asistente virtual, no una persona. Siempre se identifica como tal y puedes pedir la atención de un asesor humano en cualquier momento.",
+        "ADI responde preguntas de privacidad solo con esta política publicada. No da asesoría legal, no inventa normas y nunca revela información de otros clientes. Las consultas sobre una orden requieren verificar tu identidad.",
+        "Para redactar respuestas, el texto de la conversación puede ser procesado por un proveedor de inteligencia artificial que actúa por nuestra cuenta y puede estar fuera del Ecuador. No enviamos contraseñas ni credenciales a ese proveedor y no usamos tus datos para decisiones automatizadas que produzcan efectos jurídicos sobre ti."
+      ]
+    },
+    {
+      "id": "derechos",
+      "icon": "user",
+      "title": "Derechos de los titulares",
+      "items": [
+        "Acceso: saber qué datos tuyos tratamos.",
+        "Rectificación y actualización: corregir datos inexactos o incompletos.",
+        "Eliminación: pedir que se eliminen cuando ya no sean necesarios.",
+        "Oposición: oponerte a un tratamiento determinado.",
+        "Portabilidad: recibir tus datos en un formato estructurado.",
+        "Suspensión del tratamiento y retiro del consentimiento en cualquier momento."
+      ],
+      "paragraphs": [
+        "Ejercer tus derechos es gratuito. Podremos pedirte información para confirmar tu identidad antes de responder. Si consideras que tu solicitud no fue atendida, puedes acudir a la Superintendencia de Protección de Datos Personales."
+      ]
+    },
+    {
+      "id": "preferencias",
+      "icon": "bell",
+      "title": "Preferencias de comunicaciones",
+      "items": [
+        "Avisos del servicio: estado de tu orden, cita, repuesto o garantía, solo con tu autorización.",
+        "Comunicaciones publicitarias: solo con una autorización específica, separada y revocable. Sin ella no te enviamos publicidad.",
+        "Puedes cambiar tus preferencias escribiendo BAJA o STOP, en nuestro local o mediante una solicitud de privacidad."
+      ]
+    },
+    {
+      "id": "solicitudes",
+      "icon": "inbox",
+      "title": "Solicitudes de privacidad",
+      "paragraphs": [
+        "Usa el formulario de esta página para ejercer tus derechos. Recibirás un código de seguimiento. No incluyas contraseñas, datos bancarios ni documentos sensibles en el formulario: si necesitamos verificar tu identidad, te contactaremos."
+      ]
+    }
+  ],
+  "faq": [
+    {"q": "¿Leer el mensaje de bienvenida significa que acepto algo?", "a": "No. Leer el mensaje o no responder nunca se interpreta como consentimiento."},
+    {"q": "¿«Continuar atención» me suscribe a publicidad?", "a": "No. Solo continúa la conversación. La publicidad requiere una autorización específica y separada."},
+    {"q": "¿Cómo dejo de recibir mensajes?", "a": "Escribe BAJA o STOP por WhatsApp. Tu decisión queda registrada y se respeta."},
+    {"q": "¿ADI es una persona?", "a": "No. ADI es la asistente virtual de PC-DOCTOR S.A. Puedes pedir un asesor humano cuando quieras."},
+    {"q": "¿Me pedirán contraseñas o códigos por WhatsApp?", "a": "Nunca. No solicitamos contraseñas, códigos OTP ni datos bancarios por WhatsApp."},
+    {"q": "¿Cuánto tarda una solicitud de privacidad?", "a": "La atendemos dentro del plazo que fija la ley. El código de seguimiento te permite consultarla con nuestro personal."}
+  ]
+}
