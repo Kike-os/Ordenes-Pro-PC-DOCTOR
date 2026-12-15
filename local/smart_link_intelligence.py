@@ -20,10 +20,42 @@ EVENTS = {
 }
 
 
+FIELDS = (('name', 'el nombre del cliente'), ('identification', 'la cédula o RUC'), ('phone', 'el teléfono'), ('email', 'el correo'),
+          ('address', 'la dirección'), ('serial', 'el número de serie'), ('problem', 'el texto de la falla registrada'))
+
+
 def _private(c, oid):
+    """Datos del cliente que nunca deben aparecer en la página pública: [(tipo legible, valor)]. El valor no sale de este módulo."""
     row = c.execute('SELECT cl.name,cl.identification,cl.phone,cl.email,cl.address,d.serial,o.problem FROM orders o '
                     'JOIN devices d ON d.id=o.device_id JOIN clients cl ON cl.id=d.client_id WHERE o.id=?', (oid,)).fetchone()
-    return [str(value).strip() for value in row if value and len(str(value).strip()) >= 5] if row else []
+    if not row:
+        return []
+    return [(label, str(row[key]).strip()) for key, label in FIELDS if row[key] and len(str(row[key]).strip()) >= 5]
+
+
+def _where(data, value):
+    """Parte de la página donde aparece el dato (sin el dato): seguimiento con su fecha, equipo, archivos o repuestos."""
+    import json
+    needle = value.casefold()
+    for update in (data or {}).get('updates') or []:
+        if needle in html.unescape(' '.join(str(update.get(k) or '') for k in ('label', 'message'))).casefold():
+            return 'un seguimiento visible para el cliente' + (' (%s)' % update['at'] if update.get('at') else '')
+    if needle in str((data or {}).get('device') or '').casefold():
+        return 'los datos del equipo'
+    if needle in json.dumps((data or {}).get('files') or [], ensure_ascii=False).casefold():
+        return 'el nombre o la descripción de un archivo visible'
+    if needle in json.dumps((data or {}).get('parts') or [], ensure_ascii=False).casefold():
+        return 'el seguimiento de repuestos'
+    return 'otra sección de la página pública'
+
+
+def _exposure_text(found):
+    """Texto de la incidencia: qué tipo de dato y dónde, nunca el dato."""
+    if not found:
+        return 'La página pública podría mostrar datos del cliente.'
+    parts = ['%s en %s' % (label, where) for label, where in found]
+    return ('La página pública muestra ' + '; '.join(parts) + '. Edita ese contenido o márcalo como no visible para el cliente; '
+            'si el dato no es personal (por ejemplo, una falla genérica), descarta la alerta con una nota.')
 
 
 def _qr_ok(content):
@@ -59,10 +91,19 @@ def validate(c, oid):
     check('qr', lambda: order_tracking.legacy_url(token).endswith('/s/' + token) and _qr_ok(order_tracking.legacy_url(token)),
           'No se pudo generar el código QR del enlace.')
 
+    found = []
+
     def private():
-        page = html.unescape(order_tracking.public_page(order_tracking.lookup(c, token), token)).casefold()
-        return not any(value.casefold() in page for value in _private(c, oid))
+        data = order_tracking.lookup(c, token)
+        page = html.unescape(order_tracking.public_page(data, token)).casefold()
+        for label, value in _private(c, oid):
+            if value.casefold() in page:
+                found.append((label, _where(data, value)))
+        return not found
     check('private', private, 'La página pública podría mostrar datos del cliente.')
+    for item in issues:
+        if item['key'] == 'private':
+            item['text'] = _exposure_text(found)
     return {'state': 'activo', 'checks': checks, 'issues': issues, 'link_id': rows[0]['id']}
 
 

@@ -73,6 +73,21 @@ class SmartLinkIntelligenceTests(Base):
             self.assertEqual([tuple(row) for row in alerts], [('smart_link_exposure', 'high')])
             self.assertEqual(c.execute("SELECT COUNT(*) FROM audit WHERE action='smart_link_issue'").fetchone()[0], 1)
 
+    def test_exposure_names_the_data_type_and_place_without_the_value(self):
+        self.prepare()
+        got = self.request('/api/orders/%d/followups' % self.oid, {'kind': 'diagnostico', 'client_message': 'Hola Cliente ficticio, tu equipo está en revisión.',
+                                                                    'client_visible': '1'}, cookie=self.cookie, csrf=self.csrf)
+        self.assertEqual(got['status'], 201, got['body'])
+        data = self.report()
+        issue = next(item for item in data['issues'] if item['key'] == 'private')
+        self.assertIn('el nombre del cliente en un seguimiento visible para el cliente', issue['text'])
+        self.assertNotIn('Cliente ficticio', issue['text'])
+        self.assertNotIn('SERIE-PRIVADA-9', str(data))
+        with app.connect() as c:
+            detail = c.execute("SELECT detail FROM privacy_security_alerts WHERE alert_type='smart_link_exposure'").fetchone()[0]
+        self.assertIn('el nombre del cliente', detail)
+        self.assertNotIn('Cliente ficticio', detail)
+
     def test_check_failure_is_never_shown_as_protected(self):
         self.prepare()
         with patch.object(intelligence, '_qr_ok', side_effect=RuntimeError('fallo ficticio')):
