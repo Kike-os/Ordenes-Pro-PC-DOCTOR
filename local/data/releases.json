@@ -8,6 +8,24 @@
   },
   "releases": [
     {
+      "version": "1.29.1",
+      "date": "2026-12-14T20:15:12-05:00",
+      "type": "patch",
+      "status": "publicada",
+      "summary": "Alerta de enlace público de Privacy Guard más clara: indica el tipo de dato y dónde aparece",
+      "changes": {
+        "features": [],
+        "improvements": [],
+        "fixes": [
+          "Privacy Guard: la alerta «Posible exposición de datos en un enlace público» ahora indica qué tipo de dato del cliente aparece y dónde (por ejemplo, el nombre en un seguimiento visible y su fecha), sin mostrar el dato"
+        ],
+        "security": [],
+        "performance": []
+      },
+      "published_by": "Kike-os",
+      "authorized_by": "Kike-os"
+    },
+    {
       "version": "1.29.0",
       "date": "2026-12-10T09:04:50-05:00",
       "type": "minor",

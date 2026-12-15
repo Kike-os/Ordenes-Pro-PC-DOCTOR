@@ -4,6 +4,14 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.29.1 — 2026-12-14 20:15 (UTC-05:00)
+
+Alerta de enlace público de Privacy Guard más clara: indica el tipo de dato y dónde aparece
+
+### Errores corregidos
+
+- Privacy Guard: la alerta «Posible exposición de datos en un enlace público» ahora indica qué tipo de dato del cliente aparece y dónde (por ejemplo, el nombre en un seguimiento visible y su fecha), sin mostrar el dato
+
 ## v1.29.0 — 2026-12-10 09:04 (UTC-05:00)
 
 PC-DOCTOR Privacy Center 2.0: Centro de Privacidad público, aviso de privacidad por WhatsApp y panel de privacidad
