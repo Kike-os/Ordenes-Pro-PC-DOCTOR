@@ -253,18 +253,30 @@ def _fmt(value):
 
 
 # ---- Avisos al cliente ----
-def message(order, ext, kind='otorgada', stage=0):
+def message(order, ext, kind='otorgada', stage=0, extras=None):
+    """Aviso de prórroga con datos organizados y botones de la plantilla institucional (Permanencia 4.0). No anuncia cargos."""
+    extras = extras or {}
     device = ' '.join(x for x in (order.get('brand') or '', order.get('model') or '') if x) or 'su equipo'
     when = _fmt(ext['new_due'])
+    facts = ['Orden: ' + order['code'], 'Equipo: ' + device]
+    if ext.get('previous_due'):
+        facts.append('Plazo anterior: ' + _fmt(ext['previous_due']))
+    facts.append('Nuevo plazo de retiro: ' + when + ' (inclusive)')
     if kind == 'otorgada':
         lines = ['Estimado/a ' + order['client'] + ':', '', 'Le informamos que ampliamos el plazo para retirar ' + device + ', registrado con la orden ' + order['code'] +
-                 '. El nuevo plazo es hasta el ' + when + ' (inclusive).', '', 'Si ya coordinó el retiro, puede ignorar este mensaje.']
+                 '. El nuevo plazo es hasta el ' + when + ' (inclusive).', '', *facts]
         subject = 'PC-DOCTOR S.A. | Prórroga del plazo de retiro — Orden N.º ' + order['code']
+        closing = 'Si ya coordinó el retiro, puede ignorar este mensaje.'
     else:
         lines = ['Estimado/a ' + order['client'] + ':', '', 'Le recordamos que el plazo ampliado para retirar ' + device + ' (orden ' + order['code'] + ') vence el ' + when +
-                 ('' if stage <= 0 else ' (en %d día%s)' % (stage, '' if stage == 1 else 's')) + '.', '', 'Le agradecemos comunicarse con nosotros para coordinar el retiro.']
+                 ('' if stage <= 0 else ' (en %d día%s)' % (stage, '' if stage == 1 else 's')) + '.', '', *facts]
         subject = 'PC-DOCTOR S.A. | Recordatorio del plazo de retiro — Orden N.º ' + order['code']
-    lines += ['', 'Atentamente,', '', 'Departamento de Servicio Técnico', 'PC-DOCTOR S.A.']
+        closing = 'Le agradecemos comunicarse con nosotros para coordinar el retiro.'
+    if extras.get('tracking'):
+        lines += ['', '[Consultar mi orden](' + extras['tracking'] + ')']
+    if extras.get('whatsapp'):
+        lines += ['', '[Coordinar el retiro](' + extras['whatsapp'] + ')']
+    lines += ['', closing, '', 'Atentamente,', '', 'Departamento de Servicio Técnico', 'PC-DOCTOR S.A.']
     return subject, '\n'.join(lines)
 
 
@@ -309,7 +321,8 @@ def send_mail(c, notice_id, now, deliver):
     row = dict(c.execute('SELECT * FROM order_extension_notices WHERE id=?', (notice_id,)).fetchone())
     ext = dict(c.execute('SELECT * FROM order_extensions WHERE id=?', (row['extension_id'],)).fetchone())
     order = _order(c, row['order_id'])
-    subject, body = message(order, ext, row['kind'], row['stage'])
+    import stay_reminders
+    subject, body = message(order, ext, row['kind'], row['stage'], stay_reminders.links(c, row['order_id']))
     try:
         ref = deliver(row['recipient'], subject, body, row['order_id'])
         c.execute("UPDATE order_extension_notices SET status='enviado',detail='',message_ref=?,updated_at=? WHERE id=?", (str(ref or '')[:200], now.isoformat(timespec='seconds'), notice_id))

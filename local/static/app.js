@@ -3768,7 +3768,7 @@ function orderActionIcon(kind){
 }
 function renderOrderCards(root,rows){
  root.className='order-table-wrap';const table=el('table',undefined,'order-table');table.setAttribute('aria-label','Órdenes de Reparación');const head=el('thead'),heading=el('tr');const titles=['Orden','Cliente','Estado','Ingreso','Permanencia en taller','Técnico responsable','Acciones'];for(const title of titles){const th=el('th',title);th.scope='col';heading.append(th);}head.append(heading);table.append(head);const body=el('tbody');
- for(const row of rows){const tr=el('tr');const identity=el('td');const view=button(displayCode(row),()=>go('orders',new URLSearchParams({id:String(row.id)})),'order-code-link');{const who=el('span',undefined,'order-identity-text');who.append(view,el('small',[row.brand,row.model].filter(Boolean).join(' ')||'Equipo sin especificar'));identity.classList.add('order-identity');identity.append(deviceIcon(row.type),who);}const status=el('td'),badge=orderBadge(row.status_code,row.status,row.id);if(statusGlyphs[row.status_code]){badge.classList.add('status-icon');badge.prepend(systemIcon(statusGlyphs[row.status_code]));}status.append(badge);{const money=financeBadge(row.finance);if(money)status.append(money);}const date=el('td',formatOrderDate(row.created_at*1000));const actions=el('td'),group=el('div',undefined,'order-row-actions');const see=button('',()=>go('orders',new URLSearchParams({id:String(row.id)})),'primary order-view-action');see.append(systemIcon('M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0 M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z'),el('span','Ver orden'));see.setAttribute('aria-label','Ver orden '+displayCode(row));const ticket=documentAction('Ticket','print','/api/orders/'+row.id+'/thermal.pdf');ticket.title='Imprimir ticket';ticket.setAttribute('aria-label','Imprimir ticket de '+displayCode(row));group.append(see,ticket,orderActionsMenu(row));actions.append(group);const stayed=el('td',undefined,'order-stay-cell');stayed.append(stayMeter(row.stay));tr.append(identity,el('td',row.client),status,date,stayed,el('td',row.responsible||'Sin asignar'),actions);titles.forEach((label,index)=>tr.children[index].dataset.label=label);body.append(tr);}
+ for(const row of rows){const tr=el('tr');const identity=el('td');const view=button(displayCode(row),()=>go('orders',new URLSearchParams({id:String(row.id)})),'order-code-link');{const who=el('span',undefined,'order-identity-text');who.append(view,el('small',[row.brand,row.model].filter(Boolean).join(' ')||'Equipo sin especificar'));identity.classList.add('order-identity');identity.append(deviceIcon(row.type),who);}const status=el('td'),badge=orderBadge(row.status_code,row.status,row.id);if(statusGlyphs[row.status_code]){badge.classList.add('status-icon');badge.prepend(systemIcon(statusGlyphs[row.status_code]));}status.append(badge);{const money=financeBadge(row.finance);if(money)status.append(money);}const date=el('td',formatOrderDate(row.created_at*1000));const actions=el('td'),group=el('div',undefined,'order-row-actions');const see=button('',()=>go('orders',new URLSearchParams({id:String(row.id)})),'primary order-view-action');see.append(systemIcon('M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0 M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z'),el('span','Ver orden'));see.setAttribute('aria-label','Ver orden '+displayCode(row));const ticket=documentAction('Ticket','print','/api/orders/'+row.id+'/thermal.pdf');ticket.title='Imprimir ticket';ticket.setAttribute('aria-label','Imprimir ticket de '+displayCode(row));group.append(see,ticket,orderActionsMenu(row));actions.append(group);const stayed=el('td',undefined,'order-stay-cell');stayed.append(stayMeter(row.stay,'compact',{id:row.id,code:displayCode(row)}));tr.append(identity,el('td',row.client),status,date,stayed,el('td',row.responsible||'Sin asignar'),actions);titles.forEach((label,index)=>tr.children[index].dataset.label=label);body.append(tr);}
  table.append(body);root.append(table);
 }
 // Permanencia en taller: el servidor envía la fecha de ingreso, el plazo y el nivel; los días se recalculan cada minuto
@@ -3776,33 +3776,94 @@ function renderOrderCards(root,rows){
 const stayGlyphs={ok:'M21.801 10A10 10 0 1 1 17 3.335 M9 11l3 3L22 4',notice:'M12 6v6l4 2 M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z',near:'M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z M12 9v4 M12 17h.01',overdue:'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z M12 8v4 M12 16h.01'};
 const stayLabels={ok:'Dentro del plazo',notice:'Recordatorio preventivo',near:'Próximo al vencimiento',overdue:'Plazo administrativo vencido'};
 // 1.5.294: con prórroga vigente el nivel lo calcula el servidor por fecha (día límite completo, Ecuador).
+// Permanencia en taller · Enterprise Premium Compact 4.0. El servidor envía ingreso, plazo, niveles y fecha límite; aquí solo se
+// recalculan días y horas con esas fechas (un único temporizador por minuto para todos los indicadores). El nivel y la etiqueta
+// salen de los tramos configurados (Configurar plazo), no del porcentaje restante: así «Atención» ya no contradice la configuración.
 function stayNow(info){
  if(!info||info.closed||info.extended_to)return info;const seconds=Math.max(0,Math.floor((Date.now()-new Date(info.started_at).getTime())/1000));if(!Number.isFinite(seconds))return info;
  const days=Math.floor(seconds/86400),step=info.thresholds||{},level=days>=info.limit?'overdue':days>=(step.near??Infinity)?'near':days>=(step.notice??Infinity)?'notice':'ok';
  return {...info,days,hours:Math.floor(seconds%86400/3600),remaining:Math.max(0,info.limit-days),exceeded:Math.max(0,days-info.limit),percent:Math.min(100,Math.round(seconds*100/(info.limit*86400))),level,label:stayLabels[level]};
 }
 function plural(count,one,many){return count+' '+(count===1?one:many);}
+const STAY_LIVE=new Set();let stayTimer=null;
+function stayTick(){if(document.hidden)return;for(const node of STAY_LIVE){if(!node.isConnected){STAY_LIVE.delete(node);continue;}paintStay(node);}if(!STAY_LIVE.size){clearInterval(stayTimer);stayTimer=null;}}
+const stayFmt=(iso,time=true)=>{const ms=Date.parse(iso);if(!Number.isFinite(ms))return '—';return new Intl.DateTimeFormat('es-EC',Object.assign({timeZone:'America/Guayaquil',day:'2-digit',month:'short',year:'numeric'},time?{hour:'2-digit',minute:'2-digit'}:{})).format(new Date(ms)).replace('.','');};
+// Segmentos de la barra: cada uno es una porción igual del plazo, coloreada según el tramo configurado al que pertenece.
+function staySegments(now,count){const bar=el('span',undefined,'stay-pro-bar');bar.setAttribute('aria-hidden','true');const step=now.thresholds||{},limit=Math.max(1,now.limit||1);
+ const filled=now.closed?count:Math.min(count,Math.ceil((now.percent||0)*count/100));
+ for(let i=0;i<count;i++){const day=(i+0.5)*limit/count,zone=now.level==='overdue'?'overdue':day>=(step.near??Infinity)?'near':day>=(step.notice??Infinity)?'notice':'ok';const seg=el('i');seg.dataset.zone=zone;if(i<filled)seg.dataset.on='true';bar.append(seg);}
+ return bar;}
 function paintStay(node){
- // Mission Control Compact: plazo de retiro con la fecha de ingreso real y el límite (o la prórroga, día completo de Ecuador). Entregada: fija.
  const info=node.stayInfo;node.replaceChildren();if(!info){node.dataset.level='none';node.append(el('span','Sin fecha de ingreso','order-stay-empty'));return;}
- const now=stayNow(info);node.dataset.level=now.level||'none';node.dataset.closed=String(!!info.closed);node.dataset.extended=String(!!info.extended_to);
- const start=Date.parse(info.started_at),end=info.extended_to?mctbTime(info.extended_to,true):start+info.limit*86400000,size=node.dataset.size||'compact';
- node.append(info.closed?mcTimeBar({title:'Permanencia en taller',size,frozen:{label:'Entregado'+(now.exceeded?' · '+plural(now.exceeded,'día','días')+' sobre el plazo':''),tone:'idle',counter:plural(now.days||0,'día','días')},note:'Plazo de '+info.limit+' días'})
-  :mcTimeBar({title:info.extended_to?'Plazo de retiro · prórroga':'Plazo de retiro',size,start:info.started_at,end,endLabel:'Plazo hasta',expiredText:'Vencido hace'}));}
-function stayMeter(info,size='compact'){const node=el('div',undefined,'order-stay');node.dataset.size=size;node.stayInfo=info;paintStay(node);return node;}
+ const now=stayNow(info),size=node.dataset.size||'compact';node.dataset.level=info.closed?'closed':now.level||'none';node.dataset.closed=String(!!info.closed);node.dataset.extended=String(!!info.extended_to);
+ const label=info.closed?'Entregado':now.label||stayLabels[now.level]||'',elapsed=now.days+' d '+String(now.hours||0).padStart(2,'0')+' h';
+ const side=info.closed?(now.exceeded?'+'+now.exceeded+' d sobre el plazo':'Dentro del plazo'):now.level==='overdue'?'+'+now.exceeded+' d vencido':'Restan '+now.remaining+' d';
+ const trigger=el(node.stayCtx?'button':'div',undefined,'stay-pro-trigger');if(node.stayCtx){trigger.type='button';trigger.setAttribute('aria-haspopup','dialog');trigger.setAttribute('aria-expanded','false');}
+ const top=el('span',undefined,'stay-pro-top'),ico=el('span',undefined,'stay-pro-icon');ico.setAttribute('aria-hidden','true');ico.append(systemIcon(info.closed?'M20 6 9 17l-5-5':stayGlyphs[now.level]||stayGlyphs.ok));
+ top.append(ico,el('b',elapsed,'stay-pro-count'),el('small',info.closed?'Plazo '+info.limit+' d':Math.min(100,now.percent||0)+' %','stay-pro-pct'));
+ const foot=el('span',undefined,'stay-pro-foot');foot.append(el('span',label,'stay-pro-label'),el('small',side,'stay-pro-side'));
+ trigger.append(top,staySegments(now,size==='compact'?12:20),foot);
+ const text='Permanencia en taller: '+plural(now.days,'día','días')+' y '+plural(now.hours||0,'hora','horas')+'. '+label+'. '+side+'.';trigger.setAttribute('aria-label',text+(node.stayCtx?' Abrir detalle de permanencia.':''));if(!node.stayCtx)trigger.setAttribute('role','img');
+ node.append(trigger);
+ if(node.stayCtx){trigger.addEventListener('click',event=>{event.stopPropagation();stayPopover(node,trigger,true);});
+  trigger.addEventListener('mouseenter',()=>{if(matchMedia('(hover:hover) and (pointer:fine)').matches){clearTimeout(node.hoverTimer);node.hoverTimer=setTimeout(()=>stayPopover(node,trigger,false),350);}});
+  trigger.addEventListener('mouseleave',()=>{clearTimeout(node.hoverTimer);if(STAY_POP.node===node&&!STAY_POP.pinned)setTimeout(()=>{if(STAY_POP.node===node&&!STAY_POP.pinned&&!STAY_POP.box?.matches(':hover'))stayPopClose(false);},200);});}
+ if(!info.closed&&!info.extended_to){STAY_LIVE.add(node);if(!stayTimer)stayTimer=setInterval(stayTick,60000);}
+}
+// Panel informativo: uno solo a la vez, fuera de la tabla (posición fija) para no desplazar filas ni columnas. Escape lo cierra.
+const STAY_POP={box:null,node:null,trigger:null,pinned:false};
+function stayPopClose(focus=true){const {box,trigger}=STAY_POP;if(box)box.remove();if(trigger){trigger.setAttribute('aria-expanded','false');if(focus)trigger.focus();}Object.assign(STAY_POP,{box:null,node:null,trigger:null,pinned:false});
+ document.removeEventListener('keydown',stayPopKey,true);document.removeEventListener('pointerdown',stayPopOutside,true);window.removeEventListener('scroll',stayPopScroll,true);}
+function stayPopKey(event){if(event.key==='Escape'&&STAY_POP.box){event.preventDefault();event.stopPropagation();stayPopClose(true);}}
+function stayPopOutside(event){if(STAY_POP.box&&!STAY_POP.box.contains(event.target)&&!STAY_POP.trigger?.contains(event.target))stayPopClose(false);}
+function stayPopScroll(event){if(STAY_POP.box&&!STAY_POP.box.contains(event.target))stayPopClose(false);}
+function stayPopover(node,trigger,pin){
+ if(STAY_POP.node===node){if(pin&&!STAY_POP.pinned){STAY_POP.pinned=true;STAY_POP.box.focus();return;}if(pin){stayPopClose(true);return;}return;}
+ stayPopClose(false);const info=node.stayInfo,now=stayNow(info),ctx=node.stayCtx||{};
+ const box=el('div',undefined,'stay-pro-pop');box.id='stay-pro-pop';box.setAttribute('role','dialog');box.setAttribute('aria-label','Permanencia en taller de la orden '+(ctx.code||''));box.tabIndex=-1;box.dataset.level=node.dataset.level;
+ const head=el('div',undefined,'stay-pro-pop-head');head.append(el('strong','Permanencia · '+(ctx.code||'Orden')),el('span',info.closed?'Entregado':now.label,'stay-pro-chip'));
+ const close=button('',()=>stayPopClose(true),'stay-pro-x');close.setAttribute('aria-label','Cerrar');close.append(systemIcon('M18 6 6 18 M6 6l12 12'));head.append(close);box.append(head);
+ const dl=el('dl',undefined,'stay-pro-facts'),fact=(k,v)=>{if(v==null||v==='')return;const r=el('div');r.append(el('dt',k),el('dd',String(v)));dl.append(r);};
+ fact('Ingreso',stayFmt(info.started_at));fact('Tiempo total',plural(now.days,'día','días')+' y '+plural(now.hours||0,'hora','horas'));fact('Días transcurridos',String(now.days));
+ if(info.closed){fact('Entrega',stayFmt(info.ended_at));fact('Días sobre el plazo',now.exceeded?String(now.exceeded):'Ninguno');}
+ else{fact(now.exceeded?'Días excedidos':'Días restantes',String(now.exceeded||now.remaining));fact('Fecha límite de retiro',info.extended_to?extDay(info.extended_to)+' (prórroga, día completo)':stayFmt(info.deadline_at));fact('Plazo consumido',Math.min(100,now.percent||0)+' % de '+plural(info.limit,'día','días'));}
+ fact('Estado',info.closed?'Entregado':now.label);fact('Prórroga',info.extended_to?'Vigente hasta '+extDay(info.extended_to)+' (plazo original '+info.original_limit+' d)':'Sin prórroga vigente');
+ const last=info.last_notice;fact('Última notificación',last?last.name+' · '+last.result_label+' · '+stayFmt(last.at):'Sin avisos registrados');
+ if(info.next_notice)fact('Próxima notificación',info.next_notice.label);
+ box.append(dl);
+ const actions=el('div',undefined,'stay-pro-actions'),open=()=>{stayPopClose(false);go('orders',new URLSearchParams({id:String(ctx.id)}));};
+ const history=button('Ver historial',open,'secondary');const report=el('a','Informe de permanencia','secondary');report.href='/api/orders/'+ctx.id+'/stay.pdf';report.target='_blank';report.rel='noopener noreferrer';
+ actions.append(history,report);if(admin()&&!info.closed)actions.append(button('Gestionar prórroga',open,'secondary'));box.append(actions);
+ box.append(el('small','Superar el plazo solo genera avisos: el estado de la orden nunca cambia por sí solo.','stay-pro-note'));
+ box.addEventListener('mouseleave',()=>{if(!STAY_POP.pinned)setTimeout(()=>{if(STAY_POP.box===box&&!STAY_POP.pinned&&!trigger.matches(':hover'))stayPopClose(false);},200);});
+ const w=Math.min(320,innerWidth-16);box.style.width=w+'px';document.body.append(box);const r=trigger.getBoundingClientRect(),hgt=box.offsetHeight;
+ box.style.left=Math.max(8,Math.min(r.left,innerWidth-w-8))+'px';box.style.top=(r.bottom+8+hgt>innerHeight&&r.top-8-hgt>0?r.top-8-hgt:Math.min(r.bottom+8,Math.max(8,innerHeight-hgt-8)))+'px';
+ Object.assign(STAY_POP,{box,node,trigger,pinned:pin});trigger.setAttribute('aria-expanded','true');trigger.setAttribute('aria-controls',box.id);
+ document.addEventListener('keydown',stayPopKey,true);document.addEventListener('pointerdown',stayPopOutside,true);window.addEventListener('scroll',stayPopScroll,true);if(pin)box.focus();}
+function stayMeter(info,size='compact',ctx=null){const node=el('div',undefined,'order-stay stay-pro');node.dataset.size=size;node.stayInfo=info;node.stayCtx=ctx;paintStay(node);return node;}
+const stayResult={sent:'Enviado',failed:'Fallido',processing:'En proceso'};
 function appendStay(root,order){
  const info=order.stay,section=el('section',undefined,'terms-evidence order-stay-card'),title=el('h3','Permanencia en taller');section.append(title);
  if(!info){section.append(el('p','La orden no tiene fecha de ingreso registrada.'));root.append(section);return;}
  section.append(stayMeter(info,'standard'));const list=el('dl',undefined,'order-stay-facts'),fact=(label,value)=>{const row=el('div');row.append(el('dt',label),el('dd',value));list.append(row);};
  fact('Ingreso',formatOrderDate(info.started_at));fact('Plazo administrativo',info.limit+' días naturales');
  if(info.closed){fact('Entrega',formatOrderDate(info.ended_at));fact('Tiempo total',plural(info.days,'día','días')+' y '+plural(info.hours,'hora','horas'));fact('Días sobre el plazo',info.exceeded?String(info.exceeded):'Ninguno');fact('Entrega registrada por',order.stay_delivery?.by||'No consta en el historial');}
- else{fact('Transcurrido',plural(info.days,'día','días')+' y '+plural(info.hours,'hora','horas'));fact(info.exceeded?'Días sobre el plazo':'Días restantes',String(info.exceeded||info.remaining));}
- if(order.stay_reminders?.length){const log=el('ul',undefined,'order-stay-log');log.setAttribute('aria-label','Avisos de permanencia enviados');for(const item of order.stay_reminders){const row=el('li'),mark=el('b',item.result==='sent'?'Enviado':item.result==='failed'?'No enviado':'En proceso');mark.dataset.result=item.result;row.append(el('span','Aviso del día '+item.stage+' · '+formatOrderDate(item.created_at)),mark);row.title=item.recipient+(item.message_id?' · '+item.message_id:'');log.append(row);}section.append(log);}
+ else{fact('Transcurrido',plural(info.days,'día','días')+' y '+plural(info.hours,'hora','horas'));fact(info.exceeded?'Días sobre el plazo':'Días restantes',String(info.exceeded||info.remaining));fact('Fecha límite de retiro',info.extended_to?extDay(info.extended_to)+' (prórroga)':formatOrderDate(info.deadline_at));fact('Plazo consumido',Math.min(100,info.percent||0)+' %');}
+ if(info.next_notice)fact('Próxima notificación',info.next_notice.label);
+ // Línea de tiempo de avisos al cliente: «Enviado» = aceptado por el servidor; entregado o leído solo si el seguimiento de correo lo verificó.
+ if(order.stay_reminders?.length){const log=el('ol',undefined,'order-stay-log stay-timeline');log.setAttribute('aria-label','Avisos de permanencia al cliente');
+  for(const item of order.stay_reminders){const row=el('li');row.dataset.result=item.result;const top=el('div',undefined,'stay-tl-top');
+   const mark=el('b',item.verified_label||item.result_label||stayResult[item.result]||item.result);mark.dataset.result=item.verified_label?'verified':item.result;
+   top.append(el('strong',(item.stage_name||'Aviso')+' · día '+item.stage),mark);row.append(top,el('small','Correo · '+(item.recipient||'sin destinatario')+' · '+formatOrderDate(item.created_at)+' · Automático'));
+   if(item.result==='failed'&&item.detail)row.append(el('small','Motivo: '+item.detail,'stay-tl-error'));
+   if(item.result==='failed'&&admin()&&!info.closed){const retry=button('Reintentar',async()=>{if(retry.disabled)return;retry.disabled=true;try{const out=await api('/api/stay/reminders',{action:'retry',order_id:String(order.id),stage:String(item.stage)});toast(out.result==='sent'?'Aviso reenviado al cliente.':'No se pudo enviar. Revisa el correo del sistema.',out.result==='sent'?'success':'error');order.stay_reminders=out.reminders;section.replaceWith(appendStayNode(order));}catch(error){toast(error.message,'error');retry.disabled=false;}},'text-action');row.append(retry);}
+   log.append(row);}section.append(log);}
  section.append(list,documentAction('Informe de permanencia (PDF)','document','/api/orders/'+order.id+'/stay.pdf'));
  if(!info.closed){const box=el('div',undefined,'ext-box');box.append(el('p','Cargando prórrogas…','ext-hint'));section.append(box);extensionBlock(box,order);}
  if(admin())section.append(button('Configurar plazo',()=>openStaySettings(order.stay_settings||{}),'secondary'));
  section.append(el('small','El contador se detiene solo al entregar el equipo. Superar el plazo genera avisos internos: el estado de la orden nunca cambia por sí solo.','order-stay-note'));root.append(section);
 }
+function appendStayNode(order){const holder=el('div');appendStay(holder,order);return holder.firstChild;}
 // ===== 1.5.294 · Prórrogas del plazo de retiro (Premium Compact 2.0) =====
 // Plazo original y vigente, «Otorgar prórroga» (solo administración y órdenes elegibles), historial que nunca se sobrescribe, avisos al
 // cliente con su resultado y reintento seguro, y revocación con motivo. No cambia el estado de reparación ni ningún cobro.
@@ -4323,8 +4384,9 @@ function executiveOrderPanel(order){
  {const info=order.stay;let summary='Sin fecha de ingreso registrada',chips=[],alert='';
   if(info){if(info.closed){summary='Entregado tras '+plural(info.days,'día','días')+(info.exceeded?' · '+info.exceeded+' sobre el plazo':'');chips=[exChip('Entregado','gris')];}
    else if(info.exceeded){summary='Día '+info.days+' · '+plural(info.exceeded,'día','días')+' sobre el plazo de '+info.limit;chips=[exChip('Plazo vencido','rojo')];alert='bad';}
-   else{summary='Día '+info.days+' de '+info.limit+' · '+(info.remaining===1?'queda 1 día':'quedan '+info.remaining+' días');chips=[exChip(info.remaining<=3?'Por vencer':'En plazo',info.remaining<=3?'ambar':'verde')];if(info.remaining<=3)alert='warn';}
-   const bar=el('span',undefined,'ex-meter');bar.setAttribute('aria-hidden','true');const fill=el('i');fill.style.width=Math.min(100,Math.round(100*info.days/Math.max(1,info.limit)))+'%';bar.dataset.tone=info.exceeded&&!info.closed?'rojo':info.closed?'gris':info.remaining<=3?'ambar':'verde';bar.append(fill);chips.push(bar);}
+   // Permanencia 4.0: el resumen usa los mismos tramos configurados que el indicador (antes «Por vencer» solo con 3 días o menos).
+   else{const tone={ok:'verde',notice:'azul',near:'ambar'}[info.level]||'verde';summary='Día '+info.days+' de '+info.limit+' · '+(info.remaining===1?'queda 1 día':'quedan '+info.remaining+' días');chips=[exChip(info.label||stayLabels[info.level]||'Dentro del plazo',tone)];if(info.level==='near')alert='warn';}
+   const bar=el('span',undefined,'ex-meter');bar.setAttribute('aria-hidden','true');const fill=el('i');fill.style.width=Math.min(100,Math.round(100*info.days/Math.max(1,info.limit)))+'%';bar.dataset.tone=info.exceeded&&!info.closed?'rojo':info.closed?'gris':({notice:'azul',near:'ambar'}[info.level]||'verde');bar.append(fill);chips.push(bar);}
   exCard(panel,{key:'stay',title:'Permanencia en taller',glyph:EX_GLYPH.clock,summary,chips,alert,build(inner){appendStay(inner,order);}});}
  // Dos columnas independientes: abrir un módulo solo desplaza el de debajo en su misma columna; la otra no se mueve ni deja huecos.
  const cards=Object.fromEntries([...panel.children].map(c=>[c.dataset.key,c])),left=el('div',undefined,'ex-col'),right=el('div',undefined,'ex-col');

@@ -2828,6 +2828,11 @@ class Handler(BaseHTTPRequestHandler):
                 result['stay']=stay.compute(dict(result,status_code=result['status']),reception_now(),stay.settings(c),order_extensions.live_map(c).get(result['id']));result['stay_settings']=stay.settings(c);result['stay_delivery']=stay.delivery(c,row['id']) if result['status']=='entregado' else None
                 import stay_reminders
                 result['stay_reminders']=stay_reminders.for_order(c,row['id'])
+                if result['stay']:
+                    # Permanencia 4.0 · próxima notificación (solo lectura) para la tarjeta y el panel informativo.
+                    sent=[item['stage'] for item in result['stay_reminders']]
+                    mail_row=c.execute('SELECT COALESCE(cl.email,\'\') email FROM orders o JOIN devices d ON d.id=o.device_id JOIN clients cl ON cl.id=d.client_id WHERE o.id=?',(row['id'],)).fetchone()
+                    result['stay']['next_notice']=stay_reminders.schedule(result['stay'],mail_row['email'] if mail_row else '',result['stay_settings'],row['id'] in order_extensions.live_map(c),max(sent) if sent else None)
                 result.pop('request_key', None)
                 if result['reception_snapshot']:
                     result.update(json.loads(result['reception_snapshot']))
@@ -2992,6 +2997,11 @@ class Handler(BaseHTTPRequestHandler):
                     import order_extensions
                     stay_ext=order_extensions.live_map(c)
                     for item in rows:item['stay']=stay.compute(item,stay_now,stay_config,stay_ext.get(item['id']))
+                    # Permanencia 4.0 · panel informativo: último aviso y próximo programado (dos consultas para toda la página).
+                    try:
+                        import stay_reminders
+                        stay_reminders.annotate(c,rows,stay_config,stay_ext)
+                    except Exception as error:print('stay-annotate',type(error).__name__,flush=True)
                     # Estado financiero de cada equipo, con la misma fuente que la tarjeta del detalle (equipment.summary).
                     for item in rows:item['finance']=equipment.summary(item.pop('budget_cents'),item.pop('paid_cents'))
                 if path == '/api/clients':
@@ -7586,6 +7596,18 @@ class Handler(BaseHTTPRequestHandler):
                         if limited(c,'stay-run:'+str(user['id']),limit=12,window=3600):return self.reply(429,{'error':'Espera antes de volver a enviar.'})
                         summary=stay_reminders.run(c,now,stay_deliver);audit(c,user['id'],'stay_reminders_run')
                         return self.reply(200,{'ok':True,'summary':summary,'reminders':stay_reminders.status(c,now)})
+                    elif data.get('action')=='retry':
+                        # Permanencia 4.0 · reintento manual de un aviso fallido: uno a la vez, nunca repite uno enviado.
+                        try:oid,stage=int(str(data.get('order_id',''))),int(str(data.get('stage','')))
+                        except ValueError:return self.reply(400,{'error':'Aviso no válido.'})
+                        try:ready=mail_pro.configured()
+                        except mail_pro.MailError:ready=False
+                        if not ready:return self.reply(409,{'error':'El correo del sistema no está configurado.'})
+                        if limited(c,'stay-retry:'+str(user['id']),limit=20,window=3600):return self.reply(429,{'error':'Espera antes de volver a reintentar.'})
+                        out=stay_reminders.retry(c,oid,stage,now,stay_deliver)
+                        if not out['ok']:return self.reply(out['status'],{'error':out['error']})
+                        audit(c,user['id'],'stay_reminder_retry',oid)
+                        return self.reply(200,{'ok':True,'result':out['result'],'reminders':stay_reminders.for_order(c,oid)})
                     else:return self.reply(400,{'error':'Acción no disponible.'})
                     return self.reply(200,{'ok':True,'reminders':stay_reminders.status(c,now)})
                 client_route=re.fullmatch(r'/api/orders/([0-9]+)/client-authorization',path)

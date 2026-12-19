@@ -46,3 +46,33 @@ Administración puede cambiar el plazo (15 a 730 días) y los dos tramos previos
 - **Órdenes**: `#orders?stay=overdue` muestra solo las órdenes sin entregar que superaron el plazo (etiqueta «Plazo de permanencia vencido»); la alerta del Centro de Actividad enlaza a ese filtro.
 - **Centro de Control Técnico**: indicador «Permanencia vencida» con su detalle de órdenes.
 - **Proceso programado**: Vercel llama una vez al día (09:00 de Ecuador) a `/api/cron/reminders`, que ejecuta el mismo envío periódico de avisos de mantenimiento y de permanencia. No envía nada mientras estén apagados. Si se define `CRON_SECRET` en Vercel, solo responde a la llamada autenticada de la plataforma.
+
+## Permanencia en taller 4.0 (Enterprise Premium Compact)
+
+**Indicador del listado.** Muestra el tiempo real en taller (`48 d 03 h`), el porcentaje del plazo consumido, una barra segmentada coloreada por los tramos configurados y, debajo, el nivel con «Restan N d» o «+N d vencido». El nivel y su color salen de «Configurar plazo» (Dentro del plazo, Recordatorio preventivo, Próximo al vencimiento, Plazo administrativo vencido; Entregado al cerrar). Antes la columna usaba la barra genérica de tiempo, que mostraba el tiempo **restante** y una etiqueta por porcentaje («Atención» con el 46 % restante), y esa etiqueta contradecía los tramos configurados. Todos los indicadores se recalculan con un solo temporizador por minuto. Ningún texto se recorta: el estado puede ocupar dos líneas.
+
+**Panel informativo.** Se abre al pasar el ratón por el indicador o al pulsarlo, y se cierra con Escape, con la X o con un clic fuera. Solo muestra datos reales: ingreso, tiempo total, días transcurridos, restantes o excedidos, fecha límite (`deadline_at` del servidor, o la prórroga vigente), plazo consumido, estado, prórroga, última notificación y próxima notificación. Reutiliza las acciones existentes: ver historial, informe PDF y «Gestionar prórroga» (solo administración, abre la ficha).
+
+**Próxima notificación** (`stay_reminders.schedule`, solo lectura). Puede ser programado (etapa y fecha), pendiente, completo, desactivado por administración, sin canal (el cliente no tiene correo válido), suspendido por prórroga o cancelado (la orden se entregó).
+
+**Historial de avisos.** La tarjeta de la ficha muestra una línea de tiempo con la etapa, el canal, el destinatario, la fecha y el resultado. «Enviado» significa que el servidor aceptó el mensaje. «Entregado» o «Leído» aparecen solo si el seguimiento de correo (`mail_deliveries`) lo verificó. Si un aviso falló, se muestran el motivo y el botón «Reintentar» (solo administración).
+
+**Reintento y envíos interrumpidos.**
+- `POST /api/stay/reminders {action:'retry', order_id, stage}` reintenta un aviso fallido. Es solo para administración y tiene un límite de 20 reintentos por hora.
+- El aviso se reserva antes de enviarlo: dos clics no envían dos correos, y un aviso ya enviado nunca se repite.
+- No se reintenta si la orden ya se entregó, si hay una prórroga vigente o si el cliente no tiene correo válido. Cada reintento queda en la auditoría (`stay_reminder_retry`).
+- Un aviso que queda «en proceso» más de 30 minutos pasa a «fallido» con el motivo y no se reenvía solo.
+
+**Correo.** El aviso usa la plantilla institucional con estos datos:
+- orden, equipo, estado de la orden, fecha de ingreso, tiempo en taller, fecha límite de retiro y etapa del aviso;
+- el saldo pendiente, si existe;
+- los botones «Consultar mi orden» (enlace de seguimiento activo) y «Coordinar el retiro» (WhatsApp corporativo).
+
+El texto distingue un equipo listo de uno que sigue en reparación. Las etapas son: recordatorio preventivo, alerta de proximidad al vencimiento, último recordatorio y plazo vencido. Los correos de prórroga incluyen el plazo anterior, el nuevo plazo y los mismos botones. No cambian los días de envío, el horario, el interruptor de activación ni las plantillas de WhatsApp aprobadas por Meta.
+
+**Inconsistencias documentadas, pendientes de autorización (no se cambiaron):**
+- El vencimiento de `stay.compute` (ingreso + plazo × 24 h) y el de `order_extensions.original_due` (fecha de ingreso + plazo, día completo) pueden diferir hasta un día.
+- Los avisos se envían igual si el equipo sigue en reparación o ya está listo. Solo cambia el texto.
+- Los avisos de permanencia solo se envían por correo: no hay canal de WhatsApp (solo el evento de prórroga lo tiene).
+- La cabecera de la plantilla común de correo no lleva logotipo (solo la tarjeta de firma). Cambiarla afectaría a otros módulos.
+- No existe un botón «Notificar al cliente» por orden para la permanencia.

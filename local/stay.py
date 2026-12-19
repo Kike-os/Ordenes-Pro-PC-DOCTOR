@@ -4,7 +4,7 @@ Se calcula siempre con las fechas guardadas en el servidor (ingreso y entrega) e
 se puedan desajustar. El plazo y los tramos de aviso son configurables. Superar el plazo solo genera avisos: ningún estado
 cambia por sí solo y no se dispone del equipo automáticamente."""
 import json
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from reception import ECUADOR_TZ
 
@@ -70,7 +70,9 @@ def compute(order, now, config, due=None):
     days, hours = seconds // 86400, (seconds % 86400) // 3600
     if due and not delivered:
         return _extended(start, end, seconds, days, hours, due, config)
-    return {'started_at': start.isoformat(timespec='seconds'), 'ended_at': delivered.isoformat(timespec='seconds') if delivered else '', 'closed': bool(delivered),
+    # Permanencia 4.0 · fecha límite (ingreso + plazo, misma regla que el nivel) para el panel informativo y los avisos.
+    return {'deadline_at': (start + timedelta(days=config['limit'])).isoformat(timespec='seconds'),
+            'started_at': start.isoformat(timespec='seconds'), 'ended_at': delivered.isoformat(timespec='seconds') if delivered else '', 'closed': bool(delivered),
             'days': days, 'hours': hours, 'limit': config['limit'], 'remaining': max(0, config['limit'] - days), 'exceeded': max(0, days - config['limit']),
             'percent': min(100, round(seconds * 100 / (config['limit'] * 86400))), 'level': level_for(days, config), 'label': LEVELS[level_for(days, config)], 'thresholds': {'notice': config['notice'], 'near': config['near']}}
 
@@ -85,7 +87,8 @@ def _extended(start, end, seconds, days, hours, due, config):
     limit = max(1, (limit_day - start.date()).days + 1)
     level = 'overdue' if end >= deadline else 'near' if left <= 3 else 'ok'
     label = 'Prórroga vencida' if level == 'overdue' else 'Prórroga vigente hasta ' + limit_day.strftime('%d/%m/%Y')
-    return {'started_at': start.isoformat(timespec='seconds'), 'ended_at': '', 'closed': False, 'days': days, 'hours': hours, 'limit': limit,
+    return {'deadline_at': deadline.isoformat(timespec='seconds'),
+            'started_at': start.isoformat(timespec='seconds'), 'ended_at': '', 'closed': False, 'days': days, 'hours': hours, 'limit': limit,
             'remaining': max(0, left + 1) if level != 'overdue' else 0, 'exceeded': max(0, (end.date() - limit_day).days), 'percent': min(100, round(seconds * 100 / total)),
             'level': level, 'label': label, 'thresholds': {'notice': max(1, limit - 7), 'near': max(1, limit - 3)}, 'extended_to': limit_day.isoformat(),
             'original_limit': config['limit']}
