@@ -4,6 +4,22 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.30.0 — 2026-12-18 19:58 (UTC-05:00)
+
+Permanencia en taller Premium 4.0
+
+### Nuevas funcionalidades
+
+- Permanencia en taller 4.0: indicador compacto con tiempo en taller, barra segmentada por los tramos configurados y panel informativo con fecha límite, prórroga, última y próxima notificación
+
+### Mejoras realizadas
+
+- Avisos de permanencia y de prórroga por correo con datos de la orden, saldo pendiente y botones Consultar mi orden y Coordinar el retiro; línea de tiempo de avisos en la ficha
+
+### Errores corregidos
+
+- La etiqueta de permanencia del listado ya no contradice los tramos configurados («Atención» con 48 días); avisos fallidos se pueden reintentar y los envíos interrumpidos se cierran como fallidos; textos de las tarjetas sin desbordes
+
 ## v1.29.1 — 2026-12-14 20:15 (UTC-05:00)
 
 Alerta de enlace público de Privacy Guard más clara: indica el tipo de dato y dónde aparece

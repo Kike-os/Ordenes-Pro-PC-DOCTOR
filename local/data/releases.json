@@ -8,6 +8,28 @@
   },
   "releases": [
     {
+      "version": "1.30.0",
+      "date": "2026-12-18T19:58:37-05:00",
+      "type": "minor",
+      "status": "publicada",
+      "summary": "Permanencia en taller Premium 4.0",
+      "changes": {
+        "features": [
+          "Permanencia en taller 4.0: indicador compacto con tiempo en taller, barra segmentada por los tramos configurados y panel informativo con fecha límite, prórroga, última y próxima notificación"
+        ],
+        "improvements": [
+          "Avisos de permanencia y de prórroga por correo con datos de la orden, saldo pendiente y botones Consultar mi orden y Coordinar el retiro; línea de tiempo de avisos en la ficha"
+        ],
+        "fixes": [
+          "La etiqueta de permanencia del listado ya no contradice los tramos configurados («Atención» con 48 días); avisos fallidos se pueden reintentar y los envíos interrumpidos se cierran como fallidos; textos de las tarjetas sin desbordes"
+        ],
+        "security": [],
+        "performance": []
+      },
+      "published_by": "Kike-os",
+      "authorized_by": "Kike-os"
+    },
+    {
       "version": "1.29.1",
       "date": "2026-12-14T20:15:12-05:00",
       "type": "patch",
