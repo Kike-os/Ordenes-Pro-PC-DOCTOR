@@ -328,11 +328,16 @@ class SecurityTests(unittest.TestCase):
         handler.do_GET()
         self.assertEqual((sent['status'],sent['type']),(200,'text/javascript; charset=utf-8'))
         self.assertIn('src="/static/adi-widget.js"',self.request('/citas')['body'])
+        # Desde v1.29.0 (Privacy Center 2.0) /privacidad muestra el Centro de Privacidad; el aviso anterior se conserva en /privacidad/v1.1.
         notice=self.request('/privacidad')
         self.assertEqual(notice['status'],200)
-        self.assertIn('<h1>Aviso de privacidad</h1>',notice['body'])
-        self.assertIn(app.corporate.settings()['support_email'],notice['body'])
+        self.assertIn('<h1>Centro de Privacidad</h1>',notice['body'])
         self.assertNotIn('{{',notice['body'])
+        previous=self.request('/privacidad/v1.1')
+        self.assertEqual(previous['status'],200)
+        self.assertIn('<h1>Aviso de privacidad</h1>',previous['body'])
+        self.assertIn(app.corporate.settings()['support_email'],previous['body'])
+        self.assertNotIn('{{',previous['body'])
         self.assertIn('href="/privacidad"',self.request('/citas')['body'])
         import versioning
         current=versioning.load()['releases'][0]['version']
