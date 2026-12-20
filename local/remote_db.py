@@ -27,6 +27,30 @@ RETRY_DEADLINE = 22.0
 RETRY_TIMEOUT = 8.0
 RETRY_PAUSES = (0.3, 1.0)
 _pool = threading.local()
+# Caché de consultas al catálogo (sqlite_master / pragma_table_info). Muchos módulos comprueban «¿existe la tabla X?» en cada
+# petición y en Turso cada comprobación lee todo sqlite_master (~950 filas) y se factura como lecturas: en diciembre de 2026 eran más
+# del 70 % de las filas leídas del mes. El esquema solo cambia con migraciones, así que el resultado se reutiliza durante
+# SCHEMA_TTL segundos. Cualquier CREATE/DROP/ALTER o executescript de este proceso vacía la caché al instante; el plazo cubre
+# migraciones aplicadas desde otra instancia. Dentro de una transacción no se usa ni se llena (podría revertirse).
+SCHEMA_TTL = 300.0
+_SCHEMA_SQL = re.compile(r'\b(sqlite_master|sqlite_schema|pragma_table_info|pragma_index_list)\b', re.I)
+_DDL_HEADS = ('CREATE', 'DROP', 'ALTER')
+_schema_cache = {}
+_schema_lock = threading.Lock()
+
+
+def clear_schema_cache():
+    with _schema_lock:
+        _schema_cache.clear()
+
+
+def _schema_key(host, sql, head, parameters):
+    if not head.startswith(('SELECT', 'WITH')) or not _SCHEMA_SQL.search(sql):
+        return None
+    try:
+        return (host, sql, tuple(parameters) if not isinstance(parameters, dict) else tuple(sorted(parameters.items())))
+    except TypeError:
+        return None
 
 
 def configured():
@@ -124,7 +148,21 @@ class Connection:
         head = sql.lstrip()[:20].upper()
         if head.startswith('PRAGMA FOREIGN_KEYS'):
             return Cursor()  # Se aplica al abrir cada transacción; el servidor ya lo activa por defecto.
+        if head.startswith(_DDL_HEADS):
+            clear_schema_cache()
+            self._ddl = True
+        key = None if self.in_transaction else _schema_key(self._host, sql, head, parameters)
+        if key is not None:
+            with _schema_lock:
+                hit = _schema_cache.get(key)
+            if hit and time.monotonic() - hit[0] < SCHEMA_TTL:
+                return Cursor(hit[1])
         statement = _statement(sql, parameters)
+        if key is not None:
+            result = self._send([{'type': 'execute', 'stmt': statement}, {'type': 'close'}])[0]
+            with _schema_lock:
+                _schema_cache[key] = (time.monotonic(), result)
+            return Cursor(result)
         if self.in_transaction:
             cursor = Cursor(self._send([{'type': 'execute', 'stmt': statement}])[0])
             if head.startswith(('COMMIT', 'ROLLBACK', 'END')):
@@ -148,10 +186,14 @@ class Connection:
         return cursor
 
     def executescript(self, script):
+        clear_schema_cache()
         if self.in_transaction:
             self.commit()
         # Cerrar el flujo descarta cualquier transacción que el script haya dejado abierta al fallar.
-        self._send([{'type': 'sequence', 'sql': script}, {'type': 'close'}])
+        try:
+            self._send([{'type': 'sequence', 'sql': script}, {'type': 'close'}])
+        finally:
+            clear_schema_cache()
         return Cursor()
 
     def commit(self):
@@ -214,6 +256,9 @@ class Connection:
     def _release(self):
         self._baton = None
         self.in_transaction = False
+        if getattr(self, '_ddl', False):  # una transacción con DDL terminó: lo leído mientras tanto puede estar desfasado
+            self._ddl = False
+            clear_schema_cache()
 
     def _send(self, requests, retry=None):
         body = {'requests': requests}
