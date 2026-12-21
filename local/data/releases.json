@@ -8,6 +8,26 @@
   },
   "releases": [
     {
+      "version": "1.30.1",
+      "date": "2026-12-21T08:06:11-05:00",
+      "type": "patch",
+      "status": "publicada",
+      "summary": "Corrección: descartar un borrador de factura libera la proforma y sus anticipos",
+      "changes": {
+        "features": [],
+        "improvements": [
+          "Aviso «Borrador descartado correctamente» cuando la proforma y sus anticipos quedan liberados; una venta directa ya cobrada no vuelve a registrar sus cobros."
+        ],
+        "fixes": [
+          "Al descartar el borrador de factura de una proforma (o retirar su documento de prueba), la proforma vuelve a «Aprobada» y queda disponible para facturar de nuevo; sus anticipos se pueden registrar, anular y aplicar otra vez. Las proformas que ya habían quedado bloqueadas se liberan solas al abrirlas, con registro en el historial y la auditoría."
+        ],
+        "security": [],
+        "performance": []
+      },
+      "published_by": "Kike-os",
+      "authorized_by": "Kike-os"
+    },
+    {
       "version": "1.30.0",
       "date": "2026-12-18T19:58:37-05:00",
       "type": "minor",

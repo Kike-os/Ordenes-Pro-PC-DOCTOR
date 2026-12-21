@@ -4,6 +4,18 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.30.1 — 2026-12-21 08:06 (UTC-05:00)
+
+Corrección: descartar un borrador de factura libera la proforma y sus anticipos
+
+### Mejoras realizadas
+
+- Aviso «Borrador descartado correctamente» cuando la proforma y sus anticipos quedan liberados; una venta directa ya cobrada no vuelve a registrar sus cobros.
+
+### Errores corregidos
+
+- Al descartar el borrador de factura de una proforma (o retirar su documento de prueba), la proforma vuelve a «Aprobada» y queda disponible para facturar de nuevo; sus anticipos se pueden registrar, anular y aplicar otra vez. Las proformas que ya habían quedado bloqueadas se liberan solas al abrirlas, con registro en el historial y la auditoría.
+
 ## v1.30.0 — 2026-12-18 19:58 (UTC-05:00)
 
 Permanencia en taller Premium 4.0

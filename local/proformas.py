@@ -305,6 +305,7 @@ def save(c, data, user, now, pid=None):
 
 def detail(c, pid, now):
     import proforma_whatsapp
+    release_discarded(c, now, None, pid)
     row = expire(c, get(c, pid), now.date().isoformat())
     items = items_of(c, row['id'])
     for item in items:
@@ -337,6 +338,7 @@ def listing(c, f, now):
     today = now.date().isoformat()
     for row in c.execute("SELECT * FROM proformas WHERE status IN ('enviada','vista') AND valid_until<?", (today,)).fetchall():
         expire(c, row, today)
+    release_discarded(c, now)  # borradores de factura descartados: sus proformas vuelven a estar disponibles para facturar
     where, args = ['1=1'], []
     if f.get('status') in STATUS:
         where.append('p.status=?')
@@ -528,6 +530,7 @@ def convert(c, pid, user, now, units=None, accept_overlap=False):
     """Convierte una proforma aprobada en un borrador de factura (ambiente de pruebas). Idempotente: si ya tiene factura, devuelve esa.
     Los productos del inventario salen en la misma transacción (Kardex «Venta»), salvo en una proforma creada desde la orden: esos los
     descuenta la orden. Si está vinculada a una orden, no sale lo que la orden ya consumió."""
+    release_discarded(c, now, user, pid)
     row = expire(c, get(c, pid), now.date().isoformat())
     if row['invoice_id']:
         return row['invoice_id']
@@ -571,6 +574,31 @@ def convert(c, pid, user, now, units=None, accept_overlap=False):
     return invoice_id
 
 
+def release_discarded(c, now, user=None, pid=None):
+    """Una proforma cuyo borrador de factura se descartó (o cuyo documento de prueba se retiró) vuelve a estar disponible para facturar:
+    recupera su estado aprobado («Aprobada» o «Aprobada parcialmente», según sus partidas) y deja de apuntar a la factura descartada. Sus
+    anticipos no cambian (su saldo se calcula con las facturas vigentes, así que vuelven a quedar disponibles), ni sus partidas, importes,
+    recargo, pagos o comprobantes. No toca una proforma que tenga otra factura vigente ni una factura emitida. Queda en el historial."""
+    sql = ("SELECT p.id,p.code,p.order_id,p.invoice_id FROM proformas p JOIN invoices i ON i.id=p.invoice_id "
+           "WHERE p.status='convertida' AND i.status='descartado'")
+    rows = c.execute(sql + (' AND p.id=?' if pid else ''), (pid,) if pid else ()).fetchall()
+    released = []
+    for row in rows:
+        if c.execute("SELECT 1 FROM invoices WHERE source_kind='proforma' AND source_id=? AND status!='descartado'", (row['id'],)).fetchone():
+            continue  # tiene otra factura vigente: no se libera
+        status = 'parcial' if c.execute("SELECT 1 FROM proforma_items WHERE proforma_id=? AND status='rechazado'", (row['id'],)).fetchone() else 'aprobada'
+        done = c.execute("UPDATE proformas SET status=?,invoice_id=NULL,updated_at=? WHERE id=? AND status='convertida' AND invoice_id=?",
+                         (status, stamp(now), row['id'], row['invoice_id']))
+        if done.rowcount == 0:
+            continue  # otra sesión ya la liberó o la cambió
+        event(c, row['id'], 'liberada', 'Borrador de factura descartado: la proforma vuelve a «%s» y queda disponible para facturar de nuevo. '
+                                        'Sus anticipos, pagos y comprobantes no cambian.' % STATUS[status], now, user)
+        if row['order_id']:
+            _order_event(c, row['order_id'], now, 'Proforma %s disponible para facturar de nuevo (borrador de factura descartado).' % row['code'], user)
+        released.append(row['id'])
+    return released
+
+
 # ---- Anticipos ------------------------------------------------------------------------------------------------------------------
 
 ADVANCE_METHODS = ('efectivo', 'transferencia', 'deposito', 'debito', 'credito', 'cheque', 'otro')
@@ -578,6 +606,7 @@ ADVANCE_METHODS = ('efectivo', 'transferencia', 'deposito', 'debito', 'credito',
 
 def add_advance(c, pid, data, user, now, file_id=None, operation=''):
     """Anticipo o abono antes de facturar. No supera el total aprobado (o el total, si aún no se decide)."""
+    release_discarded(c, now, user, pid)
     row = get(c, pid)
     if row['status'] in ('cancelada', 'reemplazada', 'rechazada', 'vencida'):
         raise ProformaError('No se registran anticipos en una proforma %s.' % STATUS[row['status']].lower(), 409)
@@ -638,6 +667,7 @@ def void_advance(c, advance_id, data, user, now):
     a = c.execute('SELECT * FROM advances WHERE id=?', (advance_id,)).fetchone() if str(advance_id).isdigit() else None
     if not a or a['voided_at']:
         raise ProformaError('Anticipo no disponible.', 404)
+    release_discarded(c, now, user, a['proforma_id'])
     row = get(c, a['proforma_id'])
     if row['invoice_id'] and c.execute('SELECT status FROM invoices WHERE id=?', (row['invoice_id'],)).fetchone()['status'] != 'borrador':
         raise ProformaError('El anticipo ya se aplicó a una factura emitida: corrígelo con una nota de crédito.', 409)
@@ -1068,6 +1098,9 @@ def checkout(c, pid, data, user, now):
         raise ProformaError(str(error), error.status, error.fields)
     if row['status'] not in ('borrador', 'aprobada'):
         raise ProformaError('Esta venta no se puede facturar (%s).' % STATUS[row['status']].lower(), 409)
+    if c.execute("SELECT 1 FROM advances WHERE proforma_id=? AND voided_at=''", (row['id'],)).fetchone():
+        # Venta ya cobrada cuyo borrador se descartó: se factura de nuevo desde la proforma, sin volver a registrar los cobros.
+        raise ProformaError('Esta venta ya tiene sus cobros registrados: genérala de nuevo con «Generar factura» en la proforma.', 409)
     try:
         lines = json.loads(data.get('payments', '[]')) if isinstance(data.get('payments'), str) else (data.get('payments') or [])
     except ValueError:

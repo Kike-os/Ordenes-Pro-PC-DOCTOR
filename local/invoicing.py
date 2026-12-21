@@ -564,6 +564,19 @@ def discard(c, invoice_id, user, now, reason=''):
         raise InvoiceError('No se pudo devolver al inventario lo vendido: %s' % error, 409)
     if returned:
         event(c, invoice_id, 'inventario', 'Los productos de la venta volvieron al inventario.', now, user)
+    return _release_source(c, inv, user, now)
+
+
+def _release_source(c, inv, user, now):
+    """La proforma de un documento descartado vuelve a estar disponible para facturar (con sus anticipos intactos). Devuelve su código."""
+    if inv['source_kind'] != 'proforma':
+        return ''
+    import proformas
+    if not proformas.release_discarded(c, now, user, inv['source_id']):
+        return ''
+    code = c.execute('SELECT code FROM proformas WHERE id=?', (inv['source_id'],)).fetchone()['code']
+    event(c, inv['id'], 'proforma_liberada', 'La proforma %s y sus anticipos quedaron disponibles para facturar de nuevo.' % code, now, user)
+    return code
 
 
 def retire_test(c, invoice_id, user, now, reason=''):
@@ -591,6 +604,7 @@ def retire_test(c, invoice_id, user, now, reason=''):
         raise InvoiceError('No se pudo devolver al inventario lo vendido: %s' % error, 409)
     if returned:
         event(c, invoice_id, 'inventario', 'Los productos de la venta volvieron al inventario.', now, user)
+    return _release_source(c, inv, user, now)
 
 
 def detail(c, invoice_id):
@@ -751,7 +765,7 @@ def summary(c, counts):
 
 
 ENVIRONMENTS = {'1': 'Pruebas', '2': 'Producción'}
-EVENT_LABELS = {'creado': 'Borrador creado', 'comprador': 'Comprador actualizado', 'emitido': 'Emitida en pruebas', 'descartado': 'Borrador descartado', 'retirado_prueba': 'Documento de prueba retirado',
+EVENT_LABELS = {'creado': 'Borrador creado', 'comprador': 'Comprador actualizado', 'emitido': 'Emitida en pruebas', 'descartado': 'Borrador descartado', 'retirado_prueba': 'Documento de prueba retirado', 'proforma_liberada': 'Proforma liberada',
                 'cuenta_bancaria': 'Cuenta bancaria'}
 
 

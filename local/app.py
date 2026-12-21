@@ -5313,11 +5313,13 @@ class Handler(BaseHTTPRequestHandler):
                             if action=='bank':
                                 invoicing.set_bank(c,invoice_id,data.get('bank_account_id'),user,now);return self.reply(200,invoicing.detail(c,invoice_id))
                             if action=='discard':
-                                invoicing.discard(c,invoice_id,user,now,str(data.get('reason','')));audit(c,user['id'],'invoice_discarded',invoice_id)
-                                return self.reply(200,invoicing.detail(c,invoice_id))
+                                released=invoicing.discard(c,invoice_id,user,now,str(data.get('reason','')));audit(c,user['id'],'invoice_discarded',invoice_id)
+                                if released:audit(c,user['id'],'proforma_released',released)
+                                c.commit();return self.reply(200,{**invoicing.detail(c,invoice_id),'released_proforma':released})
                             if action=='retire_test':
-                                invoicing.retire_test(c,invoice_id,user,now,str(data.get('reason','')));audit(c,user['id'],'invoice_test_retired',invoice_id)
-                                return self.reply(200,invoicing.detail(c,invoice_id))
+                                released=invoicing.retire_test(c,invoice_id,user,now,str(data.get('reason','')));audit(c,user['id'],'invoice_test_retired',invoice_id)
+                                if released:audit(c,user['id'],'proforma_released',released)
+                                c.commit();return self.reply(200,{**invoicing.detail(c,invoice_id),'released_proforma':released})
                             return self.reply(400,{'error':'Acción inválida.'})
                         return self.reply(404,{'error':'No encontrado.'})
                     except invoicing.InvoiceError as error:
