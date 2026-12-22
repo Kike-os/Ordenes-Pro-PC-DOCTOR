@@ -201,3 +201,18 @@ A pedido de administración vuelve el movimiento automático, ahora lento y con 
 - La fila de filtros tiene altura reservada (muestra la vista actual cuando no hay filtros): filtrar no mueve los paneles de abajo.
 
 Pruebas: `test_tracking_phases.py` (orden por prioridad) y la suite de navegador `cascada` (19 comprobaciones con tiempos medidos).
+
+## Seguimiento Técnico Premium 5.0 · fase 1 (v1.30.9)
+
+Ventana «Agregar seguimiento» compacta (Enterprise Compact):
+
+- **Encabezado único**: número de orden con botón copiar, cliente, equipo, estado, técnico y fecha/hora. A la derecha: indicador de borrador, Historial, Maximizar/Restaurar y Cerrar. Se quitó la ficha duplicada de la sección 1.
+- **Información general en una fila**: tipo, prioridad, presupuesto relacionado y fecha/hora (dos columnas en tableta, una en móvil).
+- **Tipos nuevos**: diagnóstico electrónico, mantenimiento preventivo/correctivo, placa madre, microelectrónica, BIOS, software, componentes, solicitud de autorización, repuesto recibido, control de calidad, garantía, seguimiento de pago y notificación de retiro. **Ninguno cambia el estado de la orden**: el estado se sigue cambiando solo desde su editor y con sus reglas.
+- **Información técnica interna** (candado, «Confidencial» y aviso): descripción técnica, diagnóstico, procedimientos y observaciones en dos columnas; desplegable con componentes afectados, mediciones, pruebas, resultados, repuestos utilizados, recomendaciones técnicas y próximo procedimiento. Los complementarios se guardan en `order_followup_details` (migración 152, inmutable: no admite cambios ni borrados). Sin la migración, la ventana muestra un aviso y el seguimiento se guarda igual. Nada de esto llega al enlace público, al portal ni a los mensajes.
+- **Editor de cada campo**: ADI, deshacer, rehacer, copiar y ampliar en la misma fila de la etiqueta; contador, punto de «modificado» y crecimiento automático.
+- **Borrador automático** cada 20 s si hubo cambios (y al recuperar la conexión). No notifica, no publica y no cambia estados. Las evidencias no forman parte del borrador.
+- **Pegar imágenes** (Ctrl+V) dentro de la ventana: pasan por la misma cola, validación de tipo real y límites que los archivos elegidos.
+- **Historial lateral**: seguimientos anteriores con búsqueda y filtro por tipo, sin cerrar la ventana ni perder lo escrito. Escape cierra solo el panel.
+
+Pendiente en fases siguientes: tarjeta de presupuesto, comparación e informe de ADI, PDF A4 del seguimiento, pestañas de comunicación, Smart Link, plantilla `pcdoctor_seguimiento_tecnico_v2` (la aprueba Meta), clasificación y orden de evidencias e integración de batería. La prioridad «crítica» exigiría cambiar una restricción de la tabla existente (no aditivo), por lo que se mantienen baja/normal/alta/urgente.

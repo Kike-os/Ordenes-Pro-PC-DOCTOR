@@ -347,7 +347,8 @@ def public_files(c, oid):
 # ---- Borrador del seguimiento -------------------------------------------------------------------------------------------------
 
 DRAFT_FIELDS = ('kind', 'priority', 'quote_id', 'internal_note', 'observations', 'diagnosis', 'client_message', 'recommendation', 'client_visible',
-                'next_action', 'next_date', 'next_owner_id', 'next_reminder')
+                'next_action', 'next_date', 'next_owner_id', 'next_reminder',
+                'procedures', 'components', 'measurements', 'tests', 'results', 'parts_used', 'tech_recommendations', 'next_procedure')
 
 
 def draft_get(c, oid, user):

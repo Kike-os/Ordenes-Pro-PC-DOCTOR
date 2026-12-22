@@ -45,7 +45,9 @@ FLOOR = {'diagnostico': 1, 'presupuesto': 1, 'esperando_cliente': 1, 'revision_r
 READY = ('listo', 'espera_entrega')
 # Seguimiento técnico registrado → etapa que demuestra (los de comunicación, pago o incidencia no mueven la etapa).
 KIND_STAGE = {'recepcion': 0, 'diagnostico': 1, 'presupuesto_enviado': 1, 'esperando_autorizacion': 1, 'presupuesto_rechazado': 1, 'presupuesto_aprobado': 2,
-              'reparacion': 2, 'novedad': 2, 'repuesto': 2, 'pruebas': 3, 'finalizado': 4, 'listo_entrega': 4, 'entrega': 5}
+              'reparacion': 2, 'novedad': 2, 'repuesto': 2, 'pruebas': 3, 'finalizado': 4, 'listo_entrega': 4, 'entrega': 5,
+              'diagnostico_electronico': 1, 'solicitud_autorizacion': 1, 'mant_preventivo': 2, 'mant_correctivo': 2, 'placa_madre': 2, 'microelectronica': 2,
+              'bios': 2, 'software': 2, 'componentes': 2, 'repuesto_recibido': 2, 'control_calidad': 3}
 WORD = {'done': 'Completado', 'current': 'En curso', 'warn': 'En espera', 'pending': 'Pendiente'}
 # Avisos: (tono, título, explicación, icono, etiqueta). La etiqueta es neutral: la lee también el cliente.
 ALERTS = {'presupuesto': ('ambar', 'Presupuesto pendiente de aprobación', 'La reparación continuará cuando se apruebe el presupuesto.', 'clock', 'Pendiente de aprobación'),

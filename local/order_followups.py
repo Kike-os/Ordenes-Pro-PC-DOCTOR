@@ -32,7 +32,24 @@ KINDS = {
     'finalizado': ('Servicio finalizado', 'tecnico', 'listo'), 'listo_entrega': ('Listo para entregar', 'tecnico', 'listo'),
     'comunicacion': ('Comunicación con cliente', 'comunicacion', ''), 'incidencia': ('Incidencia o garantía', 'incidencia', ''),
     'pago': ('Pago registrado', 'pago', ''), 'entrega': ('Entrega del equipo', 'tecnico', 'entregado'),
+    # Seguimiento Técnico Premium 5.0 (v1.30.9): tipos especializados. Ninguno tiene regla de cambio de estado (repair_status): el estado
+    # de la orden solo cambia con las reglas existentes; aquí solo se sugiere.
+    'diagnostico_electronico': ('Diagnóstico electrónico', 'tecnico', ''), 'mant_preventivo': ('Mantenimiento preventivo', 'tecnico', ''),
+    'mant_correctivo': ('Mantenimiento correctivo', 'tecnico', ''), 'placa_madre': ('Reparación de placa madre', 'tecnico', ''),
+    'microelectronica': ('Microelectrónica', 'tecnico', ''), 'bios': ('Programación de BIOS', 'tecnico', ''),
+    'software': ('Instalación de software', 'tecnico', ''), 'componentes': ('Reemplazo de componentes', 'tecnico', ''),
+    'solicitud_autorizacion': ('Solicitud de autorización', 'autorizacion', ''), 'repuesto_recibido': ('Repuesto recibido', 'tecnico', ''),
+    'control_calidad': ('Control de calidad', 'tecnico', ''), 'garantia': ('Seguimiento de garantía', 'incidencia', ''),
+    'seguimiento_pago': ('Seguimiento de pago', 'pago', ''), 'notificacion_retiro': ('Notificación de retiro', 'comunicacion', ''),
 }
+# Campos técnicos internos complementarios (tabla order_followup_details, migración 152). Nunca se publican ni se envían al cliente.
+DETAIL_FIELDS = {'procedures': ('Procedimientos realizados', 1500), 'components': ('Componentes afectados', 800), 'measurements': ('Mediciones electrónicas', 800),
+                 'tests': ('Pruebas realizadas', 800), 'results': ('Resultados obtenidos', 800), 'parts_used': ('Repuestos utilizados', 800),
+                 'tech_recommendations': ('Recomendaciones técnicas', 800), 'next_procedure': ('Próximo procedimiento', 500)}
+
+
+def has_details(c):
+    return bool(c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='order_followup_details'").fetchone())
 PRIORITIES = {'baja': 'Baja', 'normal': 'Normal', 'alta': 'Alta', 'urgente': 'Urgente'}
 TEMPLATES = {
     'diagnostico': 'Diagnóstico técnico', 'novedad': 'Novedad importante', 'reparacion': 'Reparación en proceso', 'repuesto': 'Repuesto necesario',
@@ -56,7 +73,10 @@ LEGACY_META_TEMPLATES = {'pcdoctor_diagnostico_tecnico': 'diagnostico'}
 TEMPLATE_FOR_KIND = {'recepcion': 'novedad', 'diagnostico': 'diagnostico', 'novedad': 'novedad', 'repuesto': 'repuesto', 'presupuesto_enviado': 'presupuesto',
                      'esperando_autorizacion': 'autorizacion', 'presupuesto_aprobado': 'reparacion', 'presupuesto_rechazado': 'novedad', 'reparacion': 'reparacion',
                      'pruebas': 'pruebas', 'finalizado': 'completado', 'listo_entrega': 'listo', 'comunicacion': 'novedad', 'incidencia': 'novedad', 'pago': 'novedad',
-                     'entrega': 'novedad'}
+                     'entrega': 'novedad', 'diagnostico_electronico': 'diagnostico', 'mant_preventivo': 'reparacion', 'mant_correctivo': 'reparacion',
+                     'placa_madre': 'reparacion', 'microelectronica': 'reparacion', 'bios': 'reparacion', 'software': 'reparacion', 'componentes': 'reparacion',
+                     'solicitud_autorizacion': 'autorizacion', 'repuesto_recibido': 'reparacion', 'control_calidad': 'pruebas', 'garantia': 'novedad',
+                     'seguimiento_pago': 'pago', 'notificacion_retiro': 'recordatorio'}
 INTRO = {
     'diagnostico': 'Le informamos que realizamos el diagnóstico de su equipo {device}, orden de servicio {code}.',
     'novedad': 'Le escribimos para informarle una novedad sobre su equipo {device}, orden de servicio {code}.',
@@ -146,7 +166,9 @@ def create(c, oid, data, user, now):
     diagnosis = str(data.get('diagnosis', '') or '').strip()[:1500]
     message = str(data.get('client_message', '') or '').strip()[:1500]
     recommendation = str(data.get('recommendation', '') or '').strip()[:800]
-    if not internal and not message and not recommendation and not diagnosis and not observations:
+    details = {k: str(data.get(k, '') or '').strip()[:size] for k, (_, size) in DETAIL_FIELDS.items()} if has_details(c) else {}
+    details = {k: v for k, v in details.items() if v}
+    if not internal and not message and not recommendation and not diagnosis and not observations and not details:
         raise FollowupError('Escribe la descripción técnica o el mensaje para el cliente.', 400, {'internal_note': 'Obligatorio.'})
     owner = None
     if str(data.get('next_owner_id', '') or '').isdigit():
@@ -204,6 +226,9 @@ def create(c, oid, data, user, now):
                      corrects['id'] if corrects else None, key or None, user['id'], stamp(now), observations, diagnosis, owner['id'] if owner else None, reminder,
                      # La evidencia de un repuesto queda asociada a la etapa en la que se registró (el paso logístico detallado si hay tipo de envío).
                      *((part['id'], __import__('order_part_requests').fine(part)) if part else (None,)))).lastrowid
+    if details:
+        c.execute('INSERT INTO order_followup_details(followup_id,' + ','.join(details) + ',created_at) VALUES (?' + ',?' * len(details) + ',?)',
+                  (fid, *details.values(), stamp(now)))
     try:
         order_evidence.attach(c, oid, fid, uploads, user, now)
     except order_evidence.EvidenceError as error:
@@ -269,11 +294,16 @@ def listing(c, oid):
         r.update(kind_label=KINDS.get(r['kind'], (r['kind'],))[0], group=KINDS.get(r['kind'], ('', 'tecnico'))[1], priority_label=PRIORITIES.get(r['priority'], r['priority']),
                  files=files.get(r['id'], []), messages=[m for m in messages if m['followup_id'] == r['id']])
     owners = {r[0]: r[1] for r in c.execute('SELECT id,name FROM users')}
+    extra = {}
+    if has_details(c):
+        extra = {r['followup_id']: {k: r[k] for k in DETAIL_FIELDS if r[k]} for r in c.execute(
+            'SELECT d.* FROM order_followup_details d JOIN order_followups f ON f.id=d.followup_id WHERE f.order_id=?', (oid,))}
     for r in rows:
         r['next_owner'] = owners.get(r.get('next_owner_id'), '')
+        r['details'] = extra.get(r['id'], {})
     return {'followups': rows, 'messages': messages, 'limits': order_evidence.limits(c),
             'staff': [dict(r) for r in c.execute("SELECT id,name,role FROM users WHERE active=1 AND role IN ('administrador','tecnico') ORDER BY name")], 'kinds': {k: {'label': v[0], 'group': v[1], 'status': v[2]} for k, v in KINDS.items()}, 'priorities': PRIORITIES,
-            'templates': TEMPLATES, 'template_for_kind': TEMPLATE_FOR_KIND, 'sources': sources(c, oid), 'whatsapp': dict(whatsapp_status(), **whatsapp_window(c, oid))}
+            'detail_fields': {k: v[0] for k, v in DETAIL_FIELDS.items()} if has_details(c) else {}, 'templates': TEMPLATES, 'template_for_kind': TEMPLATE_FOR_KIND, 'sources': sources(c, oid), 'whatsapp': dict(whatsapp_status(), **whatsapp_window(c, oid))}
 
 
 def _loads(raw):

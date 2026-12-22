@@ -237,7 +237,9 @@ def pending_data(data):
 
 
 # ---- Contexto técnico de la orden (depurado) y cabecera agregada por el servidor -------------------------------------------------------
-TECH_KINDS = ('recepcion', 'diagnostico', 'novedad', 'repuesto', 'reparacion', 'pruebas', 'finalizado', 'listo_entrega', 'entrega', 'incidencia')
+TECH_KINDS = ('recepcion', 'diagnostico', 'novedad', 'repuesto', 'reparacion', 'pruebas', 'finalizado', 'listo_entrega', 'entrega', 'incidencia',
+              'diagnostico_electronico', 'mant_preventivo', 'mant_correctivo', 'placa_madre', 'microelectronica', 'bios', 'software', 'componentes',
+              'repuesto_recibido', 'control_calidad', 'garantia')
 
 
 def order_context(c, oid, for_client=False):

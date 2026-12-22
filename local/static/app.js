@@ -4739,6 +4739,7 @@ function orderHistoryPanel(order){
      if(fu.next_action||fu.next_date)main.append(el('p','Próxima acción: '+[fu.next_action,fu.next_date?dashboardDate(fu.next_date):'',fu.next_owner?'responsable: '+fu.next_owner:'',fu.next_reminder?'con recordatorio':''].filter(Boolean).join(' · '),'oh-detail'));
      if(fu.diagnosis){const p=el('p',undefined,'of-internal');p.append(el('b','Diagnóstico: '),document.createTextNode(fu.diagnosis));main.append(p);}
      if(fu.observations){const p=el('p',undefined,'of-internal');p.append(el('b','Observaciones: '),document.createTextNode(fu.observations));main.append(p);}
+     for(const[k,v]of Object.entries(fu.details||{})){const p=el('p',undefined,'of-internal');p.append(el('b',(OF_DETAIL_LABELS[k]||k)+': '),document.createTextNode(v));main.append(p);}
      if(fu.files.length)main.append(ofxSavedFiles(order,fu,()=>showOrderDetail(order.id)));
      for(const m of fu.messages)main.append(el('p',OF_CHANNEL[m.channel]+' · '+m.status_label+(m.error?' · '+m.error:'')+' · '+formatOrderDate(m.updated_at),'oh-detail'));}
     else{const t=fu.internal_note||fu.client_message||fu.recommendation;if(t)main.append(el('span',t.slice(0,140)+(t.length>140?'…':''),'oh-detail'));}
@@ -7129,6 +7130,17 @@ const OF_LOOK={tecnico:['M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-
 const OF_CHANNEL={whatsapp:'WhatsApp Business',whatsapp_manual:'WhatsApp (manual)',correo:'Correo',copia:'Texto copiado'};
 // Evidencias de seguimiento (1.5.237): tipo real por los primeros bytes, SHA-256 del original, carga por partes con progreso y reintento,
 // miniatura aparte (el original no se reduce) y visor con zoom. El servidor vuelve a verificar tamaño, SHA-256 y tipo.
+// Campos técnicos complementarios (solo internos; tabla order_followup_details).
+const OF_DETAIL_LABELS={procedures:'Procedimientos',components:'Componentes afectados',measurements:'Mediciones electrónicas',tests:'Pruebas realizadas',results:'Resultados obtenidos',parts_used:'Repuestos utilizados',tech_recommendations:'Recomendaciones técnicas',next_procedure:'Próximo procedimiento'};
+function ofx5Icons(){const add={'copy':'<rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>','user':'<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+ 'monitor':'<rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/>','history':'<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>',
+ 'maximize-2':'<path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="m21 3-7 7"/><path d="m3 21 7-7"/>','minimize-2':'<path d="M4 14h6v6"/><path d="M20 10h-6V4"/><path d="m14 10 7-7"/><path d="m3 21 7-7"/>',
+ 'lock':'<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>','undo-2':'<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/>',
+ 'redo-2':'<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5A5.5 5.5 0 0 0 9.5 20H13"/>','clock':'<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>','chevron-down':'<path d="m6 9 6 6 6-6"/>'};
+ for(const[k,v]of Object.entries(add))if(!invIcons[k])invIcons[k]=v;}
+// Editor ampliado: el texto se edita en grande y vuelve al campo original (con su contador, ADI y marca de modificado).
+function ofx5Expand(label,ta){const d=invDialog(label,true);d.classList.add('ofx5-big');const big=el('textarea');big.value=ta.value;big.maxLength=ta.maxLength;big.setAttribute('aria-label',label);const count=el('small','','ofx5-count');const sync=()=>{count.textContent=big.value.length+'/'+big.maxLength;};big.addEventListener('input',sync);sync();
+ const foot=el('div',undefined,'ofx5-big-foot');foot.append(count,button('Cancelar',()=>d.close(),'secondary'),button('Aplicar',()=>{ta.value=big.value;ta.dispatchEvent(new Event('input',{bubbles:true}));d.close();ta.focus();}));d.append(big,foot);big.focus();}
 function ofxIcons(){for(const[k,v]of Object.entries({'upload':'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/>','image':'<rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21"/>',
  'minus':'<path d="M5 12h14"/>','plus':'<path d="M5 12h14"/><path d="M12 5v14"/>','maximize':'<path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/>',
  'clipboard-list':'<rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/>',
@@ -7173,29 +7185,54 @@ function ofxViewer(name,mime,load){ofxIcons();const d=smallDialog(name);d.classL
 // Próximas acciones; contenido con desplazamiento interno y acciones siempre visibles. Notificar solo abre la comunicación para revisarla.
 async function addOrderFollowUp(id,preset={}){ofxIcons();let data;try{data=await api('/api/orders/'+id+'/followups');}catch(error){notify(error.message);return;}
  const o=data.order,lim=data.limits||{max_files:3,max_bytes:10485760};
- const dialog=invDialog('Agregar seguimiento',true);dialog.classList.add('of-dialog','ofx');dialog.dataset.orderId=String(id);
- {const heading=dialog.querySelector('.dialog-heading'),h2=heading.querySelector('h2'),titles=el('div',undefined,'cm-titles'),facts=el('p',undefined,'cm-facts'),status=el('span',o.status_label,'cm-status');status.dataset.status=o.status;
-  facts.append(el('span',o.code,'cm-code'),status,el('span','Técnico: '+(o.technician||'Sin asignar'),'cm-client'));h2.replaceWith(titles);titles.append(h2,facts);}
+ const dialog=invDialog('Agregar seguimiento',true);dialog.classList.add('of-dialog','ofx','ofx5');dialog.dataset.orderId=String(id);ofx5Icons();
+ // Seguimiento Técnico Premium 5.0 · encabezado: orden copiable, cliente, equipo, estado, técnico, fecha, borrador, historial, maximizar y cerrar.
+ const heading=dialog.querySelector('.dialog-heading'),h2=heading.querySelector('h2'),titles=el('div',undefined,'ofx5-titles'),facts=el('div',undefined,'ofx5-facts'),hicon=el('span',undefined,'ofx5-hicon');hicon.append(invIcon('clipboard-list'));
+ const copyCode=invIconBtn('Copiar número de orden','copy',async()=>{try{await navigator.clipboard.writeText(o.code);toast('Número de orden copiado.','success');}catch{notify('No se pudo copiar el número de orden.');}});
+ const codeBox=el('span',undefined,'ofx5-code');codeBox.append(el('b',o.code),copyCode);const status=el('span',o.status_label,'cm-status ofx5-status');status.dataset.status=o.status;
+ const fact=(glyph,text,title)=>{const x=el('span',undefined,'ofx5-fact');x.append(invIcon(glyph),el('span',text));if(title)x.title=title;return x;};
+ const clock=el('span');const clockFact=fact('clock','');clockFact.lastChild.replaceWith(clock);const device=[o.brand,o.model].filter(Boolean).join(' ')||o.kind||'';
+ facts.append(codeBox);if(o.client)facts.append(fact('user',o.client,'Cliente'));if(device)facts.append(fact('monitor',device,'Equipo'));facts.append(status,fact('wrench',o.technician||'Sin técnico asignado','Técnico responsable'),clockFact);
+ const draftState=el('span','','ofx5-draft-state');draftState.setAttribute('aria-live','polite');draftState.hidden=true;
+ const histBtn=invIconBtn('Ver el historial de seguimientos','history',()=>toggleHistory()),maxBtn=invIconBtn('Maximizar la ventana','maximize-2',()=>{const on=dialog.classList.toggle('is-max');maxBtn.setAttribute('aria-label',on?'Restaurar la ventana':'Maximizar la ventana');maxBtn.title=maxBtn.getAttribute('aria-label');maxBtn.replaceChildren(invIcon(on?'minimize-2':'maximize-2'));});
+ maxBtn.title='Maximizar la ventana';histBtn.title='Historial de seguimientos';const tools=el('div',undefined,'ofx5-htools');tools.append(draftState,histBtn,maxBtn);
+ {const closeBtn=heading.querySelector(':scope>button'),row=el('div',undefined,'ofx5-title');h2.replaceWith(titles);row.append(hicon,h2);titles.append(row,facts);if(closeBtn)closeBtn.before(tools);else heading.append(tools);}
  const{form,msg,field,fail,clear}=invForm('ofx-form');dialog.append(form);const body=el('div',undefined,'ofx-body'),foot=el('footer',undefined,'ofx-foot');form.append(body,foot);
  const section=(n,title,glyph,cls='',note='')=>{const s=el('section',undefined,'ofx-sec '+cls),h=el('h3');h.append(el('b',String(n)),invIcon(glyph),el('span',title));s.append(h);if(note)s.append(el('p',note,'ofx-note'));body.append(s);return s;};
- const grid=into=>{const g=el('div',undefined,'ofx-grid');into.append(g);return g;};
+ const grid=(into,cls='')=>{const g=el('div',undefined,'ofx-grid '+cls);into.append(g);return g;};
+ // Editor compacto: etiqueta con herramientas en la misma fila (ADI, deshacer, rehacer, copiar, ampliar), contador, marca de modificado y crecimiento automático.
+ const editors=[];
+ const editor=(name,label,{max=1500,into,adi='internal_notes',hint='',placeholder=''}={})=>{const box=el('div',undefined,'ofx5-ed'),head=el('div',undefined,'ofx5-ed-head'),lab=el('label',label),tl=el('div',undefined,'ofx5-ed-tools'),ta=el('textarea');
+  ta.name=name;ta.maxLength=max;ta.rows=2;ta.id=invKey('ofx5-'+name);lab.htmlFor=ta.id;if(placeholder)ta.placeholder=placeholder;const dot=el('i',undefined,'ofx5-dirty');dot.title='Modificado';dot.hidden=true;lab.append(dot);
+  const count=el('span','0/'+max,'ofx5-count');const act=(t,g,fn)=>{const b=invIconBtn(t,g,fn);b.title=t;b.classList.add('ofx5-tool');return b;};
+  tl.append(act('Deshacer','undo-2',()=>{ta.focus();document.execCommand('undo');}),act('Rehacer','redo-2',()=>{ta.focus();document.execCommand('redo');}),
+   act('Copiar contenido','copy',async()=>{if(!ta.value.trim()){toast('El campo está vacío.','info');return;}try{await navigator.clipboard.writeText(ta.value);toast('Contenido copiado.','success');}catch{notify('No se pudo copiar.');}}),
+   act('Ampliar editor','maximize-2',()=>ofx5Expand(label,ta)));head.append(lab,tl);box.append(head,ta,count);if(hint)box.append(el('small',hint,'ofx5-hint'));(into||body).append(box);
+  let base='';const sync=()=>{count.textContent=ta.value.length+'/'+max;count.dataset.near=String(ta.value.length>max*.9);dot.hidden=ta.value===base;ta.style.height='auto';ta.style.height=Math.min(ta.scrollHeight+2,340)+'px';};
+  ta.addEventListener('input',sync);editors.push({ta,sync,mark:()=>{base=ta.value;sync();},adi,tl});return ta;};
  const draft=preset.corrects_id?null:data.followup_draft;
- if(draft){const box=el('div',undefined,'ofx-draft');box.append(invIcon('file-text'),el('span','Tienes un borrador guardado el '+withPeriod(formatOrderDate(draft.updated_at))),button('Recuperar',()=>{for(const[k,v]of Object.entries(draft.data)){const n=form.elements[k];if(!n)continue;if(n.type==='checkbox')n.checked=v==='1';else n.value=v;n.dispatchEvent(new Event('input',{bubbles:true}));n.dispatchEvent(new Event('change',{bubbles:true}));}box.remove();},'secondary'),
+ if(draft){const box=el('div',undefined,'ofx-draft');box.append(invIcon('file-text'),el('span','Tienes un borrador guardado el '+withPeriod(formatOrderDate(draft.updated_at))),button('Recuperar',()=>{for(const[k,v]of Object.entries(draft.data)){const n=form.elements[k];if(!n)continue;if(n.type==='checkbox')n.checked=v==='1';else n.value=v;n.dispatchEvent(new Event('input',{bubbles:true}));n.dispatchEvent(new Event('change',{bubbles:true}));}box.remove();if(dx&&Object.keys(draft.data).some(k=>k in(data.detail_fields||{})&&k!=='procedures'))dx.open=true;toast('Borrador recuperado.','success');},'secondary'),
   button('Descartar',async()=>{try{await api('/api/orders/'+id+'/followups/draft',{action:'discard'});box.remove();}catch(error){notify(error.message);}},'secondary'));body.append(box);}
- // 1 · Información general.
- const s1=section(1,'Información general','clipboard-list'),g1=grid(s1);
+ // 1 · Información general en una fila: tipo, prioridad, presupuesto y fecha y hora.
+ const s1=section(1,'Información general','clipboard-list','ofx5-general'),g1=grid(s1,'ofx5-g4');
  const kind=field('kind','Tipo de seguimiento',{options:[['','Selecciona…'],...Object.entries(data.kinds).map(([k,v])=>[k,v.label])],into:g1,required:true,value:preset.kind||''});
  field('priority','Prioridad',{options:Object.entries(data.priorities),into:g1,value:'normal'});
  if(data.quotes.length)field('quote_id','Presupuesto relacionado',{options:[['','Ninguno'],...data.quotes.map(q=>[String(q.id),q.code+' · '+q.status_label+(q.quoted_cents?' · '+quoteMoney(q.quoted_cents):'')])],into:g1});
- const facts=el('dl',undefined,'ofx-facts'),clock=el('dd');for(const[k,v]of [['Estado de la orden',o.status_label],['Responsable',currentUser?.name||'—'],['Fecha y hora',clock]]){const x=el('div');x.append(el('dt',k),v instanceof Node?v:el('dd',v));facts.append(x);}s1.append(facts);
- const tick=()=>{clock.textContent=new Date().toLocaleString('es-EC',{timeZone:'America/Guayaquil',dateStyle:'medium',timeStyle:'short'});};tick();const timer=setInterval(tick,30000);
+ {const box=el('div',undefined,'inv-field ofx5-when');box.append(el('span','Fecha y hora'));const v=el('output',undefined,'ofx5-when-v');box.append(v);g1.append(box);const tick=()=>{const t=new Date().toLocaleString('es-EC',{timeZone:'America/Guayaquil',dateStyle:'medium',timeStyle:'short'});v.textContent=t;clock.textContent=t;};tick();var timer=setInterval(tick,30000);}
  const suggestion=el('p','','of-hint');s1.append(suggestion);kind.addEventListener('change',()=>{const k=data.kinds[kind.value];suggestion.textContent=k&&k.status&&k.status!==o.status?'Este tipo suele corresponder al estado «'+(statusNames[k.status]||k.status)+'». El estado de la orden se cambia desde su editor; el seguimiento no lo modifica.':'';});
- // 2 · Información interna del taller (ADI en modo interno: nunca la convierte en mensaje para el cliente).
- const s2=section(2,'Información interna del taller','lock','ofx-private','Solo para el taller: nunca se publica ni se envía al cliente.');
- field('internal_note','Descripción técnica',{area:true,max:2000,into:s2});const g2=grid(s2);field('diagnosis','Diagnóstico',{area:true,max:1500,into:g2});field('observations','Observaciones',{area:true,max:1500,into:g2});
+ // 2 · Información técnica interna (confidencial: nunca se publica ni se envía; ADI en modo interno).
+ const s2=section(2,'Información técnica interna','lock','ofx-private ofx5-internal');{const badge=el('span','Confidencial','ofx5-conf');s2.querySelector('h3').append(badge);}
+ s2.append(el('p','Información exclusiva del personal autorizado. Estos datos no se publican ni se envían al cliente.','ofx5-warn'));
+ const df=data.detail_fields||{},g2=grid(s2,'ofx5-g2');
+ editor('internal_note','Descripción técnica',{max:2000,into:g2});editor('diagnosis','Diagnóstico técnico',{max:1500,into:g2,adi:'findings'});
+ if(df.procedures)editor('procedures','Procedimientos realizados',{max:1500,into:g2});editor('observations','Observaciones internas',{max:1500,into:g2});
+ let dx=null;const extra=Object.entries(df).filter(([k])=>k!=='procedures');
+ if(extra.length){dx=el('details',undefined,'ofx5-more');const sm=el('summary');sm.append(invIcon('chevron-down'),el('span','Campos técnicos complementarios'),el('small',extra.map(([,v])=>v).join(' · '),'ofx5-more-list'));dx.append(sm);const gx=grid(dx,'ofx5-g2');s2.append(dx);
+  const sizes={components:800,measurements:800,tests:800,results:800,parts_used:800,tech_recommendations:800,next_procedure:500};for(const[k,v]of extra)editor(k,v,{max:sizes[k]||800,into:gx});}
+ else if(!df.procedures)s2.append(el('p','Los campos complementarios (procedimientos, mediciones, pruebas, repuestos…) se activan al aplicar la migración 152 desde Sistema.','ofx5-hint'));
  // 3 · Comunicación para el cliente.
- const s3=section(3,'Comunicación para el cliente','send','ofx-public','Solo lo que se puede comunicar: sin datos internos, costos internos ni credenciales.');
- field('client_message','Mensaje para el cliente',{area:true,max:1500,into:s3});field('recommendation','Recomendaciones',{area:true,max:800,into:s3,hint:'Opcional. Por ejemplo: «Recomendamos reemplazar la unidad de almacenamiento».'});
+ const s3=section(3,'Comunicación para el cliente','send','ofx-public','Solo lo que se puede comunicar: sin datos internos, costos internos ni credenciales.');const g3=grid(s3,'ofx5-g2');
+ editor('client_message','Mensaje para el cliente',{max:1500,into:g3,adi:'client_message'});editor('recommendation','Recomendaciones',{max:800,into:g3,adi:'client_message',placeholder:'Opcional. Por ejemplo: «Recomendamos reemplazar la unidad de almacenamiento».'});
  const vis=el('label',undefined,'inv-cf ofx-switch'),visC=el('input');asSwitch(visC).type='checkbox';visC.name='client_visible';vis.append(visC,el('span','Publicar este mensaje en el seguimiento público de la orden'));s3.append(vis);
  // 4 · Evidencias.
  const s4=section(4,'Evidencias','image','ofx-ev','Hasta '+lim.max_files+' archivos de '+ofxSize(lim.max_bytes)+' cada uno · JPG, PNG, WEBP o PDF. El original se guarda sin reducir.');
@@ -7248,13 +7285,13 @@ async function addOrderFollowUp(id,preset={}){ofxIcons();let data;try{data=await
  const syncRem=()=>{remC.disabled=!nd.value;if(!nd.value)remC.checked=false;};nd.addEventListener('input',syncRem);nd.addEventListener('change',syncRem);syncRem();
  if(preset.part_request_id){const h=el('input');h.type='hidden';h.name='part_request_id';h.value=String(preset.part_request_id);form.append(h);s1.append(el('p','Seguimiento del repuesto «'+(preset.part_name||'')+'»: las evidencias quedan vinculadas a ese pedido.','of-hint'));}
  if(preset.corrects_id){const h=el('input');h.type='hidden';h.name='corrects_id';h.value=String(preset.corrects_id);form.append(h);s1.append(el('p','Corrección del seguimiento #'+preset.corrects_id+': el original se conserva en el historial.','inv-warn'));}
- for(const[name,fieldKey]of [['internal_note','internal_notes'],['diagnosis','findings'],['observations','internal_notes'],['client_message','client_message'],['recommendation','client_message']])attachAdi(form.elements[name],fieldKey,{compact:true});
+ for(const ed of editors)attachAdi(ed.ta,ed.adi,{compact:true}).then(()=>{const bar=ed.ta.parentElement.querySelector(':scope>.adi-bar');if(bar)ed.tl.prepend(bar);}).catch(()=>{});
  // 6 · Acciones.
  const cancel=invBtn('Cancelar','x',()=>requestModalClose(dialog)),draftB=invBtn('Guardar borrador','file-text',saveDraft),save=el('button',undefined,'primary inv-btn'),notifyB=invBtn('Guardar y notificar','send',()=>submit(true),'primary ofx-notify');
  save.type='submit';save.append(invIcon('circle-check'),el('span','Guardar'));const state=el('p','','ofx-state');state.setAttribute('aria-live','polite');const acts=el('div',undefined,'ofx-acts');acts.append(cancel,draftB,save,notifyB);foot.append(msg,state,acts);
  function syncButtons(){const busy=pending();save.disabled=notifyB.disabled=busy||form.getAttribute('aria-busy')==='true';state.textContent=busy?'Subiendo evidencias… espera a que terminen para guardar.':items.some(x=>x.state==='error')?'Hay un archivo con error: reintenta o quítalo.':'';}
  const values=()=>{const fd=new FormData(form),out={};for(const[k,v]of fd.entries())out[k]=k==='client_visible'||k==='next_reminder'?'1':String(v);return out;};
- async function saveDraft(){clear();try{await api('/api/orders/'+id+'/followups/draft',values());toast('Borrador guardado (las evidencias no se guardan en el borrador).','success');dialog.dataset.baseline=formSnapshot(form);}catch(error){fail(error);}}
+ async function saveDraft(){clear();try{await api('/api/orders/'+id+'/followups/draft',values());toast('Borrador guardado (las evidencias no se guardan en el borrador).','success');dialog.dataset.baseline=formSnapshot(form);lastDraft=dialog.dataset.baseline;draftState.hidden=false;draftState.dataset.state='ok';draftState.textContent='Borrador guardado';}catch(error){fail(error);}}
  const key=cjKey();
  async function submit(andNotify){clear();if(!form.reportValidity())return;if(items.some(x=>x.state!=='lista')){msg.textContent=pending()?'Espera a que terminen de subir las evidencias.':'Reintenta o quita el archivo con error antes de guardar.';return;}
   const body={...values(),request_key:key,files:JSON.stringify(items.map(x=>({upload:x.token,visible:x.visible?'1':'',filename:(x.filename||'').trim()})))};
@@ -7265,7 +7302,31 @@ async function addOrderFollowUp(id,preset={}){ofxIcons();let data;try{data=await
  form.addEventListener('submit',e=>{e.preventDefault();submit(false);});
  dialog.beforeClose=async()=>!items.length||saved||await confirmClose({title:'¿Cerrar sin guardar?',text:'Las evidencias subidas se descartarán si cierras sin guardar el seguimiento.'})!=='keep';
  dialog.addEventListener('close',()=>{clearInterval(timer);if(!saved)for(const it of items){it.cancelled=true;if(it.url)URL.revokeObjectURL(it.url);if(it.token)api('/api/orders/'+id+'/uploads',{action:'cancel',token:it.token}).catch(()=>{});}});
- paint();dialog.dataset.baseline=formSnapshot(form);(preset.kind?form.elements.internal_note:kind).focus();}
+ // Guardado automático del borrador (cada 20 s si hubo cambios): nunca notifica, publica ni cambia el estado. Separado por usuario y orden.
+ let lastDraft='',draftBusy=false;const hasText=()=>Object.entries(values()).some(([k,v])=>!['priority','kind'].includes(k)&&String(v).trim());
+ const autosave=async()=>{if(saved||draftBusy||form.getAttribute('aria-busy')==='true'||preset.corrects_id)return;const snap=formSnapshot(form);if(snap===lastDraft||snap===dialog.dataset.baseline||!hasText())return;draftBusy=true;
+  try{await api('/api/orders/'+id+'/followups/draft',values());lastDraft=snap;draftState.hidden=false;draftState.dataset.state='ok';draftState.textContent='Borrador guardado '+new Date().toLocaleTimeString('es-EC',{timeZone:'America/Guayaquil',hour:'2-digit',minute:'2-digit'});}
+  catch{draftState.hidden=false;draftState.dataset.state='error';draftState.textContent='Sin conexión: el borrador se guardará al reconectar';}finally{draftBusy=false;}};
+ const autoTimer=setInterval(autosave,20000);window.addEventListener('online',autosave);
+ // Historial lateral: seguimientos anteriores sin cerrar la ventana ni perder lo escrito.
+ const hist=el('aside',undefined,'ofx5-hist');hist.hidden=true;hist.setAttribute('aria-label','Historial de seguimientos');
+ function toggleHistory(){if(!hist.hidden){hist.hidden=true;histBtn.setAttribute('aria-pressed','false');return;}hist.hidden=false;histBtn.setAttribute('aria-pressed','true');renderHistory();hist.querySelector('input')?.focus();}
+ function renderHistory(){const head=el('header'),x=invIconBtn('Cerrar el historial','x',()=>toggleHistory());head.append(el('strong','Historial de seguimientos'),x);
+  const q=el('input');q.type='search';q.placeholder='Buscar en el historial…';q.setAttribute('aria-label','Buscar en el historial');const kf=el('select');kf.setAttribute('aria-label','Filtrar por tipo');kf.add(new Option('Todos los tipos',''));
+  const kinds=[...new Set((data.followups||[]).map(f=>f.kind))];for(const k of kinds)kf.add(new Option(data.kinds[k]?.label||k,k));const bar=el('div',undefined,'ofx5-hist-bar');bar.append(q,kf);const list=el('ol',undefined,'ofx5-tl');
+  const draw=()=>{list.replaceChildren();const term=q.value.trim().toLowerCase();const rows=(data.followups||[]).filter(f=>(!kf.value||f.kind===kf.value)&&(!term||[f.kind_label,f.internal_note,f.diagnosis,f.observations,f.client_message,f.recommendation,f.actor,f.quote_code,...Object.values(f.details||{})].join(' ').toLowerCase().includes(term)));
+   if(!rows.length){list.append(el('li',(data.followups||[]).length?'Sin resultados con ese filtro.':'Esta orden todavía no tiene seguimientos.','ofx5-tl-empty'));return;}
+   for(const f of rows){const li=el('li'),top=el('div',undefined,'ofx5-tl-top');top.append(el('strong',f.kind_label||f.kind),el('time',formatOrderDate(f.created_at)));li.append(top);
+    const meta=[f.actor,f.status_code?('Estado: '+(statusNames[f.status_code]||f.status_code)):'',f.priority&&f.priority!=='normal'?'Prioridad '+(f.priority_label||f.priority).toLowerCase():'',f.quote_code?'Presupuesto '+f.quote_code:''].filter(Boolean).join(' · ');if(meta)li.append(el('small',meta,'ofx5-tl-meta'));
+    const text=f.internal_note||f.diagnosis||f.observations||f.details?.procedures||f.client_message||f.recommendation||'';if(text)li.append(el('p',text.length>240?text.slice(0,240)+'…':text));
+    const chips=el('div',undefined,'ofx5-tl-chips');if(f.files?.length)chips.append(el('span',f.files.length+(f.files.length===1?' evidencia':' evidencias')));if(f.client_visible)chips.append(el('span','Publicado al cliente'));
+    for(const m of f.messages||[])chips.append(el('span',(m.channel==='whatsapp'?'WhatsApp':m.channel==='correo'||m.channel==='email'?'Correo':m.channel)+': '+(m.status_label||m.status),'ofx5-tl-msg'));if(chips.childElementCount)li.append(chips);list.append(li);}};
+  q.addEventListener('input',draw);kf.addEventListener('change',draw);hist.replaceChildren(head,bar,list);draw();}
+ hist.addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();e.preventDefault();toggleHistory();histBtn.focus();}});dialog.append(hist);
+ // Pegar imágenes desde el portapapeles (capturas): pasan por la misma cola y validaciones que los archivos elegidos.
+ dialog.addEventListener('paste',e=>{const files=[...(e.clipboardData?.files||[])].filter(f=>/^image\//.test(f.type));if(!files.length)return;e.preventDefault();clear();addFiles(files.map((f,i)=>f.name&&f.name!=='image.png'?f:new File([f],'captura-'+new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')+(files.length>1?'-'+(i+1):'')+'.'+(f.type.split('/')[1]||'png'),{type:f.type})));toast(files.length===1?'Imagen pegada: se está subiendo.':files.length+' imágenes pegadas: se están subiendo.','info');});
+ dialog.addEventListener('close',()=>{clearInterval(autoTimer);window.removeEventListener('online',autosave);});
+ paint();for(const ed of editors)ed.mark();dialog.dataset.baseline=formSnapshot(form);(preset.kind?form.elements.internal_note:kind).focus();}
 // Evidencias guardadas de un seguimiento (ficha de la orden): miniatura, visor del original, visibilidad y retiro con motivo (sin borrar).
 function ofxSavedFiles(order,fu,reload){ofxIcons();const box=el('ul',undefined,'ofx-saved');for(const f of fu.files){const li=el('li'),base='/api/orders/'+order.id+'/followups/files/'+f.id,prev=el('button',undefined,'ofx-thumb');prev.type='button';prev.setAttribute('aria-label','Ver '+f.name);
   if(f.has_thumb){const im=el('img');im.src=base+'/thumb';im.alt='';im.loading='lazy';prev.append(im);}else prev.append(el('b',OFX_TYPES[f.mime]||'—'));prev.onclick=()=>ofxViewer(f.name,f.mime,()=>ofxOriginal(base));
@@ -9792,7 +9853,7 @@ async function renderAdminAdi(){
 
 let lastModalTrigger=null;document.addEventListener('focusin',event=>{if(!event.target.closest('dialog'))lastModalTrigger=event.target;});
 async function requestModalClose(dialog){if(confirmOpen)return;if(typeof dialog.beforeClose==='function'&&!await dialog.beforeClose())return;const form=dialog.querySelector('form');if(form){if(form.getAttribute('aria-busy')==='true'||(form.dataset.closeWhenInvalid!=='true'&&[...form.querySelectorAll('button')].some(button=>button.type==='submit'&&button.disabled)))return;if(dialog.dataset.baseline&&formSnapshot(form)!==dialog.dataset.baseline&&await confirmClose({title:'¿Cerrar sin guardar?',text:'Tienes cambios sin guardar. Si sales ahora, perderás las modificaciones pendientes.'})==='keep')return;}dialog.close();}
-function enhanceModal(dialog){if(dialog.dataset.enhanced||dialog.id==='order-dialog'||dialog.id==='client-dialog'||dialog.id==='receipt-dialog')return;dialog.dataset.enhanced='true';const heading=dialog.querySelector('form>header,.dialog-heading');if(heading){const old=heading.querySelector('button');if(old)old.replaceWith(closeIcon(()=>requestModalClose(dialog)));else heading.append(closeIcon(()=>requestModalClose(dialog)));}
+function enhanceModal(dialog){if(dialog.dataset.enhanced||dialog.id==='order-dialog'||dialog.id==='client-dialog'||dialog.id==='receipt-dialog')return;dialog.dataset.enhanced='true';const heading=dialog.querySelector('form>header,.dialog-heading');if(heading){const old=heading.querySelector(':scope>button')||heading.querySelector('button');if(old)old.replaceWith(closeIcon(()=>requestModalClose(dialog)));else heading.append(closeIcon(()=>requestModalClose(dialog)));}
  dialog.addEventListener('cancel',e=>{e.preventDefault();requestModalClose(dialog);});let opener=lastModalTrigger||document.activeElement;
  function capture(){if(dialog.open){opener=lastModalTrigger||opener;const form=dialog.querySelector('form');if(form)dialog.dataset.baseline=formSnapshot(form);}}
  new MutationObserver(capture).observe(dialog,{attributes:true,attributeFilter:['open']});capture();dialog.addEventListener('close',()=>{if(opener?.isConnected&&!opener.closest('dialog'))opener.focus();});}

@@ -4,6 +4,16 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.30.9 — 2026-12-22 16:59 (UTC-05:00)
+
+Seguimiento Técnico Premium 5.0, fase 1: ventana compacta, información técnica interna y borrador automático.
+
+### Mejoras realizadas
+
+- Seguimiento Técnico Premium 5.0 (fase 1): ventana «Agregar seguimiento» compacta con encabezado único (orden copiable, cliente, equipo, estado, técnico, fecha), información general en una fila, historial lateral con búsqueda y filtros, maximizar y pegar imágenes con Ctrl+V.
+- Información técnica interna confidencial: 4 campos principales en dos columnas y 7 complementarios (procedimientos, mediciones, pruebas, resultados, repuestos, recomendaciones, próximo procedimiento) en tabla aparte inmutable (migración 152). Nunca se publican ni se envían al cliente.
+- 14 tipos de seguimiento nuevos que no cambian el estado de la orden; herramientas compactas por campo (ADI, deshacer, rehacer, copiar, ampliar, contador, modificado) y borrador automático cada 20 s que no notifica ni publica.
+
 ## v1.30.8 — 2026-12-22 16:15 (UTC-05:00)
 
 Aviso Lento de AutoCare tras reintentar
