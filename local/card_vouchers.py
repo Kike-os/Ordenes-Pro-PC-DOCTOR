@@ -6,6 +6,7 @@ aprobación, fecha, importe y últimos cuatro dígitos, con su comprobante adjun
 - Las correcciones quedan auditadas con el valor anterior y el nuevo. La liquidación registra la comisión real que descuenta el adquirente,
   separada del importe que pagó el cliente.
 - El neto esperado usa el recargo comercial configurado en la base cuando lo asume la empresa (sin volver al PDF)."""
+import json
 import re
 
 import banking
@@ -216,3 +217,66 @@ def listing(c, f, today):
 
 def events(c, vid):
     return [dict(r) for r in c.execute("SELECT event,detail,actor,created_at FROM payment_events WHERE entity='voucher' AND entity_id=? ORDER BY id DESC", (vid,))]
+
+
+# ---- Voucher de Tarjeta Premium 5.0: contexto del cobro y aviso de duplicado (solo lectura) ----------------------------------------
+# El encabezado de la ventana muestra datos reales del cobro; la modalidad solo se sugiere cuando el sistema la conoce (anticipo con
+# tarjeta de débito, o proforma con forma de pago y plan de tarjeta aprobados). Si no se sabe, se deja sin elegir.
+
+PROFORMA_TYPES = {'credito_corriente': 'corriente', 'diferido_con_intereses': 'diferido_con_intereses', 'diferido_sin_intereses': 'diferido_sin_intereses'}
+
+
+def context(c, user, data):
+    import cash_sessions
+    out = {'kind': 'suelto', 'amount_cents': None, 'client': '', 'document': '', 'document_kind': '', 'advance': '', 'payment': '', 'method': '', 'method_label': '',
+           'state': 'Pendiente de voucher', 'session': '', 'suggest': {}, 'voucher': ''}
+    session_id = None
+    if str(data.get('payment_id', '')).isdigit():
+        p = c.execute("SELECT p.*,o.code order_code,COALESCE(k.name,'') client FROM order_payments p JOIN orders o ON o.id=p.order_id JOIN devices d ON d.id=o.device_id "
+                      "LEFT JOIN clients k ON k.id=d.client_id WHERE p.id=? AND p.kind='pago'", (int(data['payment_id']),)).fetchone()
+        if not p or p['voided_at'] or p['method'] != 'tarjeta':
+            raise VoucherError('Pago con tarjeta no disponible.', 404)
+        detail = p['method_detail'] if p['method_detail'] in ('debito', 'credito') else ''
+        out.update(kind='pago', amount_cents=p['amount_cents'], client=p['client'], document=p['order_code'], document_kind='Orden', payment='PAG-%d' % p['id'],
+                   method=detail or 'tarjeta', method_label={'debito': 'Tarjeta de débito', 'credito': 'Tarjeta de crédito'}.get(detail, 'Tarjeta'))
+        if detail == 'debito':
+            out['suggest'] = {'tx_type': 'debito'}
+        session_id = p['cash_session_id']
+        found = c.execute("SELECT code,status FROM card_vouchers WHERE payment_id=? AND status!='rechazada'", (p['id'],)).fetchone()
+    elif str(data.get('advance_id', '')).isdigit():
+        a = c.execute("SELECT a.*,COALESCE(k.name,f.client_name,'') client,COALESCE(f.code,'') proforma,COALESCE(f.payment_method,'') pm,COALESCE(f.financing,'{}') financing "
+                      'FROM advances a LEFT JOIN clients k ON k.id=a.client_id LEFT JOIN proformas f ON f.id=a.proforma_id WHERE a.id=?', (int(data['advance_id']),)).fetchone()
+        if not a or a['voided_at'] or a['method'] not in ('debito', 'credito'):
+            raise VoucherError('Anticipo con tarjeta no disponible.', 404)
+        out.update(kind='anticipo', amount_cents=a['amount_cents'], client=a['client'], document=a['proforma'], document_kind='Proforma', advance=a['code'], method=a['method'],
+                   method_label='Tarjeta de débito' if a['method'] == 'debito' else 'Tarjeta de crédito')
+        if a['method'] == 'debito':
+            out['suggest'] = {'tx_type': 'debito'}
+        elif a['pm'] in PROFORMA_TYPES:  # plan de tarjeta de la proforma aprobada: se propone, el personal lo confirma con el voucher
+            try:
+                fin = json.loads(a['financing'] or '{}')
+            except ValueError:
+                fin = {}
+            out['suggest'] = {k: v for k, v in {'tx_type': PROFORMA_TYPES[a['pm']], 'issuer_bank': fin.get('bank', ''), 'brand': fin.get('brand', ''),
+                                                'category': fin.get('category', ''), 'months': str(fin.get('months') or '') if a['pm'] != 'credito_corriente' else ''}.items() if v}
+        session_id = a['cash_session_id']
+        found = c.execute("SELECT code,status FROM card_vouchers WHERE advance_id=? AND status!='rechazada'", (a['id'],)).fetchone()
+    else:
+        found = None
+        session_id = cash_sessions.current_for(c, user)
+    if found:
+        out['voucher'], out['state'] = found['code'], STATUS.get(found['status'], found['status'])
+    if session_id:
+        s = c.execute('SELECT id,status FROM cash_sessions WHERE id=?', (session_id,)).fetchone()
+        out['session'] = ('CJ-%06d' % s['id']) + (' · abierta' if s and s['status'] == 'abierta' else '') if s else ''
+    return out
+
+
+def duplicate(c, data):
+    """Voucher vigente con el mismo procesador, lote y código de aprobación (aviso previo; el registro lo vuelve a comprobar)."""
+    acquirer, lot = str(data.get('acquirer', '') or 'DATAFAST')[:40], str(data.get('lot', '') or '').strip()[:20]
+    approval = str(data.get('approval_code', '') or '').strip().upper()[:20]
+    if not lot or not approval:
+        return {'duplicate': ''}
+    row = c.execute("SELECT code FROM card_vouchers WHERE acquirer=? AND lot=? AND approval_code=? AND status NOT IN ('rechazada','reversada')", (acquirer, lot, approval)).fetchone()
+    return {'duplicate': row['code'] if row else ''}

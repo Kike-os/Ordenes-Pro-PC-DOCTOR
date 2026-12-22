@@ -4,6 +4,19 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.30.3 — 2026-12-22 07:27 (UTC-05:00)
+
+Voucher de tarjeta Premium 5.0
+
+### Mejoras realizadas
+
+- Voucher de tarjeta Premium 5.0: ventana rediseñada en 3 columnas con cabecera de datos reales (importe, cliente, documento, anticipo, método, conciliación y caja), marca de tarjeta, pie fijo, adjunto con arrastre y vista previa, y diseño adaptable a tableta y móvil.
+- Voucher: modalidad corriente, diferida o débito solo propuesta cuando los datos la confirman; plazo y financiamiento solo en diferidos; aviso de duplicados por lote y aprobación; ceros iniciales conservados; solo últimos 4 dígitos.
+
+### Errores corregidos
+
+- Voucher: se eliminan el espacio vacío, los campos estrechos, la superposición del encabezado, los campos ocultos tras el pie y los mensajes de validación duplicados; los datos escritos se conservan ante un error.
+
 ## v1.30.2 — 2026-12-22 06:59 (UTC-05:00)
 
 Movimientos de Caja Premium 4.0 y lectura segura de extractos bancarios

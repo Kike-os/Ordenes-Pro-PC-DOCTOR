@@ -3132,6 +3132,8 @@ class Handler(BaseHTTPRequestHandler):
                         shown=lambda k,v:banking.TRANSFER_STATUS.get(v,v) if k=='status' else ('%s/%s/%s'%(v[8:10],v[5:7],v[:4]) if k in ('from','to') and len(v)==10 else banking.label(account,masked=True) if k=='account' and account else v)
                         filters=' · '.join('%s: %s'%(names.get(k,k),shown(k,v)) for k,v in f.items() if v and k in names) or 'Sin filtros'
                         return self.reply(200,inventory_center.report_pdf('Historial de transferencias y depósitos',filters,columns,pdf_rows,[46,72,56,62,72,100,80,60,62,62,80],'Registros: %d · Total: %s'%(len(rows),total),now,'Facturación · Cuentas bancarias'),'application/pdf',filename='transferencias-depositos.pdf')
+                    if path=='/api/vouchers/context':return self.reply(200,card_vouchers.context(c,user,f))
+                    if path=='/api/vouchers/duplicate':return self.reply(200,card_vouchers.duplicate(c,f))
                     if path=='/api/vouchers':return self.reply(200,{'rows':card_vouchers.listing(c,f,now.date().isoformat()),'statuses':card_vouchers.STATUS,'types':card_vouchers.TYPES,'acquirers':list(card_vouchers.ACQUIRERS)})
                     found=re.fullmatch(r'/api/vouchers/([0-9]{1,9})/events',path)
                     if found:return self.reply(200,{'events':card_vouchers.events(c,int(found[1]))})
@@ -4913,7 +4915,7 @@ class Handler(BaseHTTPRequestHandler):
                         found=re.fullmatch(r'/api/bank/transfers/([0-9]{1,9})',path)
                         if found:banking.transfer_action(c,found[1],str(data.get('action','')),data.get('note',''),user,now);return self.reply(200,{'ok':True})
                         if path=='/api/vouchers':
-                            vid=card_vouchers.register(c,data,user,now,attach('voucher'));return self.reply(200,{'ok':True,'id':vid})
+                            vid=card_vouchers.register(c,data,user,now,attach('voucher'));return self.reply(200,{'ok':True,'id':vid,'code':card_vouchers.get(c,vid)['code']})
                         found=re.fullmatch(r'/api/vouchers/([0-9]{1,9})',path)
                         if found:
                             action=str(data.get('action',''))

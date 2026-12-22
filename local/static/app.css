@@ -16099,3 +16099,105 @@ body[data-page=dashboard] dialog.cjm-dialog .cjm-search{flex:1 1 180px}
 }
 @media (max-width:360px){.cjm-table td:is(:nth-child(3),:nth-child(4),:nth-child(6),:nth-child(7)){grid-column:1/-1}}
 body[data-page=dashboard] .cjm-menu-item[data-tone=danger]{color:#FCA5A5}
+
+/* ---- Voucher de Tarjeta Premium 5.0 (acotado a .vc5-*) ------------------------------------------------------------------------- */
+body[data-page=dashboard] .maintenance-dialog.inv-sheet.inv-dialog.vc5-dialog{width:min(1100px,96vw);max-width:96vw;max-height:94dvh;display:flex;flex-direction:column;overflow:hidden;padding:0;font-size:13.5px}
+body[data-page=dashboard] dialog.vc5-dialog>.dialog-heading{position:static;flex:none;margin:0;padding:14px 20px;border-bottom:1px solid #1E2D47;background:#0E1829}
+body[data-page=dashboard] dialog.vc5-dialog>.dialog-heading h2{font-size:17px;margin:0}
+.vc5-form{display:flex;flex-direction:column;min-height:0;flex:1}
+.vc5-summary{flex:none;display:grid;grid-template-columns:minmax(180px,auto) minmax(0,1fr);gap:16px;align-items:center;padding:12px 20px;border-bottom:1px solid #1E2D47;background:linear-gradient(120deg,#10213D,#0C1628 60%)}
+.vc5-amount{display:grid;gap:2px;padding-right:16px;border-right:1px solid #1E2D47}
+.vc5-amount small{color:#94A3B8;font-size:12px}
+.vc5-amount strong{color:#F1F5F9;font-size:24px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.15}
+.vc5-facts{display:flex;flex-wrap:wrap;gap:8px 22px;margin:0}
+.vc5-facts>div{display:grid;gap:1px;min-width:0}
+.vc5-facts dt{color:#94A3B8;font-size:11.5px}
+.vc5-facts dd{margin:0;color:#E2E8F0;font-weight:600;font-size:13px;overflow-wrap:anywhere}
+.vc5-banner{flex:none;margin:10px 20px 0;padding:8px 12px;border:1px solid #F5B54466;border-radius:9px;background:#F5B5441A;color:#FCD34D;font-size:13px}
+.vc5-scroll{flex:1;min-height:0;overflow:auto;padding:14px 20px 16px;display:grid;gap:14px;align-content:start;overscroll-behavior:contain}
+.vc5-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 16px;align-items:start}
+.vc5-field{display:grid;gap:5px;min-width:0;margin:0}
+.vc5-field[hidden]{display:none}
+.vc5-label{display:flex;gap:3px;align-items:center;color:#AFC0D8;font-size:12.5px;font-weight:600}
+body[data-page=dashboard] dialog.vc5-dialog .vc5-field :is(input,select){width:100%;height:40px;min-height:40px;margin:0;padding:0 12px;border:1px solid #263958;border-radius:9px;background:#0A1322;color:#F1F5F9;font:inherit;font-size:13.5px;box-shadow:none;transition:border-color .15s,box-shadow .15s}
+body[data-page=dashboard] dialog.vc5-dialog .vc5-field :is(input,select):hover{border-color:#36507A}
+body[data-page=dashboard] dialog.vc5-dialog .vc5-field :is(input,select):focus-visible{outline:none;border-color:#3B82F6;box-shadow:0 0 0 3px #3B82F633}
+body[data-page=dashboard] dialog.vc5-dialog .vc5-field [aria-invalid=true]{border-color:#F87171;box-shadow:0 0 0 3px #F8717122}
+body[data-page=dashboard] dialog.vc5-dialog .vc5-field input[name=last4]{letter-spacing:.3em;font-variant-numeric:tabular-nums}
+body[data-page=dashboard] dialog.vc5-dialog .vc5-field option:disabled{color:#64748B}
+.vc5-hint{color:#7D8DA6;font-size:11.5px;line-height:1.35}
+.vc5-error{color:#FCA5A5;font-size:12px;line-height:1.35}
+.vc5-warn{color:#FCD34D;font-size:12px;line-height:1.35}
+.vc5-fixed strong{display:flex;align-items:center;height:40px;padding:0 12px;border:1px dashed #263958;border-radius:9px;color:#4ADE80;font-size:15px;font-variant-numeric:tabular-nums}
+/* Vista de la tarjeta */
+.vc5-card{grid-column:3;grid-row:1/span 2;position:relative;display:grid;grid-template-rows:auto 1fr auto auto;gap:4px;min-height:132px;padding:14px 16px;border-radius:14px;border:1px solid #2A4066;background:linear-gradient(135deg,#1B2F52,#0F1B33 55%,#132642);box-shadow:0 10px 26px #0006,inset 0 1px 0 #ffffff12;overflow:hidden;color:#E2E8F0}
+.vc5-card::after{content:'';position:absolute;inset:auto -30% -60% auto;width:70%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#3B82F633,transparent 70%);pointer-events:none}
+.vc5-card[data-brand=visa]{background:linear-gradient(135deg,#1A3C8A,#0F1F4D 60%,#16306E)}
+.vc5-card[data-brand=mastercard]{background:linear-gradient(135deg,#2B2B38,#14141C 60%,#262633)}
+.vc5-card[data-brand=amex]{background:linear-gradient(135deg,#1F6FA8,#0E3A5C 60%,#1A5B8A)}
+.vc5-card[data-brand=diners]{background:linear-gradient(135deg,#2E3F55,#162131 60%,#25364C)}
+.vc5-card[data-brand=discover]{background:linear-gradient(135deg,#3A2A1C,#1C140D 60%,#33241A)}
+.vc5-card-bank{font-size:12px;color:#CBD5E1;font-weight:600}
+.vc5-card-brand{justify-self:end;align-self:start}
+.vc5-card-num{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:15px;letter-spacing:.12em;color:#F8FAFC}
+.vc5-card-mode{font-size:12px;color:#BFD3F2}
+.vc5-brand{display:inline-flex;align-items:center;gap:6px;min-height:24px;color:#F8FAFC}
+.vc5-brand b{font-weight:900;letter-spacing:.04em;font-size:15px}
+.vc5-brand[data-brand=visa] b{font-style:italic;font-size:19px;letter-spacing:.02em;color:#fff}
+.vc5-brand[data-brand=amex] b{padding:2px 6px;border-radius:4px;background:#fff;color:#1F6FA8;font-size:12px}
+.vc5-brand[data-brand=diners] b{font-size:12.5px}
+.vc5-brand[data-brand=discover] b{font-size:12.5px}.vc5-brand[data-brand=discover] i{width:12px;height:12px;border-radius:50%;background:#F58220}
+.vc5-brand .vc5-mc{width:40px;height:24px}
+.vc5-brand .inv-icon{width:20px;height:20px;color:#93C5FD}
+/* Comprobante */
+.vc5-drop{position:relative;border:1.5px dashed #2A4066;border-radius:12px;background:#0B1424;transition:border-color .15s,background .15s}
+.vc5-drop.is-over{border-color:#3B82F6;background:#3B82F612}
+.vc5-drop-empty{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;column-gap:12px;align-items:center;padding:12px 16px;cursor:pointer;margin:0}
+.vc5-drop-empty .inv-icon{grid-row:1/span 2;width:26px;height:26px;color:#60A5FA}
+.vc5-drop-empty strong{font-size:13px;color:#E2E8F0}.vc5-drop-empty small{font-size:12px;color:#7D8DA6}
+.vc5-drop-empty:focus-within,.vc5-drop:has(input:focus-visible){outline:2px solid #3B82F6;outline-offset:2px}
+.vc5-drop-full{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 12px}
+.vc5-drop-full[hidden],.vc5-drop-empty[hidden]{display:none}
+.vc5-thumb{display:grid;place-items:center;width:56px;height:56px;border-radius:8px;overflow:hidden;background:#13203A;color:#93C5FD}
+.vc5-thumb img{width:100%;height:100%;object-fit:cover}.vc5-thumb b{font-size:10px}.vc5-thumb .inv-icon{width:20px;height:20px}
+.vc5-file-meta{display:grid;gap:2px;min-width:0}.vc5-file-meta strong{overflow-wrap:anywhere;font-size:13px}.vc5-file-meta small{color:#94A3B8;font-size:12px}
+.vc5-file-acts{display:flex;gap:6px}
+body[data-page=dashboard] .vc5-file-acts .inv-icon-btn{width:34px;height:34px;margin:0}
+.vc5-drop>.vc5-error{display:block;padding:0 16px 10px}
+/* Pie fijo */
+.vc5-foot{flex:none;display:flex;align-items:center;justify-content:flex-end;gap:10px;padding:12px 20px;border-top:1px solid #1E2D47;background:#0E1829}
+.vc5-message{flex:1;margin:0;color:#FCA5A5;font-size:13px;min-width:0}
+body[data-page=dashboard] .vc5-foot button{margin:0;min-height:40px}
+.vc5-save.is-busy .inv-icon{animation:vc5-spin 1s linear infinite}
+@keyframes vc5-spin{to{transform:rotate(360deg)}}
+.vc5-zoom .vc5-zoom-body{display:grid;place-items:center;max-height:80dvh;overflow:auto}
+.vc5-zoom .vc5-zoom-body img{max-width:100%;max-height:78dvh;border-radius:8px}
+.vc5-zoom .vc5-zoom-body iframe{width:min(900px,90vw);height:78dvh;border:0;border-radius:8px;background:#fff}
+body[data-page=dashboard] .maintenance-dialog.vc5-zoom{width:min(960px,96vw)}
+/* Medianas: dos columnas */
+@media (max-width:900px){.vc5-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.vc5-card{grid-column:1/-1;grid-row:auto;min-height:110px;order:-1}}
+/* Móvil: una columna */
+@media (max-width:600px){
+ body[data-page=dashboard] .maintenance-dialog.inv-sheet.inv-dialog.vc5-dialog{width:calc(100vw - 12px);max-width:calc(100vw - 12px);max-height:calc(100dvh - 12px)}
+ .vc5-summary{grid-template-columns:1fr;gap:8px;padding:10px 14px}.vc5-amount{border-right:0;padding:0}.vc5-amount strong{font-size:20px}.vc5-facts{gap:6px 16px}
+ .vc5-scroll{padding:12px 14px}.vc5-grid{grid-template-columns:minmax(0,1fr);gap:10px}.vc5-foot{padding:10px 14px;flex-wrap:wrap}.vc5-message{flex-basis:100%}
+ body[data-page=dashboard] .vc5-foot button{flex:1}
+ .vc5-drop-full{grid-template-columns:auto minmax(0,1fr)}.vc5-file-acts{grid-column:1/-1;justify-content:flex-end}
+}
+@media (prefers-reduced-motion:reduce){.vc5-save.is-busy .inv-icon{animation:none}body[data-page=dashboard] dialog.vc5-dialog .vc5-field :is(input,select),.vc5-drop{transition:none}}
+body[data-page=dashboard] dialog.maintenance-dialog.inv-sheet.inv-dialog.vc5-dialog{padding:0}
+.vc5-summary{grid-template-columns:minmax(150px,auto) minmax(0,1fr) 228px;padding:12px 20px}
+.vc5-card{grid-column:auto;grid-row:auto;min-height:0;height:108px;padding:10px 14px;gap:2px;border-radius:12px}
+.vc5-card-num{font-size:13.5px}.vc5-brand b{font-size:13px}.vc5-brand[data-brand=visa] b{font-size:17px}
+.vc5-grid{gap:10px 16px}
+.vc5-field{gap:4px}
+@media (max-width:900px){.vc5-summary{grid-template-columns:minmax(0,1fr) 210px}.vc5-facts{grid-column:1/-1;order:3}.vc5-card{order:0}}
+@media (max-width:600px){.vc5-summary{grid-template-columns:minmax(0,1fr)}.vc5-card{height:96px;max-width:300px}}
+body[data-page=dashboard] dialog.vc5-dialog>.vc5-form{margin:0}
+@media (max-width:600px){
+ .vc5-form{overflow:auto;overscroll-behavior:contain}
+ .vc5-scroll{flex:none;overflow:visible}
+ .vc5-foot{position:sticky;bottom:0;z-index:2}
+}
+.vc5-foot{position:relative;z-index:5;isolation:isolate}
+@media (max-width:600px){body[data-page=dashboard] dialog.vc5-dialog>.vc5-form{display:block;flex:1 1 auto;min-height:0;overflow:auto}body[data-page=dashboard] dialog.vc5-dialog .vc5-scroll{display:grid;flex:none;height:auto;max-height:none;overflow:visible}body[data-page=dashboard] dialog.vc5-dialog .vc5-foot{position:sticky;bottom:0}}

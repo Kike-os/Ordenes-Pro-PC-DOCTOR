@@ -8,6 +8,27 @@
   },
   "releases": [
     {
+      "version": "1.30.3",
+      "date": "2026-12-22T07:27:27-05:00",
+      "type": "patch",
+      "status": "publicada",
+      "summary": "Voucher de tarjeta Premium 5.0",
+      "changes": {
+        "features": [],
+        "improvements": [
+          "Voucher de tarjeta Premium 5.0: ventana rediseñada en 3 columnas con cabecera de datos reales (importe, cliente, documento, anticipo, método, conciliación y caja), marca de tarjeta, pie fijo, adjunto con arrastre y vista previa, y diseño adaptable a tableta y móvil.",
+          "Voucher: modalidad corriente, diferida o débito solo propuesta cuando los datos la confirman; plazo y financiamiento solo en diferidos; aviso de duplicados por lote y aprobación; ceros iniciales conservados; solo últimos 4 dígitos."
+        ],
+        "fixes": [
+          "Voucher: se eliminan el espacio vacío, los campos estrechos, la superposición del encabezado, los campos ocultos tras el pie y los mensajes de validación duplicados; los datos escritos se conservan ante un error."
+        ],
+        "security": [],
+        "performance": []
+      },
+      "published_by": "Kike-os",
+      "authorized_by": "Kike-os"
+    },
+    {
       "version": "1.30.2",
       "date": "2026-12-22T06:59:42-05:00",
       "type": "patch",
