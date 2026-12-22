@@ -158,5 +158,24 @@ class AutoCareCenterTests(unittest.TestCase):
         self.assertNotIn('published_by', made['releases'][1])  # las anteriores no se rellenan
 
 
+    def test_lento_se_calcula_con_el_tiempo_del_reintento(self):
+        # v1.30.8: la tarjeta mostraba el tiempo del reintento (835 ms) con el aviso «Lento» de la verificación anterior.
+        now = app.reception_now()
+        version = versioning.load()['releases'][0]['version']
+        res = lambda ms: {'code': 'authentication', 'name': 'Autenticación y sesiones', 'critical': True, 'ok': True, 'status': 'ok', 'detail': 'Cifrado correcto', 'ms': ms}
+        run = lambda minutes, ms: {'version': version, 'at': (now - timedelta(minutes=minutes)).isoformat(timespec='seconds'), 'source': 'manual', 'by': '', 'passed': 1, 'total': 1,
+                                   'critical_failures': [], 'warnings': [], 'advisories': [], 'unchecked': [], 'unavailable': [], 'counts': {'ok': 1}, 'results': [res(ms)], 'ms': ms}
+        runs = [run(60 - i, 876) for i in range(6)] + [run(10, 2000)]
+        with app.connect() as c:
+            stability._save(c, 'stability_runs', runs)
+            c.commit()
+            before = next(s for s in autocare.overview(c, now)['services'] if s['code'] == 'authentication')
+            self.assertTrue(before['timing']['slow'])  # 2000 ms > doble de la mediana
+            stability._save(c, 'stability_rechecks', [{'at': (now - timedelta(minutes=2)).isoformat(timespec='seconds'), 'by': 'Persona de prueba', 'version': version, 'result': res(835)}])
+            c.commit()
+            after = next(s for s in autocare.overview(c, now)['services'] if s['code'] == 'authentication')
+        self.assertEqual((after['ms'], after['timing']['slow']), (835, False))
+
+
 if __name__ == '__main__':
     unittest.main()

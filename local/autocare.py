@@ -719,8 +719,9 @@ def overview(c, now):
         again = latest.get(service['code'])
         if again:
             r = again['result']
+            # v1.30.8: el aviso «Lento» se calcula con el tiempo del reintento que se muestra (antes quedaba el de la verificación anterior).
             service.update({'ok': r['ok'], 'status': r.get('status', 'ok' if r['ok'] else 'error'), 'detail': r['detail'], 'ms': r['ms'], 'recovered': r.get('recovered', False),
-                            'rechecked_at': again['at'], 'rechecked_by': again.get('by', '')})
+                            'rechecked_at': again['at'], 'rechecked_by': again.get('by', ''), 'timing': timing(history, service['code'], r['ms'])})
         if service['status'] in ('error', 'warning'):
             service['cause'], service['action'] = guide(service['code'], service.get('detail', ''))
         service['limit_ms'] = stability.MAX_MS.get(service['code'], stability.DEFAULT_MAX_MS)

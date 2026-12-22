@@ -125,7 +125,8 @@ def checks(c, deep=False, now=None):
         import secrets
         import app
         probe = secrets.token_urlsafe(18)
-        if not app.password_ok(probe, app.password_hash(probe)) or app.password_ok(probe + 'x', app.password_hash(probe)):
+        encoded = app.password_hash(probe)  # un solo cifrado para las dos comprobaciones (cada cifrado es lento a propósito)
+        if not app.password_ok(probe, encoded) or app.password_ok(probe + 'x', encoded):
             raise RuntimeError('La verificación de contraseñas no responde como se espera.')
         admins = c.execute("SELECT COUNT(*) FROM users WHERE role='administrador' AND active=1 AND approval='approved'").fetchone()[0]
         if not admins:

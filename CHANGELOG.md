@@ -4,6 +4,14 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.30.8 — 2026-12-22 16:15 (UTC-05:00)
+
+Aviso Lento de AutoCare tras reintentar
+
+### Errores corregidos
+
+- AutoCare: tras «Reintentar» un servicio, el aviso «Lento» se calcula con el tiempo del reintento que se muestra (antes quedaba el de la verificación anterior, p. ej. 835 ms marcado como lento con mediana de 876 ms). La comprobación de autenticación hace un cifrado menos.
+
 ## v1.30.7 — 2026-12-22 16:06 (UTC-05:00)
 
 Corrección del HTTP 504 al subir evidencias
