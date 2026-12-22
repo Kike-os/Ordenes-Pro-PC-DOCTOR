@@ -71,6 +71,27 @@ class FollowupPremium50Tests(unittest.TestCase):
         self.assertEqual(made['status'], 201, made['body'])
         self.assertEqual(self.request('/api/orders/%d/followups' % oid, cookie=cookie)['body']['followups'][0]['details'], {})
 
+    def test_tarjeta_de_presupuesto_solo_lectura_y_datos_de_empresa(self):
+        cookie, csrf, post, order = self.paid_order(10500, pay=True)
+        oid = order['id']
+        with app.connect() as c:
+            before = [tuple(r) for r in c.execute('SELECT id,amount_cents FROM order_payments ORDER BY id')]
+            import quotes
+            expected = quotes.summary(c, oid, app.reception_now())
+        data = self.request('/api/orders/%d/followups' % oid, cookie=cookie)['body']
+        row = data['budget']['rows'][0]
+        # Las cifras son exactamente las del resumen del servidor (no se recalculan aquí).
+        self.assertEqual({k: row[k] for k in ('quoted_cents', 'authorized_cents', 'paid_cents', 'balance_cents')},
+                         {k: expected['rows'][0][k] for k in ('quoted_cents', 'authorized_cents', 'paid_cents', 'balance_cents')})
+        self.assertEqual(data['budget']['totals'], expected['totals'])
+        self.assertEqual((row['paid_cents'], row['balance_cents'], row['payment']), (10500, 0, 'pagado'))
+        with app.connect() as c:
+            self.assertEqual([tuple(r) for r in c.execute('SELECT id,amount_cents FROM order_payments ORDER BY id')], before)  # consultar no toca pagos
+        self.assertEqual(data['company']['name'], 'PC-DOCTOR S.A.')
+        self.assertTrue(data['company']['address'] and data['company']['whatsapp'])
+        # La hoja del informe A4 se sirve (CSP: estilos solo desde /static).
+        self.assertEqual(self.request('/static/seguimiento-informe-a4.css')['status'], 200)
+
 
 if __name__ == '__main__':
     unittest.main()

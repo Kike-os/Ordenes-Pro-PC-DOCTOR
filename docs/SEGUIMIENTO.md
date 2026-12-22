@@ -216,3 +216,17 @@ Ventana «Agregar seguimiento» compacta (Enterprise Compact):
 - **Historial lateral**: seguimientos anteriores con búsqueda y filtro por tipo, sin cerrar la ventana ni perder lo escrito. Escape cierra solo el panel.
 
 Pendiente en fases siguientes: tarjeta de presupuesto, comparación e informe de ADI, PDF A4 del seguimiento, pestañas de comunicación, Smart Link, plantilla `pcdoctor_seguimiento_tecnico_v2` (la aprueba Meta), clasificación y orden de evidencias e integración de batería. La prioridad «crítica» exigiría cambiar una restricción de la tabla existente (no aditivo), por lo que se mantienen baja/normal/alta/urgente.
+
+## Seguimiento Técnico Premium 5.0 · fase 2 (v1.30.10)
+
+- **Tarjeta de presupuesto** (sección 1, solo lectura): cotizado, autorizado, pagado, saldo, % pagado y estado de pago del presupuesto elegido en «Presupuesto relacionado» (o el más reciente), más el saldo total de la orden. Las cifras salen tal cual de `quotes.summary` (que toma el saldo de `equipment.money`, la única fuente). Nada se calcula ni se modifica en la ventana. Acciones: PDF del presupuesto y «Ver presupuestos de la orden» (pide confirmación si hay cambios sin guardar).
+- **Generar informe profesional con ADI** (encabezado de la información interna): reúne las secciones internas escritas y usa el modo «informe» existente de ADI, con sus tipos (electrónica, BIOS, almacenamiento, etc.).
+  - Muestra el texto registrado y la propuesta editable, lado a lado.
+  - Acciones: Generar, Regenerar, Copiar, Aplicar y Cancelar.
+  - Nada cambia hasta pulsar «Aplicar». Si el campo ya tiene texto, pide confirmación, y el cambio se puede deshacer con el botón Deshacer del campo.
+  - Se aplica solo a campos internos: la comunicación al cliente queda para la fase 3.
+- **Vista previa e informe A4** (botón «Vista previa» del pie): documento interno marcado como «Documento interno · Confidencial».
+  - Cabecera: logotipo original, PC-DOCTOR S.A., dirección, WhatsApp, correo y sitio web.
+  - Contenido: ficha de la orden, información técnica, comunicación al cliente, número de evidencias y próxima acción. Las secciones vacías se omiten.
+  - «Imprimir o guardar PDF» usa la ventana de impresión del navegador.
+  - Estilos en `static/seguimiento-informe-a4.css`, sin estilos en línea, de acuerdo con la CSP.

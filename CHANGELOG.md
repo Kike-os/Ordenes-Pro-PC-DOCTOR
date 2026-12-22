@@ -4,6 +4,16 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.30.10 — 2026-12-22 17:32 (UTC-05:00)
+
+Seguimiento Técnico Premium 5.0, fase 2: tarjeta de presupuesto, informe profesional con ADI y vista previa A4.
+
+### Mejoras realizadas
+
+- Seguimiento Técnico Premium 5.0 (fase 2): tarjeta de presupuesto de solo lectura en «Agregar seguimiento» (cotizado, autorizado, pagado, saldo, % pagado y estado de pago, tal cual los calcula el servidor) con PDF y acceso a los presupuestos de la orden.
+- Botón «Generar informe profesional con ADI»: reúne la información técnica interna, usa los tipos de informe existentes y muestra texto registrado y propuesta editable lado a lado (Generar, Regenerar, Copiar, Aplicar, Cancelar). No reemplaza nada sin confirmación y se puede deshacer.
+- Vista previa e informe técnico A4 interno del seguimiento con logotipo original y datos de PC-DOCTOR S.A. (dirección, WhatsApp, correo); omite secciones vacías e imprime o guarda en PDF desde el navegador.
+
 ## v1.30.9 — 2026-12-22 16:59 (UTC-05:00)
 
 Seguimiento Técnico Premium 5.0, fase 1: ventana compacta, información técnica interna y borrador automático.

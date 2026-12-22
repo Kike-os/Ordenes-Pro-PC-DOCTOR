@@ -1005,3 +1005,24 @@ def apply_statuses(c, payload, now):
                     c.execute('UPDATE order_messages SET status=?,error=?,updated_at=? WHERE id=?', (new, error, stamp(now), row['id']))
                     changed += 1
     return changed
+
+
+def budget_card(c, oid, now):
+    """Tarjeta de presupuesto del seguimiento (Premium 5.0): solo lectura de quotes.summary, que toma el saldo de equipment.money
+    (única fuente). No calcula ni modifica importes. Si algo falta (migración sin aplicar), devuelve None y la tarjeta no se muestra."""
+    try:
+        import quotes
+        data = quotes.summary(c, oid, now)
+    except Exception:
+        return None
+    keep = ('kind', 'id', 'code', 'status', 'status_label', 'date', 'quoted_cents', 'authorized_cents', 'paid_cents', 'balance_cents', 'payment', 'payment_label', 'pdf', 'decided_at')
+    return {'rows': [{k: r.get(k) for k in keep} for r in data['rows']], 'totals': data['totals']}
+
+
+def company_card():
+    """Datos de la empresa para el informe A4 (los mismos del seguimiento impreso)."""
+    import corporate
+    import tracking_print
+    info = corporate.settings()
+    return {'name': info.get('name', ''), 'whatsapp': info.get('whatsapp', ''), 'email': info.get('support_email', ''), 'website': tracking_print.SITE,
+            'address': tracking_print.ADDRESS, 'city': tracking_print.CITY}

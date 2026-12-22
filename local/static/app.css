@@ -16293,3 +16293,34 @@ body[data-page=dashboard] .maintenance-dialog.inv-sheet.inv-dialog.ofx5-big{widt
 .ofx5-ed>.adi-panel,.ofx5-ed>[class*=adi-panel]{grid-column:1/-1}
 @media (max-width:640px){.ofx5-htools [aria-label^=Maximizar],.ofx5-htools [aria-label^=Restaurar]{display:none}}
 body[data-page=dashboard] .maintenance-dialog.ofx5>.ofx5-hist{position:absolute;inset:0 0 0 auto;margin:0;padding:0;max-height:none;height:auto;border-radius:0 inherit inherit 0}
+/* Seguimiento Premium 5.0 · fase 2 (v1.30.10): tarjeta de presupuesto, informe con ADI y vista previa A4. */
+.ofx5-budget{display:grid;gap:8px;padding:9px 11px;border:1px solid #1E3A5F;border-radius:9px;background:#0A1628}
+.ofx5-budget-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;color:#E2E8F0;font-size:13px}.ofx5-budget-head .inv-icon{width:15px;height:15px;color:#93C5FD}
+.ofx5-chip{padding:1px 8px;border-radius:999px;background:#1E2D47;color:#CBD5E1;font-size:11px}.ofx5-pay-pagado{background:#10B98122;color:#6EE7B7}.ofx5-pay-parcial{background:#F5B54422;color:#FCD98A}
+.ofx5-kv{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px 10px;margin:0}
+.ofx5-kv>div{display:grid;gap:1px;min-width:0}.ofx5-kv dt{color:#7D8DA6;font-size:11px}.ofx5-kv dd{margin:0;color:#F1F5F9;font-size:13.5px;font-weight:650;font-variant-numeric:tabular-nums}
+.ofx5-kv .is-due dd{color:#FCD98A}
+.ofx5-pct{grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:6px}.ofx5-pct dt{grid-column:1/-1}.ofx5-pct progress{width:100%;height:6px;accent-color:#3B82F6}.ofx5-pct dd{font-size:12px!important}
+.ofx5-budget-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px}.ofx5-budget-foot .ofx5-hint{margin-right:auto}
+body[data-page=dashboard] .ofx5 .inv-btn.ofx5-mini{min-height:30px;padding:0 10px;font-size:12px;text-decoration:none}
+body[data-page=dashboard] .ofx5 .ofx5-adi-report{min-height:28px;padding:0 10px;font-size:12px;border-color:#8B5CF655;color:#DDD6FE;background:#8B5CF614;text-transform:none;letter-spacing:0}
+.ofx5-internal>h3 .ofx5-conf{margin-left:auto}
+body[data-page=dashboard] .maintenance-dialog.inv-sheet.inv-dialog.ofx5-rep{width:min(1100px,96vw);height:min(86dvh,820px);display:grid;grid-template-rows:auto auto minmax(0,1fr) auto auto;gap:10px;padding:0 0 12px;overflow:hidden}
+.ofx5-rep-top{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:0 16px}
+.ofx5-rep-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:0 16px;min-height:0}
+.ofx5-rep-col{display:grid;grid-template-rows:auto minmax(0,1fr);gap:5px;min-height:0}.ofx5-rep-col>strong{color:#C8D4E5;font-size:12.5px}
+.ofx5-rep-orig{margin:0;overflow:auto;padding:10px;border:1px solid #1E2D47;border-radius:9px;background:#0A1322;color:#AFC0D8;font:13px/1.5 inherit;white-space:pre-wrap}
+.ofx5-rep-col textarea{height:100%;min-height:160px;resize:none;font-size:13.5px;line-height:1.55}
+.ofx5-rep>.ofx5-hint{padding:0 16px;margin:0}
+.ofx5-rep-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px;padding:0 16px}.ofx5-rep-foot .ofx5-hint{margin-right:auto}
+body[data-page=dashboard] .maintenance-dialog.inv-sheet.inv-dialog.ofx5-prev{width:min(900px,96vw);height:min(94dvh,1100px);display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:10px;padding:0 0 12px;overflow:hidden}
+.ofx5-prev iframe{width:calc(100% - 32px);height:100%;margin:0 16px;border:1px solid #1E2D47;border-radius:8px;background:#fff}
+@media (max-width:900px){.ofx5-kv{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:640px){.ofx5-kv{grid-template-columns:repeat(2,minmax(0,1fr))}.ofx5-rep-top,.ofx5-rep-cols{grid-template-columns:minmax(0,1fr)}.ofx5-rep-cols{overflow:auto}
+ body[data-page=dashboard] .maintenance-dialog.inv-sheet.inv-dialog.ofx5-rep,body[data-page=dashboard] .maintenance-dialog.inv-sheet.inv-dialog.ofx5-prev{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;border-radius:0}
+ body[data-page=dashboard] .ofx5 .ofx5-adi-report span{display:none}}
+body[data-page=dashboard] .ofx5-budget-foot a.inv-btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--inv-line-2);border-radius:9px;background:#0B1220;color:#CBD5E1}
+body[data-page=dashboard] .ofx5 .ofx5-adi-report{display:inline-flex;align-items:center;gap:6px}body[data-page=dashboard] .ofx5 .ofx5-adi-report .inv-icon{width:14px;height:14px;flex:none}
+.ofx5-rep-foot .ofx5-hint{flex:1 1 260px;min-width:0}
+@media (max-width:640px){body[data-page=dashboard] .ofx5-htools .inv-icon-btn[aria-label^=Maximizar],body[data-page=dashboard] .ofx5-htools .inv-icon-btn[aria-label^=Restaurar]{display:none}
+ .ofx5 .ofx-acts>.inv-btn:last-child:nth-child(odd){grid-column:1/-1}}
