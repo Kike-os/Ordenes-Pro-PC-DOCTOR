@@ -123,12 +123,37 @@ class ProformaDiscardReleaseTests(unittest.TestCase):
         sold = post('/api/proformas/%d' % pid, action='checkout', payments=pays, request_key='descarte-directa-cobro-1')
         self.assertEqual(sold['status'], 200, sold['body'])
         self.assertEqual(post('/api/invoicing/%d' % sold['body']['invoice_id'], action='discard')['status'], 200)
-        self.assertEqual(post('/api/proformas/%d' % pid, action='checkout', payments=pays, request_key='descarte-directa-cobro-2')['status'], 409)
+        again = post('/api/proformas/%d' % pid, action='checkout', payments=pays, request_key='descarte-directa-cobro-2')
+        self.assertEqual(again['body'].get('invoice_id', sold['body']['invoice_id']), sold['body']['invoice_id'], again['body'])  # sin nuevo cobro ni nueva factura
         with app.connect() as c:
             self.assertEqual(c.execute("SELECT COUNT(*) FROM advances WHERE proforma_id=? AND voided_at=''", (pid,)).fetchone()[0], 1)
-        again = post('/api/proformas/%d' % pid, action='convert')
-        self.assertEqual(again['status'], 200, again['body'])
-        self.assertEqual(again['body']['invoice']['total_cents'], 10000)
+        # Anular una venta directa la deja «Anulada» (no vuelve a facturarse ni sale del historial de ventas).
+        self.assertEqual(post('/api/proformas/%d' % pid, action='convert')['body'].get('invoice_id'), sold['body']['invoice_id'])  # devuelve la misma, no crea otra
+        with app.connect() as c:
+            self.assertEqual(tuple(c.execute('SELECT status,invoice_id FROM proformas WHERE id=?', (pid,)).fetchone()), ('convertida', sold['body']['invoice_id']))
+        rows = [r for r in self.request('/api/sales/history', cookie=cookie)['body']['rows'] if r['id'] == pid]
+        self.assertEqual([r['state'] for r in rows], ['anulada'])
+
+    def test_venta_directa_liberada_por_error_se_restaura(self):
+        # Estado que dejaron v1.30.1–v1.30.4: venta directa anulada «liberada» como proforma aprobada.
+        cookie, post, pid, iid = self.card_case('07')
+        self.assertEqual(post('/api/invoicing/%d' % iid, action='discard')['status'], 200)  # proforma normal: se libera
+        cookie2, post2, pid2, iid2 = self.card_case('08')
+        self.assertEqual(post2('/api/invoicing/%d' % iid2, action='discard')['status'], 200)
+        with app.connect() as c:
+            c.execute("UPDATE proformas SET origin='directa' WHERE id IN (?,?)", (pid, pid2))
+            self.assertEqual(c.execute('SELECT status FROM proformas WHERE id=?', (pid,)).fetchone()[0], 'aprobada')
+            proformas.event(c, pid2, 'anticipo', 'Actividad posterior (ficticia).', app.reception_now())  # tuvo actividad después: no se toca
+            c.commit()
+        rows = {r['id']: r for r in self.request('/api/sales/history', cookie=cookie)['body']['rows']}
+        self.assertEqual(rows[pid]['state'], 'anulada')
+        self.assertNotIn(pid2, rows)
+        with app.connect() as c:
+            self.assertEqual(tuple(c.execute('SELECT status,invoice_id FROM proformas WHERE id=?', (pid,)).fetchone()), ('convertida', iid))
+            self.assertEqual(c.execute('SELECT status FROM proformas WHERE id=?', (pid2,)).fetchone()[0], 'aprobada')
+            self.assertEqual(c.execute("SELECT event FROM proforma_events WHERE proforma_id=? ORDER BY id DESC LIMIT 1", (pid,)).fetchone()[0], 'restaurada')
+            self.assertEqual(c.execute("SELECT COUNT(*) FROM advances WHERE proforma_id=? AND COALESCE(voided_at,'')=''", (pid,)).fetchone()[0], 1)  # anticipos intactos
+        self.assertEqual(proformas.restore_direct_sales(app.connect(), app.reception_now()), [])  # idempotente
 
 
 if __name__ == '__main__':

@@ -4,6 +4,14 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.30.5 — 2026-12-22 08:10 (UTC-05:00)
+
+Ventas directas anuladas
+
+### Errores corregidos
+
+- Ventas directas: anular una venta (descartar su borrador de factura) vuelve a dejarla «Anulada» en el historial de ventas; desde v1.30.1 se liberaba como proforma aprobada. Las ventas afectadas sin actividad posterior se restauran solas al abrir el Centro de Ventas, sin tocar importes, partidas ni anticipos.
+
 ## v1.30.4 — 2026-12-22 07:58 (UTC-05:00)
 
 Vouchers repetidos por lote y referencia

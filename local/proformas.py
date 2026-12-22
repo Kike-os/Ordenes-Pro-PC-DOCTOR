@@ -580,7 +580,8 @@ def release_discarded(c, now, user=None, pid=None):
     anticipos no cambian (su saldo se calcula con las facturas vigentes, así que vuelven a quedar disponibles), ni sus partidas, importes,
     recargo, pagos o comprobantes. No toca una proforma que tenga otra factura vigente ni una factura emitida. Queda en el historial."""
     sql = ("SELECT p.id,p.code,p.order_id,p.invoice_id FROM proformas p JOIN invoices i ON i.id=p.invoice_id "
-           "WHERE p.status='convertida' AND i.status='descartado'")
+           "WHERE p.status='convertida' AND i.status='descartado' AND p.origin!='directa'")  # anular una venta directa la deja «Anulada»
+    restore_direct_sales(c, now, pid)
     rows = c.execute(sql + (' AND p.id=?' if pid else ''), (pid,) if pid else ()).fetchall()
     released = []
     for row in rows:
@@ -597,6 +598,31 @@ def release_discarded(c, now, user=None, pid=None):
             _order_event(c, row['order_id'], now, 'Proforma %s disponible para facturar de nuevo (borrador de factura descartado).' % row['code'], user)
         released.append(row['id'])
     return released
+
+
+def restore_direct_sales(c, now, pid=None):
+    """Reparación de v1.30.1–v1.30.4: esas versiones también «liberaban» la proforma interna de una VENTA DIRECTA anulada (borrador de
+    factura descartado), que así salía del historial de ventas como si fuera una proforma aprobada. Se devuelve a su estado anterior
+    (convertida, apuntando a su factura descartada, es decir «Anulada») solo si lo último que le ocurrió fue esa liberación: sin anticipos,
+    facturas ni cambios posteriores. No toca importes, partidas, anticipos ni facturas. Queda en el historial."""
+    sql = ("SELECT p.id,p.status FROM proformas p WHERE p.origin='directa' AND p.status IN ('aprobada','parcial') AND p.invoice_id IS NULL "
+           "AND EXISTS(SELECT 1 FROM proforma_events e WHERE e.proforma_id=p.id AND e.event='liberada')")
+    restored = []
+    for row in c.execute(sql + (' AND p.id=?' if pid else ''), (pid,) if pid else ()).fetchall():
+        last = c.execute('SELECT event FROM proforma_events WHERE proforma_id=? ORDER BY id DESC LIMIT 1', (row['id'],)).fetchone()
+        if not last or last['event'] != 'liberada':
+            continue  # tuvo actividad después de la liberación: se deja como está
+        if c.execute("SELECT 1 FROM invoices WHERE source_kind='proforma' AND source_id=? AND status!='descartado'", (row['id'],)).fetchone():
+            continue
+        inv = c.execute("SELECT id FROM invoices WHERE source_kind='proforma' AND source_id=? AND status='descartado' ORDER BY id DESC LIMIT 1", (row['id'],)).fetchone()
+        if not inv:
+            continue
+        done = c.execute("UPDATE proformas SET status='convertida',invoice_id=?,updated_at=? WHERE id=? AND status=? AND invoice_id IS NULL",
+                         (inv['id'], stamp(now), row['id'], row['status']))
+        if done.rowcount:
+            event(c, row['id'], 'restaurada', 'Venta directa anulada: vuelve a figurar como «Anulada» en el historial de ventas (corrección de la liberación automática).', now)
+            restored.append(row['id'])
+    return restored
 
 
 # ---- Anticipos ------------------------------------------------------------------------------------------------------------------

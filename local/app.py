@@ -3197,6 +3197,7 @@ class Handler(BaseHTTPRequestHandler):
                 import sales_center
                 q=parse_qs(urlsplit(self.path).query);f={k:(v[0] or '')[:80] for k,v in q.items()}
                 try:
+                    if path in ('/api/sales/dashboard','/api/sales/history','/api/sales/report'):__import__('proformas').restore_direct_sales(c,reception_now())
                     if path=='/api/sales/dashboard':return self.reply(200,sales_center.dashboard(c,reception_now()))
                     if path=='/api/sales/history':return self.reply(200,{'rows':sales_center.ledger(c,f)[:300],'kinds':sales_center.KINDS,'states':sales_center.STATES,
                                                                        'users':[dict(r) for r in c.execute("SELECT id,name FROM users WHERE role='administrador' OR id IN (SELECT created_by FROM proformas) ORDER BY name")]})
