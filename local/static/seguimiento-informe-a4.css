@@ -17,3 +17,4 @@ p{margin:0 0 1.5mm;white-space:normal;overflow-wrap:anywhere}
 footer{margin-top:6mm;padding-top:2mm;border-top:1px solid #CBD5E1;color:#64748B;font-size:8pt;text-align:center}
 @media screen{html,body{background:#E2E8F0}.a4{background:#fff;padding:12mm;margin:6mm auto;box-shadow:0 2px 12px #0002}}
 @media print{.a4{padding:0}}
+ol.ev{margin:0;padding-left:5mm}ol.ev li{margin:0 0 1.5mm}ol.ev span{color:#475569}

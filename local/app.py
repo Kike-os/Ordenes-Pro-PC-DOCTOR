@@ -2592,7 +2592,7 @@ class Handler(BaseHTTPRequestHandler):
                                        'brand':order['brand'] or '','model':order['model'] or '','kind':order['kind'] or '','technician':order['technician'],
                                        'findings':order['findings'] or '','recommendations':order['recommendations'] or ''},
                                 quotes=[{'id':v['id'],'code':v['code'],'status':v['status'],'status_label':v['status_label'],'quoted_cents':v.get('quoted_cents',0),'approved_cents':v.get('approved_cents',0)} for v in versions],tracking=order_tracking_active(c,oid),
-                                mail=mail_pro.configured(),budget=order_followups.budget_card(c,oid,reception_now()),company=order_followups.company_card())
+                                mail=mail_pro.configured(),budget=order_followups.budget_card(c,oid,reception_now()),company=order_followups.company_card(),battery=order_followups.battery_card(c,oid))
                     return self.reply(200,data)
                 except order_followups.FollowupError as error:return self.reply(error.status,{'error':str(error)})
             consent_route=re.fullmatch(r'/api/clients/([0-9]{1,9})/whatsapp/consent',path)

@@ -296,10 +296,15 @@ def listing(c, oid):
                                        "LEFT JOIN quotes q ON q.id=f.quote_id WHERE f.order_id=? ORDER BY f.id DESC", (oid,))]
     import order_evidence
     files, state = {}, order_evidence.states(c, oid)
+    meta = {r['file_id']: dict(r) for r in c.execute('SELECT m.file_id,m.category,m.description,m.position FROM order_followup_file_meta m JOIN order_followup_files f ON f.id=m.file_id WHERE f.order_id=?', (oid,))} if order_evidence.has_meta(c) else {}
     for r in c.execute("SELECT id,followup_id,name,original_name,mime,size,sha256,visible_to_client,created_at,storage,thumb!='' has_thumb FROM order_followup_files WHERE order_id=? ORDER BY id", (oid,)):
         st = state[r['id']]
         files.setdefault(r['followup_id'], []).append(dict(r, visible=bool(st['visible']), retired=bool(st['retired']), retired_reason=st['reason'], changed_at=st['changed_at'],
-                                                           changed_by=st['changed_by'], has_thumb=bool(r['has_thumb'])))
+                                                           changed_by=st['changed_by'], has_thumb=bool(r['has_thumb']),
+                                                           category=meta.get(r['id'], {}).get('category', ''), category_label=order_evidence.CATEGORIES.get(meta.get(r['id'], {}).get('category', ''), ''),
+                                                           description=meta.get(r['id'], {}).get('description', ''), position=meta.get(r['id'], {}).get('position', 0)))
+    for group in files.values():
+        group.sort(key=lambda f: (f['position'], f['id']))
     messages = [dict(r, actor=r['actor'] or '', sources=_loads(r['sources']), status_label=message_label(r['channel'], r['status']))
                 for r in c.execute("SELECT m.id,m.followup_id,m.channel,m.template,m.recipient,m.subject,m.body,m.status,m.provider_id,m.error,m.attempts,m.sources,"
                                    "m.created_at,m.updated_at,u.name actor FROM order_messages m LEFT JOIN users u ON u.id=m.created_by WHERE m.order_id=? ORDER BY m.id DESC", (oid,))]
@@ -316,7 +321,8 @@ def listing(c, oid):
         r['details'] = extra.get(r['id'], {})
     return {'followups': rows, 'messages': messages, 'limits': order_evidence.limits(c),
             'staff': [dict(r) for r in c.execute("SELECT id,name,role FROM users WHERE active=1 AND role IN ('administrador','tecnico') ORDER BY name")], 'kinds': {k: {'label': v[0], 'group': v[1], 'status': v[2]} for k, v in KINDS.items()}, 'priorities': PRIORITIES,
-            'detail_fields': {k: v[0] for k, v in DETAIL_FIELDS.items()} if has_details(c) else {}, 'templates': TEMPLATES, 'template_for_kind': TEMPLATE_FOR_KIND, 'sources': sources(c, oid), 'whatsapp': dict(whatsapp_status(), **whatsapp_window(c, oid))}
+            'detail_fields': {k: v[0] for k, v in DETAIL_FIELDS.items()} if has_details(c) else {},
+            'evidence_categories': order_evidence.CATEGORIES if order_evidence.has_meta(c) else {}, 'templates': TEMPLATES, 'template_for_kind': TEMPLATE_FOR_KIND, 'sources': sources(c, oid), 'whatsapp': dict(whatsapp_status(), **whatsapp_window(c, oid))}
 
 
 def _loads(raw):
@@ -1039,3 +1045,13 @@ def company_card():
     info = corporate.settings()
     return {'name': info.get('name', ''), 'whatsapp': info.get('whatsapp', ''), 'email': info.get('support_email', ''), 'website': tracking_print.SITE,
             'address': tracking_print.ADDRESS, 'city': tracking_print.CITY}
+
+
+def battery_card(c, oid):
+    """Salud de batería vigente (la misma lectura que la ficha y el componente compartido BatteryWidget). Solo lectura; None si el
+    equipo no lleva batería, la migración falta o algo falla."""
+    try:
+        import order_battery
+        return order_battery.current_assessment(c, oid)
+    except Exception:
+        return None

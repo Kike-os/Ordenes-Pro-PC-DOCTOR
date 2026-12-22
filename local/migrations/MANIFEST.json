@@ -146,5 +146,6 @@
  "146_refund_requests.sql": "155c300121f838f1e892d5e75f3d34a400d37d0ecb413e19dd681ea45b5327a0",
  "149_privacy_center.sql": "7b2463cb384219c0690f15a4abfe186c449b1b5582af2ae26e0c6473720bb26f",
  "151_card_voucher_terminal.sql": "16a993383f5cd4957a9d101c1f0f7e73f13603b5b711f1a2e68a027c8f7177d5",
- "152_followup_details.sql": "3f6a0de1e86687d0d0cfbac539ebbc1d2ebe84ae1f6f62f9a7a99ea04190504a"
+ "152_followup_details.sql": "3f6a0de1e86687d0d0cfbac539ebbc1d2ebe84ae1f6f62f9a7a99ea04190504a",
+ "153_followup_file_meta.sql": "59eb9e4605a54a7a36917b7c98f916310417933c8b6cf25f3d63786fb11e412c"
 }

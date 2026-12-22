@@ -16353,3 +16353,13 @@ body[data-page=dashboard] .ofx5-sl a.inv-btn{display:inline-flex;align-items:cen
 .ofx5-chan-opt small{color:#94A3B8;font-size:12px;overflow-wrap:anywhere}
 .ofx5-notify form{display:grid;gap:8px;padding:0 16px 14px}
 .ofx5-chan-opt{margin:0!important}
+/* Seguimiento Premium 5.0 · fase 4 (v1.30.12): clasificación y orden de evidencias, batería. */
+.ofx5-ev-meta{display:grid;grid-template-columns:minmax(0,170px) minmax(0,1fr);gap:6px;margin-top:4px}
+body[data-page=dashboard] .ofx5 .ofx5-ev-meta select,body[data-page=dashboard] .ofx5 .ofx5-ev-meta input{min-height:32px;height:32px;margin:0;font-size:12.5px}
+body[data-page=dashboard] .ofx5 .inv-icon-btn.ofx5-mv{width:28px;height:28px;min-height:28px}.ofx5-up .inv-icon{transform:rotate(180deg)}
+.ofx5-ev-chip{justify-self:start;padding:1px 8px;border-radius:999px;background:#1E2D47;color:#CBD5E1;font-size:11px}
+.ofx5-ev-antes{background:#64748B33;color:#E2E8F0}.ofx5-ev-durante{background:#3B82F622;color:#93C5FD}.ofx5-ev-despues{background:#10B98122;color:#6EE7B7}.ofx5-ev-danado{background:#F8717122;color:#FCA5A5}.ofx5-ev-nuevo{background:#14B8A622;color:#5EEAD4}.ofx5-ev-prueba{background:#8B5CF622;color:#C4B5FD}.ofx5-ev-calidad{background:#F5B54422;color:#FCD98A}
+.ofx5-ev-desc{color:#AFC0D8;font-size:12px;overflow-wrap:anywhere}
+.ofx5-battery{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:8px 11px;border:1px solid #1E3A5F;border-radius:9px;background:#0A1628}
+.ofx5-battery .ofx5-hint{flex:1 1 200px;min-width:0}
+@media (max-width:640px){.ofx5-ev-meta{grid-template-columns:minmax(0,1fr)}}

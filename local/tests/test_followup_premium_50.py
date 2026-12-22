@@ -107,6 +107,42 @@ class FollowupPremium50Tests(unittest.TestCase):
         with app.connect() as c:
             self.assertEqual(c.execute('SELECT COUNT(*) FROM order_followups WHERE order_id=?', (oid,)).fetchone()[0], 1)
 
+    def test_clasificacion_descripcion_y_orden_de_evidencias(self):
+        import json
+        import test_followup_evidence as ev
+        cookie, csrf, post, order = self.paid_order(10500, pay=False)
+        oid = order['id']
+        up = lambda name: ev.FollowupEvidenceTests.upload(self, post, oid, ev.blob(ev.JPEG, 1500), name)[1]
+        tokens = [up('a.jpg'), up('b.jpg'), up('c.jpg')]
+        files = [{'upload': tokens[2], 'visible': '', 'category': 'despues', 'description': 'Placa limpia (ficticio)'},
+                 {'upload': tokens[0], 'visible': '1', 'category': 'antes', 'description': 'Óxido junto al conector (ficticio)'},
+                 {'upload': tokens[1], 'visible': '', 'category': 'inventada', 'description': ''}]
+        made = post('/api/orders/%d/followups' % oid, kind='placa_madre', internal_note='Limpieza de placa', files=json.dumps(files), request_key='evidencia-clase-00001')
+        self.assertEqual(made['status'], 201, made['body'])
+        data = self.request('/api/orders/%d/followups' % oid, cookie=cookie)['body']
+        got = [(f['category'], f['description'], f['position']) for f in data['followups'][0]['files']]
+        self.assertEqual(got, [('despues', 'Placa limpia (ficticio)', 0), ('antes', 'Óxido junto al conector (ficticio)', 1), ('', '', 2)])  # orden elegido; categoría no válida se descarta
+        self.assertEqual(data['followups'][0]['files'][1]['category_label'], 'Antes')
+        self.assertIn('calidad', data['evidence_categories'])
+        self.assertIn('battery', data)
+        with app.connect() as c:
+            for sql in ("UPDATE order_followup_file_meta SET description='x'", 'DELETE FROM order_followup_file_meta'):
+                with self.assertRaises(Exception):
+                    c.execute(sql)
+            import order_tracking
+            order_tracking.create(c, oid, self.uid, datetime.now().astimezone())
+            link = c.execute("SELECT token FROM order_tracking_links WHERE order_id=? AND revoked_at=''", (oid,)).fetchone()[0]
+            c.commit()
+        page = self.request('/s/' + link)['body']
+        self.assertNotIn('Óxido junto al conector', page)  # la descripción es interna
+        # Sin la tabla (migración 153 sin aplicar) se guarda igual, sin clasificación.
+        with app.connect() as c:
+            c.execute('DROP TRIGGER order_followup_file_meta_no_update');c.execute('DROP TRIGGER order_followup_file_meta_no_delete');c.execute('DROP TABLE order_followup_file_meta');c.commit()
+        again = post('/api/orders/%d/followups' % oid, kind='novedad', internal_note='Otra foto', files=json.dumps([{'upload': up('d.jpg'), 'visible': '', 'category': 'antes'}]), request_key='evidencia-clase-00002')
+        self.assertEqual(again['status'], 201, again['body'])
+        data = self.request('/api/orders/%d/followups' % oid, cookie=cookie)['body']
+        self.assertEqual((data['evidence_categories'], data['followups'][0]['files'][0]['category']), ({}, ''))
+
 
 if __name__ == '__main__':
     unittest.main()

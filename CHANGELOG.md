@@ -4,6 +4,15 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.30.12 — 2026-12-22 18:50 (UTC-05:00)
+
+Seguimiento Técnico Premium 5.0, fase 4: evidencias clasificadas y ordenadas, y salud de batería.
+
+### Mejoras realizadas
+
+- Seguimiento Técnico Premium 5.0 (fase 4): cada evidencia admite clasificación (antes, durante, después, componente dañado o nuevo, prueba, control de calidad), descripción interna y orden con Subir/Bajar; se guardan una sola vez y sin borrados (migración 153) y se ven en el historial y en el informe A4. Son internas: el enlace público no las muestra.
+- Salud de la batería en «Agregar seguimiento» con el componente compartido Battery Health (lectura vigente de la orden, sin invertir salud y desgaste); al pulsarlo abre la gestión de batería existente.
+
 ## v1.30.11 — 2026-12-22 18:33 (UTC-05:00)
 
 Seguimiento Técnico Premium 5.0, fase 3: comunicación por canal, Smart Link, Privacy Guard y elección de canal.

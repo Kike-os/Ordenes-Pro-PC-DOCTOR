@@ -243,3 +243,16 @@ Pendiente en fases siguientes: tarjeta de presupuesto, comparación e informe de
 - **ADI Privacy Guard en lo que ve el cliente**: el servidor rechaza un mensaje o una recomendación que contenga una contraseña o clave con su valor, o un dato de tarjeta. La ventana lo avisa mientras se escribe y no guarda ni hace el borrador automático. Teléfonos, series, IMEI y precios no se bloquean.
 - **Guardar y notificar**: primero se elige el canal (los que no tienen dato o configuración quedan desactivados, con el motivo) y se confirma. Luego se guarda y se abre el compositor con ese canal y la plantilla del tipo. Nada se envía hasta confirmar el envío allí.
 - **Plantilla propuesta** `pcdoctor_seguimiento_tecnico_v2`: ver `WHATSAPP-PLANTILLAS-PROPUESTAS.md`. La aprueba Meta.
+
+## Seguimiento Técnico Premium 5.0 · fase 4 (v1.30.12)
+
+- **Evidencias clasificadas**: al adjuntar, cada archivo admite:
+  - una clasificación: Antes, Durante, Después, Componente dañado, Componente nuevo, Prueba realizada o Control de calidad;
+  - una descripción interna de hasta 300 caracteres;
+  - un orden, con los botones Subir y Bajar.
+- **Cómo se guarda**: todo eso va en la tabla `order_followup_file_meta` (migración 153), que se escribe una sola vez al guardar el seguimiento y, como las evidencias, no admite cambios ni borrados. Las evidencias y su contenido no cambian.
+- **Dónde se ve**: el historial de la orden muestra las evidencias en el orden elegido, con su clasificación y descripción. Ambas son internas: el enlace público no las muestra, y la visibilidad de cada archivo sigue siendo la de siempre, privada por defecto.
+- **Sin la migración 153**, la ventana no muestra estos controles y el seguimiento se guarda igual.
+- Siguen disponibles arrastrar y soltar, pegar desde el portapapeles, las miniaturas, el visor ampliado y el selector de visibilidad.
+- **Informe A4**: la vista previa lista las evidencias en orden, con su clasificación, visibilidad y descripción.
+- **Salud de batería** (sección 1): usa el componente compartido `BatteryWidget` con la lectura vigente de la orden: salud en %, con el desgaste como complemento, nunca invertido. Pulsarlo abre la gestión de batería existente; en la ventana es solo de lectura.

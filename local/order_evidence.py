@@ -227,9 +227,19 @@ def evidence_name(c, oid, fid, mime, custom='', taken=()):
     return rd.unique_filename(rd.photo_filename(info['code'] or 'OP-%05d' % oid, info['brand'], info['model'], topic, number, label, ext), used)
 
 
+# Fase 4 · clasificación de evidencias (migración 153). Solo interna: el enlace público no la muestra.
+CATEGORIES = {'antes': 'Antes', 'durante': 'Durante', 'despues': 'Después', 'danado': 'Componente dañado', 'nuevo': 'Componente nuevo',
+              'prueba': 'Prueba realizada', 'calidad': 'Control de calidad'}
+
+
+def has_meta(c):
+    return bool(c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='order_followup_file_meta'").fetchone())
+
+
 def attach(c, oid, fid, items, user, now):
     """Convierte cargas verificadas en evidencias del seguimiento `fid` (en la misma transacción que el seguimiento)."""
-    for item in items:
+    meta = has_meta(c)
+    for position, item in enumerate(items):
         row = _upload(c, oid, item['upload'], user)
         if row['status'] != 'lista':
             raise EvidenceError('Un archivo todavía no terminó de subir o ya se usó.', 409, {'files': 'Carga incompleta.'})
@@ -239,6 +249,9 @@ def attach(c, oid, fid, items, user, now):
                             "VALUES (?,?,?,?,?,?,?,'',?,?,'partes',?,?,?)",
                             (fid, oid, name, row['mime'], row['size'], row['sha256'], item['visible'], user['id'], stamp(now), row['id'], row['thumb'], row['name'])).lastrowid
         c.execute("UPDATE order_uploads SET status='usada',file_id=? WHERE id=?", (file_id, row['id']))
+        if meta and (item.get('category') or item.get('description') or len(items) > 1):
+            c.execute('INSERT INTO order_followup_file_meta(file_id,category,description,position,created_at) VALUES (?,?,?,?,?)',
+                      (file_id, item.get('category', ''), item.get('description', ''), position, stamp(now)))
 
 
 def uploads_in(items):
@@ -246,7 +259,9 @@ def uploads_in(items):
     out = []
     for item in items:
         if isinstance(item, dict) and item.get('upload'):
-            out.append({'upload': str(item['upload']), 'visible': 1 if str(item.get('visible', '')) in ('1', 'true') else 0, 'filename': str(item.get('filename', '') or '')[:160]})
+            cat = str(item.get('category', '') or '')
+            out.append({'upload': str(item['upload']), 'visible': 1 if str(item.get('visible', '')) in ('1', 'true') else 0, 'filename': str(item.get('filename', '') or '')[:160],
+                        'category': cat if cat in CATEGORIES else '', 'description': ' '.join(str(item.get('description', '') or '').split())[:300]})
     return out
 
 
