@@ -4,6 +4,18 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.30.7 — 2026-12-22 16:06 (UTC-05:00)
+
+Corrección del HTTP 504 al subir evidencias
+
+### Mejoras realizadas
+
+- Subida de evidencias: cola de 2 archivos a la vez, reintentos automáticos limitados ante fallos del servidor o de conexión (sin duplicar), progreso real con porcentaje, estado Verificando, confirmación por archivo, mensajes claros y botón Reintentar todos los fallidos.
+
+### Errores corregidos
+
+- Evidencias (HTTP 504 al subir fotos): al abrir cada carga, la limpieza de cargas abandonadas recorría toda la tabla y leía las miniaturas de todas las evidencias dentro de la transacción de escritura; ahora usa solo el índice. La verificación de AutoCare tampoco las lee.
+
 ## v1.30.6 — 2026-12-22 08:52 (UTC-05:00)
 
 Voucher de tarjeta: Terminal POS y diseño compacto

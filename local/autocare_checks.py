@@ -170,7 +170,8 @@ def privacy(c, now, deep):
 
 def files(c, now, deep):
     _tables(c, 'order_uploads', 'order_upload_parts')
-    rows = c.execute("SELECT u.id,u.parts,u.sha256,(SELECT COUNT(*) FROM order_upload_parts p WHERE p.upload_id=u.id) have FROM order_uploads u WHERE u.status='usada'").fetchall()
+    rows = c.execute("SELECT u.id,u.parts,u.sha256,(SELECT COUNT(*) FROM order_upload_parts p WHERE p.upload_id=u.id) have FROM order_uploads u "
+                     "WHERE u.id IN (SELECT id FROM order_uploads INDEXED BY order_uploads_order WHERE status='usada')").fetchall()  # sin leer miniaturas
     incomplete = sum(1 for r in rows if r['have'] != r['parts'])
     if incomplete:
         raise RuntimeError(_plural(incomplete, 'evidencia con partes faltantes', 'evidencias con partes faltantes') + '.')

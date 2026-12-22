@@ -16219,3 +16219,8 @@ body[data-page=dashboard] dialog.vc5-dialog .vc5-field :is(input,select){height:
 .vc5-foot:has(.vc5-message:not(:empty)) .vc5-privacy{display:none}
 .vc5-foot .vc5-privacy{margin-right:auto}
 @media (max-width:600px){.vc5-privacy{flex-basis:100%;font-size:11.5px}}
+/* Evidencias v1.30.7: progreso real por archivo, cola y reintento de fallidos. */
+.ofx-prog{display:flex;align-items:center;gap:8px}.ofx-prog progress{flex:1;min-width:0}
+.ofx-pct{min-width:74px;text-align:right;color:#93C5FD;font-size:12px;font-variant-numeric:tabular-nums}
+.ofx-fwait{color:#94A3B8;font-size:12px}
+.ofx-retry-all{margin-top:8px}.ofx-retry-all[hidden]{display:none}

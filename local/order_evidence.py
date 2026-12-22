@@ -74,10 +74,26 @@ def _name(value):
     return name or 'evidencia'
 
 
+PENDING_IDS = "SELECT id FROM order_uploads INDEXED BY order_uploads_order WHERE status IN ('subiendo','lista')"
+CLEANUP_BATCH = 20
+
+
 def _cleanup(c, now):
-    """Cargas abandonadas: lo que no llegó a ser evidencia en 24 h se borra (nunca una evidencia guardada)."""
+    """Cargas abandonadas: lo que no llegó a ser evidencia en 24 h se borra (nunca una evidencia guardada).
+
+    v1.30.7 (HTTP 504 al subir evidencias): antes se buscaba con «status!='usada' AND created_at<?», que recorría TODA la tabla y,
+    como status y created_at están después de la miniatura en cada fila, leía todas las miniaturas de todas las evidencias en cada
+    carga (decenas de MB en la base remota, dentro de la transacción de escritura). Ahora los candidatos salen solo del índice
+    (order_id,status), que no contiene miniaturas, y se revisa la fecha únicamente de esas pocas cargas pendientes, por tandas."""
     limit = stamp(now - timedelta(hours=24))
-    stale = [r[0] for r in c.execute("SELECT id FROM order_uploads WHERE status!='usada' AND created_at<?", (limit,))]
+    pending = [r[0] for r in c.execute(PENDING_IDS)]
+    stale = []
+    for uid in pending:
+        row = c.execute('SELECT created_at FROM order_uploads WHERE id=?', (uid,)).fetchone()
+        if row and row[0] < limit:
+            stale.append(uid)
+            if len(stale) >= CLEANUP_BATCH:
+                break
     for uid in stale:
         c.execute('DELETE FROM order_upload_parts WHERE upload_id=?', (uid,))
         c.execute('DELETE FROM order_uploads WHERE id=?', (uid,))

@@ -8,6 +8,26 @@
   },
   "releases": [
     {
+      "version": "1.30.7",
+      "date": "2026-12-22T16:06:34-05:00",
+      "type": "patch",
+      "status": "publicada",
+      "summary": "Corrección del HTTP 504 al subir evidencias",
+      "changes": {
+        "features": [],
+        "improvements": [
+          "Subida de evidencias: cola de 2 archivos a la vez, reintentos automáticos limitados ante fallos del servidor o de conexión (sin duplicar), progreso real con porcentaje, estado Verificando, confirmación por archivo, mensajes claros y botón Reintentar todos los fallidos."
+        ],
+        "fixes": [
+          "Evidencias (HTTP 504 al subir fotos): al abrir cada carga, la limpieza de cargas abandonadas recorría toda la tabla y leía las miniaturas de todas las evidencias dentro de la transacción de escritura; ahora usa solo el índice. La verificación de AutoCare tampoco las lee."
+        ],
+        "security": [],
+        "performance": []
+      },
+      "published_by": "Kike-os",
+      "authorized_by": "Kike-os"
+    },
+    {
       "version": "1.30.6",
       "date": "2026-12-22T08:52:05-05:00",
       "type": "patch",
