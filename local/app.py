@@ -3083,6 +3083,12 @@ class Handler(BaseHTTPRequestHandler):
                         link=public_base_url().rstrip('/')+'/api/caja/sessions/%s/opening.pdf'%sid
                         pdf=render_opening_receipt(c,user,sid,link,now,opening=True)
                         return self.reply(200,pdf,'application/pdf',filename='APERTURA-CJ-%06d-80MM.pdf'%sid)
+                    found_m=re.fullmatch(r'/api/caja/sessions/([0-9]{1,9})/movements\.(xlsx|pdf)',path)
+                    if found_m:
+                        sid=int(found_m[1]);data=cash_sessions.movements_export(c,user,sid,f,found_m[2],now);name='MOVIMIENTOS-CJ-%06d-%s.%s'%(sid,now.date().isoformat(),found_m[2])
+                        return self.reply(200,data,'application/pdf' if found_m[2]=='pdf' else 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',filename=name)
+                    found_m=re.fullmatch(r'/api/caja/sessions/([0-9]{1,9})/movements/([A-Za-z0-9-]{3,40})',path)
+                    if found_m:return self.reply(200,cash_sessions.movement_detail(c,user,int(found_m[1]),found_m[2]))
                     found_x=re.fullmatch(r'/api/caja/sessions/([0-9]{1,9})/report\.xlsx',path)
                     if found_x:
                         sid=int(found_x[1]);closed=c.execute('SELECT 1 FROM cash_session_closings WHERE session_id=?',(sid,)).fetchone()

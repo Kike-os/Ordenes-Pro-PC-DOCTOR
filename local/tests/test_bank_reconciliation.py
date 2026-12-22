@@ -125,6 +125,20 @@ class BankReconciliationTests(unittest.TestCase):
         self.assertEqual(self.request('/api/bank/statements', cookie=tcookie)['status'], 403)
         self.assertEqual(self.request('/api/bank/statements/import', {'bank_account_id': str(acc), 'content': CSV}, cookie=tcookie, csrf=tcsrf)['status'], 403)
 
+    def test_archivos_ilegibles_dan_un_mensaje_y_no_un_error_interno(self):
+        # INC-20261222-001: un extracto que el lector CSV no podía leer terminaba en «Error» interno (bank_reconciliation._rows).
+        for raw in ('PK\x03\x04 contenido de Excel ficticio', '%PDF-1.7 extracto ficticio', 'Fecha;Detalle\x00;Valor\n01/12/2026;X;1,00\n',
+                    'Fecha;Descripción;Crédito\n01/12/2026;"' + 'x' * 140000 + '";1,00\n'):
+            with self.assertRaises(recon.ReconError):
+                recon.parse(raw)
+        # Un extracto en UTF-16 leído como texto (un nulo tras cada carácter) se lee igual que el original.
+        wide = ''.join(ch + '\x00' for ch in CSV.replace('Descripción', 'Descripcion'))
+        self.assertEqual(len(recon.parse(wide)['lines']), len(recon.parse(CSV)['lines']))
+        cookie, csrf, post, acc, tid = self.setup_transfer()
+        r = post('/api/bank/statements/preview', bank_account_id=str(acc), content='PK\x03\x04 Excel ficticio', file_name='extracto.xlsx')
+        self.assertEqual(r['status'], 400)
+        self.assertIn('CSV', r['body']['error'])
+
 
 if __name__ == '__main__':
     unittest.main()

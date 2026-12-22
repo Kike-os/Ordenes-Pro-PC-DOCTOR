@@ -436,6 +436,13 @@ def code_of(row):
     return row['code']
 
 
+def _links(vouchers, transfers, key):
+    """Voucher y transferencia vinculados a un cobro (solo para mostrarlos; no cambian el estado ni los importes)."""
+    v, t = vouchers.get(key), transfers.get(key)
+    return {'voucher_id': v['id'] if v else None, 'voucher_code': v['code'] if v else '', 'voucher_status': v['status'] if v else '',
+            'transfer_id': t['id'] if t else None, 'transfer_status': t['status'] if t else ''}
+
+
 def _rows(c, session):
     """Todas las operaciones de la sesión con una referencia única cada una (sin duplicar cobros de otras tablas)."""
     sid = session['id']
@@ -479,7 +486,7 @@ def _rows(c, session):
                     'kind': 'devolucion' if refund else 'cobro_orden', 'kind_label': 'Devolución de una orden' if refund else 'Cobro de orden de servicio', 'method': method,
                     'amount_cents': p['amount_cents'], 'document': p['order_code'], 'client': p['client'], 'actor': p['actor'], 'reference': p['reference'],
                     'bank': banking.label(acct) if acct else '', 'operation': p['operation_id'], 'voided': bool(p['voided_at']), 'state': 'anulado' if p['voided_at'] else state,
-                    'state_label': 'Anulado: ' + p['void_reason'] if p['voided_at'] else note})
+                    'state_label': 'Anulado: ' + p['void_reason'] if p['voided_at'] else note, 'order_id': p['order_id'], **_links(vouchers, transfers, ('pago', p['id']))})
     for p in c.execute("SELECT p.*,s.code sale_code,COALESCE(k.name,'') client,COALESCE(u.name,'') actor FROM license_sale_payments p JOIN license_sales s ON s.id=p.sale_id "
                        "LEFT JOIN clients k ON k.id=s.client_id LEFT JOIN users u ON u.id=p.created_by WHERE p.cash_session_id=? ORDER BY p.id", (sid,)):
         method = ((p['card_kind'] if 'card_kind' in p.keys() else '') or 'credito') if p['method'] == 'tarjeta' else p['method']  # crédito o débito, según el pago
@@ -489,15 +496,15 @@ def _rows(c, session):
         out.append({'ref': 'LIC-%d' % p['id'], 'source': 'licencia', 'source_id': p['id'], 'at': p['created_at'], 'direction': 'ingreso', 'kind': 'venta_licencia',
                     'kind_label': 'Venta de licencias', 'method': method, 'amount_cents': p['amount_cents'], 'document': p['sale_code'], 'client': p['client'], 'actor': p['actor'],
                     'reference': p['reference'], 'bank': '', 'operation': '', 'voided': p['status'] == 'anulado', 'state': 'anulado' if p['status'] == 'anulado' else state,
-                    'state_label': 'Anulado' if p['status'] == 'anulado' else note})
-    for a in c.execute("SELECT a.*,COALESCE(k.name,'') client,COALESCE(u.name,'') actor,COALESCE(f.code,'') proforma FROM advances a LEFT JOIN clients k ON k.id=a.client_id "
+                    'state_label': 'Anulado' if p['status'] == 'anulado' else note, 'sale_id': p['sale_id']})
+    for a in c.execute("SELECT a.*,COALESCE(k.name,'') client,COALESCE(u.name,'') actor,COALESCE(f.code,'') proforma,COALESCE(f.client_name,'') payer FROM advances a LEFT JOIN clients k ON k.id=a.client_id "
                        "LEFT JOIN users u ON u.id=a.created_by LEFT JOIN proformas f ON f.id=a.proforma_id WHERE a.cash_session_id=? ORDER BY a.id", (sid,)):
         state, note = settle(a['method'], ('anticipo', a['id']))
         acct = accounts.get(a['bank_account_id'])
         out.append({'ref': a['code'], 'source': 'anticipo', 'source_id': a['id'], 'at': a['paid_at'], 'direction': 'ingreso', 'kind': 'anticipo', 'kind_label': 'Anticipo de cliente',
                     'method': a['method'], 'amount_cents': a['amount_cents'], 'document': a['proforma'], 'client': a['client'], 'actor': a['actor'], 'reference': a['reference'],
                     'bank': banking.label(acct) if acct else '', 'operation': a['operation_id'], 'voided': bool(a['voided_at']), 'state': 'anulado' if a['voided_at'] else state,
-                    'state_label': 'Anulado: ' + a['void_reason'] if a['voided_at'] else note})
+                    'state_label': 'Anulado: ' + a['void_reason'] if a['voided_at'] else note, 'proforma_id': a['proforma_id'], 'payer': a['payer'], **_links(vouchers, transfers, ('anticipo', a['id']))})
     for m in c.execute("SELECT m.*,COALESCE(k.name,'') client,COALESCE(u.name,'') actor FROM cash_movements m LEFT JOIN clients k ON k.id=m.client_id LEFT JOIN users u ON u.id=m.created_by "
                        "WHERE m.session_id=? ORDER BY m.id", (sid,)):
         acct = accounts.get(m['bank_account_id'])
@@ -1098,3 +1105,87 @@ def file_for(c, user, owner, owner_id):
         raise CashError('Comprobante no disponible.', 404)
     f = c.execute('SELECT name,mime,data FROM payment_files WHERE id=?', (row['file_id'],)).fetchone()
     return f['name'], f['mime'], bytes(f['data'])
+
+
+# ---- Movimientos de Caja Premium 4.0: filtros, detalle con historial y exportación (solo lectura) ---------------------------------
+# Las filas son las mismas de summary(): no se recalcula ni se modifica ningún importe. Los permisos son los de view().
+
+CARD_METHODS = ('debito', 'credito')
+MOVEMENT_STATES = {'recibido': 'Recibido', 'pagado': 'Pagado', 'pendiente': 'Pendiente de conciliación', 'voucher': 'Pendiente de voucher', 'documento': 'Documento',
+                   'anulado': 'Anulado'}
+
+
+def filter_movements(rows, f):
+    """Aplica los filtros de la ventana (mismos criterios que la interfaz) sobre las filas de la sesión."""
+    import client_registry
+    q = client_registry.fold(str(f.get('q', '') or '').strip())[:80]
+    kind, method, st = str(f.get('type', '') or ''), str(f.get('method', '') or ''), str(f.get('state', '') or '')
+    start, end = str(f.get('from', '') or '')[:10], str(f.get('to', '') or '')[:10]
+    out = []
+    for r in rows:
+        if kind in ('ingreso', 'egreso') and r['direction'] != kind:
+            continue
+        if method and r['method'] != method:
+            continue
+        if st == 'voucher' and not (r['method'] in CARD_METHODS and r['state'] == 'pendiente'):
+            continue
+        if st and st != 'voucher' and r['state'] != st:
+            continue
+        day = str(r['at'] or '')[:10]
+        if (start and day < start) or (end and day > end):
+            continue
+        if q and q not in client_registry.fold(' '.join(str(r.get(k) or '') for k in ('ref', 'operation', 'client', 'payer', 'beneficiary', 'concept', 'method_label', 'reference',
+                                                                                     'document', 'kind_label', 'actor', 'bank', 'voucher_code', 'state_label'))):
+            continue
+        out.append(r)
+    return out
+
+
+def movement_detail(c, user, session_id, ref):
+    """Un movimiento de la sesión con su historial: registro, eventos de la sesión que lo mencionan, voucher y transferencia vinculados."""
+    d = view(c, user, session_id)
+    row = next((r for r in d['summary']['rows'] if r['ref'] == ref), None)
+    if not row:
+        raise CashError('Movimiento no disponible.', 404)
+    history = [{'event': 'registro', 'detail': 'Registrado: %s · %s · %s.' % (row['kind_label'], row['method_label'], usd(row['amount_cents'])), 'actor': row['actor'], 'created_at': row['at']}]
+    token = re.compile(r'\b%s\b' % re.escape(ref))
+    history += [dict(r) for r in c.execute("SELECT event,detail,actor,created_at FROM payment_events WHERE entity='sesion' AND entity_id=? ORDER BY id", (int(session_id),))
+                if token.search(r['detail'] or '') and r['event'] != 'movimiento']
+    if row.get('voucher_id'):
+        history += [dict(r) for r in c.execute("SELECT event,detail,actor,created_at FROM payment_events WHERE entity='voucher' AND entity_id=? ORDER BY id", (row['voucher_id'],))]
+    if row.get('transfer_id'):
+        history += [dict(r) for r in c.execute("SELECT event,detail,actor,created_at FROM payment_events WHERE entity='transferencia' AND entity_id=? ORDER BY id", (row['transfer_id'],))]
+    history.sort(key=lambda e: str(e['created_at'] or ''))
+    return {'movement': row, 'history': history, 'session': {'id': d['session']['id'], 'code': d['session']['code'], 'status': d['session']['status']}}
+
+
+MOVEMENT_COLUMNS = ('Fecha', 'Referencia', 'Tipo', 'Método', 'Cliente / beneficiario', 'Documento', 'Responsable', 'Ingreso', 'Egreso', 'Estado')
+
+
+def _movement_cells(r):
+    return [_dt(r['at']), r['ref'] + (' · ' + r['operation'] if r.get('operation') else ''), r['kind_label'], r['method_label'] + (' · ' + r['bank'] if r.get('bank') else ''),
+            r.get('client') or r.get('payer') or r.get('beneficiary') or '', ' · '.join(x for x in (r.get('document'), r.get('reference')) if x), r.get('actor') or '']
+
+
+def movements_export(c, user, session_id, f, kind, now):
+    """Excel o PDF de los movimientos filtrados de una sesión. Los anulados se listan, pero no suman en los totales."""
+    import inventory_center
+    d = view(c, user, session_id)
+    rows = filter_movements(d['summary']['rows'], f)
+    live = [r for r in rows if not r['voided']]
+    income = sum(r['amount_cents'] for r in live if r['direction'] == 'ingreso' and r['kind'] != 'retencion_recibida')
+    outgo = sum(r['amount_cents'] for r in live if r['direction'] == 'egreso')
+    title = 'Movimientos de caja ' + d['session']['code']
+    if kind == 'xlsx':
+        money = lambda cents: cents / 100.0
+        data = [_movement_cells(r) + [money(r['amount_cents']) if r['direction'] == 'ingreso' else None, money(r['amount_cents']) if r['direction'] == 'egreso' else None,
+                                      r['state_label']] for r in rows]
+        data.append(['', '', '', '', '', '', 'Totales (sin anulados)', money(income), money(outgo), ''])
+        return inventory_center.xlsx(title, list(MOVEMENT_COLUMNS), data)
+    labels = {'type': 'Tipo', 'method': 'Método', 'state': 'Estado', 'from': 'Desde', 'to': 'Hasta', 'q': 'Búsqueda'}
+    names = {'type': {'ingreso': 'Ingresos', 'egreso': 'Egresos'}, 'method': METHODS, 'state': {**MOVEMENT_STATES}}
+    filters = ' · '.join('%s: %s' % (labels[k], names.get(k, {}).get(str(f.get(k)), str(f.get(k)))[:60]) for k in labels if f.get(k)) or 'Sin filtros'
+    data = [_movement_cells(r) + [usd(r['amount_cents']) if r['direction'] == 'ingreso' else '', usd(r['amount_cents']) if r['direction'] == 'egreso' else '', r['state_label']]
+            for r in rows]
+    return inventory_center.report_pdf(title, filters, list(MOVEMENT_COLUMNS), data, [62, 70, 82, 84, 92, 74, 70, 56, 56, 90],
+                                       'Movimientos: %d · Ingresos: %s · Egresos: %s (sin anulados)' % (len(rows), usd(income), usd(outgo)), now, 'Caja', user['name'])

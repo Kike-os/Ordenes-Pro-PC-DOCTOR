@@ -108,10 +108,27 @@ def _decode(raw):
     raise ReconError('No se pudo leer el archivo como texto.')
 
 
+BINARY_MARKS = ('PK\x03\x04', '%PDF', '\xd0\xcf\x11\xe0', 'ÐÏ\x11à')
+
+
 def _rows(text):
+    head = text.lstrip('\ufeff\ufffd')[:8]
+    if any(head.startswith(mark) for mark in BINARY_MARKS):
+        raise ReconError('Ese archivo es un Excel o un PDF. Desde el banco o desde Excel guárdalo como CSV (separado por comas o punto y coma) y vuelve a subirlo.')
+    if '\x00' in text:
+        # Extractos en UTF-16 (algunos bancos) leídos como texto: cada carácter llega con un nulo intercalado. Se quitan los nulos;
+        # si casi todo eran nulos o queda ilegible, se pide el CSV en lugar de adivinar.
+        if text.count('\x00') < len(text) // 4:
+            raise ReconError('El archivo contiene datos binarios y no se puede leer como CSV. Expórtalo de nuevo como CSV.')
+        text = text.replace('\x00', '')
+    text = text.lstrip('\ufeff\ufffe\ufffd')
     sample = text[:4000]
     delim = max((';', ',', '\t', '|'), key=lambda d: sample.count(d))
-    return [row for row in csv.reader(io.StringIO(text), delimiter=delim) if any(cell.strip() for cell in row)], delim
+    try:
+        return [row for row in csv.reader(io.StringIO(text), delimiter=delim) if any(cell.strip() for cell in row)], delim
+    except csv.Error:
+        raise ReconError('No se pudo leer el extracto como CSV: revisa que sea un archivo de texto separado por comas, punto y coma o tabulaciones '
+                         '(sin celdas con saltos de línea abiertos ni textos de más de 128 KB).')
 
 
 def detect(headers):

@@ -4,6 +4,18 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.30.2 — 2026-12-22 06:59 (UTC-05:00)
+
+Movimientos de Caja Premium 4.0 y lectura segura de extractos bancarios
+
+### Mejoras realizadas
+
+- Movimientos de Caja Premium 4.0: ventana más amplia con indicadores de ingresos, egresos, efectivo, tarjetas, pendientes de voucher y saldo de caja; filtros por tipo, método, estado y fechas; búsqueda sin tildes; estados completos; panel lateral con detalle, voucher e historial; exportación a PDF y Excel; tarjetas en móvil. Mismas cifras del resumen de caja.
+
+### Errores corregidos
+
+- Conciliación bancaria: un extracto que no es CSV (Excel, PDF o con caracteres no válidos) ya no produce un error interno; se indica cómo exportarlo y los extractos en UTF-16 se leen correctamente.
+
 ## v1.30.1 — 2026-12-21 08:06 (UTC-05:00)
 
 Corrección: descartar un borrador de factura libera la proforma y sus anticipos

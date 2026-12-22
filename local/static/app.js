@@ -11727,16 +11727,117 @@ async function cashMovementDialog(direction,s,state,done){const dialog=invDialog
 async function cjUpload(file){if(file.size>5*1024*1024)throw Object.assign(new Error('El comprobante debe pesar hasta 5 MB.'),{fields:{file:'Máximo 5 MB.'}});
  const data=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result).split(',')[1]||'');r.onerror=reject;r.readAsDataURL(file);});
  const size=1400000,total=Math.ceil(data.length/size);let id='';for(let n=0;n<total;n++){const res=await api('/api/files/upload',{upload_id:id,part:String(n),total:String(total),data:data.slice(n*size,(n+1)*size)});id=res.upload_id;}return id;}
-function cashMovementsDialog(d,state,done){const dialog=invDialog('Movimientos de '+d.session.code,true),body=el('div',undefined,'inv-body');dialog.append(body);
- const search=el('input');search.type='search';search.placeholder='Buscar por referencia, cliente, concepto o método';search.setAttribute('aria-label','Buscar movimientos');const filter=el('select');filter.setAttribute('aria-label','Filtrar por tipo');
- for(const[v,t]of [['','Todos'],['ingreso','Ingresos'],['egreso','Egresos'],['pendiente','Pendientes de conciliación'],['anulado','Anulados']])filter.add(new Option(t,v));
- const bar=el('div',undefined,'inv-toolbar');const sb=el('label',undefined,'inv-search');sb.append(invIcon('search'),search);bar.append(sb,filter);body.append(bar);const slot=el('div');body.append(slot);
- const paint=()=>{const q=search.value.trim().toLowerCase(),f=filter.value;const rows=d.summary.rows.filter(r=>(!f||r.direction===f||r.state===f)&&(!q||[r.ref,r.client,r.concept,r.method_label,r.reference,r.document,r.kind_label].join(' ').toLowerCase().includes(q)));
-  slot.replaceChildren(rows.length?cjTable(['Fecha','Referencia','Tipo','Método','Cliente / beneficiario','Documento','Responsable','Importe','Estado',''],rows.map(r=>{const tr=cjRow([['Fecha',formatOrderDate(r.at)],['Referencia',r.ref+(r.operation?' · '+r.operation:'')],['Tipo',r.kind_label],['Método',r.method_label+(r.bank?' · '+r.bank:'')],
-    ['Cliente / beneficiario',r.client||r.beneficiary||'—'],['Documento',[r.document,r.reference].filter(Boolean).join(' · ')||'—'],['Responsable',r.actor],['Importe',(r.direction==='egreso'?'− ':'')+cjMoney(r.amount_cents)],['Estado',cjChip(r.state,r.state_label)],['','']]);tr.dataset.direction=r.direction;
-    const last=tr.lastChild;if(r.source==='caja'&&r.has_file){const a=el('a','Comprobante','text-action');a.href='/api/caja/movements/'+r.source_id+'/file';a.target='_blank';a.rel='noopener';last.append(a);}
-    if(r.source==='caja'&&!r.voided&&d.can_admin&&['abierta','arqueo'].includes(d.session.status))last.append(button('Anular',()=>{dialog.close();cashReasonAction('Anular movimiento '+r.ref,'El movimiento queda en el historial como anulado. Indica el motivo.','/api/caja/movement/void',{movement_id:String(r.source_id)},'reason',done);},'text-action'));return tr;}),'cj-moves'):invEmpty('scroll-text','Sin movimientos','No hay movimientos con estos filtros.'));};
- search.addEventListener('input',paint);filter.addEventListener('change',paint);paint();}
+// ---- Movimientos de Caja Premium 4.0: indicadores, filtros, tabla compacta, acciones y detalle lateral (solo lectura) ----------------
+// Las cifras salen del resumen calculado en el servidor (las mismas de la sesión); aquí solo se filtran y se muestran.
+Object.assign(invIcons,{'cjm-search':'<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>','cjm-more':'<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>',
+ 'cjm-x':'<path d="M18 6 6 18"/><path d="m6 6 12 12"/>','cjm-landmark':'<path d="M3 22h18"/><path d="M6 18v-7"/><path d="M10 18v-7"/><path d="M14 18v-7"/><path d="M18 18v-7"/><path d="m12 2 8 5H4z"/>',
+ 'cjm-eye':'<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>','cjm-hourglass':'<path d="M5 22h14"/><path d="M5 2h14"/><path d="M17 22v-4.2a2 2 0 0 0-.6-1.4L12 12l-4.4 4.4a2 2 0 0 0-.6 1.4V22"/><path d="M7 2v4.2a2 2 0 0 0 .6 1.4L12 12l4.4-4.4a2 2 0 0 0 .6-1.4V2"/>',
+ 'cjm-ticket':'<path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/>',
+ 'cjm-filter-x':'<path d="M13 13v8l-4-2v-6L3 4h18l-5.5 7"/><path d="m22 16-5 5"/><path d="m17 16 5 5"/>','cjm-paperclip':'<path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/>'});
+const CJM_METHOD_ICONS={efectivo:'banknote',transferencia:'cjm-landmark',deposito:'cjm-landmark',debito:'credit-card',credito:'credit-card',cheque:'file-text',otro:'circle-dollar-sign'};
+const CJM_STATES=[['','Estado'],['recibido','Recibido'],['pagado','Pagado'],['pendiente','Pendiente de conciliación'],['voucher','Pendiente de voucher'],['documento','Documento'],['anulado','Anulado']];
+function cjmFold(text){return String(text||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();}
+function cjmWhen(at){const date=new Date(at);if(Number.isNaN(date.getTime()))return['No registrada',''];const zone={timeZone:'America/Guayaquil'};
+ return[new Intl.DateTimeFormat('es-EC',{...zone,day:'2-digit',month:'short',year:'numeric'}).format(date),new Intl.DateTimeFormat('es-EC',{...zone,hour:'2-digit',minute:'2-digit'}).format(date)];}
+function cjmDay(at){const date=new Date(at);if(Number.isNaN(date.getTime()))return String(at||'').slice(0,10);const p=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Guayaquil',year:'numeric',month:'2-digit',day:'2-digit'}).format(date);return p;}
+function cjmVoucherPending(r){return['debito','credito'].includes(r.method)&&r.state==='pendiente'&&!r.voided;}
+function cjmMatch(r,f){if(f.type&&r.direction!==f.type)return false;if(f.method&&r.method!==f.method)return false;
+ if(f.state==='voucher'){if(!cjmVoucherPending(r))return false;}else if(f.state&&r.state!==f.state)return false;
+ const day=cjmDay(r.at);if(f.from&&day<f.from)return false;if(f.to&&day>f.to)return false;
+ if(f.q&&!cjmFold([r.ref,r.operation,r.client,r.payer,r.beneficiary,r.concept,r.method_label,r.reference,r.document,r.kind_label,r.actor,r.bank,r.voucher_code,r.state_label].join(' ')).includes(cjmFold(f.q)))return false;return true;}
+function cjmMethod(r){const box=el('span',undefined,'cjm-method');box.dataset.method=r.method;const mark=el('span',undefined,'cjm-method-icon');mark.append(invIcon(CJM_METHOD_ICONS[r.method]||'circle-dollar-sign'));
+ const text=el('span',undefined,'cjm-two');text.append(el('strong',r.method_label));if(r.bank)text.append(el('small',r.bank));else if(r.voucher_code)text.append(el('small','Voucher '+r.voucher_code));box.append(mark,text);return box;}
+function cjmOpenDocument(r){if(r.order_id)return()=>showOrderDetail(r.order_id);if(r.proforma_id)return()=>proformaDetail(r.proforma_id);return null;}
+function cashMovementsDialog(d,state,done){const s=d.session,sum=d.summary,rows=sum.rows,dialog=invDialog('Movimientos de caja · '+s.code,true);dialog.classList.add('cjm-dialog');
+ const body=el('div',undefined,'inv-body cjm-body');dialog.append(body);const canVoid=d.can_admin&&['abierta','arqueo'].includes(s.status);
+ const meta=el('p',[s.register,s.shift,s.cashier,s.status_label].filter(Boolean).join(' · '),'cjm-meta');body.append(meta);
+ // Indicadores: mismas cifras del resumen de la sesión (no se suman de nuevo ni dependen de los filtros).
+ const live=rows.filter(r=>!r.voided),vp=live.filter(cjmVoucherPending),m=sum.by_method||{},cards=(m.debito?.in_cents||0)+(m.credito?.in_cents||0);
+ const kpis=el('div',undefined,'cjm-kpis');const kpi=(tone,icon,label,value,hint,action)=>{const card=action?button('',action,'cjm-kpi'):el('article',undefined,'cjm-kpi');card.dataset.tone=tone;const mark=el('span',undefined,'cjm-kpi-icon');mark.append(invIcon(icon));
+  const text=el('div');text.append(el('span',label,'cjm-kpi-label'),el('strong',value,'cjm-kpi-value'),el('small',hint,'cjm-kpi-hint'));card.append(mark,text);if(action)card.setAttribute('aria-label',label+': '+value+'. Filtrar');kpis.append(card);};
+ kpi('green','arrow-down-to-line','Total de ingresos',cjMoney(sum.income_cents),live.filter(r=>r.direction==='ingreso'&&r.kind!=='retencion_recibida').length+' movimientos',()=>setFilter({type:'ingreso',state:''}));
+ kpi('red','arrow-up-from-line','Total de egresos',cjMoney(sum.outgo_cents),live.filter(r=>r.direction==='egreso').length+' movimientos',()=>setFilter({type:'egreso',state:''}));
+ kpi('blue','banknote','Efectivo',cjMoney(m.efectivo?.in_cents||0),'Salidas '+cjMoney(m.efectivo?.out_cents||0),()=>setFilter({method:'efectivo'}));
+ kpi('violet','credit-card','Tarjetas',cjMoney(cards),'Débito '+cjMoney(m.debito?.in_cents||0)+' · Crédito '+cjMoney(m.credito?.in_cents||0));
+ kpi('orange','cjm-hourglass','Pendientes de voucher',String(vp.length),cjMoney(vp.reduce((a,r)=>a+r.amount_cents,0))+' por liquidar',()=>setFilter({state:'voucher',type:''}));
+ kpi('emerald','wallet','Saldo de caja',cjMoney(sum.expected_cash_cents),'Fondo + entradas − salidas en efectivo');
+ body.append(kpis);
+ // Barra de búsqueda y filtros.
+ const f={q:'',type:'',method:'',state:'',from:'',to:''},bar=el('div',undefined,'cjm-toolbar');
+ const search=el('input');search.type='search';search.placeholder='Buscar referencia, cliente, documento, voucher…';search.setAttribute('aria-label','Buscar movimientos');const sb=el('label',undefined,'cjm-search');sb.append(invIcon('cjm-search'),search);
+ const select=(label,options)=>{const x=el('select');x.setAttribute('aria-label',label);x.title=label;for(const[v,t]of options)x.add(new Option(t,v));return x;};
+ const fType=select('Tipo de movimiento',[['','Tipo'],['ingreso','Ingresos'],['egreso','Egresos']]);
+ const used=[...new Set(rows.map(r=>r.method))];const fMethod=select('Método de pago',[['','Método'],...Object.entries(state?.methods||{}).filter(([k])=>used.includes(k)),...used.filter(k=>!(state?.methods||{})[k]).map(k=>[k,rows.find(r=>r.method===k).method_label])]);
+ const fState=select('Estado',CJM_STATES);
+ const date=label=>{const x=el('input');x.type='date';x.setAttribute('aria-label',label);x.title=label;return x;};const fFrom=date('Desde'),fTo=date('Hasta');const range=el('div',undefined,'cjm-range');range.append(fFrom,el('span','—','cjm-range-sep'),fTo);
+ const clear=invBtn('Limpiar','cjm-filter-x',()=>setFilter({q:'',type:'',method:'',state:'',from:'',to:''}));clear.classList.add('cjm-clear');
+ const exp=(kind,label,icon)=>{const b=invBtn(label,icon,()=>{const q=new URLSearchParams(Object.entries(f).filter(([,v])=>v));const a=el('a');a.href='/api/caja/sessions/'+s.id+'/movements.'+kind+(q.toString()?'?'+q:'');a.download='';document.body.append(a);a.click();a.remove();});b.classList.add('cjm-export');return b;};
+ const exports=el('div',undefined,'cjm-exports');exports.append(exp('pdf','PDF','file-text'),exp('xlsx','Excel','file-spreadsheet'));
+ bar.append(sb,fType,fMethod,fState,range,clear,exports);body.append(bar);
+ const count=el('p','',  'cjm-count');count.setAttribute('aria-live','polite');body.append(count);
+ const slot=el('div',undefined,'cjm-slot');body.append(slot);
+ const inputs={q:search,type:fType,method:fMethod,state:fState,from:fFrom,to:fTo};
+ function setFilter(next){Object.assign(f,next);for(const[k,x]of Object.entries(inputs))x.value=f[k];paint();}
+ let timer=0;search.addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(()=>{f.q=search.value.trim();paint();},200);});
+ for(const[k,x]of Object.entries(inputs))if(k!=='q')x.addEventListener('change',()=>{f[k]=x.value;paint();});
+ const openDetail=r=>cashMovementDetail(s,r,canVoid,dialog,done);
+ function actions(r){const items=[['Ver detalle','cjm-eye',()=>openDetail(r)]];const doc=cjmOpenDocument(r);if(doc)items.push([r.order_id?'Abrir orden '+r.document:'Abrir proforma '+r.document,'external-link',doc]);
+  if(r.source==='caja'&&r.has_file)items.push(['Ver comprobante','cjm-paperclip',()=>window.open('/api/caja/movements/'+r.source_id+'/file','_blank','noopener')]);
+  if(r.source==='caja'&&!r.voided&&canVoid)items.push(['Anular movimiento','circle-x',()=>{dialog.close();cashReasonAction('Anular movimiento '+r.ref,'El movimiento queda en el historial como anulado. Indica el motivo.','/api/caja/movement/void',{movement_id:String(r.source_id)},'reason',done);},'danger']);
+  return items;}
+ const LIMIT=150;let shown=LIMIT;
+ function paint(){const list=rows.filter(r=>cjmMatch(r,f)).sort((x,y)=>(new Date(y.at)-new Date(x.at))||(y.source_id-x.source_id));const active=Object.values(f).some(Boolean);clear.disabled=!active;
+  const inC=list.filter(r=>!r.voided&&r.direction==='ingreso'&&r.kind!=='retencion_recibida').reduce((a,r)=>a+r.amount_cents,0),outC=list.filter(r=>!r.voided&&r.direction==='egreso').reduce((a,r)=>a+r.amount_cents,0);
+  count.textContent=list.length?(list.length===1?'1 movimiento':list.length+' movimientos')+(active?' con estos filtros':'')+' · Ingresos '+cjMoney(inC)+' · Egresos '+cjMoney(outC):'';
+  if(!list.length){slot.replaceChildren(invEmpty('scroll-text',rows.length?'Sin resultados':'Sin movimientos',rows.length?'Ningún movimiento cumple estos filtros.':'Esta sesión todavía no tiene movimientos.',active?invBtn('Limpiar filtros','cjm-filter-x',()=>setFilter({q:'',type:'',method:'',state:'',from:'',to:''})):null));return;}
+  const wrap=el('div',undefined,'cjm-scroll'),table=el('table',undefined,'cjm-table'),cg=el('colgroup');for(const w of ['cjm-c-date','cjm-c-ref','cjm-c-kind','cjm-c-method','cjm-c-client','cjm-c-doc','cjm-c-actor','cjm-c-amount','cjm-c-state','cjm-c-act'])cg.append(el('col',undefined,w));
+  const head=el('thead'),hr=el('tr');for(const[t,c]of [['Fecha'],['Referencia'],['Tipo'],['Método'],['Cliente / beneficiario'],['Documento'],['Responsable'],['Importe','num'],['Estado'],['','act']]){const th=el('th',t,c||'');th.scope='col';if(!t){th.append(el('span','Acciones','sr-only'));}hr.append(th);}head.append(hr);
+  const tb=el('tbody');for(const r of list.slice(0,shown)){const tr=el('tr');tr.dataset.direction=r.direction;if(r.voided)tr.classList.add('is-voided');
+   const cell=(label,...nodes)=>{const td=el('td');td.dataset.label=label;td.append(...nodes);tr.append(td);return td;};
+   const[day,time]=cjmWhen(r.at);const when=el('span',undefined,'cjm-two');when.append(el('strong',day),el('small',time));cell('Fecha',when);
+   const ref=button(r.ref,()=>openDetail(r),'cjm-ref');ref.title='Ver detalle de '+r.ref;const rb=el('span',undefined,'cjm-two');rb.append(ref);if(r.operation)rb.append(el('small',r.operation));cell('Referencia',rb);
+   cell('Tipo',el('span',r.kind_label,'cjm-kind'));cell('Método',cjmMethod(r));
+   const who=el('span',undefined,'cjm-two');who.append(el('strong',r.client||r.payer||r.beneficiary||'—'));if(r.concept)who.append(el('small',r.concept));cell('Cliente / beneficiario',who);
+   const docBox=el('span',undefined,'cjm-two'),open=cjmOpenDocument(r);if(r.document)docBox.append(open?button(r.document,open,'cjm-doc'):el('strong',r.document));else docBox.append(el('strong','—'));if(r.reference)docBox.append(el('small','Ref. '+r.reference));cell('Documento',docBox);
+   cell('Responsable',el('span',r.actor||'—','cjm-actor'));
+   const amount=el('strong',(r.direction==='egreso'?'− ':'+ ')+cjMoney(r.amount_cents),'cjm-amount');amount.dataset.direction=r.direction;cell('Importe',amount).classList.add('num');
+   cell('Estado',cjChip(r.state==='pendiente'&&cjmVoucherPending(r)?'pendiente':r.state,r.state_label)).classList.add('cjm-state');
+   const more=invIconBtn('Acciones de '+r.ref,'cjm-more',event=>cjmMenu(event.currentTarget,actions(r)));more.classList.add('cjm-more');more.setAttribute('aria-haspopup','menu');cell('Acciones',more).classList.add('act');
+   tb.append(tr);}
+  table.append(cg,head,tb);wrap.append(table);const parts=[wrap];if(list.length>shown){parts.push(invBtn('Mostrar '+Math.min(LIMIT,list.length-shown)+' más ('+(list.length-shown)+' restantes)','arrow-down-to-line',()=>{shown+=LIMIT;paint();}));parts[1].classList.add('cjm-more-rows');}
+  slot.replaceChildren(...parts);}
+ paint();}
+// Menú de acciones por movimiento: teclado (flechas, Escape) y cierre al hacer clic fuera.
+function cjmMenu(trigger,items){document.querySelector('.cjm-menu')?.remove();const host=trigger.closest('dialog')||document.body,menu=el('div',undefined,'cjm-menu');menu.setAttribute('role','menu');
+ const close=focus=>{menu.remove();document.removeEventListener('pointerdown',outside,true);trigger.setAttribute('aria-expanded','false');if(focus)trigger.focus();};
+ const outside=event=>{if(!menu.contains(event.target)&&event.target!==trigger)close(false);};
+ for(const[label,icon,action,tone]of items){const b=button('',()=>{close(false);action();},'cjm-menu-item');b.setAttribute('role','menuitem');if(tone)b.dataset.tone=tone;b.append(invIcon(icon),el('span',label));menu.append(b);}
+ menu.addEventListener('keydown',event=>{const list=[...menu.querySelectorAll('button')],i=list.indexOf(document.activeElement);if(event.key==='Escape'){event.preventDefault();event.stopPropagation();close(true);}
+  else if(event.key==='ArrowDown'){event.preventDefault();list[(i+1)%list.length].focus();}else if(event.key==='ArrowUp'){event.preventDefault();list[(i-1+list.length)%list.length].focus();}else if(event.key==='Tab')close(false);});
+ host.append(menu);const box=trigger.getBoundingClientRect(),hb=host===document.body?{left:0,top:0}:host.getBoundingClientRect(),w=menu.offsetWidth,h=menu.offsetHeight;
+ const left=Math.max(8,Math.min(box.right-w,innerWidth-w-8)),top=box.bottom+h+8>innerHeight?box.top-h-4:box.bottom+4;const sx=host===document.body?scrollX:host.scrollLeft,sy=host===document.body?scrollY:host.scrollTop;menu.style.left=(left-hb.left+sx)+'px';menu.style.top=(Math.max(8,top)-hb.top+sy)+'px';
+ trigger.setAttribute('aria-expanded','true');document.addEventListener('pointerdown',outside,true);const at=box.top;const moved=()=>{if(!menu.isConnected){removeEventListener('scroll',moved,true);return;}if(Math.abs(trigger.getBoundingClientRect().top-at)>2){removeEventListener('scroll',moved,true);close(false);}};addEventListener('scroll',moved,{capture:true,passive:true});menu.querySelector('button')?.focus();}
+// Panel lateral con el detalle del movimiento y su historial (consulta al servidor con los permisos de la sesión).
+async function cashMovementDetail(s,r,canVoid,parent,done){document.querySelector('.cjm-drawer')?.remove();const drawer=el('dialog',undefined,'cjm-drawer');drawer.setAttribute('aria-labelledby','cjm-drawer-title');
+ const head=el('header',undefined,'cjm-drawer-head'),title=el('div');const h=el('h2',r.ref);h.id='cjm-drawer-title';title.append(el('span',r.kind_label,'cjm-drawer-kind'),h);
+ const x=invIconBtn('Cerrar detalle','cjm-x',()=>drawer.close());head.append(title,x);const body=el('div',undefined,'cjm-drawer-body');body.append(el('p','Cargando detalle…','cjm-loading'));drawer.append(head,body);
+ document.body.append(drawer);drawer.addEventListener('close',()=>drawer.remove());drawer.addEventListener('click',event=>{if(event.target===drawer)drawer.close();});drawer.showModal();
+ let data;try{data=await api('/api/caja/sessions/'+s.id+'/movements/'+encodeURIComponent(r.ref));}catch(error){body.replaceChildren(el('p',error.message,'cjm-error'));return;}
+ const m=data.movement,[day,time]=cjmWhen(m.at);body.replaceChildren();
+ const amount=el('div',undefined,'cjm-drawer-amount');amount.dataset.direction=m.direction;amount.append(el('small',m.direction==='egreso'?'Egreso registrado':'Ingreso registrado'),el('strong',(m.direction==='egreso'?'− ':'+ ')+cjMoney(m.amount_cents)),cjChip(m.state,m.state_label));body.append(amount);
+ const section=(t,pairs)=>{const list=pairs.filter(([,v])=>v!==undefined&&v!==null&&v!=='');if(!list.length)return;const sec=el('section',undefined,'cjm-drawer-sec');sec.append(el('h3',t));const dl=el('dl');for(const[k,v]of list){const row=el('div');row.append(el('dt',k),el('dd',undefined));row.lastChild.append(v instanceof Node?v:String(v));dl.append(row);}sec.append(dl);body.append(sec);};
+ section(m.direction==='egreso'?'Beneficiario':'Cliente',[[m.direction==='egreso'?'Beneficiario':'Cliente',m.beneficiary||m.client||m.payer||'—'],['Concepto',m.concept],['Observaciones',m.note]]);
+ const open=cjmOpenDocument(m);section('Referencia y documento',[['Referencia',m.ref],['Operación',m.operation],['Documento',m.document?(open?button(m.document,()=>{drawer.close();open();},'cjm-doc'):m.document):'—'],['Comprobante o referencia',m.reference],['Sesión de caja',data.session.code]]);
+ section('Registro',[['Fecha',day],['Hora',time],['Responsable',m.actor||'—'],['Autorizado por',m.authorized_by]]);
+ section('Pago y conciliación',[['Método de pago',cjmMethod(m)],['Cuenta bancaria',m.bank],['Valor registrado',cjMoney(m.amount_cents)],['Estado de conciliación',m.state_label],['Transferencia',m.transfer_status?m.transfer_status.replace(/_/g,' '):'']]);
+ section('Voucher asociado',[['Voucher',m.voucher_code||(['debito','credito'].includes(m.method)?'Sin voucher registrado':'')],['Estado del voucher',m.voucher_status?m.voucher_status.replace(/_/g,' '):'']]);
+ const hist=el('section',undefined,'cjm-drawer-sec');hist.append(el('h3','Historial de operaciones'));const ol=el('ol',undefined,'cjm-history');
+ for(const e of data.history){const li=el('li');const[d1,t1]=cjmWhen(e.created_at);li.append(el('strong',e.detail||e.event),el('small',[d1+' '+t1,e.actor].filter(Boolean).join(' · ')));ol.append(li);}
+ hist.append(data.history.length?ol:el('p','Sin operaciones registradas.','cjm-loading'));body.append(hist);
+ const foot=el('footer',undefined,'cjm-drawer-foot');if(open)foot.append(invBtn(m.order_id?'Abrir orden':'Abrir proforma','external-link',()=>{drawer.close();open();}));
+ if(m.source==='caja'&&m.has_file){const a=el('a',undefined,'secondary inv-btn');a.href='/api/caja/movements/'+m.source_id+'/file';a.target='_blank';a.rel='noopener';a.append(invIcon('cjm-paperclip'),el('span','Comprobante'));foot.append(a);}
+ if(m.source==='caja'&&!m.voided&&canVoid)foot.append(invBtn('Anular movimiento','circle-x',()=>{drawer.close();parent.close();cashReasonAction('Anular movimiento '+m.ref,'El movimiento queda en el historial como anulado. Indica el motivo.','/api/caja/movement/void',{movement_id:String(m.source_id)},'reason',done);}));
+ if(foot.childElementCount)drawer.append(foot);x.focus();}
 // Reapertura autorizada (solo administración): el cierre original no cambia; la caja continúa en una sesión nueva vinculada.
 function cashReopenDialog(s,parent,target){const dialog=invDialog('Reabrir '+s.code),{form,msg,field,fail,clear}=invForm('bank-form inv-sheet-form');newRequestKey(form);dialog.append(form);
  form.append(el('p','El cierre '+s.code+' queda guardado tal como está. La caja continúa en una sesión nueva con el mismo cajero y turno, y con el efectivo reservado en el cajón como fondo inicial. Queda registrado tu nombre, la fecha y el motivo.','inv-form-note'));
