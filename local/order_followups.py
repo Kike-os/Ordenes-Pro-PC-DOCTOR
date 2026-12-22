@@ -48,6 +48,16 @@ DETAIL_FIELDS = {'procedures': ('Procedimientos realizados', 1500), 'components'
                  'tech_recommendations': ('Recomendaciones técnicas', 800), 'next_procedure': ('Próximo procedimiento', 500)}
 
 
+CLIENT_SECRET = re.compile(r'(?i)\b(clave|contraseñ[ao]|password|pin|usuario y clave)\b[^\n:=]{0,25}[:=]\s*\S+')
+
+
+def client_secret(text):
+    """ADI Privacy Guard para lo que ve el cliente: contraseñas o claves con su valor y datos de tarjeta (mismos patrones que
+    adi_privacy_guard). No bloquea correos, teléfonos, series ni IMEI, que son datos legítimos del servicio."""
+    import adi_privacy_guard
+    return bool(CLIENT_SECRET.search(text or '')) or any(p.search(text or '') for p in adi_privacy_guard.SENSITIVE_PATTERNS[:2])
+
+
 def has_details(c):
     return bool(c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='order_followup_details'").fetchone())
 PRIORITIES = {'baja': 'Baja', 'normal': 'Normal', 'alta': 'Alta', 'urgente': 'Urgente'}
@@ -170,6 +180,9 @@ def create(c, oid, data, user, now):
     details = {k: v for k, v in details.items() if v}
     if not internal and not message and not recommendation and not diagnosis and not observations and not details:
         raise FollowupError('Escribe la descripción técnica o el mensaje para el cliente.', 400, {'internal_note': 'Obligatorio.'})
+    leaks = {name: 'Parece incluir una contraseña, clave o dato de tarjeta.' for name, text in (('client_message', message), ('recommendation', recommendation)) if client_secret(text)}
+    if leaks:
+        raise FollowupError('ADI Privacy Guard: lo que se comunica al cliente no puede incluir contraseñas, claves ni datos de tarjeta. Quítalos antes de guardar.', 400, leaks)
     owner = None
     if str(data.get('next_owner_id', '') or '').isdigit():
         owner = c.execute("SELECT id FROM users WHERE id=? AND active=1 AND role IN ('administrador','tecnico')", (int(data['next_owner_id']),)).fetchone()

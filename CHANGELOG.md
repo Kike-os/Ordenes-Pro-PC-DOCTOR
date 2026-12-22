@@ -4,6 +4,15 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.30.11 — 2026-12-22 18:33 (UTC-05:00)
+
+Seguimiento Técnico Premium 5.0, fase 3: comunicación por canal, Smart Link, Privacy Guard y elección de canal.
+
+### Mejoras realizadas
+
+- Seguimiento Técnico Premium 5.0 (fase 3): pestañas de comunicación Informe técnico, WhatsApp, Correo y Portal con vista previa de cada canal (sin envíos desde ahí) y Smart Link con copiar enlace, estado de cuenta, texto para compartir, ver como cliente y QR.
+- ADI Privacy Guard en lo que ve el cliente: el servidor y la ventana bloquean contraseñas, claves con su valor y datos de tarjeta en el mensaje y las recomendaciones. «Guardar y notificar» pide elegir canal y confirmar antes de abrir el compositor; plantilla pcdoctor_seguimiento_tecnico_v2 documentada como propuesta para Meta.
+
 ## v1.30.10 — 2026-12-22 17:32 (UTC-05:00)
 
 Seguimiento Técnico Premium 5.0, fase 2: tarjeta de presupuesto, informe profesional con ADI y vista previa A4.

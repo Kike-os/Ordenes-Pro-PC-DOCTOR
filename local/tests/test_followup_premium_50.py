@@ -92,6 +92,21 @@ class FollowupPremium50Tests(unittest.TestCase):
         # La hoja del informe A4 se sirve (CSP: estilos solo desde /static).
         self.assertEqual(self.request('/static/seguimiento-informe-a4.css')['status'], 200)
 
+    def test_privacy_guard_en_lo_que_ve_el_cliente(self):
+        cookie, csrf, post, order = self.paid_order(10500, pay=False)
+        oid = order['id']
+        for n, (field, text) in enumerate((('client_message', 'Su clave del BIOS: 1234'), ('recommendation', 'Contraseña de Windows = hola'), ('client_message', 'Tarjeta 4111 1111'))):
+            r = post('/api/orders/%d/followups' % oid, kind='novedad', **{field: text}, request_key='privacy-guard-00000%d' % n)
+            self.assertEqual(r['status'], 400, r['body'])
+            self.assertIn(field, r['body']['fields'])
+            self.assertNotIn('1234', r['body']['error'])  # el error no repite el dato
+        # Lo interno puede registrar datos técnicos; teléfonos, series, IMEI y precios no se bloquean en el mensaje.
+        ok = post('/api/orders/%d/followups' % oid, kind='novedad', internal_note='Revisión del firmware BIOS (solo taller)',
+                  client_message='Recomendamos cambiar la contraseña de su correo. IMEI 356938035643809. Llámenos al 0987460591. Precio: $40.', request_key='privacy-guard-000009')
+        self.assertEqual(ok['status'], 201, ok['body'])
+        with app.connect() as c:
+            self.assertEqual(c.execute('SELECT COUNT(*) FROM order_followups WHERE order_id=?', (oid,)).fetchone()[0], 1)
+
 
 if __name__ == '__main__':
     unittest.main()

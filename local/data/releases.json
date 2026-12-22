@@ -8,6 +8,25 @@
   },
   "releases": [
     {
+      "version": "1.30.11",
+      "date": "2026-12-22T18:33:32-05:00",
+      "type": "patch",
+      "status": "publicada",
+      "summary": "Seguimiento Técnico Premium 5.0, fase 3: comunicación por canal, Smart Link, Privacy Guard y elección de canal.",
+      "changes": {
+        "features": [],
+        "improvements": [
+          "Seguimiento Técnico Premium 5.0 (fase 3): pestañas de comunicación Informe técnico, WhatsApp, Correo y Portal con vista previa de cada canal (sin envíos desde ahí) y Smart Link con copiar enlace, estado de cuenta, texto para compartir, ver como cliente y QR.",
+          "ADI Privacy Guard en lo que ve el cliente: el servidor y la ventana bloquean contraseñas, claves con su valor y datos de tarjeta en el mensaje y las recomendaciones. «Guardar y notificar» pide elegir canal y confirmar antes de abrir el compositor; plantilla pcdoctor_seguimiento_tecnico_v2 documentada como propuesta para Meta."
+        ],
+        "fixes": [],
+        "security": [],
+        "performance": []
+      },
+      "published_by": "Kike-os",
+      "authorized_by": "Kike-os"
+    },
+    {
       "version": "1.30.10",
       "date": "2026-12-22T17:32:54-05:00",
       "type": "patch",

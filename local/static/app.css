@@ -16324,3 +16324,32 @@ body[data-page=dashboard] .ofx5 .ofx5-adi-report{display:inline-flex;align-items
 .ofx5-rep-foot .ofx5-hint{flex:1 1 260px;min-width:0}
 @media (max-width:640px){body[data-page=dashboard] .ofx5-htools .inv-icon-btn[aria-label^=Maximizar],body[data-page=dashboard] .ofx5-htools .inv-icon-btn[aria-label^=Restaurar]{display:none}
  .ofx5 .ofx-acts>.inv-btn:last-child:nth-child(odd){grid-column:1/-1}}
+/* Seguimiento Premium 5.0 · fase 3 (v1.30.11): pestañas de comunicación, vistas previas, Smart Link, Privacy Guard y elección de canal. */
+.ofx5-tabs{display:flex;gap:4px;border-bottom:1px solid #1E3A4A;overflow-x:auto;scrollbar-width:thin}
+body[data-page=dashboard] .ofx5 .ofx5-tab{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:0 12px;margin:0 0 -1px;border:1px solid transparent;border-bottom:0;border-radius:8px 8px 0 0;background:none;color:#94A3B8;font-size:12.5px;font-weight:600;white-space:nowrap;cursor:pointer}
+body[data-page=dashboard] .ofx5 .ofx5-tab .inv-icon{width:14px;height:14px}
+body[data-page=dashboard] .ofx5 .ofx5-tab[aria-selected=true]{border-color:#1E3A4A;background:#0B1A24;color:#99F6E4}
+body[data-page=dashboard] .ofx5 .ofx5-tab:focus-visible{outline:2px solid #2DD4BF;outline-offset:-2px}
+.ofx5-tabpanel{display:grid;gap:8px;min-width:0}.ofx5-tabpanel[hidden]{display:none}
+.ofx5-guard{margin:0;padding:6px 10px;border-left:3px solid #F87171;border-radius:6px;background:#F8717114;color:#FECACA;font-size:12px}.ofx5-guard[hidden]{display:none}
+.ofx5 textarea[aria-invalid]{border-color:#F87171!important}
+.ofx5-meta{display:flex;flex-wrap:wrap;gap:5px}.ofx5-ok{background:#14B8A622!important;color:#5EEAD4!important}.ofx5-warnchip{background:#F5B54418!important;color:#FCD98A!important}
+.ofx5-empty{padding:10px;border:1px dashed #1E3A4A;border-radius:8px;text-align:center}
+.ofx5-wa{display:flex;justify-content:flex-start;padding:12px;border-radius:10px;background:#0B141A}
+.ofx5-wa-bubble{display:grid;gap:6px;max-width:min(460px,100%);padding:8px 10px 6px;border-radius:0 9px 9px 9px;background:#1F2C34;color:#E9EDEF;font-size:13px;line-height:1.45}
+.ofx5-wa-bubble p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}.ofx5-wa-link{color:#53BDEB}.ofx5-wa-bubble small{color:#8696A0;font-size:11px;justify-self:end}
+.ofx5-mail{border:1px solid #1E2D47;border-radius:9px;overflow:hidden;background:#0A1322}
+.ofx5-mail-subj{padding:8px 11px;border-bottom:1px solid #1E2D47;color:#E2E8F0;font-size:12.5px;font-weight:650}
+.ofx5-mail-body{display:grid;gap:6px;padding:10px 11px;color:#CBD5E1;font-size:13px;line-height:1.5}.ofx5-mail-body p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}.ofx5-mail-sign{color:#94A3B8;font-size:12px}
+.ofx5-portal{display:grid;gap:3px;padding:10px 12px;border:1px solid #1E3A4A;border-left:3px solid #2DD4BF;border-radius:9px;background:#0B1A24}
+.ofx5-portal strong{color:#F1F5F9;font-size:13px}.ofx5-portal time{color:#7D8DA6;font-size:11.5px}.ofx5-portal p{margin:2px 0 0;color:#CBD5E1;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere}
+.ofx5-sl{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:9px 11px;border:1px solid #1E3A5F;border-radius:9px;background:#0A1628}
+.ofx5-sl>strong{color:#93C5FD;font-size:12.5px}.ofx5-sl code{flex:1 1 180px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#AFC0D8;font-size:12px}
+body[data-page=dashboard] .ofx5-sl a.inv-btn{display:inline-flex;align-items:center;gap:6px;text-decoration:none}
+.ofx5-qr{width:96px;height:96px;padding:4px;border-radius:6px;background:#fff}
+.ofx5-chan{display:grid;gap:6px;margin:0 0 8px;padding:0;border:0}.ofx5-chan legend{margin-bottom:4px;color:#C8D4E5;font-size:12.5px;font-weight:650}
+.ofx5-chan-opt{display:grid;grid-template-columns:auto auto minmax(0,1fr);align-items:center;gap:8px;padding:8px 10px;border:1px solid #1E2D47;border-radius:9px;cursor:pointer}
+.ofx5-chan-opt:has(input:checked){border-color:#3B82F6;background:#3B82F614}.ofx5-chan-opt:has(input:disabled){opacity:.55;cursor:not-allowed}
+.ofx5-chan-opt small{color:#94A3B8;font-size:12px;overflow-wrap:anywhere}
+.ofx5-notify form{display:grid;gap:8px;padding:0 16px 14px}
+.ofx5-chan-opt{margin:0!important}

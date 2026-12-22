@@ -230,3 +230,16 @@ Pendiente en fases siguientes: tarjeta de presupuesto, comparación e informe de
   - Contenido: ficha de la orden, información técnica, comunicación al cliente, número de evidencias y próxima acción. Las secciones vacías se omiten.
   - «Imprimir o guardar PDF» usa la ventana de impresión del navegador.
   - Estilos en `static/seguimiento-informe-a4.css`, sin estilos en línea, de acuerdo con la CSP.
+
+## Seguimiento Técnico Premium 5.0 · fase 3 (v1.30.11)
+
+- **Pestañas de comunicación** (sección 3): Informe técnico, WhatsApp, Correo y Portal. Se usan con el mouse o con el teclado (flechas, Inicio, Fin).
+  - **Informe técnico**: contiene el mensaje para el cliente, las recomendaciones y el interruptor de publicación.
+  - **WhatsApp**: vista previa del contenido con el saludo, el enlace enmascarado y la plantilla aprobada que corresponde al tipo de seguimiento, más el estado de WhatsApp Business y el número de destino.
+  - **Correo**: asunto, cuerpo y estado de Mail Pro.
+  - **Portal**: muestra si el mensaje se publicará y cómo lo verá el cliente.
+  - Las vistas previas no envían nada. El envío real sigue siendo el compositor existente, con plantillas aprobadas, la ventana de 24 h y la revisión antes de enviar.
+- **Smart Link** (pestaña Portal): muestra el enlace vigente enmascarado, con botones para copiar el enlace de seguimiento, el estado de cuenta y el texto para compartir, más «Ver como cliente» y el QR del seguimiento. No crea ni revoca enlaces.
+- **ADI Privacy Guard en lo que ve el cliente**: el servidor rechaza un mensaje o una recomendación que contenga una contraseña o clave con su valor, o un dato de tarjeta. La ventana lo avisa mientras se escribe y no guarda ni hace el borrador automático. Teléfonos, series, IMEI y precios no se bloquean.
+- **Guardar y notificar**: primero se elige el canal (los que no tienen dato o configuración quedan desactivados, con el motivo) y se confirma. Luego se guarda y se abre el compositor con ese canal y la plantilla del tipo. Nada se envía hasta confirmar el envío allí.
+- **Plantilla propuesta** `pcdoctor_seguimiento_tecnico_v2`: ver `WHATSAPP-PLANTILLAS-PROPUESTAS.md`. La aprueba Meta.

@@ -7247,6 +7247,47 @@ async function addOrderFollowUp(id,preset={}){ofxIcons();let data;try{data=await
  const s3=section(3,'Comunicación para el cliente','send','ofx-public','Solo lo que se puede comunicar: sin datos internos, costos internos ni credenciales.');const g3=grid(s3,'ofx5-g2');
  editor('client_message','Mensaje para el cliente',{max:1500,into:g3,adi:'client_message'});editor('recommendation','Recomendaciones',{max:800,into:g3,adi:'client_message',placeholder:'Opcional. Por ejemplo: «Recomendamos reemplazar la unidad de almacenamiento».'});
  const vis=el('label',undefined,'inv-cf ofx-switch'),visC=el('input');asSwitch(visC).type='checkbox';visC.name='client_visible';vis.append(visC,el('span','Publicar este mensaje en el seguimiento público de la orden'));s3.append(vis);
+ // Fase 3 · pestañas de comunicación: Informe técnico (editores), WhatsApp, Correo y Portal. Las tres últimas son vistas previas del contenido:
+ // el envío real sigue siendo el compositor existente (plantillas aprobadas, ventana de 24 h, confirmación) y nada se envía desde aquí.
+ const guard=el('p','','ofx5-guard');guard.setAttribute('role','alert');guard.hidden=true;s3.insertBefore(guard,g3);
+ const SECRET=/\b(clave|contrase[ñn][ao]|password|pin|usuario y clave)\b[^\n:=]{0,25}[:=]\s*\S+|\b(cvv|cvc|tarjeta)\b\s*[:=]?\s*\d{3,}/i;
+ const leak=()=>['client_message','recommendation'].filter(n=>SECRET.test(form.elements[n].value));
+ const syncGuard=()=>{const bad=leak();guard.hidden=!bad.length;guard.textContent=bad.length?'ADI Privacy Guard: el texto para el cliente parece incluir una contraseña, clave o dato de tarjeta. Quítalo: no se puede guardar ni enviar así.':'';for(const n of ['client_message','recommendation'])form.elements[n].toggleAttribute('aria-invalid',bad.includes(n));};
+ for(const n of ['client_message','recommendation'])form.elements[n].addEventListener('input',syncGuard);
+ const tabs=el('div',undefined,'ofx5-tabs');tabs.setAttribute('role','tablist');tabs.setAttribute('aria-label','Canal de comunicación');const panels={};const tabBtns=[];
+ const first=el('div',undefined,'ofx5-tabpanel');first.append(g3,vis);s3.insertBefore(tabs,guard);s3.append(first);panels.informe=first;
+ for(const[key,label,glyph]of [['informe','Informe técnico','file-text'],['whatsapp','WhatsApp','message-circle'],['correo','Correo','mail'],['portal','Portal','eye']]){
+  const b=el('button',undefined,'ofx5-tab');b.type='button';b.setAttribute('role','tab');b.id=invKey('ofx5-tab-'+key);b.dataset.key=key;b.append(invIcon(glyph),el('span',label));tabs.append(b);tabBtns.push(b);
+  if(!panels[key]){panels[key]=el('div',undefined,'ofx5-tabpanel');s3.append(panels[key]);}panels[key].setAttribute('role','tabpanel');panels[key].setAttribute('aria-labelledby',b.id);b.setAttribute('aria-controls',panels[key].id=invKey('ofx5-panel-'+key));
+  b.onclick=()=>showTab(key);}
+ tabs.addEventListener('keydown',e=>{const i=tabBtns.indexOf(document.activeElement);if(i<0)return;const n=e.key==='ArrowRight'?i+1:e.key==='ArrowLeft'?i-1:e.key==='Home'?0:e.key==='End'?tabBtns.length-1:null;if(n===null)return;e.preventDefault();const t=tabBtns[(n+tabBtns.length)%tabBtns.length];t.focus();showTab(t.dataset.key);});
+ const firstName=(o.client||'').trim().split(/\s+/)[0]||'';const tr=data.tracking||{};
+ const msgText=()=>{const v=values();return [v.client_message,v.recommendation?'Recomendación: '+v.recommendation:''].filter(Boolean).join('\n\n');};
+ const tplFor=()=>{const k=data.template_for_kind?.[kind.value]||'';return k&&data.templates?.[k]?[k,data.templates[k]]:['',''];};
+ const empty=t=>el('p',t,'ofx5-hint ofx5-empty');
+ function showTab(key){for(const b of tabBtns){const on=b.dataset.key===key;b.setAttribute('aria-selected',String(on));b.tabIndex=on?0:-1;panels[b.dataset.key].hidden=!on;}if(key!=='informe')paintTab(key);}
+ function chip(text,ok){const c=el('span',text,'ofx5-chip '+(ok?'ofx5-ok':'ofx5-warnchip'));return c;}
+ function paintTab(key){const p=panels[key];p.replaceChildren();const text=msgText();const[tk,tl]=tplFor();
+  if(key==='whatsapp'){const wa=data.whatsapp||{},meta=el('div',undefined,'ofx5-meta');meta.append(chip(wa.configured?'WhatsApp Business configurado':'WhatsApp Business sin configurar',!!wa.configured),chip(o.phone?'Destino: '+o.phone:'El cliente no tiene WhatsApp registrado',!!o.phone));if(tl)meta.append(chip('Plantilla aprobada: '+tl,true));p.append(meta);
+   if(!text){p.append(empty('Escribe el mensaje en «Informe técnico» para ver aquí cómo le llegará.'));return;}
+   const phone=el('div',undefined,'ofx5-wa'),bubble=el('div',undefined,'ofx5-wa-bubble');bubble.append(el('p',(firstName?'Hola '+firstName+',':'Hola,')),el('p',text));if(tr.active)bubble.append(el('p','Seguimiento: '+(tr.masked||tr.url),'ofx5-wa-link'));bubble.append(el('small',(data.company?.name||'PC-DOCTOR S.A.')+' · '+o.code));phone.append(bubble);p.append(phone);
+   p.append(el('p','Vista previa del contenido. Al notificar se arma el texto final con la plantilla aprobada por Meta y lo revisas antes de enviar; fuera de la ventana de 24 h solo se envían plantillas aprobadas.','ofx5-hint'));return;}
+  if(key==='correo'){const meta=el('div',undefined,'ofx5-meta');meta.append(chip(data.mail?'Correo configurado (Mail Pro)':'Correo sin configurar',!!data.mail),chip(o.email?'Para: '+o.email:'El cliente no tiene correo registrado',!!o.email));p.append(meta);
+   if(!text){p.append(empty('Escribe el mensaje en «Informe técnico» para ver aquí el correo.'));return;}
+   const mail=el('div',undefined,'ofx5-mail');mail.append(el('div','Asunto: '+(tl||'Actualización de su servicio')+' · Orden '+o.code,'ofx5-mail-subj'));const body=el('div',undefined,'ofx5-mail-body');body.append(el('p',(firstName?'Estimado/a '+firstName+':':'Estimado/a cliente:')),el('p',text));if(tr.active)body.append(el('p','Puede consultar el avance aquí: '+(tr.masked||tr.url)));body.append(el('p',(data.company?.name||'PC-DOCTOR S.A.')+(data.company?.whatsapp?' · WhatsApp '+data.company.whatsapp:''),'ofx5-mail-sign'));mail.append(body);p.append(mail);
+   p.append(el('p','Vista previa del contenido. Las evidencias visibles y el PDF del presupuesto se eligen en el compositor, donde revisas el correo antes de enviarlo.','ofx5-hint'));return;}
+  if(key==='portal'){const pub=!!visC.checked,meta=el('div',undefined,'ofx5-meta');meta.append(chip(pub?'Se publicará en el seguimiento público':'No se publicará (activa el interruptor en «Informe técnico»)',pub),chip(tr.active?'Enlace de seguimiento activo':'Sin enlace de seguimiento activo',!!tr.active));p.append(meta);
+   if(pub&&text){const card=el('div',undefined,'ofx5-portal');card.append(el('strong',data.kinds[kind.value]?.label||'Actualización'),el('time',new Date().toLocaleDateString('es-EC',{timeZone:'America/Guayaquil',dateStyle:'long'})),el('p',text));p.append(card);}
+   else if(pub)p.append(empty('Escribe el mensaje en «Informe técnico» para ver cómo se publicará.'));
+   const evid=items.filter(x=>x.state==='lista');if(evid.length)p.append(el('p',evid.filter(x=>x.visible).length+' de '+evid.length+' evidencias marcadas como visibles para el cliente. La información técnica interna nunca se publica.','ofx5-hint'));
+   // Smart Link: enlaces vigentes del sistema (smart_links/order_tracking). No crea ni revoca enlaces.
+   if(tr.active){const sl=el('div',undefined,'ofx5-sl'),copy=(label,value)=>invBtn(label,'copy',async()=>{try{await navigator.clipboard.writeText(value);toast('Copiado.','success');}catch{notify('No se pudo copiar.');}},'secondary ofx5-mini');
+    const open=el('a',undefined,'inv-btn secondary ofx5-mini');open.href=tr.url;open.target='_blank';open.rel='noopener';open.append(invIcon('eye'),el('span','Ver como cliente'));
+    sl.append(el('strong','Smart Link'),el('code',tr.masked||tr.url),copy('Copiar enlace de seguimiento',tr.url));if(tr.account_url)sl.append(copy('Copiar estado de cuenta',tr.account_url));if(tr.share_text)sl.append(copy('Copiar texto para compartir',tr.share_text));sl.append(open);
+    if(tr.qr_url){try{const qr=el('img',undefined,'ofx5-qr');qr.src=new URL(tr.qr_url).pathname+'/qr.svg';qr.alt='Código QR del seguimiento de '+o.code;qr.width=96;qr.height=96;sl.append(qr);}catch{}}p.append(sl);}
+   else p.append(el('p','Esta orden no tiene un enlace de seguimiento activo. Se crea desde la ficha de la orden (Seguimiento › Enlace).','ofx5-hint'));}}
+ showTab('informe');for(const n of ['client_message','recommendation','kind'])form.elements[n].addEventListener('input',()=>{const cur=tabBtns.find(b=>b.getAttribute('aria-selected')==='true');if(cur&&cur.dataset.key!=='informe')paintTab(cur.dataset.key);});
+ visC.addEventListener('change',()=>{const cur=tabBtns.find(b=>b.getAttribute('aria-selected')==='true');if(cur?.dataset.key==='portal')paintTab('portal');});
  // 4 · Evidencias.
  const s4=section(4,'Evidencias','image','ofx-ev','Hasta '+lim.max_files+' archivos de '+ofxSize(lim.max_bytes)+' cada uno · JPG, PNG, WEBP o PDF. El original se guarda sin reducir.');
  const limText=()=>'Hasta '+lim.max_files+' archivo'+(lim.max_files===1?'':'s')+' de '+ofxSize(lim.max_bytes)+' cada uno · JPG, PNG, WEBP o PDF. El original se guarda sin reducir.';
@@ -7300,18 +7341,27 @@ async function addOrderFollowUp(id,preset={}){ofxIcons();let data;try{data=await
  if(preset.corrects_id){const h=el('input');h.type='hidden';h.name='corrects_id';h.value=String(preset.corrects_id);form.append(h);s1.append(el('p','Corrección del seguimiento #'+preset.corrects_id+': el original se conserva en el historial.','inv-warn'));}
  for(const ed of editors)attachAdi(ed.ta,ed.adi,{compact:true}).then(()=>{const bar=ed.ta.parentElement.querySelector(':scope>.adi-bar');if(bar)ed.tl.prepend(bar);}).catch(()=>{});
  // 6 · Acciones.
- const cancel=invBtn('Cancelar','x',()=>requestModalClose(dialog)),draftB=invBtn('Guardar borrador','file-text',saveDraft),save=el('button',undefined,'primary inv-btn'),notifyB=invBtn('Guardar y notificar','send',()=>submit(true),'primary ofx-notify');
+ const cancel=invBtn('Cancelar','x',()=>requestModalClose(dialog)),draftB=invBtn('Guardar borrador','file-text',saveDraft),save=el('button',undefined,'primary inv-btn'),notifyB=invBtn('Guardar y notificar','send',()=>chooseChannel(),'primary ofx-notify');
  save.type='submit';save.append(invIcon('circle-check'),el('span','Guardar'));const state=el('p','','ofx-state');state.setAttribute('aria-live','polite');const acts=el('div',undefined,'ofx-acts');const previewB=invBtn('Vista previa','eye',()=>ofx5Preview(),'secondary ofx5-preview');acts.append(cancel,draftB,previewB,save,notifyB);foot.append(msg,state,acts);
  function syncButtons(){const busy=pending();save.disabled=notifyB.disabled=busy||form.getAttribute('aria-busy')==='true';state.textContent=busy?'Subiendo evidencias… espera a que terminen para guardar.':items.some(x=>x.state==='error')?'Hay un archivo con error: reintenta o quítalo.':'';}
  const values=()=>{const fd=new FormData(form),out={};for(const[k,v]of fd.entries())out[k]=k==='client_visible'||k==='next_reminder'?'1':String(v);return out;};
  async function saveDraft(){clear();try{await api('/api/orders/'+id+'/followups/draft',values());toast('Borrador guardado (las evidencias no se guardan en el borrador).','success');dialog.dataset.baseline=formSnapshot(form);lastDraft=dialog.dataset.baseline;draftState.hidden=false;draftState.dataset.state='ok';draftState.textContent='Borrador guardado';}catch(error){fail(error);}}
  const key=cjKey();
- async function submit(andNotify){clear();if(!form.reportValidity())return;if(items.some(x=>x.state!=='lista')){msg.textContent=pending()?'Espera a que terminen de subir las evidencias.':'Reintenta o quita el archivo con error antes de guardar.';return;}
+ async function submit(andNotify,channel=''){clear();if(!form.reportValidity())return;if(leak().length){syncGuard();showTab('informe');msg.textContent='ADI Privacy Guard: quita la contraseña, clave o dato de tarjeta del texto para el cliente.';form.elements[leak()[0]].focus();return;}if(items.some(x=>x.state!=='lista')){msg.textContent=pending()?'Espera a que terminen de subir las evidencias.':'Reintenta o quita el archivo con error antes de guardar.';return;}
   const body={...values(),request_key:key,files:JSON.stringify(items.map(x=>({upload:x.token,visible:x.visible?'1':'',filename:(x.filename||'').trim()})))};
   form.setAttribute('aria-busy','true');save.disabled=notifyB.disabled=draftB.disabled=true;const label=save.lastChild.textContent;save.lastChild.textContent='Guardando…';
   try{const r=await api('/api/orders/'+id+'/followups',body);saved=true;delete dialog.dataset.baseline;form.removeAttribute('aria-busy');dialog.close();toast('Seguimiento registrado.','success');await showOrderDetail(id);
-   if(andNotify)orderMessageComposer(id,r.id);else if((body.client_message||body.recommendation)&&await askConfirm('¿Preparar un mensaje para el cliente?','Puedes enviarlo por WhatsApp o por correo con una plantilla, revisándolo antes.','Preparar mensaje'))orderMessageComposer(id,r.id);}
+   if(andNotify)orderMessageComposer(id,r.id,'',andNotify.template||'',channel);else if((body.client_message||body.recommendation)&&await askConfirm('¿Preparar un mensaje para el cliente?','Puedes enviarlo por WhatsApp o por correo con una plantilla, revisándolo antes.','Preparar mensaje'))orderMessageComposer(id,r.id);}
   catch(error){form.removeAttribute('aria-busy');save.lastChild.textContent=label;draftB.disabled=false;syncButtons();fail(error);}}
+ // Guardar y notificar: primero se elige el canal y se confirma; luego se guarda y se abre el compositor con ese canal y la plantilla del tipo.
+ // Nada se envía hasta confirmar el envío en el compositor.
+ async function chooseChannel(){clear();if(!form.reportValidity())return;if(leak().length){submit(false);return;}if(!msgText()){msg.textContent='Escribe el mensaje para el cliente antes de notificar.';showTab('informe');form.elements.client_message.focus();return;}
+  const wa=data.whatsapp||{},opts=[['whatsapp','WhatsApp',!!o.phone,o.phone?(wa.configured?o.phone:o.phone+' · WhatsApp Business sin configurar: se ofrecerá el chat manual'):'Sin número registrado'],['correo','Correo',!!o.email&&!!data.mail,!o.email?'Sin correo registrado':!data.mail?'Correo sin configurar en Mail Pro':o.email]];
+  const d=smallDialog('Guardar y notificar');d.classList.add('ofx5-notify');const f=el('form'),fs=el('fieldset',undefined,'ofx5-chan');fs.append(el('legend','Canal'));let any=false;
+  for(const[v,l,ok,detail]of opts){const lab=el('label',undefined,'ofx5-chan-opt'),r=el('input');r.type='radio';r.name='chan';r.value=v;r.disabled=!ok;if(ok&&!any){r.checked=true;any=true;}lab.append(r,el('strong',l),el('small',detail));fs.append(lab);}
+  const[tk,tl]=tplFor();f.append(fs,el('p','Se guardará el seguimiento y se abrirá el mensaje'+(tl?' con la plantilla «'+tl+'»':'')+' para revisarlo. Nada se envía hasta que confirmes el envío allí.','ofx5-hint'));
+  const ok=el('button','Guardar y preparar mensaje','primary');ok.type='submit';ok.disabled=!any;if(!any)f.append(el('p','El cliente no tiene un canal disponible. Guarda el seguimiento y registra su teléfono o correo.','inv-warn'));f.append(invDialogActions(d,ok));d.append(f);
+  f.onsubmit=e=>{e.preventDefault();const ch=f.elements.chan.value;d.close();submit({template:tk},ch);};}
  form.addEventListener('submit',e=>{e.preventDefault();submit(false);});
  dialog.beforeClose=async()=>!items.length||saved||await confirmClose({title:'¿Cerrar sin guardar?',text:'Las evidencias subidas se descartarán si cierras sin guardar el seguimiento.'})!=='keep';
  dialog.addEventListener('close',()=>{clearInterval(timer);if(!saved)for(const it of items){it.cancelled=true;if(it.url)URL.revokeObjectURL(it.url);if(it.token)api('/api/orders/'+id+'/uploads',{action:'cancel',token:it.token}).catch(()=>{});}});
@@ -7353,7 +7403,7 @@ async function addOrderFollowUp(id,preset={}){ofxIcons();let data;try{data=await
   d.append(fr,foot);d.addEventListener('close',()=>URL.revokeObjectURL(url));}
  // Guardado automático del borrador (cada 20 s si hubo cambios): nunca notifica, publica ni cambia el estado. Separado por usuario y orden.
  let lastDraft='',draftBusy=false;const hasText=()=>Object.entries(values()).some(([k,v])=>!['priority','kind'].includes(k)&&String(v).trim());
- const autosave=async()=>{if(saved||draftBusy||form.getAttribute('aria-busy')==='true'||preset.corrects_id)return;const snap=formSnapshot(form);if(snap===lastDraft||snap===dialog.dataset.baseline||!hasText())return;draftBusy=true;
+ const autosave=async()=>{if(saved||draftBusy||form.getAttribute('aria-busy')==='true'||preset.corrects_id||leak().length)return;const snap=formSnapshot(form);if(snap===lastDraft||snap===dialog.dataset.baseline||!hasText())return;draftBusy=true;
   try{await api('/api/orders/'+id+'/followups/draft',values());lastDraft=snap;draftState.hidden=false;draftState.dataset.state='ok';draftState.textContent='Borrador guardado '+new Date().toLocaleTimeString('es-EC',{timeZone:'America/Guayaquil',hour:'2-digit',minute:'2-digit'});}
   catch{draftState.hidden=false;draftState.dataset.state='error';draftState.textContent='Sin conexión: el borrador se guardará al reconectar';}finally{draftBusy=false;}};
  const autoTimer=setInterval(autosave,20000);window.addEventListener('online',autosave);

@@ -18,3 +18,42 @@ Ejemplos para Meta (datos ficticios): {{1}} = «María», {{2}} = «PCD-20261201
 ## Dónde se usa cada acceso (v1.17.0)
 - **WhatsApp Business** (plantilla aprobada, confirmación, historial y sin duplicados): citas, recibos de pago de la orden (confirmación de pago), licencias vinculadas a una orden (renovación), comunicación de la orden y presupuestos/proformas.
 - **Abrir chat manual** (`wa.me`, solo abre la conversación; Órdenes Pro no puede confirmar el envío): ficha y listado de clientes, facturas, recordatorio de mantenimiento preventivo y texto libre de la orden. Meta no permite texto libre fuera de las 24 h posteriores al último mensaje del cliente, por eso no se reemplazan.
+
+## Seguimiento técnico (propuesta v1.30.11)
+
+**Propuesta, no presentada.** La presenta administración en Meta. Mientras Meta no la apruebe y no se asigne en Configuración → WhatsApp Business, el sistema sigue usando las plantillas aprobadas que ya tiene, una por cada tipo de seguimiento.
+
+- **Nombre:** `pcdoctor_seguimiento_tecnico_v2`. **Categoría:** Utilidad (UTILITY). **Idioma:** Español (es).
+- **Encabezado (texto):** Actualización de servicio técnico
+- **Cuerpo:**
+
+  > Estimado/a {{1}}:
+  >
+  > Reciba un cordial saludo de parte de PC-DOCTOR S.A.
+  >
+  > Le informamos que se ha registrado una nueva actualización en el proceso de atención de su equipo.
+  >
+  > Orden de servicio: {{2}}
+  > Equipo: {{3}}
+  > Estado actual: {{4}}
+  >
+  > Detalle de la actualización:
+  >
+  > {{5}}
+  >
+  > Puede consultar la información completa de su servicio mediante el siguiente botón.
+  >
+  > Agradecemos la confianza depositada en nuestro equipo técnico.
+- **Pie:** PC-DOCTOR S.A. | Servicio Técnico
+- **Botón:** «Consultar seguimiento», de tipo URL dinámica. La base es el dominio HTTPS del sistema y la variable es el identificador seguro vigente del enlace de seguimiento. El número de orden nunca va en la dirección.
+- **Variables:**
+
+  | Variable | Contenido | Ejemplo para Meta (ficticio) |
+  |---|---|---|
+  | {{1}} | Nombre del cliente | «María» |
+  | {{2}} | Número de orden | «PCD-20261201-0001» |
+  | {{3}} | Equipo | «Portátil HP 15» |
+  | {{4}} | Estado | «En reparación» |
+  | {{5}} | Mensaje para el cliente del seguimiento | «Reemplazamos el conector de carga y realizamos pruebas.» |
+
+  La variable {{5}} sale solo del «Mensaje para el cliente» y pasa por ADI Privacy Guard, que bloquea contraseñas, claves y datos de tarjeta. La información técnica interna nunca se usa.
