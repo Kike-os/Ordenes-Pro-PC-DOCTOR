@@ -4,6 +4,15 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.30.6 — 2026-12-22 08:52 (UTC-05:00)
+
+Voucher de tarjeta: Terminal POS y diseño compacto
+
+### Mejoras realizadas
+
+- Voucher de tarjeta: campo Terminal POS opcional en la fila 1 (migración 151, aditiva: tabla nueva card_voucher_terminals, aplicable desde Sistema); el importe pasa a la fila 5 con plazo y financiamiento; corrección auditada de la terminal sin poder borrarla.
+- Voucher de tarjeta compacto: en 1366×768 la ventana cabe sin desplazamiento (campos de 38 px, cabecera y comprobante más bajos) y el aviso de privacidad de los últimos 4 dígitos queda fijo en el pie.
+
 ## v1.30.5 — 2026-12-22 08:10 (UTC-05:00)
 
 Ventas directas anuladas

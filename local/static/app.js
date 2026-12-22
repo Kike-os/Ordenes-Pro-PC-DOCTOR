@@ -5931,7 +5931,7 @@ function paymentDialog(order,{canPayUnit,canPayOrder,multiple,whole,unitName}){c
   save.disabled=true;try{if(file){body.proof_upload_id=await cjUpload(file);body.proof_name=file.name;}const result=await api('/api/orders/'+order.id+'/payments',body);dialog.close();toast(result.duplicate?'Este pago ya estaba registrado.':'Pago registrado.','success');await refreshOrderFinance(order.id);}catch(error){save.disabled=false;fail(error);}});}
 // Voucher de Tarjeta Premium 5.0 (DATAFAST u otro procesador): solo los últimos cuatro dígitos; nunca CVV, PIN, banda ni número completo.
 // El encabezado muestra los datos reales del cobro; la modalidad solo se propone si el sistema la conoce (débito o plan aprobado en la proforma).
-function vc5Icons(){if(invIcons['vc5-upload'])return;Object.assign(invIcons,{'vc5-upload':'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/>','vc5-zoom':'<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/><path d="M11 8v6"/><path d="M8 11h6"/>',
+function vc5Icons(){if(invIcons['vc5-upload'])return;Object.assign(invIcons,{'vc5-shield':'<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/>','vc5-upload':'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/>','vc5-zoom':'<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/><path d="M11 8v6"/><path d="M8 11h6"/>',
  'vc5-trash':'<path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>','vc5-file':'<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/>',
  'vc5-alert':'<circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/>'})}
 function vc5BrandKey(name){const n=String(name||'').toLowerCase();return /visa/.test(n)?'visa':/master/.test(n)?'mastercard':/(american|amex)/.test(n)?'amex':/diners/.test(n)?'diners':/discover/.test(n)?'discover':n?'other':'';}
@@ -5954,8 +5954,11 @@ async function voucherDialog(source,done){vc5Icons();let cards,ctx;try{[cards,ct
   input.name=name;if(required)input.required=true;if(value!==''&&(!options||[...input.options].some(o=>o.value===String(value))))input.value=String(value);box.append(cap,input);if(hint)box.append(el('small',hint,'vc5-hint'));grid.append(box);return input;};
  const acquirer=field('acquirer','Procesador de pago',{options:[['DATAFAST','DATAFAST'],['Medianet','Medianet'],['Otro','Otro procesador']],required:true});
  const banks=Object.keys(cards.banks);const bank=field('issuer_bank','Banco emisor',{options:[['','Selecciona…'],...banks.map(b=>[b,b]),['Otro banco','Otro banco']],required:true,value:banks.includes(sug.issuer_bank)?sug.issuer_bank:''});
- const amount=linked?null:field('amount','Importe de la transacción (USD)',{mode:'decimal',max:12,required:true,placeholder:'0,00'});
- if(linked){const box=el('div',undefined,'vc5-field vc5-fixed');box.append(el('span','Importe de la transacción','vc5-label'),el('strong',cjMoney(ctx.amount_cents)),el('small',(ctx.advance?'Del anticipo '+ctx.advance:'Del pago '+ctx.payment)+'; no se edita aquí.','vc5-hint'));grid.append(box);}
+ // Fila 1: procesador, banco y terminal POS (si la base ya la admite); el importe pasa entonces a la fila 5 junto al plazo.
+ const terminal=ctx.terminal_enabled?field('terminal','Terminal POS',{max:20,placeholder:'Opcional · ej. T0012345'}):null;
+ const amount=linked?null:field('amount','Importe de la transacción (USD)',{mode:'decimal',max:12,required:true,placeholder:'0,00'});let amountBox=amount?amount.closest('.vc5-field'):null;
+ if(linked){const box=el('div',undefined,'vc5-field vc5-fixed');const lab=el('span','Importe de la transacción','vc5-label'),val=el('strong',cjMoney(ctx.amount_cents));val.title=(ctx.advance?'Del anticipo '+ctx.advance:'Del pago '+ctx.payment)+': no se edita aquí.';
+  const lock=el('small',ctx.advance?'Anticipo '+ctx.advance:'Pago '+ctx.payment,'vc5-fixed-src');box.append(lab,val);val.append(lock);grid.append(box);amountBox=box;}
  // Vista de la tarjeta: marca, modalidad y últimos dígitos (sin datos sensibles).
  const preview=el('div',undefined,'vc5-card');preview.setAttribute('aria-hidden','true');const pvBrand=el('span',undefined,'vc5-card-brand'),pvNum=el('span','•••• •••• •••• ····','vc5-card-num'),pvMode=el('span','Modalidad por confirmar','vc5-card-mode'),pvBank=el('span','Banco emisor','vc5-card-bank');
  preview.append(pvBank,pvBrand,pvNum,pvMode);head.append(preview);
@@ -5964,8 +5967,9 @@ async function voucherDialog(source,done){vc5Icons();let cards,ctx;try{[cards,ct
  const startMode=sug.tx_type?(sug.tx_type.startsWith('diferido')?'diferido':sug.tx_type):'';const mode=field('tx_mode','Tipo de transacción',{options:MODES,required:true,value:startMode});
  if(ctx.method==='debito')[...mode.options].forEach(o=>{if(['corriente','diferido'].includes(o.value))o.disabled=true;});else if(ctx.method==='credito')[...mode.options].forEach(o=>{if(o.value==='debito')o.disabled=true;});
  const lot=field('lot','Número de lote',{max:20,required:true,placeholder:'000123'}),reference=field('reference','Número de referencia',{max:30,required:true,placeholder:'000456'}),approval=field('approval_code','Código de aprobación',{max:20,required:true,placeholder:'A1B2C3'});
- const last4=field('last4','Últimos 4 dígitos',{max:4,mode:'numeric',required:true,placeholder:'1234',hint:'Nunca el número completo, CVV ni PIN.'});
+ const last4=field('last4','Últimos 4 dígitos',{max:4,mode:'numeric',required:true,placeholder:'1234'});last4.setAttribute('aria-description','Nunca el número completo, CVV ni PIN.');
  const now=payNow();const date=field('paid_date','Fecha',{type:'date',required:true,value:now.slice(0,10)}),time=field('paid_time','Hora',{type:'time',required:true,value:now.slice(11,16)});
+ if(terminal&&amountBox)grid.append(amountBox);
   const months=field('months','Plazo diferido',{options:[['','Selecciona…'],...cards.months.map(x=>[String(x),x+' meses'])],required:true,value:sug.months||'',cls:'vc5-deferred'});
  const fin=field('financing','Tipo de financiamiento',{options:[['','Selecciona…'],['diferido_con_intereses','Con intereses'],['diferido_sin_intereses','Sin intereses']],required:true,value:sug.tx_type?.startsWith('diferido')?sug.tx_type:'',cls:'vc5-deferred'});
  // Comprobante: arrastrar y soltar, vista previa, ampliar, reemplazar y quitar.
@@ -5984,7 +5988,8 @@ async function voucherDialog(source,done){vc5Icons();let cards,ctx;try{[cards,ct
  drop.addEventListener('drop',e=>{const f=e.dataTransfer?.files?.[0];if(f)showFile(f);});dialog.addEventListener('close',()=>{if(url)URL.revokeObjectURL(url);});
  // Pie fijo.
  const msg=el('p','','vc5-message');msg.setAttribute('role','alert');const foot=el('footer',undefined,'vc5-foot'),cancel=button('Cancelar',()=>dialog.close(),'secondary');const save=el('button',undefined,'primary inv-btn vc5-save');save.type='submit';save.append(invIcon('circle-check'),el('span','Guardar transacción'));
- foot.append(msg,cancel,save);form.append(foot);if(ctx.voucher)save.disabled=true;
+ const privacy=el('span',undefined,'vc5-privacy');privacy.append(invIcon('vc5-shield'),el('span','Solo los últimos 4 dígitos: nunca el número completo, CVV ni PIN.'));
+ foot.append(privacy,msg,cancel,save);form.append(foot);if(ctx.voucher)save.disabled=true;
  // Dependencias: banco → marca → categoría; modalidad → plazo y financiamiento.
  const fill=(keep={})=>{const brands=Object.keys(cards.banks[bank.value]||{}),prevBrand=keep.brand??brand.value;brand.replaceChildren(new Option(bank.value?'Selecciona…':'Elige el banco',''));for(const b of brands.length?brands:(bank.value?['Visa','Mastercard','American Express','Diners Club','Discover']:[]))brand.add(new Option(b,b));if([...brand.options].some(o=>o.value===prevBrand))brand.value=prevBrand;
   const cats=(cards.banks[bank.value]?.[brand.value]||[]).map(x=>x.category),prevCat=keep.category??category.value;category.replaceChildren(new Option(cats.length?'Selecciona…':'—',''));for(const c of cats)category.add(new Option(c,c));if(cats.includes(prevCat))category.value=prevCat;paintCard();};
@@ -6016,7 +6021,7 @@ async function voucherDialog(source,done){vc5Icons();let cards,ctx;try{[cards,ct
  const submit=async(extra={})=>{if(busy)return;msg.textContent='';const bad=Object.keys(rules).filter(n=>form.elements[n]&&!check(n));if(bad.length){for(const n of bad)touched.add(n);summary=true;msg.textContent=bad.length===1?'Revisa el campo marcado.':'Revisa los '+bad.length+' campos marcados.';form.elements[bad[0]]?.focus();return;}summary=false;
   busy=true;save.disabled=true;save.classList.add('is-busy');save.lastChild.textContent='Guardando…';
   try{const body={acquirer:acquirer.value,issuer_bank:bank.value,brand:brand.value,category:category.value,tx_type:mode.value==='diferido'?fin.value:mode.value,months:mode.value==='diferido'?months.value:'1',lot:lot.value.trim(),reference:reference.value.trim(),
-    approval_code:approval.value.trim(),last4:last4.value,paid_at:date.value+'T'+time.value,...extra};if(amount)body.amount=amount.value.trim();if(source.payment_id)body.payment_id=String(source.payment_id);if(source.advance_id)body.advance_id=String(source.advance_id);
+    approval_code:approval.value.trim(),last4:last4.value,...(terminal?{terminal:terminal.value.trim().toUpperCase()}:{}),paid_at:date.value+'T'+time.value,...extra};if(amount)body.amount=amount.value.trim();if(source.payment_id)body.payment_id=String(source.payment_id);if(source.advance_id)body.advance_id=String(source.advance_id);
    if(chosen){body.upload_id=await cjUpload(chosen);body.file_name=chosen.name;}const r=await api('/api/vouchers',body);dialog.close();toast('Voucher registrado'+(r.code?' ('+r.code+')':'')+'. Queda pendiente de autorización y liquidación.','success',undefined,{title:'Transacción guardada'});done&&done();}
   catch(error){busy=false;save.disabled=false;save.classList.remove('is-busy');save.lastChild.textContent='Guardar transacción';
    if(error.status===409&&error.duplicate){if(await askConfirm('¿Es otra operación?',error.message,'Sí, registrar de todos modos'))submit({...extra,confirm_duplicate:'1'});return;}

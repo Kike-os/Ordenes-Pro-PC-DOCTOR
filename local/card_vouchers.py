@@ -20,6 +20,18 @@ MOVES = {'autorizar': ('registrada', 'autorizada'), 'enviar_liquidacion': ('auto
 EDITABLE = ('issuer_bank', 'acquirer', 'brand', 'category', 'tx_type', 'months', 'lot', 'reference', 'approval_code', 'last4', 'paid_at')
 
 
+def has_terminal(c):
+    """La tabla card_voucher_terminals llega con la migración 151; hasta aplicarla, el campo no se muestra ni se guarda."""
+    return bool(c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='card_voucher_terminals'").fetchone())
+
+
+def terminal_of(c, vid):
+    if not has_terminal(c):
+        return ''
+    row = c.execute('SELECT terminal FROM card_voucher_terminals WHERE voucher_id=?', (vid,)).fetchone()
+    return row['terminal'] if row else ''
+
+
 class VoucherError(ValueError):
     def __init__(self, message, status=400, fields=None, extra=None):
         super().__init__(message)
@@ -30,8 +42,10 @@ def _clean(c, data, now):
     text = lambda key, size: re.sub(r'\s+', ' ', str(data.get(key, '') or '')).strip()[:size]
     out = {'issuer_bank': text('issuer_bank', 80), 'acquirer': text('acquirer', 40) or 'DATAFAST', 'brand': text('brand', 40), 'category': text('category', 80),
            'tx_type': str(data.get('tx_type', '')), 'lot': text('lot', 20), 'reference': text('reference', 30), 'approval_code': text('approval_code', 20).upper(),
-           'last4': re.sub(r'\D', '', str(data.get('last4', '') or ''))}
+           'last4': re.sub(r'\D', '', str(data.get('last4', '') or '')), 'terminal': text('terminal', 20).upper()}
     errors = {}
+    if out['terminal'] and not re.fullmatch(r'[A-Z0-9-]{1,20}', out['terminal']):
+        errors['terminal'] = 'Terminal POS: letras, números y guiones.'
     if len(out['issuer_bank']) < 3:
         errors['issuer_bank'] = 'Banco emisor.'
     if out['acquirer'] not in ACQUIRERS:
@@ -128,8 +142,12 @@ def register(c, data, user, now, file_id=None):
               "status,net_cents,note,created_by,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'registrada',NULL,?,?,?,?)",
               (nid, code, payment_id, advance_id, session_id, client_id, clean['issuer_bank'], clean['acquirer'], clean['brand'], clean['category'], clean['tx_type'], clean['months'], clean['lot'],
                clean['reference'], clean['approval_code'], clean['paid_at'], amount, clean['last4'], file_id, re.sub(r'\s+', ' ', str(data.get('note', '') or '')).strip()[:300], user['id'], stamp, stamp))
-    _event(c, nid, 'registrada', '%s: %s %s · %s · lote %s · ref. %s · aut. %s · •••• %s · %s%s.' % (code, clean['brand'], clean['issuer_bank'], TYPES[clean['tx_type']], clean['lot'], clean['reference'],
-                                                                                                clean['approval_code'], clean['last4'], banking.money(amount), ' (duplicado confirmado)' if dup else ''), user, now)
+    terminal = clean['terminal'] if has_terminal(c) else ''
+    if terminal:
+        c.execute('INSERT INTO card_voucher_terminals(voucher_id,terminal,created_at,updated_at) VALUES (?,?,?,?)', (nid, terminal, stamp, stamp))
+    _event(c, nid, 'registrada', '%s: %s %s · %s · lote %s · ref. %s · aut. %s%s · •••• %s · %s%s.' % (code, clean['brand'], clean['issuer_bank'], TYPES[clean['tx_type']], clean['lot'], clean['reference'],
+                                                                                                clean['approval_code'], ' · terminal ' + terminal if terminal else '', clean['last4'], banking.money(amount),
+                                                                                                ' (duplicado confirmado)' if dup else ''), user, now)
     return nid
 
 
@@ -150,13 +168,23 @@ def correct(c, vid, data, user, now):
     reason = re.sub(r'\s+', ' ', str(data.get('reason', '') or '')).strip()
     if len(reason) < 10:
         raise VoucherError('Indica el motivo de la corrección.', 400, {'reason': 'Motivo obligatorio (10 caracteres).'})
-    merged = {k: data.get(k, row[k]) for k in EDITABLE}
+    current = dict(row, terminal=terminal_of(c, row['id']))
+    keys = EDITABLE + (('terminal',) if has_terminal(c) else ())
+    merged = {k: data.get(k, current[k]) for k in keys}
     merged['last4'] = data.get('last4', row['last4'])
     clean = _clean(c, merged, now)
-    changes = [(k, row[k], clean[k]) for k in EDITABLE if str(row[k]) != str(clean[k])]
+    changes = [(k, current[k], clean[k]) for k in keys if str(current[k]) != str(clean[k])]
     if not changes:
         raise VoucherError('No hay cambios que corregir.', 400)
-    c.execute('UPDATE card_vouchers SET ' + ','.join(k + '=?' for k, _, _ in changes) + ',updated_at=? WHERE id=?', (*[v for _, _, v in changes], now.isoformat(timespec='seconds'), row['id']))
+    if current['terminal'] and not clean['terminal'] and 'terminal' in keys:
+        raise VoucherError('La terminal POS registrada no se borra: corrígela con el valor correcto.', 400, {'terminal': 'Indica la terminal correcta.'})
+    stamp = now.isoformat(timespec='seconds')
+    columns = [(k, v) for k, _, v in changes if k != 'terminal']
+    if columns:
+        c.execute('UPDATE card_vouchers SET ' + ','.join(k + '=?' for k, _ in columns) + ',updated_at=? WHERE id=?', (*[v for _, v in columns], stamp, row['id']))
+    if any(k == 'terminal' for k, _, _ in changes):
+        c.execute('INSERT INTO card_voucher_terminals(voucher_id,terminal,created_at,updated_at) VALUES (?,?,?,?) '
+                  'ON CONFLICT(voucher_id) DO UPDATE SET terminal=excluded.terminal,updated_at=excluded.updated_at', (row['id'], clean['terminal'], stamp, stamp))
     _event(c, row['id'], 'corregido', 'Corrección: ' + '; '.join('%s «%s» → «%s»' % (k, old, new) for k, old, new in changes) + '. Motivo: ' + reason, user, now)
 
 
@@ -230,7 +258,7 @@ PROFORMA_TYPES = {'credito_corriente': 'corriente', 'diferido_con_intereses': 'd
 def context(c, user, data):
     import cash_sessions
     out = {'kind': 'suelto', 'amount_cents': None, 'client': '', 'document': '', 'document_kind': '', 'advance': '', 'payment': '', 'method': '', 'method_label': '',
-           'state': 'Pendiente de voucher', 'session': '', 'suggest': {}, 'voucher': ''}
+           'state': 'Pendiente de voucher', 'session': '', 'suggest': {}, 'voucher': '', 'terminal_enabled': has_terminal(c)}
     session_id = None
     if str(data.get('payment_id', '')).isdigit():
         p = c.execute("SELECT p.*,o.code order_code,COALESCE(k.name,'') client FROM order_payments p JOIN orders o ON o.id=p.order_id JOIN devices d ON d.id=o.device_id "

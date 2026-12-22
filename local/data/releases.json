@@ -8,6 +8,25 @@
   },
   "releases": [
     {
+      "version": "1.30.6",
+      "date": "2026-12-22T08:52:05-05:00",
+      "type": "patch",
+      "status": "publicada",
+      "summary": "Voucher de tarjeta: Terminal POS y diseño compacto",
+      "changes": {
+        "features": [],
+        "improvements": [
+          "Voucher de tarjeta: campo Terminal POS opcional en la fila 1 (migración 151, aditiva: tabla nueva card_voucher_terminals, aplicable desde Sistema); el importe pasa a la fila 5 con plazo y financiamiento; corrección auditada de la terminal sin poder borrarla.",
+          "Voucher de tarjeta compacto: en 1366×768 la ventana cabe sin desplazamiento (campos de 38 px, cabecera y comprobante más bajos) y el aviso de privacidad de los últimos 4 dígitos queda fijo en el pie."
+        ],
+        "fixes": [],
+        "security": [],
+        "performance": []
+      },
+      "published_by": "Kike-os",
+      "authorized_by": "Kike-os"
+    },
+    {
       "version": "1.30.5",
       "date": "2026-12-22T08:10:34-05:00",
       "type": "patch",
