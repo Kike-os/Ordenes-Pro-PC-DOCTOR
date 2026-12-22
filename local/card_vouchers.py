@@ -117,10 +117,11 @@ def register(c, data, user, now, file_id=None):
             session_id = cs.session_for_payment(c, user)
         except cs.CashError as error:
             raise VoucherError(str(error), error.status, error.fields)
-    dup = c.execute("SELECT code FROM card_vouchers WHERE acquirer=? AND lot=? AND approval_code=? AND status NOT IN ('rechazada','reversada')", (clean['acquirer'], clean['lot'], clean['approval_code'])).fetchone()
+    dup, field = _find_duplicate(c, clean['acquirer'], clean['lot'], clean['reference'], clean['approval_code'])
     if dup and str(data.get('confirm_duplicate', '')) not in ('1', 'true'):
-        raise VoucherError('Ya existe el voucher %s con el mismo adquirente, lote y código de aprobación. Confirma si de verdad es otra operación.' % dup['code'], 409,
-                           {'approval_code': 'Autorización ya registrada.'}, {'duplicate': dup['code']})
+        what = 'código de aprobación' if field == 'approval_code' else 'número de referencia'
+        raise VoucherError('Ya existe el voucher %s con el mismo adquirente, lote y %s. Confirma si de verdad es otra operación.' % (dup, what), 409,
+                           {field: ('Autorización' if field == 'approval_code' else 'Referencia') + ' ya registrada.'}, {'duplicate': dup, 'duplicate_field': field})
     nid, code = banking.next_code(c, 'card_vouchers', 'VC')
     stamp = now.isoformat(timespec='seconds')
     c.execute('INSERT INTO card_vouchers(id,code,payment_id,advance_id,cash_session_id,client_id,issuer_bank,acquirer,brand,category,tx_type,months,lot,reference,approval_code,paid_at,amount_cents,last4,file_id,'
@@ -272,11 +273,24 @@ def context(c, user, data):
     return out
 
 
+def _find_duplicate(c, acquirer, lot, reference, approval):
+    """Voucher vigente del mismo procesador y lote con el mismo código de aprobación o la misma referencia (la misma regla que vigila
+    AutoCare). Devuelve (código, campo) o ('', '')."""
+    live = "status NOT IN ('rechazada','reversada')"
+    for field, value in (('approval_code', approval), ('reference', reference)):
+        if value:
+            row = c.execute('SELECT code FROM card_vouchers WHERE acquirer=? AND lot=? AND ' + field + '=? AND ' + live + ' ORDER BY id LIMIT 1', (acquirer, lot, value)).fetchone()
+            if row:
+                return row['code'], field
+    return '', ''
+
+
 def duplicate(c, data):
-    """Voucher vigente con el mismo procesador, lote y código de aprobación (aviso previo; el registro lo vuelve a comprobar)."""
+    """Aviso previo de voucher repetido (el registro lo vuelve a comprobar)."""
     acquirer, lot = str(data.get('acquirer', '') or 'DATAFAST')[:40], str(data.get('lot', '') or '').strip()[:20]
     approval = str(data.get('approval_code', '') or '').strip().upper()[:20]
-    if not lot or not approval:
+    reference = str(data.get('reference', '') or '').strip()[:30]
+    if not lot or not (approval or reference):
         return {'duplicate': ''}
-    row = c.execute("SELECT code FROM card_vouchers WHERE acquirer=? AND lot=? AND approval_code=? AND status NOT IN ('rechazada','reversada')", (acquirer, lot, approval)).fetchone()
-    return {'duplicate': row['code'] if row else ''}
+    code, field = _find_duplicate(c, acquirer, lot, reference, approval)
+    return {'duplicate': code, 'field': field}

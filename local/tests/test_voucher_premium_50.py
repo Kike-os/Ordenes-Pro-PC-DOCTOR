@@ -70,6 +70,20 @@ class VoucherPremium50Tests(unittest.TestCase):
         self.assertEqual(debito['status'], 200, debito['body'])
         self.assertEqual(post('/api/vouchers', amount='20', tx_type='debito', **{**BASE, 'lot': '000780', 'last4': '4242424242424242'})['status'], 400)
         self.assertEqual(post('/api/vouchers', amount='20', tx_type='', **{**BASE, 'lot': '000781'})['status'], 400)  # sin modalidad no se registra
+        # Misma referencia en el mismo lote con otra aprobación: se avisa igual que la vigilancia de AutoCare.
+        misma_ref = post('/api/vouchers', amount='30', tx_type='corriente', months='1', **{**BASE, 'lot': '000777', 'approval_code': 'OTRA1'})
+        self.assertEqual((misma_ref['status'], misma_ref['body'].get('duplicate'), misma_ref['body'].get('duplicate_field')), (409, diferido['body']['code'], 'reference'), misma_ref['body'])
+        aviso = self.request('/api/vouchers/duplicate?acquirer=DATAFAST&lot=000777&approval_code=NUEVA&reference=000456', cookie=cookie)['body']
+        self.assertEqual((aviso['duplicate'], aviso['field']), (diferido['body']['code'], 'reference'))
+        self.assertEqual(self.request('/api/vouchers/duplicate?acquirer=DATAFAST&lot=000777&approval_code=NUEVA&reference=000999', cookie=cookie)['body']['duplicate'], '')
+        confirmado = post('/api/vouchers', amount='30', tx_type='corriente', months='1', confirm_duplicate='1', **{**BASE, 'lot': '000777', 'approval_code': 'OTRA1'})
+        self.assertEqual(confirmado['status'], 200, confirmado['body'])
+        import autocare_checks
+        from datetime import datetime, timezone
+        with app.connect() as c:
+            level, text = autocare_checks.datafast(c, datetime.now(timezone.utc), False)
+        self.assertEqual(level, 'warning')
+        self.assertIn('1 lote y referencia repetidos (%s, %s)' % (diferido['body']['code'], confirmado['body']['code']), text)
 
 
 if __name__ == '__main__':

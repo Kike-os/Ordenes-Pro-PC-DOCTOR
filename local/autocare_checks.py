@@ -80,13 +80,16 @@ def datafast(c, now, deep):
     total = c.execute('SELECT COUNT(*) FROM card_vouchers WHERE ' + live).fetchone()[0]
     if not total:
         return 'Sin comprobantes de tarjeta registrados · conciliación manual (sin conexión con DATAFAST)'
-    dup = c.execute('SELECT COUNT(*) FROM (SELECT lot,reference FROM card_vouchers WHERE ' + live + ' GROUP BY acquirer,lot,reference HAVING COUNT(*)>1)').fetchone()[0]
+    groups = c.execute('SELECT group_concat(code, \', \') AS codes FROM (SELECT code,acquirer,lot,reference FROM card_vouchers WHERE ' + live
+                       + ' ORDER BY id) GROUP BY acquirer,lot,reference HAVING COUNT(*)>1').fetchall()
+    dup = len(groups)
     limit = (now - timedelta(days=SETTLE_DAYS)).isoformat(timespec='seconds')
     late = c.execute("SELECT COUNT(*) FROM card_vouchers WHERE status IN ('registrada','autorizada','pendiente_liquidacion') AND paid_at<?", (limit,)).fetchone()[0]
     detail = _plural(total, 'comprobante', 'comprobantes') + ' · conciliación manual (sin conexión con DATAFAST)'
     notes = []
     if dup:
-        notes.append(_plural(dup, 'lote y referencia repetidos', 'lotes y referencias repetidos'))
+        shown = '; '.join(str(g['codes']) for g in groups[:3]) + ('…' if dup > 3 else '')
+        notes.append(_plural(dup, 'lote y referencia repetidos', 'lotes y referencias repetidos') + ' (' + shown + ')')
     if late:
         notes.append(_plural(late, 'sin liquidar', 'sin liquidar') + ' hace más de %d días' % SETTLE_DAYS)
     return ('warning', ' · '.join(notes) + ' · ' + detail) if notes else detail

@@ -8,6 +8,24 @@
   },
   "releases": [
     {
+      "version": "1.30.4",
+      "date": "2026-12-22T07:58:35-05:00",
+      "type": "patch",
+      "status": "publicada",
+      "summary": "Vouchers repetidos por lote y referencia",
+      "changes": {
+        "features": [],
+        "improvements": [],
+        "fixes": [
+          "Vouchers DATAFAST: el registro y el aviso previo detectan también el mismo lote con la misma referencia (antes solo lote y aprobación), igual que la vigilancia de AutoCare; la tarjeta Comprobantes DATAFAST indica los códigos de los vouchers repetidos para revisarlos."
+        ],
+        "security": [],
+        "performance": []
+      },
+      "published_by": "Kike-os",
+      "authorized_by": "Kike-os"
+    },
+    {
       "version": "1.30.3",
       "date": "2026-12-22T07:27:27-05:00",
       "type": "patch",

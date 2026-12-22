@@ -4,6 +4,14 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.30.4 — 2026-12-22 07:58 (UTC-05:00)
+
+Vouchers repetidos por lote y referencia
+
+### Errores corregidos
+
+- Vouchers DATAFAST: el registro y el aviso previo detectan también el mismo lote con la misma referencia (antes solo lote y aprobación), igual que la vigilancia de AutoCare; la tarjeta Comprobantes DATAFAST indica los códigos de los vouchers repetidos para revisarlos.
+
 ## v1.30.3 — 2026-12-22 07:27 (UTC-05:00)
 
 Voucher de tarjeta Premium 5.0
