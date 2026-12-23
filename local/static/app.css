@@ -16704,3 +16704,66 @@ body[data-page=dashboard] .dv button.dv-more[aria-expanded=true]{border-color:#6
 body[data-page=dashboard] .dv button.dv-history.secondary:not(.sab),body[data-page=dashboard] .dv button.dv-clear.secondary:not(.sab){background:var(--dv-card);border:1px solid var(--dv-line);color:var(--dv-text)}
 body[data-page=dashboard] .dv button.dv-history.secondary:not(.sab):hover,body[data-page=dashboard] .dv button.dv-clear.secondary:not(.sab):hover:not(:disabled){background:#15283f;border-color:#36537a}
 @media(max-width:820px){.dv .dv-table td{height:auto;max-height:none}}
+/* ===== ADI Assistant Premium 6.0 · fase 3 · Conversation Center (solo administración) =====
+   Acotado a #adi-widget.adi-center. Compacto 420×640, ampliado 720 px, pantalla completa y tamaño manual; modos y tarjetas con filas reales. */
+body #adi-widget.adi-v2.adi-center .adi-panel{width:min(420px,calc(100vw - 24px));height:min(640px,calc(100dvh - 110px));max-height:calc(100dvh - 110px);background:#080f1e;border-color:#26375a;box-shadow:0 24px 60px #020714cc,0 0 0 1px #f472b61f}
+body #adi-widget.adi-v2.adi-center[data-layout=wide] .adi-panel{width:min(720px,calc(100vw - 24px));height:min(720px,calc(100dvh - 110px))}
+body #adi-widget.adi-v2.adi-center[data-layout=full] .adi-panel{position:fixed;inset:12px;width:auto;height:auto;max-height:none;border-radius:16px;z-index:60}
+body #adi-widget.adi-v2.adi-center.adi-resizing .adi-panel{transition:none;user-select:none}
+#adi-widget.adi-center .adi-panel>header{gap:6px}
+#adi-widget.adi-center .adi-center-name{font-weight:800;letter-spacing:.04em}
+#adi-widget.adi-center .adi-center-version{margin-left:6px;padding:1px 7px;border-radius:999px;background:#a78bfa26;border:1px solid #a78bfa55;color:#ddd6fe;font-size:11px;font-weight:700;vertical-align:1px}
+#adi-widget.adi-center .adi-center-btn{display:inline-grid;place-items:center;flex:none;width:32px;height:32px;padding:0;border:1px solid transparent;border-radius:9px;background:transparent;color:#cbd5e1;cursor:pointer;transition:background .15s,border-color .15s,color .15s}
+#adi-widget.adi-center .adi-center-btn svg{width:17px;height:17px}
+#adi-widget.adi-center .adi-center-btn:hover{background:#15233a;border-color:#26375a;color:#f1f5f9}
+#adi-widget.adi-center .adi-center-btn:focus-visible,#adi-widget.adi-center .adi-mode:focus-visible,#adi-widget.adi-center .adi-grip:focus-visible,#adi-widget.adi-center .adi-history-item:focus-visible,#adi-widget.adi-center .adi-card button:focus-visible{outline:2px solid #f472b6;outline-offset:2px}
+#adi-widget.adi-center .adi-center-btn[aria-pressed=true],#adi-widget.adi-center .adi-center-btn[aria-expanded=true]{background:#f472b61f;border-color:#f472b655;color:#fbcfe8}
+#adi-widget.adi-center .adi-center-btn[data-done=true]{color:#34d399}
+/* Asa de tamaño manual */
+#adi-widget.adi-center .adi-grip{position:absolute;left:2px;top:2px;z-index:3;width:16px;height:16px;padding:0;border:0;background:linear-gradient(135deg,#a78bfa99 0 2px,transparent 2px 5px,#a78bfa66 5px 7px,transparent 7px);border-radius:14px 0 0 0;cursor:nwse-resize;opacity:.6}
+#adi-widget.adi-center .adi-grip:hover{opacity:1}
+#adi-widget.adi-center:not([data-layout=compact]) .adi-grip{display:none}
+@media(max-width:640px){#adi-widget.adi-center .adi-grip,#adi-widget.adi-center .adi-center-wide{display:none}}
+/* Modos */
+#adi-widget.adi-center .adi-modes{display:flex;gap:4px;flex:none;padding:6px 10px;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid #1b2a45;background:#0b1528}
+#adi-widget.adi-center .adi-modes::-webkit-scrollbar{display:none}
+#adi-widget.adi-center .adi-mode{flex:none;height:28px;padding:0 11px;border:1px solid #26375a;border-radius:999px;background:#101b30;color:#cbd5e1;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap;transition:background .15s,border-color .15s,color .15s}
+#adi-widget.adi-center .adi-mode:hover{border-color:#a78bfa77;color:#f1f5f9}
+#adi-widget.adi-center .adi-mode[aria-checked=true]{background:linear-gradient(135deg,#f472b633,#a78bfa33);border-color:#f472b688;color:#fdf2f8}
+/* Historial */
+#adi-widget.adi-center .adi-history{display:flex;flex-direction:column;flex:1;min-height:0;background:#080f1e}
+#adi-widget.adi-center .adi-history~#adi-messages,#adi-widget.adi-center .adi-history~#adi-quick{display:none}
+#adi-widget.adi-center .adi-history-head{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid #1b2a45}
+#adi-widget.adi-center .adi-history-head strong{flex:1;font-size:14px;color:#f1f5f9}
+#adi-widget.adi-center .adi-history-new{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px;border:1px solid #f472b666;border-radius:9px;background:#f472b61a;color:#fbcfe8;font-size:12.5px;font-weight:600;cursor:pointer}
+#adi-widget.adi-center .adi-history-new svg{width:15px;height:15px}
+#adi-widget.adi-center .adi-history-list{display:grid;align-content:start;gap:4px;flex:1;min-height:0;overflow-y:auto;padding:8px 10px;scrollbar-width:thin;scrollbar-color:#26375a transparent}
+#adi-widget.adi-center .adi-history-item{display:grid;gap:2px;width:100%;padding:8px 10px;border:1px solid #1b2a45;border-radius:10px;background:#101b30;color:#f1f5f9;text-align:left;cursor:pointer}
+#adi-widget.adi-center .adi-history-item:hover{border-color:#a78bfa66}
+#adi-widget.adi-center .adi-history-item[aria-current=true]{border-color:#f472b688}
+#adi-widget.adi-center .adi-history-item strong{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#adi-widget.adi-center .adi-history-item small,#adi-widget.adi-center .adi-history-empty{font-size:12px;color:#94a3b8;margin:0}
+/* Tarjetas inteligentes */
+#adi-widget.adi-center .adi-card{display:grid;gap:6px;margin:4px 0;padding:10px;border:1px solid #26375a;border-radius:12px;background:#15233a;max-width:100%}
+#adi-widget.adi-center .adi-card>header{display:flex;align-items:center;gap:8px;min-width:0}
+#adi-widget.adi-center .adi-card>header strong{flex:1;min-width:0;font-size:13px;color:#f1f5f9;overflow-wrap:anywhere}
+#adi-widget.adi-center .adi-card-count{flex:none;min-width:22px;padding:1px 7px;border-radius:999px;background:#a78bfa26;color:#ddd6fe;font-size:11.5px;font-weight:700;text-align:center}
+#adi-widget.adi-center .adi-card-all,#adi-widget.adi-center .adi-card-more{height:28px;padding:0 10px;border:1px solid #26375a;border-radius:8px;background:#101b30;color:#f9a8d4;font-size:12px;font-weight:600;cursor:pointer}
+#adi-widget.adi-center .adi-card-more{justify-self:start}
+#adi-widget.adi-center .adi-card-list{display:grid;gap:4px;margin:0;padding:0;list-style:none}
+#adi-widget.adi-center .adi-card-item{display:flex;align-items:flex-start;gap:8px;padding:7px 8px;border-radius:9px;background:#101b30;border-left:3px solid var(--tone,#a78bfa)}
+#adi-widget.adi-center .adi-card-item[data-tone=ok]{--tone:#34d399}#adi-widget.adi-center .adi-card-item:is([data-tone=warn],[data-tone=warning]){--tone:#fbbf24}#adi-widget.adi-center .adi-card-item:is([data-tone=err],[data-tone=danger]){--tone:#f87171}
+#adi-widget.adi-center .adi-card-text{display:grid;gap:1px;flex:1;min-width:0}
+#adi-widget.adi-center .adi-card-text strong{font-size:12.5px;color:#f1f5f9;overflow-wrap:anywhere}
+#adi-widget.adi-center .adi-card-text span,#adi-widget.adi-center .adi-card-text small{font-size:12px;color:#94a3b8;overflow-wrap:anywhere}
+#adi-widget.adi-center .adi-card-actions{display:flex;gap:2px;flex:none}
+#adi-widget.adi-center .adi-card-actions .adi-center-btn{width:28px;height:28px}
+#adi-widget.adi-center .adi-card-note{margin:0;font-size:11.5px;color:#94a3b8}
+/* Legibilidad: campo de escritura más alto y barras discretas */
+#adi-widget.adi-center .adi-panel textarea{min-height:42px;font-size:14px}
+#adi-widget.adi-center #adi-messages{scrollbar-width:thin;scrollbar-color:#26375a transparent}
+@media(max-width:640px){body #adi-widget.adi-v2.adi-center .adi-panel{width:calc(100vw - 16px);height:calc(100dvh - 96px)}}
+@media(prefers-reduced-motion:reduce){#adi-widget.adi-center .adi-center-btn,#adi-widget.adi-center .adi-mode{transition:none}}
+@media(max-width:640px){body #adi-widget.adi-v2.adi-center .adi-panel>header button:is(.adi-center-wide,.adi-center-full){display:none}}
+@media(max-width:400px){body #adi-widget.adi-v2.adi-center .adi-panel>header button{width:30px;min-width:30px;height:30px}}
+@media(max-width:400px){#adi-widget.adi-center .adi-panel>header{gap:2px}#adi-widget.adi-center .adi-center-version{margin-left:4px;padding:1px 5px}}
