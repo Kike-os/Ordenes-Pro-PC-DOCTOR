@@ -2949,11 +2949,25 @@ class Handler(BaseHTTPRequestHandler):
                         if device_kind not in DEVICE_TYPES:return self.reply(400,{'error':'Tipo de equipo inválido.'})
                         where+=" AND COALESCE(NULLIF(d.kind,''),d.category)=?"
                     if query.get('duplicates',[''])[0]=='1':where+=' AND '+duplicate_sql+'>0'
+                    # Equipos Premium 5.0: filtros por fabricante, estado de la última orden y equipos sin serie (solo lectura).
+                    last_sql="(SELECT o.status FROM orders o WHERE o.device_id=d.id ORDER BY o.id DESC LIMIT 1)"
+                    device_brand=query.get('brand',[''])[0].strip()[:60]
+                    if device_brand:where+=" AND lower(TRIM(COALESCE(d.brand,'')))=lower(?)"
+                    device_state=query.get('state',[''])[0]
+                    if device_state:
+                        if device_state=='none':where+=' AND '+last_sql+' IS NULL'
+                        elif device_state=='active':where+=' AND EXISTS(SELECT 1 FROM orders o WHERE o.device_id=d.id AND o.status!=\'entregado\')'
+                        elif device_state=='delivered':where+=' AND '+last_sql+"='entregado'"
+                        elif c.execute('SELECT 1 FROM statuses WHERE code=?',(device_state,)).fetchone():where+=' AND '+last_sql+'=?'
+                        else:return self.reply(400,{'error':'Estado inválido.'})
+                    if query.get('no_serial',[''])[0]=='1':where+=" AND TRIM(COALESCE(d.serial,''))=''"
                 args=[term]
                 if path == '/api/clients' and query.get('type',[''])[0]:args.append(query['type'][0])
                 if path == '/api/clients' and query.get('city',[''])[0].strip():args.append(client_registry.fold(query['city'][0][:80]))
                 if path == '/api/clients':args.extend(value for value in (query.get('from',[''])[0],query.get('to',[''])[0]) if value)
                 if path == '/api/devices' and query.get('type',[''])[0]:args.append(query['type'][0])
+                if path == '/api/devices' and query.get('brand',[''])[0].strip():args.append(query['brand'][0].strip()[:60])
+                if path == '/api/devices' and query.get('state',[''])[0] not in ('','none','active','delivered'):args.append(query['state'][0])
                 if path == '/api/orders':
                     if query.get('stay',[''])[0]:args.extend(stay_args)
                     status=query.get('status',[''])[0]
@@ -3015,6 +3029,16 @@ class Handler(BaseHTTPRequestHandler):
                             full=c.execute('SELECT * FROM clients WHERE id=?',(item['id'],)).fetchone();item['missing']=client_registry.missing(full) if full else []
                     cities=[row[0] for row in c.execute("SELECT DISTINCT COALESCE(NULLIF(city,''),canton,'') place FROM clients WHERE COALESCE(NULLIF(city,''),canton,'')!='' ORDER BY place COLLATE NOCASE LIMIT 200")]
                     return self.reply(200, {'rows':rows,'total':total,'page':page,'pages':max(1,(total+size-1)//size),'size':size,'cities':cities,'stats':{'total':counts['total'],'complete':counts['total']-counts['review'],'review':counts['review']}})
+                if path == '/api/devices':
+                    # Equipos Premium 5.0: indicadores reales de todo el registro (no dependen del filtro) y fabricantes existentes.
+                    # Las series vacías no cuentan como repetidas.
+                    stats=c.execute("""SELECT COUNT(*) total,
+                        SUM(CASE WHEN EXISTS(SELECT 1 FROM orders o WHERE o.device_id=d.id AND o.status!='entregado') THEN 1 ELSE 0 END) in_service,
+                        SUM(CASE WHEN (SELECT o.status FROM orders o WHERE o.device_id=d.id ORDER BY o.id DESC LIMIT 1)='entregado' THEN 1 ELSE 0 END) delivered,
+                        SUM(CASE WHEN TRIM(COALESCE(d.serial,''))!='' AND EXISTS(SELECT 1 FROM devices x WHERE x.id!=d.id AND lower(TRIM(COALESCE(x.serial,'')))=lower(TRIM(d.serial))) THEN 1 ELSE 0 END) duplicates,
+                        SUM(CASE WHEN TRIM(COALESCE(d.serial,''))='' THEN 1 ELSE 0 END) no_serial FROM devices d""").fetchone()
+                    brands=[r[0] for r in c.execute("SELECT MIN(TRIM(brand)) b FROM devices WHERE TRIM(COALESCE(brand,''))!='' GROUP BY lower(TRIM(brand)) ORDER BY lower(TRIM(brand)) LIMIT 200")]
+                    return self.reply(200, {'rows':rows,'total':total,'page':page,'pages':max(1,(total+size-1)//size),'size':size,'stats':{k:int(stats[k] or 0) for k in ('total','in_service','delivered','duplicates','no_serial')},'brands':brands})
                 return self.reply(200, {'rows':rows,'total':total,'page':page,'pages':max(1,(total+size-1)//size),'size':size})
             if path == '/api/version':
                 # Versión que ejecuta realmente este servidor (la del código desplegado), para que las pestañas abiertas detecten cuándo deben recargarse.
