@@ -4,6 +4,14 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.30.15 — 2026-12-23 00:06 (UTC-05:00)
+
+ADI Assistant Premium 6.0 (fase 2): robot según la imagen de referencia
+
+### Mejoras realizadas
+
+- ADI Assistant Premium 6.0 (fase 2): nueva robot según la imagen de referencia, con visor digital, ojos y expresiones, lazo, audífonos, corazón ADI y accesorios por estado (ondas al escuchar, nube con engranaje al pensar, portátil al procesar, almohada y Zzz al descansar)
+
 ## v1.30.14 — 2026-12-22 22:52 (UTC-05:00)
 
 ADI Assistant Premium 6.0: 16 estados reales y descanso inteligente
