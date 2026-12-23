@@ -117,6 +117,26 @@ class CenterTests(Base):
         self.assertEqual(self.kind(info, 'pago_confirmado')['applies'], False)
         self.assertEqual(self.kind(info, 'licencia_entregada')['applies'], False)
 
+    def test_order_template_may_show_the_amount_before_the_order(self):
+        """Confirmación de pago real: «{{1}} … {{3}} … {{2}}». Meta rellena por número; el orden en el texto no la invalida."""
+        oid = self.order()
+        text = 'Hola {{1}}, registramos su pago de {{3}} en la orden {{2}}. Gracias por su confianza en PC-DOCTOR S.A.'
+        self.templates = [simple('pago_ok', text)]
+        self.assign(pago_confirmado='pago_ok')
+        with app.connect() as c:
+            code = wa._order(c, oid)['code']
+            c.execute("INSERT INTO order_payments(order_id,amount_cents,method,kind,scope,created_at) VALUES (?,2500,'efectivo','pago','equipo',?)", (oid, self.now.isoformat()))
+            c.commit()
+        k = self.kind(self.preview('orden', oid), 'pago_confirmado')
+        self.assertTrue(k['can_send'], k)
+        self.assertIn('su pago de $25,00 en la orden %s.' % code, k['preview']['body'])
+        self.assertEqual(self.send('orden', oid, 'pago_confirmado')['status'], 200)
+        params = [p['text'] for p in self.sent[-1]['template']['components'][0]['parameters']]
+        self.assertEqual((params[1], params[2]), (code, '$25,00'))
+        for bad in ('Hola {{1}} {{3}} {{3}}', 'Hola {{1}} {{3}}', 'Hola {{1}} {{3}} {{2}} {{4}}'):
+            self.templates = [simple('pago_ok', bad)]
+            self.assertEqual(self.kind(self.preview('orden', oid), 'pago_confirmado')['blocked'], wc.NO_TEMPLATE, bad)
+
     def test_consent_states_and_read_only(self):
         oid = self.order(consent=False)
         self.templates = [simple('aviso_listo')]

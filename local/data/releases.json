@@ -2,7 +2,9 @@
   "unreleased": {
     "features": [],
     "improvements": [],
-    "fixes": [],
+    "fixes": [
+      "WhatsApp Business Center: los avisos de orden aceptan plantillas aprobadas cuyo texto muestra las variables en otro orden (confirmación de pago, licencias, recepción, equipo listo y recordatorio de retiro)"
+    ],
     "security": [],
     "performance": []
   },

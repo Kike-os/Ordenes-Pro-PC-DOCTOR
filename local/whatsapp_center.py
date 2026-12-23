@@ -77,7 +77,7 @@ def resolve_event(event, templates, cfg):
     if not name:
         return None
     for t in templates:
-        if t.get('name') == name and t.get('language') == lang and t.get('status') == 'APPROVED' and aw.compatible(t, 'confirmacion', ''):
+        if t.get('name') == name and t.get('language') == lang and t.get('status') == 'APPROVED' and aw.compatible(t, 'confirmacion', '', ordered=False):
             return t
     return None
 

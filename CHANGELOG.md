@@ -4,6 +4,12 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## Sin publicar
+
+### Errores corregidos
+
+- WhatsApp Business Center: los avisos de orden aceptan plantillas aprobadas cuyo texto muestra las variables en otro orden (confirmación de pago, licencias, recepción, equipo listo y recordatorio de retiro)
+
 ## v1.30.16 — 2026-12-23 01:18 (UTC-05:00)
 
 Customer Care Center Premium 6.0 (fase 1): Human Takeover y cierre automático en el servidor

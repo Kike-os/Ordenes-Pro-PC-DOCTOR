@@ -68,8 +68,9 @@ def template_definition(kind, base):
     return {'name': name_of(kind), 'category': 'UTILITY', 'language': 'es', 'parameter_format': 'POSITIONAL', 'components': parts}
 
 
-def compatible(template, kind, base):
-    """Idioma español, categoría de utilidad, exactamente tres variables en orden y los botones que corresponden al tipo."""
+def compatible(template, kind, base, ordered=True):
+    """Idioma español, categoría de utilidad, exactamente tres variables y los botones que corresponden al tipo.
+    Meta rellena por número, no por posición en el texto: con ordered=False se acepta «{{1}} … {{3}} … {{2}}» (avisos de orden)."""
     parts = template.get('components') or []
     kinds = [str(p.get('type', '')).upper() for p in parts]
     if (template.get('category') != 'UTILITY' or template.get('parameter_format', 'POSITIONAL') != 'POSITIONAL' or not re.fullmatch(r'es(?:_[A-Z]{2})?', template.get('language', ''))
@@ -79,7 +80,8 @@ def compatible(template, kind, base):
     header = by.get('HEADER')
     if header and (header.get('format') != 'TEXT' or '{{' in header.get('text', '')):
         return False
-    if re.findall(r'{{(.*?)}}', by['BODY'].get('text', '')) != ['1', '2', '3']:
+    variables = re.findall(r'{{(.*?)}}', by['BODY'].get('text', ''))
+    if (variables if ordered else sorted(variables)) != ['1', '2', '3']:
         return False
     buttons = (by.get('BUTTONS') or {}).get('buttons') or []
     dynamic = [b for b in buttons if '{{' in str(b.get('url', ''))]
