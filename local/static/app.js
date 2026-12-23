@@ -13337,7 +13337,8 @@ function waConsentDialog(title,d,endpoint,done,phone,action,linkToken){const dia
    siempre aislada y exige escribir RESTAURAR. Este panel nunca pide ni recibe la contraseña de Google ni vuelve a mostrar el secreto
    del cliente OAuth. Solo administración. */
 async function renderBackupSettings(pane){
- const body=el('div',undefined,'bk');pane.append(body);let last=null,filter='todas',expanded=false;
+ const body=el('div',undefined,'bk');pane.append(body);let last=null,filter='todas',page=0,query='',menuOpen=false;const PAGE=10;
+ body.append(el('div',undefined,'bk-skeleton'));
  const size=n=>{n=Number(n)||0;return !n?'—':n>=1073741824?(n/1073741824).toFixed(2).replace('.',',')+' GB':n>=1048576?(n/1048576).toFixed(1).replace('.',',')+' MB':Math.max(1,Math.round(n/1024))+' KB';};
  const when=v=>v?formatOrderDate(v):'—';
  const secs=r=>{const a=Date.parse(r&&r.started_at||''),b=Date.parse(r&&r.finished_at||'');return Number.isFinite(a)&&Number.isFinite(b)&&b>=a?Math.round((b-a)/1000):null;};
@@ -13363,8 +13364,14 @@ async function renderBackupSettings(pane){
   restore:'M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8 M3 3v5h5 M12 7v5l4 2',
   report:'M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z M14 2v4a2 2 0 0 0 2 2h4 M10 9H8 M16 13H8 M16 17H8',
   hash:'M4 9h16 M4 15h16 M10 3 8 21 M16 3l-2 18',
-  list:'M8 6h13 M8 12h13 M8 18h13 M3 6h.01 M3 12h.01 M3 18h.01'};
- const busyAll=on=>body.querySelectorAll('.bk-actions button,.bk-run-tools button,.bk-step-body>button').forEach(b=>{if(on)b.disabled=true;});
+  list:'M8 6h13 M8 12h13 M8 18h13 M3 6h.01 M3 12h.01 M3 18h.01',
+  upload:'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4 M17 8l-5-5-5 5 M12 3v12',
+  gear:'M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
+  dots:'M12 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2z M19 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2z M5 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2z',
+  search:'M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16z M21 21l-4.3-4.3',
+  terminal:'M4 17l6-6-6-6 M12 19h8'};
+ const go=(sel,focus)=>{const t=body.querySelector(sel);if(!t)return;if(t.tagName==='DETAILS')t.open=true;t.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});const f=focus?t.querySelector(focus):null;if(f){f.tabIndex=-1;f.focus({preventScroll:true});}};
+ const busyAll=on=>body.querySelectorAll('.bk-actions button,.bk-run-tools button,.bk-step-body>button,.bk-tb-run').forEach(b=>{if(on)b.disabled=true;});
  // Al terminar la ejecución se vuelve a pintar todo el panel. Una consulta iniciada antes de otro repintado se descarta: no revive un paso ya terminado.
  const poll=(own=false)=>{clearTimeout(polling);const mine=turn;polling=setTimeout(async()=>{if(!pane.isConnected||mine!==turn)return;try{const d=await api('/api/backups');if(mine!==turn)return;if(d.running){paintProgress(d.running);poll(own);}else if(!own){if(d.busy)poll();else paint(d);}else poll(own);}catch{if(mine===turn)poll(own);}},2000);};
  const paintProgress=r=>{const box=body.querySelector('.bk-progress');if(!box)return;box.hidden=false;const list=box.querySelector('ol');list.replaceChildren();const order=STAGES.map(x=>x[0]);const idx=order.indexOf(r.stage);for(const[k,label]of STAGES){if(k==='restauracion'&&r.kind!=='restauracion')continue;if(k!=='restauracion'&&r.kind==='restauracion'&&!['verificacion'].includes(k))continue;const li=el('li',label);const i=order.indexOf(k);li.dataset.state=idx<0?'todo':i<idx?'ok':i===idx?'run':'todo';list.append(li);}box.querySelector('strong').textContent=(kinds[r.kind]||'Respaldo')+' en curso · '+(r.stage_label||'iniciando…');};
@@ -13384,62 +13391,92 @@ async function renderBackupSettings(pane){
   for(const r of d.runs||[])rows.push([kinds[r.kind]||r.kind,dest[r.destination]||r.destination,stateOf(r)[0],r.trigger||'',r.started_at||r.requested_at||'',r.finished_at||'',secs(r)??'',r.bytes||'',r.verified?'Sí':'No',r.file||'',r.sha256||'',r.status!=='correcto'?(r.error||''):'']);
   const blob=new Blob(['﻿'+rows.map(r=>r.map(csvCell).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob),a=el('a');a.href=url;a.download='respaldos-historial-'+new Date().toISOString().slice(0,10)+'.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
   toast('Informe del historial descargado ('+(d.runs||[]).length+' operaciones).','success');};
- const card=(title,icon,state,lines)=>{const box=el('article',undefined,'bk-stat');box.dataset.state=state||'';const head=el('header');const ic=el('span',undefined,'bk-ic');ic.append(animatedIcon(icon,{size:17}));head.append(ic,el('span',title));box.append(head);for(const line of lines)if(line)box.append(line instanceof Node?line:el('small',line));return box;};
+ const card=(title,icon,state,lines,more)=>{const box=el('article',undefined,'bk-stat');box.dataset.state=state||'';const head=el('header');const ic=el('span',undefined,'bk-ic');ic.append(animatedIcon(icon,{size:16}));head.append(ic,el('span',title));box.append(head);const main=el('div',undefined,'bk-stat-body');for(const line of lines)if(line)main.append(line instanceof Node?line:el('small',line));box.append(main);if(more){const b=button('Ver detalles',more,'secondary bk-stat-more');b.setAttribute('aria-label','Ver detalles: '+title);box.append(b);}return box;};
  const section=(n,id,title,lead)=>{const s=el('section',undefined,'bk-sec');s.id='bk-'+id;s.setAttribute('aria-labelledby','bk-'+id+'-t');const h=el('header',undefined,'bk-sec-head');const num=el('span',String(n),'bk-sec-n');num.setAttribute('aria-hidden','true');const t=el('div');const h3=el('h3',title);h3.id='bk-'+id+'-t';t.append(h3);if(lead)t.append(el('p',lead));h.append(num,t);s.append(h);return s;};
  function paint(d){last=d;turn++;clearTimeout(polling);body.replaceChildren();
   const link=d.link,app=d.app,gd=d.last_drive,local=d.last_local,quota=(link&&link.quota)||{},runs=d.runs||[];
   const att0=d.last_attempt,incomplete=att0&&att0.status==='incompleto',failed=att0&&att0.status==='error',full=d.last_full,cron=d.cron;
   const connected=link&&link.status==='vinculado',ready=!d.ready&&!d.busy;
-  // Estado global (encabezado): ejecutándose > error > advertencia > pendiente > correcto. Solo «Protegido» con un respaldo completo verificado.
-  const overall=d.running||d.busy?['Ejecutándose','run']:failed||(link&&link.status==='vencida')?['Error','err']:incomplete||(full&&(d.next_retry||d.stale))?['Advertencia','warn']:full?['Protegido','ok']:['Pendiente','off'];
-  const hero=el('header',undefined,'bk-hero');hero.dataset.state=overall[1];const hi=el('span',undefined,'bk-hero-ic');hi.append(animatedIcon(I.shield,{size:22}));
-  const ht=el('div',undefined,'bk-hero-text');ht.append(el('strong','Estado de protección'),el('p','Base central, copia de la oficina y Google Drive, supervisados en el servidor con datos reales de cada ejecución.'));
-  const hs=el('div',undefined,'bk-hero-status');hs.append(pill(overall[0],overall[1]),el('small','Actualizado '+when(new Date().toISOString())));
-  const refresh=button('Actualizar',()=>load(),'secondary bk-refresh');refresh.prepend(animatedIcon(I.run,{size:15}));refresh.setAttribute('aria-label','Actualizar el estado de los respaldos');hs.append(refresh);
-  hero.append(hi,ht,hs);body.append(hero);
-  const banner=el('div',undefined,'bk-banner');banner.dataset.state=full&&!incomplete&&!failed&&!d.stale?'ok':full||gd?'warn':'err';banner.setAttribute('role','status');
-  banner.append(animatedIcon(full?I.shield:'alert',{size:20}),el('span',full?'Respaldo COMPLETO en Google Drive: base, archivos, código, configuración e instrucciones, subido y verificado el '+when(full.finished_at).replace(/\.$/,'')+'.'+(d.stale?' Está ATRASADO: debería haber uno más reciente.':'')+(failed?' El intento más reciente falló: '+(att0.error||'sin detalle'):incomplete?' El intento más reciente quedó incompleto: '+(att0.error||''):''):incomplete?'El último respaldo NO es completo: '+(att0.error||'falta una parte')+'. La base sí quedó respaldada y verificada.':gd?'Hay respaldos de la base en Google Drive, pero todavía ningún respaldo completo (código y configuración).':'Todavía no hay ningún respaldo subido y verificado en Google Drive: los datos NO están protegidos en la nube'+(local?' (solo existe la copia local de la oficina).':'.')));
-  body.append(banner);
+  // Backup Center 5.0: el estado lo calcula el servidor por destino (backup_health.py) con datos reales; aquí solo se presenta.
+  const H=d.health||{state:'unknown',label:'Sin verificar',meaning:'No hay información suficiente para determinar el estado.',issues:[],destinations:{},verification:{},available:0};
+  const tone={protected:'ok',attention:'warn',partial:'part',critical:'err',unknown:'off'},DS=H.destinations||{};
+  const overall=d.running||d.busy?['Respaldo en curso','run']:[H.label,tone[H.state]||'off'];
+  const hero=el('header',undefined,'bk-hero');hero.dataset.state=overall[1];const hi=el('span',undefined,'bk-hero-ic');hi.append(animatedIcon(I.shield,{size:20}));
+  const ht=el('div',undefined,'bk-hero-text');const htt=el('div','Centro de Respaldos','bk-hero-title');htt.setAttribute('aria-hidden','true');ht.append(htt,el('p','Protección, recuperación y continuidad de datos'));
+  const bar_=el('div',undefined,'bk-toolbar');bar_.setAttribute('role','toolbar');bar_.setAttribute('aria-label','Acciones del Centro de Respaldos');
+  const tb=(text,icon,cls,fn,aria)=>{const b=button(text,fn,cls+' bk-tb');b.prepend(animatedIcon(icon,{size:16}));if(aria)b.setAttribute('aria-label',aria);bar_.append(b);return b;};
+  const refresh=tb('Actualizar',I.run,'secondary bk-refresh',()=>load(true),'Actualizar el estado de los respaldos');
+  const runNow=tb('Respaldar ahora',I.upload,'primary bk-tb-run',b=>run('respaldo','',runNow),'Crear un respaldo completo ahora');runNow.disabled=!ready;if(!ready)runNow.title=d.busy?'Hay una operación en curso.':(d.ready||'');
+  tb('Historial',I.list,'secondary',()=>go('#bk-log','h4'),'Ir al historial de operaciones');
+  tb('Configuración',I.gear,'secondary',()=>go('.bk-wizard','summary'),'Abrir la conexión con Google Drive');
+  const menu=el('div',undefined,'bk-menu');const mb=button('Más opciones',()=>setMenu(!menu.classList.contains('open')),'secondary bk-tb bk-menu-btn');mb.prepend(animatedIcon(I.dots,{size:16}));mb.setAttribute('aria-expanded','false');mb.setAttribute('aria-controls','bk-menu-list');
+  const actions=el('div',undefined,'bk-actions');actions.id='bk-menu-list';actions.setAttribute('role','group');actions.setAttribute('aria-label','Más opciones de respaldo');menu.append(mb,actions);bar_.append(menu);
+  const setMenu=on=>{menuOpen=on;menu.classList.toggle('open',on);mb.setAttribute('aria-expanded',String(on));if(on)actions.querySelector('button:not(:disabled)')?.focus();};
+  menu.addEventListener('keydown',e=>{if(e.key==='Escape'&&menu.classList.contains('open')){e.stopPropagation();setMenu(false);mb.focus();}});
+  menu.addEventListener('focusout',e=>{if(!menu.contains(e.relatedTarget))setMenu(false);});
+  hero.append(hi,ht,bar_);body.append(hero);
+  // Panel de protección inteligente
+  const panel=el('section',undefined,'bk-health');panel.dataset.state=overall[1];panel.setAttribute('aria-labelledby','bk-health-t');panel.setAttribute('role','status');
+  const ph=el('div',undefined,'bk-health-main');const badge=el('span',undefined,'bk-health-ic');badge.append(animatedIcon(H.state==='protected'?I.shield:H.state==='unknown'?I.clock:I.alert,{size:20}));
+  const pt=el('div',undefined,'bk-health-text');const ptt=el('strong',overall[0]);ptt.id='bk-health-t';pt.append(ptt,el('p',d.running?'Hay un respaldo en ejecución; el estado se recalcula al terminar.':H.meaning),el('small',(H.available||0)+' de 2 destinos vigentes · comprobado '+when(H.checked_at||new Date().toISOString()),'bk-health-meta'));
+  ph.append(badge,pt);panel.append(ph);
+  // Etapas del último respaldo en Google Drive: cada una solo se marca con un dato real del servidor.
+  const lr0=d.last_restore&&d.last_restore.status==='correcto'?d.last_restore:null,vok=(H.verification||{}).state==='ok';
+  const stages=el('ol',undefined,'bk-stages');stages.setAttribute('aria-label','Etapas del último respaldo');
+  for(const[t,ok,at]of [['Generado',!!gd,gd&&gd.started_at],['Cifrado',!!gd,gd&&gd.started_at],['Transferido',!!gd,gd&&gd.finished_at],['Integridad verificada',!!(gd&&gd.verified),gd&&(gd.verified_at||gd.finished_at)],['Restauración comprobada',vok,lr0&&lr0.finished_at]]){
+   const li=el('li');li.dataset.state=ok?'ok':(t==='Restauración comprobada'&&lr0?'warn':'off');li.append(el('span',t),el('small',ok&&at?when(at):t==='Restauración comprobada'&&lr0?'Última: '+when(lr0.finished_at)+' (más de 8 días)':'Sin confirmar'));stages.append(li);}
+  panel.append(stages);
+  if((H.issues||[]).length||d.ready){const ul=el('ul',undefined,'bk-issues');
+   for(const it of H.issues||[]){const li=el('li');li.dataset.level=it.level;li.append(animatedIcon(it.level==='critical'||it.level==='partial'?'alert':I.clock,{size:16}),el('span',it.text));ul.append(li);}
+   if(d.ready){const li=el('li');li.dataset.level='attention';li.append(animatedIcon('alert',{size:16}),el('span','Para respaldar falta: '+d.ready));ul.append(li);}
+   panel.append(ul);}
+  if((H.issues||[]).some(x=>/^local_/.test(x.key))){const dg=el('details',undefined,'bk-diag');dg.id='bk-diag';const sm=el('summary');sm.append(animatedIcon(I.terminal,{size:16}),el('span','Cómo revisar la copia local en el equipo de la oficina'));dg.append(sm);
+   dg.append(el('p','La copia local la hace el equipo de la oficina cada día a las 03:00 (temporizador ordenes-pro-respaldo.timer) y la informa a la base central. El servidor no puede entrar a ese equipo: estos comandos se ejecutan allí, en una terminal.','bk-note'));
+   const pre=el('pre',undefined,'bk-cmd');pre.textContent=['systemctl --user status ordenes-pro-respaldo.timer','journalctl --user -u ordenes-pro-respaldo.service -n 50 --no-pager','tail -n 20 ~/Respaldos-OrdenesPro/respaldos.log','loginctl show-user "$USER" -p Linger'].join('\n');pre.tabIndex=0;dg.append(pre);
+   const ol=el('ol',undefined,'bk-steps');for(const t of ['Si el temporizador está «inactive»: systemctl --user enable --now ordenes-pro-respaldo.timer','Si el registro dice que no encuentra vercel o node: actualiza el proyecto (git pull) e instala la unidad nueva, que ya no depende de una versión fija de Node: cp maintenance/ordenes-pro-respaldo.* ~/.config/systemd/user/ && systemctl --user daemon-reload','Si dice que la sesión de Vercel venció: vercel login','Si Linger=no y el equipo se queda sin sesión iniciada: sudo loginctl enable-linger "$USER"','Para probar ahora sin esperar a las 03:00: systemctl --user start ordenes-pro-respaldo.service'])ol.append(el('li',t));dg.append(ol);
+   if(d.office_error)dg.append(el('p','Último error informado por la oficina ('+when(d.office_error.at)+'): '+d.office_error.error,'bk-run-error'));
+   panel.append(dg);}
+  body.append(panel);
   const progress=el('section',undefined,'bk-progress');progress.hidden=!d.running;progress.setAttribute('aria-live','polite');progress.append(el('strong','Respaldo en curso'),el('ol'));body.append(progress);if(d.running)paintProgress(d.running);if(d.running||d.busy)poll();
   // 1 · Estado general
   const s1=section(1,'estado','Estado general','Dónde están los datos y cuánto espacio queda.');const g1=el('div',undefined,'bk-stats');
-  g1.append(card('Base central',I.db,'ok',[pill(d.central.remote?'En línea':'Local','ok'),d.central.engine]));
-  g1.append(card('Copia local de oficina',I.office,local?'ok':'off',local?[el('strong',when(local.finished_at)),size(local.bytes)+(local.verified?' · verificada':'')+' · independiente de la nube']:[pill('Sin copias','off'),'El equipo de la oficina aún no registra copias.']));
+  g1.append(card('Base central',I.db,'ok',[pill(d.central.remote?'En línea':'Local','ok'),d.central.engine],()=>go('#bk-auditoria','h3')));
+  const dl_=DS.equipo||{state:local?'ok':'off',text:local?'Registrada':'Sin copias'};
+  g1.append(card('Copia local',I.office,dl_.state,local?[pill(dl_.text,dl_.state),el('strong',when(local.finished_at)),size(local.bytes)+(local.verified?' · verificada':'')+' · equipo de la oficina, 03:00']:[pill(dl_.text,dl_.state),'El equipo de la oficina aún no registra copias.'],()=>go(body.querySelector('#bk-diag')?'#bk-diag':'#bk-log',body.querySelector('#bk-diag')?'summary':'h4')));
   const conn=!d.configured?['Sin configurar','off','Completa «Conexión con Google Drive» (abajo).']:!link?['Sin conectar','off','Paso 2: conecta tu cuenta de Google.']:link.status==='vencida'?['Conexión vencida','err',link.error||'Vuelve a conectar Google Drive.']:['Conectado','ok',link.account||''];
-  g1.append(card('Google Drive',I.drive,conn[1],[pill(conn[0],conn[1]),conn[2],link&&link.checked_at?'Comprobado '+when(link.checked_at):'']));
+  const dd_=DS.gdrive;const dState=conn[1]==='ok'&&dd_?dd_.state:conn[1];
+  g1.append(card('Google Drive',I.drive,dState,[pill(conn[1]==='ok'&&dd_?dd_.text:conn[0],dState),gd?el('strong',when(gd.finished_at)):'',conn[2]],()=>go('.bk-wizard','summary')));
   const used=quota.limit?Number(quota.usage)/Number(quota.limit):0,bar=el('div',undefined,'bk-bar');bar.setAttribute('role','meter');bar.setAttribute('aria-valuemin','0');bar.setAttribute('aria-valuemax','100');bar.setAttribute('aria-valuenow',String(Math.round(used*100)));bar.setAttribute('aria-label','Espacio usado en Google Drive');const fill=el('i');fill.style.width=Math.min(100,Math.round(used*100))+'%';bar.dataset.level=used>=.9?'err':used>=.75?'warn':'ok';bar.append(fill);
-  g1.append(card('Capacidad',I.disk,quota.limit?(used>=.9?'err':used>=.75?'warn':'ok'):'off',quota.limit?[el('strong',size(quota.usage)+' de '+size(quota.limit)),bar,Math.round(used*100)+' % usado · '+size(Math.max(0,Number(quota.limit)-Number(quota.usage)))+' disponibles']:[pill('Sin datos','off'),'Se consulta al conectar o con «Verificar conexión».']));
+  g1.append(card('Almacenamiento',I.disk,quota.limit?(used>=.9?'err':used>=.75?'warn':'ok'):'off',quota.limit?[el('strong',size(quota.usage)+' de '+size(quota.limit)),bar,Math.round(used*100)+' % usado · '+size(Math.max(0,Number(quota.limit)-Number(quota.usage)))+' disponibles']:[pill('Sin datos','off'),'Se consulta al conectar o con «Verificar conexión».'],()=>go('.bk-policy','summary')));
   const fc=(full||{}).contents||{};
-  g1.append(card('Último respaldo completo',I.layers,full?'ok':incomplete?'warn':'off',full?[el('strong',when(full.finished_at)),size(full.bytes)+' · versión '+(fc.version||'—')+' · '+dur(full),(fc.codigo_archivos||0)+' archivos de código · '+(fc.filas_de_archivos||0)+' fotos y documentos']:[pill(incomplete?'Incompleto':'Ninguno todavía',incomplete?'warn':'off'),'Usa «Crear respaldo completo».']));
+  g1.append(card('Último respaldo completo',I.layers,full?'ok':incomplete?'warn':'off',full?[el('strong',when(full.finished_at)),size(full.bytes)+' · versión '+(fc.version||'—')+' · '+dur(full),(fc.codigo_archivos||0)+' archivos de código · '+(fc.filas_de_archivos||0)+' fotos y documentos']:[pill(incomplete?'Incompleto':'Ninguno todavía',incomplete?'warn':'off'),'Usa «Respaldar ahora».'],()=>go('#bk-auditoria','h3')));
   s1.append(g1);body.append(s1);
   // 2 · Supervisión
   const s2=section(2,'supervision','Supervisión','Programación diaria, pendientes y resultado de las últimas ejecuciones.');const g2=el('div',undefined,'bk-stats');
   g2.append(card('Último respaldo correcto',I.shield,gd?'ok':'off',gd?[el('strong',when(gd.finished_at)),size(gd.bytes)+' · SHA-256 confirmado por Google · '+dur(gd)]:[pill('Ninguno todavía','off'),'Nada cuenta como respaldado hasta subirlo y verificarlo.']));
   const cronTxt={correcto:'correcta',error:'con error',omitido:'no se hizo',innecesario:'no hacía falta',incompleto:'incompleta'};
   g2.append(card('Próxima ejecución',I.clock,d.next_retry?'run':'',[el('strong',when(d.next_retry||d.next_run)),d.next_retry?'Reintento automático del respaldo de hoy.':'Cada día a las 02:00 (hora de Ecuador), en el servidor; reintentos a las '+d.retry_hours.map(h=>String(h).padStart(2,'0')+':00').join(' y ')+' si no quedó verificado.',cron?pill('Última programada: '+(cronTxt[cron.status]||cron.status),cron.status==='correcto'||cron.status==='innecesario'?'ok':cron.status==='omitido'||cron.status==='incompleto'?'warn':'err'):'',cron?when(cron.at)+(cron.status!=='correcto'&&cron.status!=='innecesario'&&cron.detail?' — '+cron.detail:''):'Todavía no hay ejecuciones programadas registradas.']));
+  const nx=Date.parse(d.next_retry||d.next_run||'');if(Number.isFinite(nx)){const m=Math.max(0,Math.round((nx-Date.now())/60000));g2.lastChild.querySelector('.bk-stat-body strong')?.after(el('small','Faltan '+(m>=60?Math.floor(m/60)+' h '+String(m%60).padStart(2,'0')+' min':m+' min'),'bk-countdown'));}
+  g2.append(card('Cifrado y recuperación',I.restore,vok?'ok':'warn',[el('strong',lr0?'Restauración de prueba: '+when(lr0.finished_at):'Sin restauración de prueba reciente'),'AES-256-GCM antes de subir · SHA-256 confirmado por Google','Copia local de la oficina: cada día a las 03:00'],()=>go('#bk-auditoria','h3')));
   const month=Date.now()-30*864e5,recent=runs.filter(r=>Date.parse(r.finished_at||r.started_at||r.requested_at||'')>=month);
   const count=st=>recent.filter(r=>stateOf(r)[1]===st).length,nOk=count('ok'),nWarn=count('warn'),nErr=count('err'),nRun=runs.filter(r=>r.status==='en_curso').length;
   const issues=el('ul',undefined,'bk-counters');for(const[n,t,st]of [[nOk,'Correctas','ok'],[nWarn,'Avisos','warn'],[nErr,'Errores','err'],[nRun,'En curso','run']]){const li=el('li');li.dataset.state=n?st:'off';li.append(el('strong',String(n)),el('span',t));issues.append(li);}
   g2.append(card('Pendientes, advertencias y errores',I.alert,failed?'err':incomplete||d.next_retry||d.stale?'warn':nRun?'run':'ok',[issues,'Últimos 30 días.',failed?el('p',att0.error||'El último intento falló.','bk-run-error'):'',d.next_retry?'Respaldo de hoy pendiente: reintento '+when(d.next_retry)+'.':'']));
   s2.append(g2);
-  const tl=el('div',undefined,'bk-timeline');const tlh=el('div',undefined,'bk-sub');tlh.append(el('h4','Historial de ejecuciones'),button('Ver auditoría completa',()=>{const t=body.querySelector('#bk-auditoria');if(t){t.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});t.querySelector('h3')?.focus?.();}},'secondary bk-link'));tl.append(tlh);
+  const tl=el('div',undefined,'bk-timeline');const tlh=el('div',undefined,'bk-sub');tlh.append(el('h4','Historial de ejecuciones'),button('Ver historial completo',()=>go('#bk-log','h4'),'secondary bk-link'));tl.append(tlh);
   if(!runs.length)tl.append(el('p','Todavía no hay ejecuciones registradas.','bk-empty'));
-  else{const ol=el('ol',undefined,'bk-tl');for(const r of runs.slice(0,6)){const li=el('li');li.dataset.state=stateOf(r)[1];li.append(el('span',undefined,'bk-tl-dot'),el('strong',kinds[r.kind]||r.kind),el('span',dest[r.destination]||r.destination,'bk-tl-dest'),el('time',when(r.finished_at||r.started_at||r.requested_at)),pill(stateOf(r)[0],stateOf(r)[1]),el('span',dur(r),'bk-tl-dur'));ol.append(li);}tl.append(ol);}
+  else{const ol=el('ol',undefined,'bk-tl');for(const r of runs.slice(0,4)){const li=el('li');li.dataset.state=stateOf(r)[1];li.append(el('span',undefined,'bk-tl-dot'),el('strong',kinds[r.kind]||r.kind),el('span',dest[r.destination]||r.destination,'bk-tl-dest'),el('time',when(r.finished_at||r.started_at||r.requested_at)),pill(stateOf(r)[0],stateOf(r)[1]),el('span',dur(r),'bk-tl-dur'));ol.append(li);}tl.append(ol);}
   s2.append(tl);body.append(s2);
-  // 3 · Acciones
-  const s3=section(3,'acciones','Acciones','Se ejecutan en el servidor, una a la vez. Ninguna borra respaldos anteriores ni modifica la base de producción.');
-  const actions=el('div',undefined,'bk-actions');
-  const act=(title,desc,icon,primary,fn,enabled,why)=>{const b=el('button',undefined,'bk-act'+(primary?' bk-act-main':''));b.type='button';const ic=el('span',undefined,'bk-ic');ic.append(animatedIcon(icon,{size:18}));const tx=el('span',undefined,'bk-act-text');tx.append(el('strong',title,'bk-act-label'),el('small',enabled||!why?desc:why));b.append(ic,tx);b.addEventListener('click',()=>fn(b));b.disabled=!enabled;if(!enabled&&why)b.title=why;actions.append(b);return b;};
+  // 3 · Acciones: viven en «Más opciones» del encabezado (mismas funciones y permisos de antes).
+  const act=(title,desc,icon,primary,fn,enabled,why)=>{const b=el('button',undefined,'bk-act'+(primary?' bk-act-main':''));b.type='button';const ic=el('span',undefined,'bk-ic');ic.append(animatedIcon(icon,{size:16}));const tx=el('span',undefined,'bk-act-text');tx.append(el('strong',title,'bk-act-label'),el('small',enabled||!why?desc:why));b.append(ic,tx);b.addEventListener('click',()=>{if(b.getAttribute('aria-busy')==='true')return;setMenu(false);fn(b);});b.disabled=!enabled;if(!enabled&&why)b.title=why;actions.append(b);return b;};
   const target=full||gd||(incomplete?att0:null),noTarget='Todavía no hay un respaldo en Google Drive.';
-  act('Crear respaldo completo','Base, archivos, código y configuración, cifrados y verificados.',I.run,true,b=>run('respaldo','',b),ready,d.busy?'Hay una operación en curso.':d.ready);
   act('Verificar conexión','Cuenta, espacio y carpeta, consultados ahora en Google.',I.pulse,false,b=>call(b,'Comprobando…','/api/backups/google/check',{},r=>'Conexión correcta con '+(r.backups.link.account||'Google Drive')+'.'),!!connected&&!d.busy,connected?'Hay una operación en curso.':'Conecta Google Drive primero.');
   act('Crear carpeta','Crea o comprueba la carpeta de respaldos en Drive.',I.folder,false,b=>call(b,'Creando…','/api/backups/google/folder',{},'Carpeta '+d.folder+' lista en Google Drive.'),!!connected&&!d.busy,connected?'Hay una operación en curso.':'Conecta Google Drive primero.');
   act('Verificar integridad','Descarga el último respaldo y comprueba su SHA-256 y cada archivo.',I.hash,false,b=>run('verificacion',target.file,b),ready&&!!target,target?(d.busy?'Hay una operación en curso.':d.ready):noTarget);
   act('Restauración de prueba','Restaura en un entorno aislado; producción no se toca.',I.restore,false,b=>run('restauracion',target.file,b),ready&&!!target,target?(d.busy?'Hay una operación en curso.':d.ready):noTarget);
   act('Historial y reportes','Descarga el historial completo en CSV.',I.report,false,()=>report(d),runs.length>0,'Todavía no hay operaciones registradas.');
-  s3.append(actions);if(d.ready)s3.append(el('p','Para respaldar falta: '+d.ready,'bk-note bk-note-warn'));body.append(s3);
   // 4 · Auditoría
-  const s4=section(4,'auditoria','Auditoría','Contenido, verificación SHA-256, restauración aislada y registro de cada operación.');s4.querySelector('h3').tabIndex=-1;
+  const s4=section(3,'auditoria','Auditoría','Contenido, verificación SHA-256, restauración aislada y registro de cada operación.');s4.querySelector('h3').tabIndex=-1;
   const g4=el('div',undefined,'bk-audit');
   const shown=full||(incomplete?att0:null);const ca=el('article',undefined,'bk-audit-card');ca.append(el('h4','Contenido del último respaldo'));
   if(shown&&shown.contents){const ul=el('ul',undefined,'bk-checks');const c_=shown.contents,v=shown.verify||{};const miss=(c_.faltantes||[]).join(' ');
@@ -13466,14 +13503,18 @@ async function renderBackupSettings(pane){
   else cr.append(el('p','Todavía no se ha hecho ninguna restauración de prueba. Se hace sola una vez por semana.','bk-empty'));
   g4.append(cr);s4.append(g4);
   // Registro de operaciones: fecha, hora, duración y tamaño de cada una.
-  const log=el('div',undefined,'bk-log');const lh=el('div',undefined,'bk-sub');lh.append(el('h4','Registro de operaciones'));
+  const log=el('div',undefined,'bk-log');log.id='bk-log';const lh=el('div',undefined,'bk-sub');lh.append(el('h4','Historial de operaciones'));
   const chips=el('div',undefined,'bk-chips');chips.setAttribute('role','group');chips.setAttribute('aria-label','Filtrar operaciones');
-  for(const[k,t]of [['todas','Todas'],['ok','Correctas'],['problemas','Advertencias y errores']]){const c=button(t,()=>{filter=k;expanded=false;paint(last);body.querySelector('#bk-auditoria .bk-chips [aria-pressed=true]')?.focus();},'secondary bk-chip');c.setAttribute('aria-pressed',String(filter===k));chips.append(c);}
-  lh.append(chips);log.append(lh);
-  const rows=runs.filter(r=>filter==='todas'||(filter==='ok'?stateOf(r)[1]==='ok':['warn','err'].includes(stateOf(r)[1])));
-  if(!rows.length)log.append(el('p',runs.length?'No hay operaciones con este filtro.':'Todavía no hay respaldos registrados.','bk-empty'));
+  for(const[k,t]of [['todas','Todas'],['ok','Correctas'],['problemas','Advertencias y errores']]){const c=button(t,()=>{filter=k;page=0;paint(last);body.querySelector('#bk-auditoria .bk-chips [aria-pressed=true]')?.focus();},'secondary bk-chip');c.setAttribute('aria-pressed',String(filter===k));chips.append(c);}
+  const sw=el('label',undefined,'bk-search');sw.append(animatedIcon(I.search,{size:16}));const si=el('input');si.type='search';si.value=query;si.placeholder='Buscar archivo, destino, error…';si.setAttribute('aria-label','Buscar en el historial');si.autocomplete='off';sw.append(si);
+  let tmr=0;si.addEventListener('input',()=>{clearTimeout(tmr);tmr=setTimeout(()=>{query=si.value;page=0;const pos=si.selectionStart;paint(last);const n=body.querySelector('.bk-search input');if(n){n.focus({preventScroll:true});try{n.setSelectionRange(pos,pos);}catch{}}},250);});
+  lh.append(chips,sw);log.append(lh);
+  const qn=query.trim().toLowerCase();
+  const rows=runs.filter(r=>filter==='todas'||(filter==='ok'?stateOf(r)[1]==='ok':['warn','err'].includes(stateOf(r)[1]))).filter(r=>!qn||[kinds[r.kind]||r.kind,dest[r.destination]||r.destination,stateOf(r)[0],r.file,r.error,r.trigger,when(r.finished_at||r.started_at||r.requested_at)].join(' ').toLowerCase().includes(qn));
+  const pages=Math.max(1,Math.ceil(rows.length/PAGE));if(page>=pages)page=pages-1;
+  if(!rows.length)log.append(el('p',runs.length?'No hay operaciones con este filtro o búsqueda.':'Todavía no hay respaldos registrados.','bk-empty'));
   else{const table=el('table',undefined,'bk-table');const cap=el('caption','Registro de operaciones de respaldo');cap.className='sr-only bk-sr';table.append(cap);const th=el('thead'),hr=el('tr');for(const h of ['Operación','Estado','Fecha y hora','Duración','Tamaño','Detalle'])hr.append(Object.assign(el('th',h),{scope:'col'}));th.append(hr);table.append(th);const tb=el('tbody');
-   for(const r of expanded?rows:rows.slice(0,12)){const tr=el('tr');tr.dataset.state=stateOf(r)[1];const cell=(lab,content)=>{const td=el('td');td.dataset.label=lab;if(content instanceof Node)td.append(content);else td.textContent=content;tr.append(td);return td;};
+   for(const r of rows.slice(page*PAGE,page*PAGE+PAGE)){const tr=el('tr');tr.dataset.state=stateOf(r)[1];const cell=(lab,content)=>{const td=el('td');td.dataset.label=lab;if(content instanceof Node)td.append(content);else td.textContent=content;tr.append(td);return td;};
     const op=el('div',undefined,'bk-op');op.append(el('strong',kinds[r.kind]||r.kind),el('small',(dest[r.destination]||r.destination)+(r.legacy?' · registro anterior':r.imported?' · registro de la oficina':'')+(r.trigger?' · '+({manual:'manual',programado:'programado',reintento:'reintento'}[r.trigger]||r.trigger):'')));cell('Operación',op);
     cell('Estado',pill(stateOf(r)[0],stateOf(r)[1]));cell('Fecha y hora',when(r.finished_at||r.started_at||r.requested_at));cell('Duración',dur(r));cell('Tamaño',size(r.bytes));
     const det=el('div',undefined,'bk-detail');if(r.verified&&r.verify)det.append(el('span','Verificado'+(r.verify.tables?' · '+r.verify.tables+' tablas':'')+' · '+(r.verify.clients||0)+' clientes · '+(r.verify.orders||0)+' órdenes','bk-run-ok'));
@@ -13482,7 +13523,9 @@ async function renderBackupSettings(pane){
     if(r.destination==='gdrive'&&r.kind==='respaldo'&&r.status==='correcto'&&r.file){const tools=el('div',undefined,'bk-run-tools');const v=button('Verificar',()=>run('verificacion',r.file,v),'secondary');v.setAttribute('aria-label','Verificar integridad de '+r.file);const rs=button('Restaurar prueba',()=>run('restauracion',r.file,rs),'secondary');rs.setAttribute('aria-label','Restauración de prueba de '+r.file);v.disabled=rs.disabled=!ready;tools.append(v,rs);det.append(tools);}
     if(!det.childNodes.length)det.append(el('span','—','bk-note'));cell('Detalle',det);tb.append(tr);}
    table.append(tb);const wrap=el('div',undefined,'bk-table-wrap');wrap.append(table);log.append(wrap);
-   if(rows.length>12){const more=button(expanded?'Mostrar menos':'Mostrar las '+rows.length+' operaciones',()=>{expanded=!expanded;paint(last);},'secondary bk-link');log.append(more);}}
+   if(rows.length>PAGE){const nav=el('nav',undefined,'bk-pager');nav.setAttribute('aria-label','Páginas del historial');const to=n=>{page=n;paint(last);body.querySelector('#bk-log')?.scrollIntoView({block:'start'});};
+    const prev=button('Anterior',()=>to(page-1),'secondary bk-link');prev.disabled=page===0;const next=button('Siguiente',()=>to(page+1),'secondary bk-link');next.disabled=page>=pages-1;
+    nav.append(prev,el('span','Página '+(page+1)+' de '+pages+' · '+rows.length+' operaciones'),next);log.append(nav);}}
   s4.append(log);
   const pol=el('details',undefined,'bk-more bk-policy');pol.append(el('summary','Política de respaldo y seguridad'));const facts=el('dl',undefined,'bk-facts');const fact=(k,v)=>{const row=el('div');row.append(el('dt',k),el('dd',v));facts.append(row);};
   fact('Carpeta en Google Drive',d.folder);fact('Permiso','drive.file: Órdenes Pro solo ve los archivos y carpetas que crea; nada más de tu Drive');fact('Cifrado','AES-256-GCM con clave propia antes de subir; comprimido con gzip. La clave nunca va dentro del respaldo');
@@ -13508,12 +13551,13 @@ async function renderBackupSettings(pane){
   else{const go_=button(link?'Volver a conectar Google Drive':'Conectar Google Drive',async()=>{go_.disabled=true;try{const r=await api('/api/backups/google/connect',{});location.assign(r.url);}catch(error){toast(error.message,'error');go_.disabled=false;}},'primary');go_.prepend(animatedIcon(I.drive,{size:16}));go_.disabled=!d.configured;if(!d.configured)go_.title='Primero completa el paso 1.';
    w2.append(el('p','Te llevará a Google para elegir tu cuenta y permitir el acceso. La contraseña solo se escribe en la página de Google. Se creará la carpeta '+d.folder+'.','bk-note'),go_);}
   step(2,'Conectar Google Drive',connected?'ok':d.configured?'todo':'locked',w2);
-  const w3=el('div',undefined,'bk-step-body');w3.append(el('p',gd?'Primer respaldo subido y verificado el '+when(gd.finished_at)+'.':'Pulsa «Crear respaldo completo». El sistema solo se considera protegido cuando el respaldo se sube, Google confirma su SHA-256 y se restaura aislado sin errores.','bk-note'));
+  const w3=el('div',undefined,'bk-step-body');w3.append(el('p',gd?'Primer respaldo subido y verificado el '+when(gd.finished_at)+'.':'Pulsa «Respaldar ahora». El sistema solo se considera protegido cuando el respaldo se sube, Google confirma su SHA-256 y se restaura aislado sin errores.','bk-note'));
   step(3,'Primer respaldo y verificación real',gd?'ok':connected?'todo':'locked',w3);
   body.append(wiz);
  }
- async function load(){try{paint(await api('/api/backups'));}catch(error){body.replaceChildren(el('p',error.message,'bk-empty'));}}
- const back=new URLSearchParams(routeState().params).get('gdrive');if(back==='ok')toast('Google Drive quedó conectado. Ahora pulsa «Crear respaldo completo» para el primer respaldo verificado.','success');else if(back==='error')toast('No se pudo conectar Google Drive. El motivo se mostró en la página de retorno.','error');
+ async function load(manual){const r=body.querySelector('.bk-refresh');if(r){r.disabled=true;r.setAttribute('aria-busy','true');r.querySelector('svg')?.setAttribute('data-state','loading');}
+  try{paint(await api('/api/backups'));if(manual)toast('Estado de los respaldos actualizado.','success');}catch(error){if(last){paint(last);toast(error.message,'error');}else body.replaceChildren(el('p',error.message,'bk-empty'));}}
+ const back=new URLSearchParams(routeState().params).get('gdrive');if(back==='ok')toast('Google Drive quedó conectado. Ahora pulsa «Respaldar ahora» para el primer respaldo verificado.','success');else if(back==='error')toast('No se pudo conectar Google Drive. El motivo se mostró en la página de retorno.','error');
  await load();
 }
 async function renderWhatsAppSettings(pane){

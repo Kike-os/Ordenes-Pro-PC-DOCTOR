@@ -558,16 +558,23 @@ def overview(c):
     stale = bool(drive_ok) and _hours(drive_ok) > bk.LATE_HOURS
     restore = next((item for item in items if item.get('destination') == 'gdrive' and item.get('kind') == 'restauracion' and item.get('status') in ('correcto', 'error')), None)
     last_drive = next((item for item in items if item.get('destination') == 'gdrive' and item.get('kind') == 'respaldo'), None)
+    import backup_health
     public_link = {key: link.get(key) for key in ('status', 'account', 'name', 'linked_at', 'checked_at', 'error', 'folder', 'quota')} if link else None
+    if public_link:
+        public_link['account'] = backup_health.mask_email(public_link.get('account'))   # Backup Center 5.0: cuenta parcialmente enmascarada
+        public_link['name'] = ''
     import remote_db
-    return {'configured': configured(c), 'ready': not_ready(c), 'link': public_link, 'folder': FOLDER, 'scope': SCOPE,
+    out = {'configured': configured(c), 'ready': not_ready(c), 'link': public_link, 'folder': FOLDER, 'scope': SCOPE,
             'app': {'source': config['source'], 'client_id': config['client_id'], 'saved_at': config.get('saved_at', ''), 'has_secret': True} if config else ({'source': 'panel', 'client_id': saved.get('client_id', ''), 'has_secret': False} if saved else None),
             'central': {'engine': 'Turso (libSQL), base central en la nube' if remote_db.configured() else 'SQLite local de este equipo', 'remote': remote_db.configured()},
             'last_local': local, 'last_drive': drive_ok, 'last_full': full_ok, 'last_attempt': last_drive, 'running': running, 'last_restore': restore,
             'protected': bool(drive_ok) and not stale, 'stale': stale, 'complete': bool(full_ok), 'cron': bk.get_state(c, 'backup_cron'),
             'next_run': bk.next_run().isoformat(timespec='seconds'), 'next_retry': next_retry(c), 'retry_hours': list(RETRY_HOURS),
             'busy': bk.lock_active(c), 'keep': bk.KEEP, 'runs': history[:60],
-            'redirect_uri': redirect_uri()}
+            'redirect_uri': redirect_uri(), 'office_error': bk.get_state(c, 'office_backup_error'),
+            'local_schedule': {'hour': '03:00', 'runner': 'Equipo de la oficina (systemd: ordenes-pro-respaldo.timer)', 'late_hours': backup_health.LOCAL_LATE_HOURS}}
+    out['health'] = backup_health.evaluate(out, office_error=out['office_error'])
+    return out
 
 
 def alerts(c, moment=None):
@@ -582,6 +589,19 @@ def alerts(c, moment=None):
     if age is None or age > bk.LATE_HOURS:
         out.append({'key': 'backup:late:' + moment.date().isoformat(), 'kind': 'warning', 'title': 'Respaldo de la base central atrasado',
                     'detail': ('El último respaldo correcto y verificado es del ' + good['finished_at'][:10] + '.') if good else 'Todavía no se registra ningún respaldo correcto y verificado.'})
+    # Backup Center 5.0: la copia local de la oficina se vigila por separado (antes un respaldo reciente en Drive la ocultaba).
+    try:
+        import backup_health
+        local = next((item for item in bk.runs(c) if item.get('destination') == 'equipo' and item.get('kind') == 'respaldo' and item.get('status') == 'correcto'), None)
+        legacy = bk.get_state(c, 'cloud_backup')
+        if legacy and legacy.get('ok') and (not local or (legacy.get('at') or '') > (local.get('finished_at') or '')):
+            local = bk._legacy_entry(legacy)
+        hours = backup_health.age_hours(local, moment) if local else None
+        if hours is None or hours > backup_health.LOCAL_LATE_HOURS:
+            out.append({'key': 'backup:local-late:' + moment.date().isoformat(), 'kind': 'warning', 'title': 'Copia local de la oficina desactualizada',
+                        'detail': ('La última copia local verificada es del %s (%d días). Revisa el equipo de la oficina.' % (local['finished_at'][:10], hours // 24)) if local else 'No consta ninguna copia local verificada de la oficina.'})
+    except Exception:
+        pass
     latest = next((item for item in (bk.current(row, moment) for row in bk.runs(c)) if item.get('destination') == 'gdrive' and item.get('kind') == 'respaldo' and item.get('status') in ('correcto', 'error', 'incompleto')), None)
     if latest and latest['status'] == 'error':
         out.append({'key': 'backup:failed:' + latest['id'], 'kind': 'warning', 'title': 'Falló el último respaldo en Google Drive', 'detail': (latest.get('error') or 'Error sin detalle.')[:180]})

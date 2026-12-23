@@ -43,21 +43,21 @@ class BackupPanelTests(unittest.TestCase):
             panel = page.locator('#respaldos-prueba')
             expect(panel.locator('.bk-progress')).to_be_visible()
             expect(panel.locator('.bk-progress')).to_contain_text('Subida a Google Drive')
-            expect(panel.locator('.bk-hero')).to_contain_text('Ejecutándose')
+            expect(panel.locator('.bk-health')).to_contain_text('Respaldo en curso')
             with app.connect() as c:
                 run.update(status='correcto', verified=True, complete=True, full=True, stage='', finished_at=bk.stamp(), file='ficticio.enc', bytes=1000)
                 bk.save_run(c, run)
                 bk.release_lock(c, run['id'])
             expect(panel.locator('.bk-progress')).to_be_hidden(timeout=9000)
-            expect(panel.locator('.bk-hero')).not_to_contain_text('Ejecutándose')
-            expect(panel.locator('.bk-banner')).to_contain_text('subido y verificado')
+            expect(panel.locator('.bk-health')).not_to_contain_text('Respaldo en curso')
+            expect(panel.locator('.bk-stages li', has_text='Integridad verificada')).to_have_attribute('data-state', 'ok')
             with self.subTest('interrumpido'):
                 with app.connect() as c:
                     dead = dict(bk.new_run('respaldo', 'manual', 'gdrive'), runner='servidor', stage='subida', started_at=bk.stamp(bk.now() - timedelta(minutes=20)))
                     bk.acquire_lock(c, dead['id'])
                     bk.save_run(c, dead)
                 panel.get_by_role('button', name='Actualizar el estado de los respaldos').click()
-                expect(panel.locator('.bk-hero')).to_contain_text('Error')
+                expect(panel.locator('.bk-issues')).to_contain_text('Falló el último intento')
                 expect(panel.locator('.bk-progress')).to_be_hidden()
             with self.subTest('atrasado'):
                 with app.connect() as c:
@@ -66,9 +66,8 @@ class BackupPanelTests(unittest.TestCase):
                     c.execute("DELETE FROM system_state WHERE key='backup_lock'")
                     bk.save_run(c, old)
                 panel.get_by_role('button', name='Actualizar el estado de los respaldos').click()
-                expect(panel.locator('.bk-banner')).to_contain_text('ATRASADO')
-                expect(panel.locator('.bk-banner')).to_have_attribute('data-state', 'warn')
-                expect(panel.locator('.bk-hero')).to_contain_text('Advertencia')
+                expect(panel.locator('.bk-issues')).to_contain_text('Google Drive tiene 60 horas')
+                expect(panel.locator('.bk-health')).not_to_contain_text('Protegido')
             browser.close()
 
 

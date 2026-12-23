@@ -68,11 +68,29 @@ def main():
         args.dir.mkdir(parents=True, exist_ok=True)
         with open(log, 'a', encoding='utf-8') as handle:
             handle.write(datetime.now(ECUADOR).isoformat(timespec='seconds') + ' ERROR ' + type(error).__name__ + ': ' + str(error)[:200] + '\n')
+        _report_failure(error)
         raise
     with open(log, 'a', encoding='utf-8') as handle:
         handle.write(result['at'] + ' OK ' + result['file'] + ' ' + str(result['bytes']) + ' bytes clientes=' + str(result['clients']) + ' ordenes=' + str(result['orders']) + ' sha256=' + result['sha256'] + '\n')
     os.chmod(log, 0o600)
     print(json.dumps(result, ensure_ascii=False))
+
+
+def _report_failure(error):
+    """Backup Center 5.0: el fallo de la copia de la oficina también queda en la base central, para que el panel muestre la causa real
+    (antes solo constaba en respaldos.log de este equipo y el panel seguía mostrando la última fecha correcta sin explicación).
+    Nunca incluye datos de clientes ni credenciales; si la base central no responde, no se puede informar y solo queda el registro local."""
+    try:
+        import app
+        import backup_runner
+        if not backup_runner._central():
+            return
+        with app.connect() as c:
+            c.execute("INSERT INTO system_state(key,value) VALUES ('office_backup_error',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                      (json.dumps({'at': datetime.now(ECUADOR).isoformat(timespec='seconds'), 'error': (type(error).__name__ + ': ' + str(error))[:240]}, ensure_ascii=False),))
+            c.commit()
+    except Exception:
+        pass
 
 
 if __name__ == '__main__':
