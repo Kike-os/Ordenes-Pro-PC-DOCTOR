@@ -4,6 +4,16 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.30.16 — 2026-12-23 01:18 (UTC-05:00)
+
+Customer Care Center Premium 6.0 (fase 1): Human Takeover y cierre automático en el servidor
+
+### Errores corregidos
+
+- Customer Care 6.0 (fase 1): ADI deja de responder en cuanto un asesor interviene, con nueva comprobación inmediatamente antes de cada envío (WhatsApp y chat web); la respuesta pendiente queda como sugerencia privada
+- Reapertura que respeta la atención humana, «Gracias» o emojis tras el cierre ya no reabren la conversación, y un caso nuevo no desasigna al asesor
+- Barra de cierre sin el 100 % fijo cuando el cierre está suspendido, cierres vencidos aplicados al abrir el centro, reconciliación segura de conversaciones bloqueadas y notas internas fuera del historial de la IA
+
 ## v1.30.15 — 2026-12-23 00:06 (UTC-05:00)
 
 ADI Assistant Premium 6.0 (fase 2): robot según la imagen de referencia

@@ -8,6 +8,26 @@
   },
   "releases": [
     {
+      "version": "1.30.16",
+      "date": "2026-12-23T01:18:23-05:00",
+      "type": "patch",
+      "status": "publicada",
+      "summary": "Customer Care Center Premium 6.0 (fase 1): Human Takeover y cierre automático en el servidor",
+      "changes": {
+        "features": [],
+        "improvements": [],
+        "fixes": [
+          "Customer Care 6.0 (fase 1): ADI deja de responder en cuanto un asesor interviene, con nueva comprobación inmediatamente antes de cada envío (WhatsApp y chat web); la respuesta pendiente queda como sugerencia privada",
+          "Reapertura que respeta la atención humana, «Gracias» o emojis tras el cierre ya no reabren la conversación, y un caso nuevo no desasigna al asesor",
+          "Barra de cierre sin el 100 % fijo cuando el cierre está suspendido, cierres vencidos aplicados al abrir el centro, reconciliación segura de conversaciones bloqueadas y notas internas fuera del historial de la IA"
+        ],
+        "security": [],
+        "performance": []
+      },
+      "published_by": "Kike-os",
+      "authorized_by": "Kike-os"
+    },
+    {
       "version": "1.30.15",
       "date": "2026-12-23T00:06:40-05:00",
       "type": "patch",
