@@ -6115,7 +6115,8 @@ class Handler(BaseHTTPRequestHandler):
                         prompt=past[1]['content'];past=past[2:]
                     history=[{'role':'user' if r['role']=='user' else 'assistant','content':str(r['content'])[:1500]} for r in reversed(past[:10])]
                     c.commit()  # la consulta a la IA puede tardar: no se deja abierta la transacción de la sesión
-                    now_q=reception_now();result=adi.admin_reply(c,prompt,now_q,history,user);answer=result['answer']
+                    import adi_modes;mode=adi_modes.normalize(data.get('mode'))
+                    now_q=reception_now();result=adi.admin_reply(c,prompt,now_q,history,user,mode=mode);answer=result['answer']
                     meta=adi_exec.meta(result.get('tools') or [],now_q)
                     if not meta['steps']:meta['steps']=['Revisando registros'];meta['sources']=['Órdenes y agenda (respuesta por datos)']
                     if result.get('source')=='documentacion':
@@ -6132,7 +6133,8 @@ class Handler(BaseHTTPRequestHandler):
                     c.execute('UPDATE adi_admin_conversations SET updated_at=? WHERE id=?',(stamp,conversation['id']))
                     return self.reply(200,{'answer':answer,'links':result.get('links',[]),'source':result.get('source','datos'),'live':adi.snapshot(c,reception_now()),'ai_enabled':bool(os.getenv('OPENAI_API_KEY')),
                                            'conversation':{'id':conversation['id'],'title':conversation['title']},'created_at':stamp,'message_id':mid,'user_message_id':user_mid,'prompt':prompt,
-                                           'steps':meta['steps'],'sources':meta['sources'],'consulted_at':meta['consulted_at'],'service':adi_exec.service(c,reception_now())})
+                                           'steps':meta['steps'],'sources':meta['sources'],'consulted_at':meta['consulted_at'],'service':adi_exec.service(c,reception_now()),
+                                           'mode':mode,'cards':result.get('cards') or []})
                 if path == '/api/portal/settings':
                     if user['role']!='administrador':return self.reply(403,{'error':'Solo administración configura el portal del cliente.'})
                     import client_portal

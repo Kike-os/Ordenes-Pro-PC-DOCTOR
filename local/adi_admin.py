@@ -264,7 +264,7 @@ SYSTEM = ("Eres ADI, la asistente interna de administración de PC-DOCTOR S.A. H
           "No muestres razonamientos internos.")
 
 
-def ask(c, text, now, history=(), user=None):
+def ask(c, text, now, history=(), user=None, mode=''):
     """Respuesta con IA y herramientas de solo lectura. None si la IA no está configurada o falla (se usa la respuesta por datos)."""
     import adi
     import adi_ai
@@ -284,7 +284,10 @@ def ask(c, text, now, history=(), user=None):
     if not key:
         return None
     model = os.getenv('OPENAI_MODEL', 'gpt-4.1-mini')
+    import adi_modes
     instructions = SYSTEM + ' Hoy es ' + now.strftime('%d/%m/%Y %H:%M') + ' (Ecuador).'
+    if mode:
+        instructions += adi_modes.instruction(mode)
     import adi_exec
     tools = TOOLS + [t for t in adi_exec.TOOLS if adi_exec.allowed(user, t['name'])]   # solo las que el usuario puede usar
     payload = {'model': model, 'instructions': instructions, 'input': list(history) + [{'role': 'user', 'content': text[:2000]}], 'tools': tools, 'max_output_tokens': 1100}
