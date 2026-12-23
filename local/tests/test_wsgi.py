@@ -59,6 +59,13 @@ class WSGITests(unittest.TestCase):
         self.assertTrue(model['status'].startswith('200'))
         self.assertEqual(model['headers']['Content-Type'], 'model/gltf-binary')
         self.assertEqual(model['body'][:4], b'glTF')
+        # ADI 6.0: la robot se construye en avatar.js con el motor three.js propio (adi.glb queda solo por compatibilidad).
+        robot = self.call_wsgi('/static/adi-crystal/avatar.js?v=6.0')
+        self.assertIn(b'ADI Robot', robot['body'])
+        self.assertNotIn(b'adi.glb', robot['body'])
+        engine = self.call_wsgi('/static/adi-crystal/engine.js?v=6.0')
+        self.assertTrue(engine['status'].startswith('200'))
+        self.assertIn(b'CapsuleGeometry', engine['body'])
         portrait = self.call_wsgi('/static/adi-crystal/adi.webp')
         self.assertEqual(portrait['headers']['Content-Type'], 'image/webp')
         self.assertEqual(portrait['body'][8:12], b'WEBP')

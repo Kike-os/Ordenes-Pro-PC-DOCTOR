@@ -38,7 +38,7 @@
   const portrait=el('img',undefined,'adi-crystal-still');
   portrait.alt='';portrait.decoding='async';
   portrait.onload=()=>{host.classList.add('adi-crystal-ready');host.append(portrait);};
-  portrait.src='/static/adi-crystal/adi.webp?v=5.2';
+  portrait.src='/static/adi-crystal/adi.webp?v=6.0';
  }
  let headOrb,crystalObserver,appearanceTimer,openedAt=0,lastActivity=0,lastPose='',mountTurn=0,wakingUntil=0,criticalUntil=0;
  function crystalState(now=performance.now()){
@@ -81,7 +81,7 @@
   crystalObserver=new MutationObserver(paintCrystal);
   crystalObserver.observe(root,{attributes:true,attributeFilter:['class','data-voice','data-orb','data-state']});
   scheduleCrystal();
-  import('/static/adi-crystal/avatar.js?v=5.1').then(({mount})=>{
+  import('/static/adi-crystal/avatar.js?v=6.0').then(({mount})=>{
    if(turn===mountTurn&&!panel.hidden&&prefs.motion!==false)headOrb=mount(headHost,crystalState,{interactionTarget:panel});
   }).catch(()=>{});
  }

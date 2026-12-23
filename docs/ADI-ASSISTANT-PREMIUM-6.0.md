@@ -73,5 +73,32 @@ la sesión termina a los 15 min, así que el sueño es visible unos 3 min.
 
 Corrección incluida: el avatar grande perdía el modo «soñando» al volver a dibujarse.
 
-Pendiente: fase 2 (personaje robot), 3 (Conversation Center y modos), 4 (voz con comandos, Knowledge Engine, Control Center),
-5 (validación completa y publicación con autorización).
+Fase 1 publicada en **v1.30.14** (`40bc8cb`).
+
+### Fase 2 — Personaje robot según la imagen de referencia (23/12/2026, en rama)
+
+La imagen de referencia llegó el 23/12. La robot se construye con geometría propia en `static/adi-crystal/avatar.js` (función `robot`):
+casco blanco perlado, pantalla oscura con ojos digitales rosados dibujados en una textura (abiertos con brillo, felices «^ ^», cerrados
+«‿ ‿», guiño, «> <» de error y cejas de preocupación), boca pequeña que se abre con la voz real, lazo rosado, audífonos rosados con
+diadema y micrófono, cuerpo compacto con cintura rosada y corazón «ADI», brazos con bandas rosadas y anillo luminoso flotante.
+
+| Estado | Expresión y accesorio (como en la referencia) |
+|---|---|
+| Disponible | Ojos abiertos, sonrisa |
+| Saludo | Mano levantada saludando |
+| Escuchando | Manos juntas y ondas de sonido |
+| Pensando | Mano en la barbilla y nube con engranaje que gira |
+| Procesando | Portátil rosado «ADI» y manos tecleando |
+| Hablando | Boca sincronizada con la voz |
+| Feliz / Éxito | Ojos «^ ^» |
+| Preocupada / Alerta | Cejas inclinadas, boca hacia abajo |
+| Error | Ojos «> <» |
+| Descansando / Durmiendo | Ojos entrecerrados / cerrados, «z Z Z» y almohada |
+
+- Motor: `tools/adi_crystal_engine.mjs` regenerado con three.js 0.180.0 (542 KB, antes 571 KB; ya no incluye el cargador GLB).
+  `adi.glb` y `tools/build_adi_crystal.mjs` quedan solo por compatibilidad con páginas abiertas de la versión anterior.
+- Imágenes de respaldo `adi.webp` (feliz, saludando) y `adi-sleep.webp` (dormida) regeneradas desde el modelo, 384×384 transparentes.
+- Se conservan: pausa fuera de pantalla, movimiento reducido, menos cuadros en reposo, degradación en equipos lentos y respaldo sin WebGL.
+- Hoja de estados: `docs/adi-6-estados.png`.
+
+Pendiente: fase 3 (Conversation Center y modos), 4 (voz con comandos, Knowledge Engine, Control Center), 5 (validación y publicación).

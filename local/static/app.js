@@ -9634,15 +9634,15 @@ async function renderAdminAdi(){
  // ADI Crystal Pink 3D (avatar del encabezado con motor 3D) + avatar grande de la bienvenida con la misma imagen del personaje aprobado.
  let heroLive=null;
  const heroAvatar=()=>{const o=el('span',undefined,'ai-orb ax-orb ax-orb-hero adi-crystal-ready');o.dataset.state=presence;if(orb.dataset.dream==='1')o.dataset.dream='1';o.setAttribute('aria-hidden','true');
-  const img=el('img',undefined,'adi-crystal-still');img.alt='';img.decoding='async';img.src='/static/adi-crystal/adi.webp?v=5.2';
-  const nap=el('img',undefined,'adi-crystal-still adi-crystal-nap');nap.alt='';nap.decoding='async';nap.loading='lazy';nap.src='/static/adi-crystal/adi-sleep.webp?v=5.2';const cup=el('span',undefined,'ax-cup'),pillow=el('span',undefined,'ax-pillow'),dreams=el('span',undefined,'ax-dreams');cup.append(systemIcon('M17 8h1a4 4 0 0 1 0 8h-1 M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4z M6 2v2 M10 2v2 M14 2v2'));
+  const img=el('img',undefined,'adi-crystal-still');img.alt='';img.decoding='async';img.src='/static/adi-crystal/adi.webp?v=6.0';
+  const nap=el('img',undefined,'adi-crystal-still adi-crystal-nap');nap.alt='';nap.decoding='async';nap.loading='lazy';nap.src='/static/adi-crystal/adi-sleep.webp?v=6.0';const cup=el('span',undefined,'ax-cup'),pillow=el('span',undefined,'ax-pillow'),dreams=el('span',undefined,'ax-dreams');cup.append(systemIcon('M17 8h1a4 4 0 0 1 0 8h-1 M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4z M6 2v2 M10 2v2 M14 2v2'));
   for(const g of ['★','♥','★'])dreams.append(el('i',g));o.append(pillow,img,nap,el('span','Zzz','ax-dream'),cup,dreams);return o;};
  const head=el('header',undefined,'ax-head'),idBox=el('div',undefined,'ax-id'),orb=el('span',undefined,'ai-orb ax-orb');orb.dataset.state='idle';orb.setAttribute('aria-hidden','true');
  const face=el('span',undefined,'ax-face');
  face.append(el('span',undefined,'ax-eye'),el('span',undefined,'ax-eye'),el('span',undefined,'ax-mouth'));
  orb.append(face,el('i'),el('i'));
  const portrait=el('img',undefined,'adi-crystal-still');portrait.alt='';portrait.decoding='async';
- portrait.onload=()=>{orb.classList.add('adi-crystal-ready');orb.append(portrait);};portrait.src='/static/adi-crystal/adi.webp?v=5.2';
+ portrait.onload=()=>{orb.classList.add('adi-crystal-ready');orb.append(portrait);};portrait.src='/static/adi-crystal/adi.webp?v=6.0';
  const names=el('div',undefined,'ax-names'),eyebrow=el('small','PC-DOCTOR S.A.','ax-eyebrow'),chatTitle=el('h2','ADI · Asistente inteligente');chatTitle.title='ADI Assistant Premium 5.0';names.append(eyebrow,chatTitle);idBox.append(orb,names);
  const pills=el('div',undefined,'ax-pills'),servicePill=el('span','Comprobando…','ax-pill'),connPill=el('span','Conectando…','ax-pill ax-conn'),safePill=el('span',undefined,'ax-pill ax-safe');servicePill.dataset.level='gris';servicePill.setAttribute('role','status');
  safePill.append(systemIcon(axI.shield),el('span','Solo lectura'));safePill.title='ADI consulta y recomienda. No modifica órdenes, pagos, facturas, mensajes ni configuración.';pills.append(servicePill,connPill,safePill);names.append(pills);
@@ -9651,7 +9651,7 @@ async function renderAdminAdi(){
  const prefsButton=iconBtn('Preferencias de sonido y voz',ic.gear,()=>{panel.hidden=!panel.hidden;prefsButton.setAttribute('aria-expanded',String(!panel.hidden));}),fullBtn=iconBtn('Pantalla completa (ADI Executive Workspace)',axI.full,()=>toggleFull());
  sideBtn.setAttribute('aria-controls','ax-side');railBtn.setAttribute('aria-controls','ax-rail');railBtn.setAttribute('aria-expanded','false');prefsButton.setAttribute('aria-expanded','false');fullBtn.setAttribute('aria-pressed','false');
  tools.append(sideBtn,railBtn,prefsButton,fullBtn);head.append(idBox,tools);
- const presenceEvents=new AbortController(),state=el('span','Disponible','ax-presence');state.setAttribute('role','status');const presLine=el('span',undefined,'ax-presline');presLine.append(state,el('small','Living Intelligence 5.0','ax-edition'));names.append(presLine);
+ const presenceEvents=new AbortController(),state=el('span','Disponible','ax-presence');state.setAttribute('role','status');const presLine=el('span',undefined,'ax-presline');presLine.append(state,el('small','Living Intelligence 6.0','ax-edition'));names.append(presLine);
  const labels={idle:'Disponible',listening:'Escuchando',consulting:'Pensando',speaking:'Hablando',working:'Procesando',alert:'Alerta',offline:'Sin conexión',rest:'Descansando',tired:'Cansada',sleep:'Durmiendo',dream:'Soñando',waking:'Despertando',happy:'Feliz',greeting:'Saludando',excited:'Celebrando',error:'Error',success:'Éxito',concern:'Preocupada',surprise:'Sorprendida'};
  // ADI 6.0 · 16 estados oficiales. Cada uno nace de un evento real (micrófono activo, consulta en curso, voz sonando, operación, alertas, conexión).
  const ADI_STATES={idle:'IDLE',greeting:'GREETING',listening:'LISTENING',consulting:'THINKING',working:'PROCESSING',speaking:'SPEAKING',happy:'HAPPY',excited:'HAPPY',success:'SUCCESS',concern:'CONCERNED',surprise:'CONCERNED',alert:'ALERT',rest:'RESTING',tired:'RESTING',sleep:'SLEEPING',waking:'WAKING',offline:'OFFLINE',error:'ERROR'};
@@ -9769,7 +9769,7 @@ async function renderAdminAdi(){
  const insightBox=el('section',undefined,'ax-insights'),insightHead=el('header'),insightList=el('div',undefined,'ax-insight-list');const insightsStatus=el('small','','ax-muted');insightsStatus.setAttribute('role','status');insightHead.append(el('h3','Centro de alertas'),insightsStatus);insightBox.append(insightHead,insightList);for(let n=0;n<3;n++)insightList.append(el('div',undefined,'ax-insight ax-skeleton'));rail.append(ops,insightBox);
  const actBox=el('section',undefined,'ax-activity'),actHead=el('header'),actBody=el('div',undefined,'ax-activity-body'),actPic=el('span',undefined,'ax-activity-pic'),actImg=el('img'),actText=el('div',undefined,'ax-activity-text');
  actImg.alt='';actImg.decoding='async';actImg.loading='lazy';actPic.append(actImg);actHead.append(el('h3','Actividad de ADI'));actBody.append(actPic,actText);actBox.append(actHead,actBody);actBox.setAttribute('aria-live','polite');
- paintActivity=()=>{const resting=RESTING.has(presence);actBox.dataset.state=presence;const src='/static/adi-crystal/'+(presence==='sleep'?'adi-sleep':'adi')+'.webp?v=5.2';if(actImg.getAttribute('src')!==src)actImg.src=src;
+ paintActivity=()=>{const resting=RESTING.has(presence);actBox.dataset.state=presence;const src='/static/adi-crystal/'+(presence==='sleep'?'adi-sleep':'adi')+'.webp?v=6.0';if(actImg.getAttribute('src')!==src)actImg.src=src;
   actText.replaceChildren(el('strong',resting?'Modo descanso automático':labels[presence]||'Disponible'),el('small',resting?'El monitoreo continúa activo.':'Monitoreo activo · datos reales cada 30 s','ax-muted'));};
  paintActivity();
  const intBox=el('section',undefined,'ax-integrations'),intHead=el('header'),intList=el('ul',undefined,'ax-int-list');intHead.append(el('h3','Estado operativo'),el('small','Última comprobación registrada','ax-muted'));intBox.append(intHead,intList);

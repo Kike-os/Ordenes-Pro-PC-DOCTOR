@@ -15,6 +15,7 @@ const poses = {
   happy:      [0.92, 0, 0.30, 0, 0.06, 0.06],
   greeting:   [0.86, 0, 0.62, 0, 0, 0.12],
   excited:    [1, 0, 0.85, 0, 0, 0.15],
+  portrait:   [0.95, 0, 0.3, 0, 0, 0.05],   // retrato fijo (imagen de respaldo): feliz y saludando
   alert:      [0, 0.70, 0.62, 0.40, 0, -0.04],
   offline:    [0.10, 0.10, 0, 0, 0.42, -0.10]
 };
@@ -62,17 +63,6 @@ function particles(T, vertices, size, foreground = false) {
   const points = new T.Points(geometry, material);
   points.renderOrder = 3;
   return points;
-}
-
-function starlight(T) {
-  const dots = [];
-  for (let i = 0; i < 134; i++) {
-    const angle = i * 2.39996, r = Math.sqrt((i + 0.5) / 134) * 1.02;
-    const x = Math.cos(angle) * r, y = Math.sin(angle) * r * 0.96;
-    if (Math.hypot(Math.abs(x) - 0.34, y - 0.13) < 0.29 || Math.hypot(x * 1.5, y + 0.23) < 0.18) continue;
-    dots.push(x, y, Math.sqrt(Math.max(0, 1 - r * r)) * 0.83);
-  }
-  return particles(T, dots, 2.7, true);
 }
 
 function dreamscape(T) {
@@ -144,24 +134,173 @@ function glow(T) {
   return mesh;
 }
 
-function tuneGlass(shell) {
-  shell.material.onBeforeCompile = shader => {
-    shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
-      float fresnel = pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 2.5);
-      float angle = atan(normal.y, normal.x);
-      float coolArc = pow(max(0.0, cos(angle - 2.82)), 18.0)
-                    + pow(max(0.0, cos(angle + 0.77)), 22.0);
-      float warmArc = pow(max(0.0, cos(angle - 1.97)), 31.0)
-                    + pow(max(0.0, cos(angle + 1.49)), 22.0);
-      float violetArc = pow(max(0.0, cos(angle - 0.69)), 35.0);
-      vec3 rim = vec3(0.018, 0.034, 0.155)
-               + coolArc * vec3(0.11, 0.88, 1.55)
-               + warmArc * vec3(1.65, 0.32, 0.59)
-               + violetArc * vec3(0.96, 0.20, 1.35);
-      outgoingLight = mix(outgoingLight, rim, fresnel * 0.91);
-      #include <opaque_fragment>
-    `);
+// ── ADI Assistant Premium 6.0 · robot femenina según la imagen de referencia aprobada (22/12/2026): casco blanco perlado,
+// pantalla oscura con ojos digitales rosados, lazo y audífonos rosados con micrófono, cuerpo compacto con corazón «ADI»,
+// brazos pequeños con bandas rosadas y anillo luminoso. Geometría propia (sin fotografías ni personajes de terceros).
+const PINK = 0xff3d9e, PINK_SOFT = 0xff8cc6, PEARL = 0xf6f0f7, INK = 0x15101c;
+
+function canvasTexture(T, width, height) {
+  const canvas = document.createElement('canvas');
+  canvas.width = width; canvas.height = height;
+  const texture = new T.CanvasTexture(canvas);
+  texture.colorSpace = T.SRGBColorSpace;
+  return {canvas, ctx: canvas.getContext('2d'), texture};
+}
+
+function heartShape(T, size) {
+  const s = new T.Shape(), k = size;
+  s.moveTo(0, -0.9 * k);
+  s.bezierCurveTo(-0.15 * k, -0.62 * k, -1.0 * k, -0.25 * k, -1.0 * k, 0.28 * k);
+  s.bezierCurveTo(-1.0 * k, 0.78 * k, -0.42 * k, 0.98 * k, 0, 0.55 * k);
+  s.bezierCurveTo(0.42 * k, 0.98 * k, 1.0 * k, 0.78 * k, 1.0 * k, 0.28 * k);
+  s.bezierCurveTo(1.0 * k, -0.25 * k, 0.15 * k, -0.62 * k, 0, -0.9 * k);
+  return s;
+}
+
+function label(T, text, width, height, {color = '#ffffff', font = 'bold 74px Inter, Segoe UI, Arial, sans-serif', glow = '#ff3d9e'} = {}) {
+  const art = canvasTexture(T, width, height), c = art.ctx;
+  c.font = font; c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.shadowColor = glow; c.shadowBlur = 14; c.fillStyle = color;
+  c.fillText(text, width / 2, height / 2 + 4);
+  art.texture.needsUpdate = true;
+  return art;
+}
+
+function robot(T) {
+  const model = new T.Group();
+  model.name = 'ADI Robot';
+  const pearl = new T.MeshPhysicalMaterial({color: PEARL, roughness: 0.3, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.18,
+    sheen: 0.55, sheenColor: new T.Color(0xffc4e4), sheenRoughness: 0.5});
+  const pink = new T.MeshPhysicalMaterial({color: PINK, roughness: 0.32, clearcoat: 0.8, clearcoatRoughness: 0.2,
+    emissive: new T.Color(0xff2d95), emissiveIntensity: 0.18});
+  const ink = new T.MeshPhysicalMaterial({color: INK, roughness: 0.12, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0.04});
+  const graphite = new T.MeshStandardMaterial({color: 0x2b2533, roughness: 0.45, metalness: 0.35});
+  const neon = new T.MeshBasicMaterial({color: PINK_SOFT, toneMapped: false});
+  const add = (parent, geometry, material, position = [0, 0, 0], rotation = [0, 0, 0], scale = [1, 1, 1]) => {
+    const mesh = new T.Mesh(geometry, material);
+    mesh.position.set(...position); mesh.rotation.set(...rotation); mesh.scale.set(...scale);
+    parent.add(mesh);
+    return mesh;
   };
+
+  // Base flotante: anillo luminoso y halo.
+  const base = new T.Group(); base.position.y = -1.42; model.add(base);
+  add(base, new T.TorusGeometry(0.66, 0.035, 12, 72), neon, [0, 0, 0], [Math.PI / 2, 0, 0]);
+  add(base, new T.TorusGeometry(0.46, 0.018, 10, 64), neon, [0, 0, 0], [Math.PI / 2, 0, 0]);
+  const halo = add(base, new T.CircleGeometry(0.72, 48), new T.MeshBasicMaterial({color: PINK, transparent: true, opacity: 0.18, toneMapped: false, depthWrite: false}), [0, 0.002, 0], [-Math.PI / 2, 0, 0]);
+
+  // Cuerpo compacto (perfil torneado) con cintura rosada.
+  const body = new T.Group(); body.position.y = -0.62; model.add(body);
+  const profile = [[0, -0.5], [0.3, -0.47], [0.43, -0.32], [0.47, -0.08], [0.43, 0.18], [0.33, 0.36], [0.2, 0.45], [0, 0.47]].map(([x, y]) => new T.Vector2(x, y));
+  add(body, new T.LatheGeometry(profile, 48), pearl);
+  add(body, new T.TorusGeometry(0.455, 0.03, 10, 56), pink, [0, -0.2, 0], [Math.PI / 2, 0, 0]);
+  // Corazón «ADI» en el pecho.
+  const heart = new T.Group(); heart.position.set(0, 0.03, 0.43); body.add(heart);
+  add(heart, new T.ExtrudeGeometry(heartShape(T, 0.2), {depth: 0.06, bevelEnabled: true, bevelSize: 0.022, bevelThickness: 0.022, bevelSegments: 4, curveSegments: 24}), pink, [0, 0, -0.04]);
+  const adiText = label(T, 'ADI', 256, 128, {font: '900 100px Inter, Segoe UI, Arial, sans-serif'});
+  add(heart, new T.PlaneGeometry(0.34, 0.17), new T.MeshBasicMaterial({map: adiText.texture, transparent: true, toneMapped: false, depthWrite: false}), [0, 0.01, 0.05]);
+
+  // Brazos pequeños con banda rosada; pivotan desde el hombro.
+  const arm = side => {
+    const pivot = new T.Group(); pivot.position.set(0.41 * side, -0.33, 0.04); model.add(pivot);
+    const limb = add(pivot, new T.CapsuleGeometry(0.09, 0.24, 6, 16), pearl, [0.1 * side, -0.17, 0], [0, 0, 0.5 * side]);
+    add(limb, new T.TorusGeometry(0.088, 0.026, 8, 28), pink, [0, -0.02, 0], [Math.PI / 2, 0, 0]);
+    add(limb, new T.SphereGeometry(0.105, 20, 14), pearl, [0, -0.22, 0]);
+    return pivot;
+  };
+  const armLeft = arm(-1), armRight = arm(1);
+
+  // Cuello rosado y cabeza con casco.
+  add(model, new T.CylinderGeometry(0.16, 0.2, 0.1, 28), pink, [0, -0.1, 0]);
+  const head = new T.Group(); head.position.y = 0.42; model.add(head);
+  add(head, new T.SphereGeometry(0.8, 48, 36), pearl, [0, 0, 0], [0, 0, 0], [1.08, 0.86, 0.92]);
+  add(head, new T.CapsuleGeometry(0.06, 0.2, 6, 16), pink, [0, 0.66, 0.24], [0, 0, Math.PI / 2], [1, 1, 0.6]); // franja de la frente
+  // Pantalla oscura brillante y cara digital.
+  add(head, new T.SphereGeometry(0.62, 48, 32), ink, [0, -0.04, 0.3], [0, 0, 0], [1.08, 0.76, 0.86]);
+  const face = canvasTexture(T, 320, 200);
+  const faceMesh = add(head, new T.PlaneGeometry(0.98, 0.61), new T.MeshBasicMaterial({map: face.texture, transparent: true, toneMapped: false, depthWrite: false}), [0, -0.04, 0.85]);
+  faceMesh.renderOrder = 2;
+  // Audífonos: diadema gris y auriculares rosados con aro blanco; micrófono en el lado izquierdo.
+  add(head, new T.TorusGeometry(0.9, 0.045, 12, 60, Math.PI), graphite, [0, 0, -0.02], [0, 0, 0], [1, 0.86, 1]);
+  for (const side of [-1, 1]) {
+    const cup = add(head, new T.CylinderGeometry(0.23, 0.23, 0.17, 36), pink, [0.88 * side, -0.02, 0], [0, 0, Math.PI / 2]);
+    add(cup, new T.TorusGeometry(0.2, 0.035, 10, 40), pearl, [0, 0.09 * side, 0], [Math.PI / 2, 0, 0]);
+  }
+  const micCurve = new T.CatmullRomCurve3([[-0.95, -0.12, 0.1], [-0.9, -0.42, 0.38], [-0.62, -0.58, 0.62], [-0.36, -0.55, 0.72]].map(p => new T.Vector3(...p)));
+  add(head, new T.TubeGeometry(micCurve, 24, 0.022, 8, false), graphite);
+  add(head, new T.SphereGeometry(0.05, 16, 12), graphite, [-0.36, -0.55, 0.72]);
+  // Lazo rosado sobre la cabeza.
+  const bow = new T.Group(); bow.position.set(-0.18, 0.72, 0.12); bow.rotation.set(0.25, 0, 0.22); head.add(bow);
+  for (const side of [-1, 1]) add(bow, new T.SphereGeometry(0.2, 24, 18), pink, [0.2 * side, 0.02, 0], [0, 0, 0.5 * side], [1.25, 0.72, 0.5]);
+  add(bow, new T.SphereGeometry(0.085, 18, 14), pink, [0, 0, 0.03]);
+
+  // Accesorios de estado (como en la referencia): ondas al escuchar, nube con engranaje al pensar, portátil al procesar, Zzz y almohada al dormir.
+  const props = {};
+  const waves = new T.Group(); waves.position.set(1.32, 0.42, 0.1); model.add(waves); props.waves = waves;
+  for (let i = 0; i < 5; i++) add(waves, new T.BoxGeometry(0.035, 0.3, 0.035), neon, [(i - 2) * 0.07, 0, 0]);
+  const thought = new T.Group(); thought.position.set(0.92, 1.18, 0.2); model.add(thought); props.thought = thought;
+  const cloud = new T.MeshPhysicalMaterial({color: 0xffffff, roughness: 0.5, clearcoat: 0.4});
+  add(thought, new T.SphereGeometry(0.05, 12, 10), cloud, [-0.38, -0.36, 0]);
+  add(thought, new T.SphereGeometry(0.08, 14, 10), cloud, [-0.25, -0.22, 0]);
+  for (const [x, y, r] of [[0, 0, 0.2], [0.16, 0.05, 0.16], [-0.15, 0.04, 0.15], [0.05, 0.14, 0.15]]) add(thought, new T.SphereGeometry(r, 20, 14), cloud, [x, y, -0.05]);
+  // Engranaje 3D rosado dentro de la nube (gira mientras piensa).
+  const gear = new T.Group(); gear.position.set(0, 0.04, 0.22); thought.add(gear); props.gear = gear;
+  add(gear, new T.TorusGeometry(0.075, 0.03, 10, 28), pink);
+  for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; add(gear, new T.BoxGeometry(0.045, 0.05, 0.04), pink, [Math.cos(a) * 0.11, Math.sin(a) * 0.11, 0], [0, 0, a]); }
+  const laptop = new T.Group(); laptop.position.set(0, -0.98, 0.72); model.add(laptop); props.laptop = laptop;
+  const shellPink = new T.MeshStandardMaterial({color: 0xff3d9e, roughness: 0.55, metalness: 0.05, emissive: new T.Color(0xc2186b), emissiveIntensity: 0.2});
+  add(laptop, new T.BoxGeometry(0.7, 0.035, 0.42), shellPink);
+  const screen = add(laptop, new T.BoxGeometry(0.66, 0.36, 0.03), shellPink, [0, 0.17, -0.16], [-0.22, 0, 0]);
+  const laptopLogo = label(T, 'ADI', 256, 128);
+  add(screen, new T.PlaneGeometry(0.26, 0.13), new T.MeshBasicMaterial({map: laptopLogo.texture, transparent: true, toneMapped: false, depthWrite: false}), [0, 0, 0.017]);
+  const sleepy = label(T, 'z Z Z', 256, 128, {color: '#ff8cc6', font: '900 84px Inter, Segoe UI, Arial, sans-serif'});
+  props.zzz = add(model, new T.PlaneGeometry(0.86, 0.43), new T.MeshBasicMaterial({map: sleepy.texture, transparent: true, toneMapped: false, depthWrite: false}), [0.95, 1.15, 0.3], [0, 0, 0.18]);
+  props.pillow = add(model, new T.SphereGeometry(0.5, 32, 20), new T.MeshPhysicalMaterial({color: 0xff4fa8, roughness: 0.6, sheen: 1, sheenColor: new T.Color(0xffb3d9)}), [0.62, -1.02, -0.32], [0, 0, 0.2], [1.35, 0.42, 0.85]);
+  for (const [name, prop] of Object.entries(props)) if (name !== "gear") prop.visible = false;   // el engranaje vive dentro de la nube
+
+  model.scale.setScalar(0.88);
+  return {model, head, body, bow, armLeft, armRight, base, halo, face, props};
+}
+
+// Cara digital: ojos rosados luminosos dibujados en la pantalla según la expresión (abiertos, felices, cerrados, guiño, preocupados, error).
+function paintFace(face, {open, happy, worried, error, gazeX, gazeY, winkLeft, winkRight, mouth, smile, focus}) {
+  const {canvas, ctx: c, texture} = face, W = canvas.width, H = canvas.height;
+  c.clearRect(0, 0, W, H);
+  c.lineCap = 'round'; c.lineJoin = 'round';
+  c.shadowColor = '#ff3d9e'; c.shadowBlur = 16;
+  const color = error ? '#ff5c7a' : '#ff6fb8';
+  c.strokeStyle = color; c.fillStyle = color;
+  const ex = 80, ey = H * 0.44 + gazeY * -10 - focus * 8, dx = gazeX * 12;
+  for (const side of [-1, 1]) {
+    const x = W / 2 + side * ex + dx, wink = side < 0 ? winkLeft : winkRight;
+    const openness = Math.max(0, open * (1 - wink));
+    c.lineWidth = 15;
+    if (error) {                                                  // ojos «> <»
+      c.beginPath(); c.moveTo(x - 22 * side, ey - 22); c.lineTo(x + 16 * side, ey); c.lineTo(x - 22 * side, ey + 22); c.stroke();
+    } else if (happy > 0.55 || wink > 0.55) {                    // ojos felices «^ ^»
+      c.beginPath(); c.arc(x, ey + 16, 34, Math.PI * 1.12, Math.PI * 1.88); c.stroke();
+    } else if (openness < 0.18) {                                // ojos cerrados (descanso y sueño) «‿ ‿»
+      c.beginPath(); c.arc(x, ey - 18, 34, Math.PI * 0.15, Math.PI * 0.85); c.stroke();
+    } else {                                                      // ojos abiertos con brillo
+      c.beginPath(); c.ellipse(x, ey, 28, 38 * openness, 0, 0, Math.PI * 2); c.fill();
+      c.shadowBlur = 0; c.fillStyle = '#fff4fa';
+      c.beginPath(); c.arc(x - 9 + dx * 0.2, ey - 13 * openness, 8.5 * Math.min(1, openness + 0.2), 0, Math.PI * 2); c.fill();
+      c.fillStyle = color; c.shadowBlur = 16;
+      if (worried > 0.35) {                                       // cejas preocupadas
+        c.lineWidth = 7; c.beginPath(); c.moveTo(x - 20, ey - 44 + side * 8); c.lineTo(x + 20, ey - 44 - side * 8); c.stroke();
+      }
+    }
+  }
+  // Mejillas
+  c.shadowBlur = 0; c.fillStyle = 'rgba(255,111,184,.35)';
+  for (const side of [-1, 1]) { c.beginPath(); c.ellipse(W / 2 + side * 112, ey + 34, 17, 8, 0, 0, Math.PI * 2); c.fill(); }
+  // Boca pequeña: sonrisa en calma; se abre con la voz real al hablar.
+  c.shadowBlur = 12; c.strokeStyle = color; c.fillStyle = color; c.lineWidth = 7;
+  const my = ey + 52;
+  if (mouth > 0.08) { c.beginPath(); c.ellipse(W / 2, my, 12 + mouth * 6, 4 + mouth * 13, 0, 0, Math.PI * 2); c.fill(); }
+  else if (worried > 0.35 || error) { c.beginPath(); c.arc(W / 2, my + 12, 14, Math.PI * 1.2, Math.PI * 1.8); c.stroke(); }
+  else if (smile > 0.3) { c.beginPath(); c.arc(W / 2, my - 8, 13, Math.PI * 0.2, Math.PI * 0.8); c.stroke(); }
+  texture.needsUpdate = true;
 }
 
 function release(tree) {
@@ -172,7 +311,7 @@ function release(tree) {
 }
 
 async function createScene(canvas, gl, signal, width = 0) {
-  const T = await import('./engine.js?v=5.0');
+  const T = await import('./engine.js?v=6.0');
   if (signal.aborted) return null;
   const renderer = new T.WebGLRenderer({canvas, context: gl, alpha: true, antialias: true});
   const scene = new T.Scene();
@@ -197,20 +336,13 @@ async function createScene(canvas, gl, signal, width = 0) {
     const fill = new T.DirectionalLight(0xff61c3, 2.1);
     fill.position.set(2, -3, -1);
     scene.add(key, rim, fill);
-    const response = await fetch(new URL('./adi.glb?v=5.2', import.meta.url), {signal});
-    if (!response.ok) throw new Error('ADI GLB');
-    const asset = await new T.GLTFLoader().parseAsync(await response.arrayBuffer(), '');
-    scene.add(asset.scene);
     if (signal.aborted) throw new Error('ADI detached');
     const camera = new T.PerspectiveCamera(36, 1, 0.1, 30);
-    camera.position.set(0, 0, 5.02);
+    camera.position.set(0, 0.02, 5.02);
     const haze = glow(T), dream = dreamscape(T);
-    const model = asset.scene.children[0];
-    tuneGlass(model.getObjectByName('Shell'));
-    const glitter = starlight(T);
-    model.add(glitter);
-    scene.add(haze, dream);
-    return {renderer, scene, camera, model, haze, dream, glitter,
+    const parts = robot(T), model = parts.model;
+    scene.add(model, haze, dream);
+    return {renderer, scene, camera, model, haze, dream, parts,
       dispose() { release(scene); environment.dispose(); renderer.dispose(); }};
   } catch (error) {
     release(scene);
@@ -270,7 +402,7 @@ export function mount(host, read, {allowSoftware = false, interactionTarget = ho
   function draw(now) {
     frame = 0;
     if (!ready() || !structure) return;
-    const {renderer, scene, camera, model, haze, dream, glitter, eyes, brows, mouth} = structure;
+    const {renderer, scene, camera, model, haze, dream, parts} = structure;
     const {state, voice, dreaming = false, winks = true} = read(now);
     const interval = now - last;
     const elapsed = Math.min(100, last ? interval : 16.7);
@@ -302,33 +434,51 @@ export function mount(host, read, {allowSoftware = false, interactionTarget = ho
     mouthOpen += ((state === 'speaking' ? clamp(voice || 0) : state === 'surprise' ? 0.55 : state === 'excited' ? 0.5 : state === 'greeting' ? 0.32 : ['idle', 'success', 'waking', 'happy'].includes(state) ? 0.2 : yawn) - mouthOpen) * (1 - Math.exp(-elapsed / 39));
     // Respiración simulada: más lenta y profunda al dormir.
     const breath = 1 + Math.sin(now / (sleeping ? 2600 : subdued ? 2000 : 1600)) * (sleeping ? 0.012 : 0.007);
-    model.scale.setScalar(breath);
+    model.scale.setScalar(0.88 * breath);
 
-    model.rotation.set(gazeY * -0.05, gazeX * 0.13, tilt);
-    model.position.y += ((subdued ? -0.06 : 0) - model.position.y) * easing;
-    for (const [side, {eye, sclera, gaze, socket, lashes}] of eyes.entries()) {
-      const close = clamp(Math.max(closeBoth, side === winkSide ? wink : 0));
-      eye.scale.y = 1 - close * 0.54;
-      morph(sclera, 'Blink', close);
-      morph(socket, 'Blink', close);
-      for (const lash of lashes) morph(lash, 'Blink', close);
-      sclera.visible = close < 0.89;
-      gaze.visible = close < 0.78;
-      gaze.position.set(gazeX * 0.051, gazeY * 0.041, 0);
-    }
-    for (const brow of brows) {
-      morph(brow, 'Raise', raised);
-      morph(brow, 'Furrow', focus);
-    }
-    morph(mouth, 'Smile', smile * (1 - mouthOpen * 0.55));
-    morph(mouth, 'Frown', concern);
-    morph(mouth, 'Open', mouthOpen);
+    model.rotation.set(gazeY * -0.04, gazeX * 0.22, tilt * 0.5);
+    // Flotación suave sobre el anillo (más baja y lenta en descanso).
+    const float = subdued ? -0.05 : Math.sin(now / 900) * 0.035;
+    model.position.y += (float - model.position.y) * easing;
+    parts.base.position.y = -1.42 - model.position.y / 0.88;
+    parts.halo.material.opacity = 0.12 + (subdued ? 0 : 0.06 + Math.sin(now / 700) * 0.04);
+    parts.head.rotation.set(gazeY * -0.06 + (state === 'consulting' ? -0.1 : 0), gazeX * 0.1, tilt * 0.6 + (state === 'consulting' ? 0.12 : 0));
+    // Cara digital: se redibuja solo cuando cambia la expresión (evita subir la textura en cada cuadro).
+    const winkL = winkSide === 0 ? wink : 0, winkR = winkSide === 1 ? wink : 0;
+    const look = {open: 1 - closeBoth, happy: Math.max(0, smile - 0.55) * 2.2 * (1 - mouthOpen), worried: concern, error: state === 'error',
+      gazeX: subdued ? 0 : gazeX, gazeY: subdued ? 0 : gazeY, winkLeft: winkL, winkRight: winkR, mouth: state === 'speaking' ? mouthOpen : state === 'surprise' || state === 'excited' ? mouthOpen : 0,
+      smile, focus: state === 'consulting' ? 1 : 0};
+    const key = Object.values(look).map(v => typeof v === 'number' ? Math.round(v * 20) : v).join('|');
+    if (key !== structure.faceKey) { structure.faceKey = key; paintFace(parts.face, look); }
+    // Brazos [elevación izq., elevación der., adelante izq., adelante der.] (positivo = hacia fuera / hacia delante):
+    // saludo, mano en la barbilla al pensar, manos juntas al escuchar y «teclear» al procesar.
+    const wave = state === 'greeting' || state === 'excited' ? Math.sin(now / 150) * 0.35 : 0;
+    const typing = state === 'working' ? Math.sin(now / 90) * 0.12 : 0;
+    const arms = {
+      greeting: [0.3, 1.75 + wave, 0, 0.35], portrait: [0.3, 1.85, 0, 0.35], excited: [1.7 + wave, 1.7 - wave, 0, 0], happy: [0.38, 0.38, 0, 0], success: [0.2, 1.8, 0, 0.3],
+      listening: [-0.45, -0.45, 1.1, 1.1], consulting: [-0.55, 0.22, 1.9, 0], working: [-0.25, -0.25, 0.85 + typing, 0.85 - typing],
+      speaking: [0.3, 0.5, 0, 0.25], concern: [0.55, 0.55, 0.3, 0.3], error: [0.6, 0.6, 0.35, 0.35], alert: [0.55, 0.55, 0.3, 0.3]
+    }[state] || (subdued ? [0.06, 0.06, 0, 0] : [0.2, 0.2, 0, 0]);
+    const {armLeft, armRight} = parts;
+    armLeft.rotation.z += (-arms[0] - armLeft.rotation.z) * easing;
+    armRight.rotation.z += (arms[1] - armRight.rotation.z) * easing;
+    armLeft.rotation.x += (-arms[2] - armLeft.rotation.x) * easing;
+    armRight.rotation.x += (-arms[3] - armRight.rotation.x) * easing;
+    // Accesorios de estado.
+    const {waves, thought, gear, laptop, zzz, pillow} = parts.props;
+    waves.visible = state === 'listening';
+    if (waves.visible) waves.children.forEach((bar, i) => { bar.scale.y = 0.35 + Math.abs(Math.sin(now / 160 + i * 0.9)) * 0.9; });
+    thought.visible = state === 'consulting';
+    if (thought.visible) { gear.rotation.z = -now / 600; thought.position.y = 1.18 + Math.sin(now / 500) * 0.03; }
+    laptop.visible = state === 'working';
+    zzz.visible = sleeping;
+    if (zzz.visible) { zzz.position.y = 1.12 + Math.sin(now / 900) * 0.05; zzz.material.opacity = 0.65 + Math.sin(now / 700) * 0.3; }
+    pillow.visible = sleeping;
+    parts.bow.rotation.z = 0.22 + (subdued ? 0 : Math.sin(now / 1300) * 0.04);
     // Pulso luminoso según la actividad (piensa, trabaja, habla) y luz reducida en descanso.
     const busy = state === 'consulting' || state === 'working' || state === 'speaking';
     haze.material.uniforms.intensity.value = 0.58 - eyelids * 0.25 + (busy ? Math.sin(now / 380) * 0.07 : 0) + (state === 'excited' ? 0.08 : 0);
     dream.visible = eyelids > 0.55 && sleeping && dreaming;
-    glitter.material.uniforms.time.value = now / 970;
-    glitter.material.uniforms.density.value = 0.76 + eyelids * 0.15;
     dream.rotation.z = Math.sin(now / 3200) * 0.19;
     for (const [index, item] of dream.children.entries()) {
       const opacity = clamp((eyelids - 0.55) * 1.9) * (0.65 + Math.sin(now / 840 + index) * 0.25);
@@ -360,7 +510,7 @@ export function mount(host, read, {allowSoftware = false, interactionTarget = ho
       }
     }
     host.dataset.crystal = '3d';
-    if (active || blink > 0 || winking || busy || state === 'excited' || state === 'greeting') schedule(lightDevice ? 28 : 0);
+    if (active || blink > 0 || winking || busy || state === 'excited' || state === 'greeting' || state === 'consulting') schedule(lightDevice ? 28 : 0);
     else if (sleeping) schedule(dreaming ? 66 : 100);    // menos cuadros dormida (10–15 por segundo)
     else if (subdued) schedule(80);
     else schedule(Math.max(20, Math.min(50, blinkAt - now, (winkAt || Infinity) - now)));   // ~20 cuadros/s para la respiración
@@ -392,13 +542,6 @@ export function mount(host, read, {allowSoftware = false, interactionTarget = ho
       const candidate = await createScene(canvas, gl, signal, host.clientWidth || 0);
       if (!candidate) { gl.getExtension('WEBGL_lose_context')?.loseContext(); return; }
       structure = candidate;
-      const nodes = name => candidate.model.getObjectByName(name);
-      candidate.eyes = ['Left', 'Right'].map(side => ({
-        eye: nodes('Eye' + side), sclera: nodes('Sclera' + side), gaze: nodes('Gaze' + side), socket: nodes('Socket' + side),
-        lashes: Array.from({length: 5}, (_, index) => nodes('Lash' + side + index))
-      }));
-      candidate.brows = ['Left', 'Right'].map(side => nodes('Brow' + side));
-      candidate.mouth = nodes('Mouth');
       host.append(canvas);
       wake();
     } catch {
