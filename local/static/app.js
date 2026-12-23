@@ -9370,7 +9370,7 @@ function mcTimeBar(opts){const node=el('div',undefined,'mctb');node.dataset.size
  return node;}
 function mctbTick(){if(document.hidden)return;for(const node of MCTB_LIVE){if(!node.isConnected){MCTB_LIVE.delete(node);continue;}mctbPaint(node);}if(!MCTB_LIVE.size){clearInterval(mctbTimer);mctbTimer=null;}}
 function mctbPaint(node){const o=node.mctb,{counter,fill,state,pct,when}=node.parts;let percent,text,expired=false,note='';
- if(o.frozen){percent=o.frozen.percent??100;node.dataset.tone=o.frozen.tone||'idle';counter.textContent=o.frozen.counter||'';state.textContent=o.frozen.label;pct.textContent=o.frozen.percent!=null?Math.round(percent)+' %':'';
+ if(o.frozen){percent=o.frozen.percent??100;node.dataset.tone=o.frozen.tone||'idle';counter.textContent=o.frozen.counter||'';state.textContent=o.frozen.label;pct.textContent=o.frozen.percent!=null&&!o.frozen.hidePct?Math.round(percent)+' %':'';
   fill.style.width=Math.max(0,Math.min(100,percent))+'%';node.style.setProperty('--mctb-h',o.frozen.tone==='expired'?0:o.frozen.tone==='warn'?44:o.frozen.tone==='ok'?158:215);when.textContent=o.note||'';node.setAttribute('aria-valuenow',String(Math.round(percent)));node.setAttribute('aria-valuetext',state.textContent+(counter.textContent?' · '+counter.textContent:''));return;}
  if(o.percent!=null){percent=Math.max(0,Math.min(100,o.percent));expired=!!o.expired||percent<=0;text=o.counter||'';note=o.note||'';}
  else{const start=mctbTime(o.start),end=mctbTime(o.end,true),now=Date.now()+(typeof clockOffset==='number'?clockOffset:0),total=Math.max(1,end-start),left=end-now;
@@ -9386,8 +9386,8 @@ function liveTimerPaint(box,ses){if(!box)return;if(!ses||ses.status==='sin_sesio
  // Mission Control Compact: la barra cuenta sola con expires_at del servidor; solo se rehace si cambia la sesión (nunca reinicia el plazo).
  const sig=[ses.status,ses.expires_at,ses.paused_until||'',waiting,ses.closed_at||''].join('|');if(box.dataset.sig===sig&&box.firstChild)return;box.dataset.sig=sig;
  const title='Cierre por inactividad',bar=closed?mcTimeBar({title,frozen:{label:'Sesión cerrada'+(ses.close_reason?' · '+ses.close_reason:''),tone:'idle',percent:0,counter:'00:00:00'},note:'Cerrada '+liveClock(ses.closed_at)})
-  :paused?mcTimeBar({title,frozen:{label:'Cierre pausado hasta '+liveClock(ses.paused_until),tone:'ok',percent:100}})
-  :waiting?mcTimeBar({title,frozen:{label:'Esperando respuesta del personal · no se cierra',tone:'warn',percent:100}})
+  :paused?mcTimeBar({title,frozen:{label:'Cierre pausado hasta '+liveClock(ses.paused_until)+(ses.pause_reason?' · '+ses.pause_reason:''),tone:'ok',percent:0,hidePct:true}})
+  :waiting?mcTimeBar({title,frozen:{label:'Cierre suspendido · el cliente espera respuesta del personal',tone:'warn',percent:0,hidePct:true}})
   :mcTimeBar({title,start:ses.last_activity_at,end:ses.expires_at,endLabel:'Se cierra',expiredText:'Cierre pendiente hace'});
  box.dataset.tone=closed?'gris':paused?'verde':waiting?'amarillo':'verde';
  box.replaceChildren(bar,el('small','Última actividad '+liveClock(ses.last_activity_at)+(ses.reopened?' · reabierta '+ses.reopened+' vez(ces)':''),'live-timer-note'));}
@@ -9408,6 +9408,14 @@ async function liveSettingsDialog(){const d=smallDialog('ADI Live Support — Co
   if(!s.enabled){const go=button('Activar cierre automático',async()=>{const typed=await askText('Activar el cierre automático','Se cerrarán en silencio '+sim.would_close+' conversación(es) antiguas, sin enviar avisos. Escribe ACTIVAR para confirmar.','','ACTIVAR');if(typed==null)return;
     try{const r2=await api('/api/adi/live/settings',{action:'activate',confirm:String(typed)});toast('Cierre automático activado: '+r2.closed_silently+' cerradas en silencio.','success');paint(await api('/api/adi/live/settings'));}catch(error){toast(error.message,'error');}},'primary');simBox.append(go);}
   else simBox.append(button('Desactivar cierre automático',async()=>{try{paint(await api('/api/adi/live/settings',{action:'deactivate'}));toast('Cierre automático desactivado.','info');}catch(error){toast(error.message,'error');}},'secondary'));
+  {// Customer Care 6.0: reconciliación segura (primero simulación; aplicar exige RECONCILIAR). Nunca borra mensajes ni cierra solicitudes humanas.
+   const rec=el('section',undefined,'live-sim live-reconcile');rec.append(el('h3','Conversaciones bloqueadas'),el('p','Revisa clientes que esperan respuesta hace más de 24 horas sin una solicitud para el personal, y sesiones vencidas que siguen abiertas. Primero se muestra qué cambiaría.'));
+   const out=el('p',undefined,'live-reconcile-result');out.setAttribute('role','status');out.hidden=true;
+   const check=button('Revisar conversaciones bloqueadas',async()=>{try{const sim2=await api('/api/adi/live/settings',{action:'reconcile'});out.hidden=false;out.textContent=sim2.to_staff+' pasarían al personal (no se cierran) · '+sim2.to_close+' se cerrarían por inactividad'+(sim2.auto_close_enabled?'':' (el cierre automático está desactivado: no se cierra ninguna)')+'.';
+     rec.querySelector('.live-reconcile-apply')?.remove();if(!sim2.to_staff&&!sim2.to_close)return;
+     const apply=button('Aplicar reconciliación',async()=>{const typed=await askText('Reconciliar conversaciones',sim2.to_staff+' pasarán al personal y '+sim2.to_close+' se cerrarán por inactividad. No se borra ningún mensaje. Escribe RECONCILIAR para confirmar.','','RECONCILIAR');if(typed==null)return;
+      try{const done=await api('/api/adi/live/settings',{action:'reconcile',apply:true,confirm:String(typed)});toast('Reconciliación: '+done.to_staff+' al personal y '+done.to_close+' cerradas.','success');paint(await api('/api/adi/live/settings'));}catch(error){toast(error.message,'error');}},'primary');apply.classList.add('live-reconcile-apply');rec.append(apply);}
+    catch(error){toast(error.message,'error');}},'secondary');rec.append(check,out);body.append(rec);}
   if(r.events&&r.events.length){const h=el('section',undefined,'live-sim');h.append(el('h3','Historial de cambios'));const ul=el('ul');for(const e of r.events.slice(0,10))ul.append(el('li',liveClock(e.created_at)+' · '+e.user+' · '+e.detail));h.append(ul);body.append(h);}};
  try{paint(await api('/api/adi/live/settings'));}catch(error){body.replaceChildren(el('p',error.message,'live-warn'));}}
 async function renderLive(){

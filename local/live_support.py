@@ -125,6 +125,9 @@ def act(c,conv,user,data,now,moment=None):
         if conv['mode']=='closed':return 409,{'error':'La conversación está cerrada. Reábrela para responder.'}
         mid=c.execute("INSERT INTO adi_messages(conversation_id,author,author_id,content,created_at) VALUES (?,'operator',?,?,?)",(conv['id'],user['id'],content,now)).lastrowid
         c.execute("UPDATE adi_conversations SET mode='human',assigned_to=?,updated_at=? WHERE id=?",(user['id'],now,conv['id']))
+        if conv['mode']!='human' or conv['assigned_to']!=user['id']:
+            # Human Takeover 6.0: la respuesta manual silencia a ADI en esta conversación; queda registrado quién y cuándo.
+            _ss(lambda ss:ss.log(c,conv['id'],'atencion_humana','ADI en silencio: respondió %s.'%(user['name'] if 'name' in user.keys() else 'el personal'),user['id'],moment,'takeover:%d:%d'%(conv['id'],mid)))
         handoff.on_staff_action(c,conv['id'],'reply',user,moment)
         _ss(lambda ss:ss.activity(c,conv['id'],'human',moment))
         sent,detail=handoff.send_text(c,conv['id'],content,moment,message_id=mid)

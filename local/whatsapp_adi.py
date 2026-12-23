@@ -39,13 +39,44 @@ def _conversation(c, number, secret, now):
     row = c.execute('SELECT * FROM adi_conversations WHERE token_hash=?', (token_hash,)).fetchone()
     if row:
         if row['mode'] == 'closed':
-            c.execute("UPDATE adi_conversations SET mode='adi',assigned_to=NULL,updated_at=? WHERE id=?", (wa.stamp(now), row['id']))
+            # Customer Care 6.0: si la consulta anterior sigue con una solicitud humana abierta, vuelve al personal (y a quien la aceptó);
+            # ADI no se reactiva sola dentro de una atención humana. Sin caso abierto, la nueva sesión empieza con ADI.
+            case = whatsapp_handoff.open_case(c, row['id']) if whatsapp_handoff.installed(c) else None
+            if case:
+                c.execute("UPDATE adi_conversations SET mode='human',assigned_to=?,updated_at=? WHERE id=?", (case['accepted_by'], wa.stamp(now), row['id']))
+            else:
+                c.execute("UPDATE adi_conversations SET mode='adi',assigned_to=NULL,updated_at=? WHERE id=?", (wa.stamp(now), row['id']))
             row = c.execute('SELECT * FROM adi_conversations WHERE id=?', (row['id'],)).fetchone()
         return row
     stamp = wa.stamp(now)
     cid = c.execute("INSERT INTO adi_conversations(token_hash,mode,created_at,updated_at,last_seen_client) VALUES (?,'adi',?,?,?)",
                     (token_hash, stamp, stamp, stamp)).lastrowid
     return c.execute('SELECT * FROM adi_conversations WHERE id=?', (cid,)).fetchone()
+
+
+ACK = re.compile(r'^(?:(?:muchas |mil )?gracias(?: por todo| por la ayuda)?|ok|okay|okey|listo|entendido|perfecto|vale|de acuerdo|excelente|genial|buen[oa]s? (?:dias|tardes|noches)|chao|adios|hasta luego)[\s!.,]*$')
+
+
+def is_ack(text):
+    """Agradecimientos, despedidas, confirmaciones breves o solo emojis: no deben abrir un ciclo nuevo de respuestas."""
+    folded = whatsapp_identity.fold(text).strip()
+    if ACK.match(folded):
+        return True
+    rest = re.sub(r'[\s!.,]', '', text)
+    return bool(rest) and len(rest) <= 8 and not re.search(r'[\w]', rest)
+
+
+def _ack_after_close(c, number, text, message_id, secret, now):
+    """Con la conversación CERRADA, un «Gracias», «Listo» o un emoji se guarda en el historial sin reabrirla ni responder."""
+    token_hash = hmac.new(secret.encode(), ('whatsapp-adi:' + number).encode(), hashlib.sha256).hexdigest()
+    row = c.execute('SELECT id,mode FROM adi_conversations WHERE token_hash=?', (token_hash,)).fetchone()
+    if not row or row['mode'] != 'closed' or not is_ack(text):
+        return None
+    stamp_in = wa.stamp(now)
+    mid_in = c.execute("INSERT INTO adi_messages(conversation_id,author,content,created_at) VALUES (?,'client',?,?)", (row['id'], text, stamp_in)).lastrowid
+    _receipt(lambda ms: ms.record_in(c, mid_in, row['id'], 'whatsapp', now, message_id))
+    c.execute('UPDATE adi_conversations SET last_seen_client=? WHERE id=?', (stamp_in, row['id']))
+    return row['id']
 
 
 def _keep_for_staff(c, number, text, message_id, secret, now, reason):
@@ -161,6 +192,13 @@ def handle(c, raw, signature, now, env=None):
                     c.commit()
                     continue
 
+                acked = _ack_after_close(c, number, text, message_id, cfg['secret'], now)
+                if acked:
+                    c.execute("UPDATE whatsapp_adi_inbound SET status='omitido',conversation_id=?,detail=? WHERE wa_message_id=?",
+                              (acked, 'Agradecimiento o confirmación tras el cierre: se guardó sin reabrir la conversación.', message_id))
+                    c.commit()
+                    continue
+
                 conv = _conversation(c, number, cfg['secret'], now)
                 staff = whatsapp_handoff.installed(c)
                 if staff:
@@ -260,6 +298,7 @@ def handle(c, raw, signature, now, env=None):
                 _ss_activity(c, conv['id'], 'client', now, message_id)
                 c.execute("UPDATE whatsapp_adi_inbound SET status='generando',conversation_id=? WHERE wa_message_id=?",
                           (conv['id'], message_id))
+                owner = tuple(c.execute('SELECT mode,assigned_to FROM adi_conversations WHERE id=?', (conv['id'],)).fetchone())
                 c.commit()
 
                 if turn:
@@ -282,6 +321,17 @@ def handle(c, raw, signature, now, env=None):
                 if wa.monthly_outbound_count(c, now) >= wa.MAX_MONTHLY_WA_MESSAGES:
                     c.execute("UPDATE whatsapp_adi_inbound SET status='omitido',detail=? WHERE wa_message_id=?",
                               ('Límite mensual de seguridad de WhatsApp alcanzado.', message_id))
+                    c.commit()
+                    continue
+                # Human Takeover 6.0: se vuelve a leer el responsable dentro de la misma transacción exclusiva que marca «enviando». Si un
+                # asesor respondió, tomó o cerró la conversación mientras ADI preparaba la respuesta, no se envía: queda como sugerencia privada.
+                current = c.execute('SELECT mode,assigned_to FROM adi_conversations WHERE id=?', (conv['id'],)).fetchone()
+                if current is None or tuple(current) != owner:
+                    c.execute("UPDATE whatsapp_adi_inbound SET status='omitido',detail=? WHERE wa_message_id=?",
+                              ('Un asesor intervino mientras ADI preparaba la respuesta: no se envió (quedó como sugerencia privada).', message_id))
+                    c.execute("INSERT INTO adi_messages(conversation_id,author,visibility,content,created_at) VALUES (?,'adi','internal',?,?)",
+                              (conv['id'], 'Sugerencia privada de ADI (no enviada al cliente): ' + logged, wa.stamp(now)))
+                    _silenced(c, conv['id'], now, message_id)
                     c.commit()
                     continue
                 c.execute("UPDATE whatsapp_adi_inbound SET status='enviando' WHERE wa_message_id=?", (message_id,))
@@ -316,6 +366,15 @@ def handle(c, raw, signature, now, env=None):
                     _request_after_automatic_failure(c, conv['id'], now)
                 c.commit()
     return {'processed': processed, 'sent': sent}
+
+
+def _silenced(c, conv_id, now, message_id):
+    try:
+        import support_sessions
+        support_sessions.log(c, conv_id, 'adi_silenciada', 'Respuesta automática cancelada: la conversación está con el personal.', None, now,
+                             'silenced:%s' % message_id)
+    except Exception as error:
+        print('support-session', type(error).__name__, flush=True)
 
 
 def _ss_activity(c, conv_id, who, now, message_id=None):

@@ -2341,6 +2341,9 @@ class Handler(BaseHTTPRequestHandler):
                 if user['role'] not in ('administrador','tecnico'):return self.reply(403,{'error':'Acceso no permitido.'})
                 q_live=parse_qs(urlsplit(self.path).query);arg_live=lambda k,d='':(q_live.get(k,[d])[0] or d)[:30]
                 import support_sessions
+                # Customer Care 6.0: el listado aplica los cierres vencidos (como mucho cada 15 s) para no mostrar sesiones vencidas como activas.
+                try:support_sessions.sweep(c,reception_now());c.commit()
+                except Exception as error:print('support-sweep live',type(error).__name__,flush=True)
                 result=live_support.rows(c,arg_live('scope','active'),arg_live('filter'),arg_live('channel'))
                 return self.reply(200,{'rows':result,'server_time':appointments.stamp(appointments.now()),'filters':live_support.FILTERS,'metrics':live_support.metrics(c),
                                        'support':{'installed':support_sessions.installed(c),'settings':support_sessions.settings(c)},'missed':__import__('whatsapp_adi').missed(c) if user['role']=='administrador' else 0})
@@ -4456,7 +4459,7 @@ class Handler(BaseHTTPRequestHandler):
                             else:
                                 # Solo se pronuncian respuestas de ADI o del asesor guardadas en la conversación de este navegador.
                                 mid=str(data.get('message_id',''))
-                                row=c.execute("SELECT content FROM adi_messages WHERE id=? AND conversation_id=? AND author IN ('adi','operator')",(int(mid),conv['id'])).fetchone() if mid.isdigit() and conv else None
+                                row=c.execute("SELECT content FROM adi_messages WHERE id=? AND conversation_id=? AND visibility='public' AND author IN ('adi','operator')",(int(mid),conv['id'])).fetchone() if mid.isdigit() and conv else None
                                 if not row:return self.reply(404,{'error':'Mensaje no disponible.'})
                                 text=row['content']
                             # Se confirma antes de la llamada a OpenAI: Turso cancela una transacción que queda inactiva mientras se genera el audio.
@@ -4518,7 +4521,12 @@ class Handler(BaseHTTPRequestHandler):
                     now=appointments.stamp(appointments.now())
                     if conv['mode']=='closed':
                         # Una conversación finalizada se reanuda con ADI cuando el cliente vuelve a escribir; el historial se conserva.
-                        c.execute("UPDATE adi_conversations SET mode='adi',assigned_to=NULL,updated_at=? WHERE id=?",(now,conv['id']));conv=c.execute('SELECT * FROM adi_conversations WHERE id=?',(conv['id'],)).fetchone()
+                        # Customer Care 6.0: con una solicitud humana abierta vuelve al personal (y a quien la aceptó), nunca a ADI.
+                        import whatsapp_handoff as _wh
+                        case=_wh.open_case(c,conv['id']) if _wh.installed(c) else None
+                        if case:c.execute("UPDATE adi_conversations SET mode='human',assigned_to=?,updated_at=? WHERE id=?",(case['accepted_by'],now,conv['id']))
+                        else:c.execute("UPDATE adi_conversations SET mode='adi',assigned_to=NULL,updated_at=? WHERE id=?",(now,conv['id']))
+                        conv=c.execute('SELECT * FROM adi_conversations WHERE id=?',(conv['id'],)).fetchone()
                     mid_client=c.execute("INSERT INTO adi_messages(conversation_id,author,content,created_at) VALUES (?,'client',?,?)",(conv['id'],text,now)).lastrowid
                     import support_sessions as ss
                     try:ss.activity(c,conv['id'],'client',reception_now(),mid_client)  # Live Support 4.0: actividad válida del cliente (reinicia el contador)
@@ -4536,13 +4544,20 @@ class Handler(BaseHTTPRequestHandler):
                         try:ss.processing(c,conv['id'],reception_now())  # ADI procesando: no se cierra (con límite)
                         except Exception as error:print('support-session',type(error).__name__,flush=True)
                         c.commit();answer=adi.reply(c,text,context=context,conversation_id=conv['id'],session=session,lang=lang)
+                        # Human Takeover 6.0: si un asesor tomó la conversación mientras ADI preparaba la respuesta, no se publica: queda como sugerencia privada.
+                        live_owner=c.execute('SELECT mode,assigned_to FROM adi_conversations WHERE id=?',(conv['id'],)).fetchone()
+                        if answer and (live_owner is None or live_owner['mode']!='adi'):
+                            c.execute("INSERT INTO adi_messages(conversation_id,author,visibility,content,created_at) VALUES (?,'adi','internal',?,?)",(conv['id'],'Sugerencia privada de ADI (no enviada al cliente): '+answer,now))
+                            try:ss.log(c,conv['id'],'adi_silenciada','Respuesta automática cancelada: la conversación está con el personal.',None,reception_now(),'silenced-web:%d'%mid_client)
+                            except Exception as error:print('support-session',type(error).__name__,flush=True)
+                            answer=None;conv=c.execute('SELECT * FROM adi_conversations WHERE id=?',(conv['id'],)).fetchone()
                     if answer:
                         mid_adi=c.execute("INSERT INTO adi_messages(conversation_id,author,content,created_at) VALUES (?,'adi',?,?)",(conv['id'],answer,now)).lastrowid;c.execute('UPDATE adi_conversations SET updated_at=? WHERE id=?',(now,conv['id']))
                         message_status.record_out(c,mid_adi,conv['id'],'web',reception_now())
                         if conv['mode']=='adi':message_status.inbound_read(c,conv['id'],reception_now(),'ADI')  # ADI procesó el mensaje: leído (no basta con que llegue)
                         try:ss.activity(c,conv['id'],'adi',reception_now())
                         except Exception as error:print('support-session',type(error).__name__,flush=True)
-                    response={'ok':True,'conversation_id':conv['id'],'mode':conv['mode'],'state':adi_public_state(conv),'locale':lang,'messages':[dict(r) for r in c.execute("SELECT id,author,content,created_at FROM adi_messages WHERE conversation_id=? AND id>(SELECT COALESCE(MAX(id),0)-2 FROM adi_messages WHERE conversation_id=?) ORDER BY id",(conv['id'],conv['id']))]}
+                    response={'ok':True,'conversation_id':conv['id'],'mode':conv['mode'],'state':adi_public_state(conv),'locale':lang,'messages':[dict(r) for r in c.execute("SELECT id,author,content,created_at FROM adi_messages WHERE conversation_id=? AND visibility='public' AND id>(SELECT COALESCE(MAX(id),0)-2 FROM adi_messages WHERE conversation_id=?) ORDER BY id",(conv['id'],conv['id']))]}
                     # Live Read Receipts: las respuestas que viajan en esta misma respuesta ya llegaron al widget: «entregado».
                     outs=[m['id'] for m in response['messages'] if m.get('author')!='client']
                     if outs:message_status.web_delivered(c,conv['id'],max(outs),reception_now())
@@ -6120,6 +6135,13 @@ class Handler(BaseHTTPRequestHandler):
                         if action=='save':support_sessions.save_settings(c,data,user,now_ls);audit(c,user['id'],'live_support_settings')
                         elif action=='activate':result=support_sessions.activate(c,user,now_ls,data.get('confirm'));audit(c,user['id'],'live_support_activated');c.commit();return self.reply(200,result)
                         elif action=='deactivate':support_sessions.deactivate(c,user,now_ls);audit(c,user['id'],'live_support_deactivated')
+                        elif action=='reconcile':
+                            # Customer Care 6.0: primero simulación; aplicar exige la palabra RECONCILIAR. Nunca borra ni cierra solicitudes humanas.
+                            apply=data.get('apply') is True
+                            if apply and str(data.get('confirm','')).strip().upper()!='RECONCILIAR':return self.reply(400,{'error':'Escribe RECONCILIAR para confirmar.'})
+                            result=support_sessions.reconcile(c,now_ls,user,apply)
+                            if apply:audit(c,user['id'],'live_support_reconciled',result['to_staff']+result['to_close'])
+                            c.commit();return self.reply(200,result)
                         elif action=='recover_missed':
                             import whatsapp_adi
                             if str(data.get('confirm','')).strip().upper()!='PASAR':return self.reply(400,{'error':'Escribe PASAR para confirmar.'})

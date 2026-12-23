@@ -117,7 +117,8 @@ def request(c, conversation_id, now, reason, level='normal', labels=(), order_id
         return c.execute('SELECT * FROM adi_handoffs WHERE id=?', (current['id'],)).fetchone(), False
     hid = c.execute('INSERT INTO adi_handoffs(code,conversation_id,channel,status,priority,reason,signals,order_id,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)',
                     (_code(c, now), conversation_id, channel, 'pendiente', level, reason[:200], ', '.join(labels)[:300], order_id, stamp, stamp)).lastrowid
-    c.execute("UPDATE adi_conversations SET mode='human',assigned_to=NULL,updated_at=? WHERE id=?", (stamp, conversation_id))
+    # Un caso nuevo en una conversación que ya atiende un asesor no la desasigna: sigue con quien la lleva (Customer Care 6.0).
+    c.execute("UPDATE adi_conversations SET assigned_to=CASE WHEN mode='human' THEN assigned_to ELSE NULL END,mode='human',updated_at=? WHERE id=?", (stamp, conversation_id))
     if by_client:  # si la abre el personal (tomar o reabrir), su propia acción ya queda en el historial
         c.execute("INSERT INTO adi_actions(conversation_id,user_id,action,created_at,details) VALUES (?,NULL,'handoff_requested',?,?)",
                   (conversation_id, stamp, ('Prioridad ' + level + (' · ' + ', '.join(labels) if labels else ''))[:200]))

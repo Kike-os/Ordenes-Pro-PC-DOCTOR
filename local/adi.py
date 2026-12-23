@@ -344,7 +344,7 @@ def run_tool(session,name,raw):
 
 def _history(session):
  """Mensajes previos de esta conversación (cliente y ADI/asesor) para que el modelo mantenga el contexto."""
- rows=session['c'].execute("SELECT author,content FROM adi_messages WHERE conversation_id=? AND author IN ('client','adi','operator') ORDER BY id DESC LIMIT ?",(session['conversation_id'],HISTORY_MESSAGES+1)).fetchall()
+ rows=session['c'].execute("SELECT author,content FROM adi_messages WHERE conversation_id=? AND visibility='public' AND author IN ('client','adi','operator') ORDER BY id DESC LIMIT ?",(session['conversation_id'],HISTORY_MESSAGES+1)).fetchall()
  rows=list(reversed(rows))
  # El último mensaje del cliente es el que se está respondiendo: va aparte.
  if rows and rows[-1]['author']=='client':rows=rows[:-1]

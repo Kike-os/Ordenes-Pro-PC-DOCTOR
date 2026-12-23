@@ -115,6 +115,13 @@ def _event(c, conv_id, kind, detail, user_id, now, idem):
         return False
 
 
+def log(c, conv_id, kind, detail, user_id, now, idem):
+    """Registro público (idempotente) para otros módulos: intervenciones humanas, silencios de ADI, reconciliaciones."""
+    if not installed(c):
+        return False
+    return _event(c, conv_id, kind, detail, user_id, now, idem)
+
+
 def _channel(c, conv_id):
     try:
         return 'whatsapp' if c.execute('SELECT 1 FROM whatsapp_conversations WHERE conversation_id=?', (conv_id,)).fetchone() else 'web'
@@ -401,3 +408,47 @@ def events(c, conv_id=None, limit=40):
         sql += ' WHERE e.conversation_id=?'
         args = (conv_id,)
     return [dict(r) for r in c.execute(sql + ' ORDER BY e.id DESC LIMIT ?', args + (limit,))]
+
+
+STUCK_HOURS = 24
+
+
+def reconcile(c, now, user=None, apply=False):
+    """Customer Care 6.0 · reconciliación segura de conversaciones bloqueadas. Nunca borra mensajes ni cierra solicitudes humanas.
+
+    - Cliente esperando respuesta más de STUCK_HOURS horas en una conversación con ADI y sin solicitud humana abierta: se crea la
+      solicitud (prioridad alta) para que el personal la vea en «Esperando asesor». No se cierra.
+    - Sesión activa ya vencida cuyo último mensaje NO es del cliente: se aplica el cierre por inactividad con su hora exacta (solo si
+      el cierre automático está activado).
+    Con apply=False solo informa qué haría."""
+    if not installed(c):
+        raise SupportError(NOT_INSTALLED, 409)
+    import whatsapp_handoff
+    cfg = settings(c)
+    limit = _iso(now - timedelta(hours=STUCK_HOURS))
+    waiting, closing = [], []
+    for r in c.execute("SELECT s.conversation_id id,s.last_activity_at,s.last_activity_by,s.expires_at,v.mode FROM support_sessions s "
+                       "JOIN adi_conversations v ON v.id=s.conversation_id WHERE s.status='activa' ORDER BY s.last_activity_at LIMIT 500").fetchall():
+        if r['last_activity_by'] == 'client':
+            if r['last_activity_at'] <= limit and r['mode'] == 'adi' and whatsapp_handoff.installed(c) and not whatsapp_handoff.open_case(c, r['id']):
+                waiting.append({'id': r['id'], 'since': r['last_activity_at']})
+        elif cfg['enabled'] and r['expires_at'] and r['expires_at'] <= _iso(now):
+            closing.append({'id': r['id'], 'expired': r['expires_at']})
+    out = {'to_staff': len(waiting), 'to_close': len(closing), 'sample_staff': waiting[:20], 'sample_close': closing[:20], 'applied': False,
+           'auto_close_enabled': cfg['enabled']}
+    if not apply:
+        return out
+    staffed = closed = 0
+    for item in waiting:
+        whatsapp_handoff.request(c, item['id'], now, 'Reconciliación: el cliente espera respuesta desde %s' % item['since'][:16].replace('T', ' '), 'alta',
+                                 ['reconciliacion'], channel=_channel(c, item['id']))
+        _event(c, item['id'], 'reconciliacion', 'Pasada al personal: el cliente esperaba respuesta desde %s.' % item['since'], user['id'] if user else None, now,
+               'reconcile-staff:%d:%s' % (item['id'], item['since']))
+        staffed += 1
+    for item in closing:
+        if sweep_one(c, item['id'], now, cfg) == 'cerrada':
+            closed += 1
+    _event(c, 0, 'reconciliacion', 'Reconciliación: %d pasadas al personal, %d cerradas por inactividad.' % (staffed, closed), user['id'] if user else None, now,
+           'reconcile:%s' % _iso(now))
+    out.update(applied=True, to_staff=staffed, to_close=closed)
+    return out
