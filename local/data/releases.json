@@ -8,6 +8,28 @@
   },
   "releases": [
     {
+      "version": "1.30.18",
+      "date": "2026-12-23T09:30:36-05:00",
+      "type": "patch",
+      "status": "publicada",
+      "summary": "Backup Center Premium 5.0: estado de protección por destino, alerta de copia local atrasada y diseño Enterprise Compact",
+      "changes": {
+        "features": [],
+        "improvements": [
+          "Centro de Respaldos 5.0 (Enterprise Compact): encabezado con Actualizar, Respaldar ahora, Historial, Configuración y Más opciones; panel de protección con 5 etapas reales; 5 tarjetas uniformes con «Ver detalles»; historial con búsqueda y páginas"
+        ],
+        "fixes": [
+          "Centro de Respaldos: el estado «Protegido» ya no ignora la copia local de la oficina (se evalúa cada destino con datos reales) y hay alerta cuando la copia local se atrasa",
+          "Centro de Respaldos: icono de Actualizar de 70 px corregido a 16 px; botones de 30–38 px",
+          "Copia local de la oficina: el servicio ya no depende de una versión fija de Node y los fallos se informan al panel"
+        ],
+        "security": [],
+        "performance": []
+      },
+      "published_by": "Kike-os",
+      "authorized_by": "Kike-os"
+    },
+    {
       "version": "1.30.17",
       "date": "2026-12-23T08:33:58-05:00",
       "type": "patch",

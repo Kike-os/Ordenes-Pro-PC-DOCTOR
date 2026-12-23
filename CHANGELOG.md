@@ -4,6 +4,20 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.30.18 — 2026-12-23 09:30 (UTC-05:00)
+
+Backup Center Premium 5.0: estado de protección por destino, alerta de copia local atrasada y diseño Enterprise Compact
+
+### Mejoras realizadas
+
+- Centro de Respaldos 5.0 (Enterprise Compact): encabezado con Actualizar, Respaldar ahora, Historial, Configuración y Más opciones; panel de protección con 5 etapas reales; 5 tarjetas uniformes con «Ver detalles»; historial con búsqueda y páginas
+
+### Errores corregidos
+
+- Centro de Respaldos: el estado «Protegido» ya no ignora la copia local de la oficina (se evalúa cada destino con datos reales) y hay alerta cuando la copia local se atrasa
+- Centro de Respaldos: icono de Actualizar de 70 px corregido a 16 px; botones de 30–38 px
+- Copia local de la oficina: el servicio ya no depende de una versión fija de Node y los fallos se informan al panel
+
 ## v1.30.17 — 2026-12-23 08:33 (UTC-05:00)
 
 WhatsApp: los avisos de orden aceptan plantillas aprobadas con las variables en otro orden
