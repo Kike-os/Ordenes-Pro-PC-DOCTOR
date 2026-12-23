@@ -23,3 +23,28 @@ Pendiente de datos reales (solo visibles en producción, no se consultan desde a
 2. Máquina de estados (conversación / responsable / temporizador), temporizador real sin barra al 100 %, recordatorio a los 30 min y cierre a los 60 min configurables, filtros con contadores.
 3. Rediseño en tres columnas y barra de acciones según el estado.
 4. Conocimiento de ADI, sugerencias privadas para el asesor y Customer Care Control Center.
+
+## Fase 1 · Servidor (rama, sin publicar)
+
+- **Human Takeover:** ADI guarda quién atendía la conversación al empezar a generar y lo vuelve a leer dentro de la transacción exclusiva que marca «enviando» (WhatsApp) o antes de publicar (chat web). Si un asesor respondió, tomó o cerró la conversación, la respuesta no sale: queda como **sugerencia privada** (`visibility='internal'`) y se registra `adi_silenciada`. La respuesta manual registra `atencion_humana` (usuario, fecha y hora).
+- **Reapertura:** con una solicitud humana abierta, la conversación cerrada vuelve al personal (a quien la aceptó), nunca a ADI. Sin solicitud, empieza con ADI.
+- **Agradecimientos:** «Gracias», «Listo», «Entendido» o solo emojis tras el cierre se guardan sin reabrir ni responder.
+- **Asesor asignado:** un caso nuevo ya no desasigna al asesor que lleva la conversación.
+- **Barrido:** el listado del Centro de Atención aplica los cierres vencidos (máximo cada 15 s); la barra ya no queda al 100 % cuando el cierre está suspendido (muestra el motivo).
+- **Reconciliación segura** (Configuración del centro → Conversaciones bloqueadas): simulación primero y palabra RECONCILIAR para aplicar. Clientes esperando más de 24 h con ADI y sin solicitud → pasan al personal; sesiones vencidas sin cliente esperando → se cierran con su hora exacta. No borra mensajes ni cierra solicitudes humanas.
+- **Privacidad:** las notas internas ya no viajan a la IA como historial, ni pueden aparecer en la respuesta del chat web ni leerse por voz.
+- Pruebas: `tests/test_customer_care_60.py` (10 escenarios).
+
+### Programador externo (cierre con el navegador cerrado)
+
+La ruta `/api/cron/live-support` ya existe y solo responde con la clave `CRON_SECRET` del servidor (no se cambia ni se muestra).
+
+1. Crear una cuenta en un programador gratuito (por ejemplo cron-job.org).
+2. Nueva tarea: URL `https://ordenes-pro.ecuadorpcdoctor.com/api/cron/live-support`, método GET, cada 1 minuto.
+3. Encabezado `Authorization` con el valor `Bearer ` seguido de la clave `CRON_SECRET` configurada en Vercel.
+4. Respuesta esperada: `{"ok": true, "closed": N, "warned": N}`. Sin la clave correcta responde 404.
+5. Activar el cierre automático en el Centro de Atención (Configuración) si todavía no lo está.
+
+### Reversión
+
+Revertir el commit de la versión con `git revert` y publicar; no hay migraciones ni cambios de datos (la reconciliación solo se ejecuta si un administrador la confirma).
