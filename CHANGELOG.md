@@ -4,6 +4,19 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.30.14 — 2026-12-22 22:52 (UTC-05:00)
+
+ADI Assistant Premium 6.0: 16 estados reales y descanso inteligente
+
+### Mejoras realizadas
+
+- ADI Assistant Premium 6.0 (fase 1): 16 estados oficiales ligados a eventos reales (disponible, escuchando solo con micrófono activo, pensando, procesando, hablando, alerta, sin conexión, error, descanso, sueño y despertar)
+- ADI descansa a los 2 minutos y duerme a los 10 minutos sin actividad; el monitoreo sigue activo
+
+### Errores corregidos
+
+- El avatar grande de ADI ya no pierde el modo «soñando» al volver a dibujarse
+
 ## v1.30.13 — 2026-12-22 20:01 (UTC-05:00)
 
 Resumen del presupuesto Enterprise Compact y Smart Action Buttons 4.0

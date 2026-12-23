@@ -8,6 +8,27 @@
   },
   "releases": [
     {
+      "version": "1.30.14",
+      "date": "2026-12-22T22:52:32-05:00",
+      "type": "patch",
+      "status": "publicada",
+      "summary": "ADI Assistant Premium 6.0: 16 estados reales y descanso inteligente",
+      "changes": {
+        "features": [],
+        "improvements": [
+          "ADI Assistant Premium 6.0 (fase 1): 16 estados oficiales ligados a eventos reales (disponible, escuchando solo con micrófono activo, pensando, procesando, hablando, alerta, sin conexión, error, descanso, sueño y despertar)",
+          "ADI descansa a los 2 minutos y duerme a los 10 minutos sin actividad; el monitoreo sigue activo"
+        ],
+        "fixes": [
+          "El avatar grande de ADI ya no pierde el modo «soñando» al volver a dibujarse"
+        ],
+        "security": [],
+        "performance": []
+      },
+      "published_by": "Kike-os",
+      "authorized_by": "Kike-os"
+    },
+    {
       "version": "1.30.13",
       "date": "2026-12-22T20:01:19-05:00",
       "type": "patch",
