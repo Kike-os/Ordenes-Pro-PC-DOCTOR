@@ -14,7 +14,9 @@ const poses = {
   speaking:   [0.28, 0, 0.25, 0, 0, 0],
   happy:      [0.92, 0, 0.30, 0, 0.06, 0.06],
   greeting:   [0.86, 0, 0.62, 0, 0, 0.12],
-  excited:    [1, 0, 0.85, 0, 0, 0.15]
+  excited:    [1, 0, 0.85, 0, 0, 0.15],
+  alert:      [0, 0.70, 0.62, 0.40, 0, -0.04],
+  offline:    [0.10, 0.10, 0, 0, 0.42, -0.10]
 };
 
 const motion = matchMedia('(prefers-reduced-motion: reduce)');

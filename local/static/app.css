@@ -16500,3 +16500,8 @@ body[data-page=dashboard] :is(.action-center,.agenda-bar,.opr-acts) :is(button,a
 .ax-orb-hero[data-state=sleep][data-dream] .ax-dream{opacity:.55}
 @media(prefers-reduced-motion:reduce){.ax-orb-hero .ax-dreams i{animation:none;opacity:.8}.ax-orb-hero .ax-cup,.ax-orb-hero .ax-pillow,.ax-orb-hero .ax-dreams{transition:none}}
 [data-motion=paused] .ax-orb-hero .ax-dreams i{animation-play-state:paused}
+/* ADI 6.0 · estados ALERT (alertas críticas reales, ámbar) y OFFLINE (sin conexión con el servidor: atenuada, sin animación). */
+.ax-orb:is([data-state=alert]) .ax-mouth{rotate:180deg;width:27%;height:42%}
+.ax-head .ax-orb[data-state=alert]{box-shadow:0 0 0 2px #f5b14c,0 0 16px #f5b14c55}
+.ax-orb[data-state=offline]{opacity:.55;filter:grayscale(.6);animation:none}
+.ax-head .ax-orb[data-state=offline]{box-shadow:0 0 0 2px #64748b}

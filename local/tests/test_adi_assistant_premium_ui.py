@@ -51,6 +51,47 @@ class AssistantBrowser(unittest.TestCase):
                         page.close()
             browser.close()
 
+    def test_sixteen_states_follow_real_connection(self):
+        """ADI 6.0: AVAILABLE tras actividad, IDLE a los 30 s, OFFLINE solo con 3 fallos reales de conexión y vuelta al recuperar."""
+        cookie, _ = self.login()
+        server = ThreadingHTTPServer(('127.0.0.1', 0), app.Handler)
+        Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        base = 'http://127.0.0.1:%s' % server.server_port
+        with sync_playwright() as playwright:
+            if not Path(playwright.chromium.executable_path).is_file():
+                self.skipTest('Chromium no está instalado')
+            browser = playwright.chromium.launch()
+            context = browser.new_context(viewport={'width': 1366, 'height': 900}, reduced_motion='reduce')
+            name, value = cookie.split('=', 1)
+            context.add_cookies([{'name': name, 'value': value, 'url': base}])
+            page = context.new_page()
+            page.clock.install()
+            page.goto(base + '/#adi')
+            orb = page.locator('.ax-head .ax-orb')
+            status = page.locator('.ax-presence')
+            expect(status).to_have_text('Disponible')
+            page.clock.run_for(2000)
+            expect(orb).to_have_attribute('data-adi-state', 'AVAILABLE')
+            page.clock.run_for(32000)
+            expect(orb).to_have_attribute('data-adi-state', 'IDLE')
+            self.assertNotEqual(orb.get_attribute('data-state'), 'listening')  # nunca «escuchando» sin micrófono activo
+            page.route('**/api/adi/admin', lambda route: route.abort())
+            for _ in range(12):
+                page.clock.run_for(31000)
+                if orb.get_attribute('data-adi-state') == 'OFFLINE':
+                    break
+            expect(orb).to_have_attribute('data-adi-state', 'OFFLINE')
+            expect(status).to_have_text('Sin conexión')
+            page.unroute('**/api/adi/admin')
+            for _ in range(12):
+                page.clock.run_for(31000)
+                if orb.get_attribute('data-adi-state') != 'OFFLINE':
+                    break
+            self.assertIn(orb.get_attribute('data-adi-state'), ('AVAILABLE', 'IDLE'))
+            browser.close()
+
     def test_assistant(self):
         cookie, _ = self.login()
         server = ThreadingHTTPServer(('127.0.0.1', 0), app.Handler)
@@ -104,21 +145,21 @@ class AssistantBrowser(unittest.TestCase):
                     prefs.click()
                     if width == 1366:
                         expect(page.locator('.ax-conn')).to_contain_text('Información actualizada')
-                        # La sesión se cierra a los 15 min sin actividad: para ver los sueños, se configuran a los 6 min.
-                        page.evaluate("""()=>{const r=[...document.querySelectorAll('.ax-prefs label.ai-range')].find(l=>l.textContent.trim()==='Sueños').querySelector('input');r.value='6';r.dispatchEvent(new Event('input'))}""")
+                        # ADI 6.0: valores predeterminados indicados por administración: descanso 2 min y sueño 10 min.
+                        slider=lambda name:page.evaluate("(n)=>[...document.querySelectorAll('.ax-prefs label.ai-range')].find(l=>l.textContent.trim()===n).querySelector('input').value",name)
+                        self.assertEqual((slider('Descanso'),slider('Dormida')),('2','10'))
+                        # El aviso de cierre de sesión aparece a los 13 min sin actividad: el ciclo completo se recorre con tiempos cortos.
+                        setr="""([n,v])=>{const r=[...document.querySelectorAll('.ax-prefs label.ai-range')].find(l=>l.textContent.trim()===n).querySelector('input');r.value=v;r.dispatchEvent(new Event('input'))}"""
+                        page.evaluate(setr,['Dormida','3']);page.evaluate(setr,['Sueños','5'])
                         page.clock.fast_forward(125000)
-                        expect(status).to_have_text('Descansando')  # Premium 6.0: 2 min
+                        expect(status).to_have_text('Descansando')  # 2 min
+                        expect(page.locator('.ax-orb').first).to_have_attribute('data-adi-state', 'RESTING')
                         page.wait_for_function("()=>getComputedStyle(document.querySelector('.ax-orb-hero .ax-cup')).opacity==='1'")
-                        page.clock.fast_forward(185000)
-                        expect(status).to_have_text('Durmiendo')  # 5 min
-                        page.evaluate("""document.dispatchEvent(new CustomEvent('ordenes:notice', {detail:{kind:'error'}}))""")
-                        expect(status).to_have_text('Alerta')  # «Despertar ante alertas: Sí»
-                        page.clock.fast_forward(125000)
-                        expect(status).to_have_text('Descansando')
-                        page.clock.fast_forward(185000)
-                        expect(status).to_have_text('Durmiendo')
+                        page.clock.fast_forward(60000)
+                        expect(status).to_have_text('Durmiendo')  # 3 min
+                        expect(page.locator('.ax-orb').first).to_have_attribute('data-adi-state', 'SLEEPING')
                         expect(page.locator('.ax-orb-hero')).to_have_attribute('data-state', 'sleep')  # el avatar grande sigue el mismo estado
-                        page.clock.fast_forward(70000)
+                        page.clock.fast_forward(120000)
                         expect(status).to_have_text('Soñando')  # sueños animados
                         expect(page.locator('.ax-orb-hero')).to_have_attribute('data-dream', '1')
                         page.wait_for_function("()=>getComputedStyle(document.querySelector('.ax-orb-hero .ax-dreams')).opacity==='1'")
@@ -129,6 +170,14 @@ class AssistantBrowser(unittest.TestCase):
                         page.wait_for_timeout(400)
                         with page.expect_request(lambda req: req.url.endswith('/api/adi/admin')):
                             page.clock.run_for(31000)
+                        # «Despertar ante alertas: Sí»: un error real la despierta incluso soñando.
+                        page.evaluate("""document.dispatchEvent(new CustomEvent('ordenes:notice', {detail:{kind:'error'}}))""")
+                        expect(status).to_have_text('Error')
+                        expect(page.locator('.ax-orb').first).to_have_attribute('data-adi-state', 'ERROR')
+                        # Para no superar los 15 min de sesión, el segundo descanso se configura a 1 min.
+                        page.evaluate("""()=>{const r=[...document.querySelectorAll('.ax-prefs label.ai-range')].find(l=>l.textContent.trim()==='Descanso').querySelector('input');r.value='1';r.dispatchEvent(new Event('input'))}""")
+                        page.clock.fast_forward(65000)
+                        expect(status).to_have_text('Descansando')
                         prefs.click()
                         expect(status).to_have_text('Despertando')
                         page.get_by_label('Permitir síntesis remota con el texto de la respuesta').check()
@@ -200,13 +249,13 @@ class AssistantBrowser(unittest.TestCase):
                                 : fetchReal(url, options);
                         }""", sample)
                         listen.click()
-                        expect(status).to_have_text('Comunicando')
+                        expect(status).to_have_text('Hablando')
                         self.assertFalse(page.evaluate('adiTestAudio.paused'))
                         listen.click()
                         expect(listen).to_have_attribute('data-state', 'paused')
                         self.assertTrue(page.evaluate('adiTestAudio.paused'))
                         listen.click()
-                        expect(status).to_have_text('Comunicando')
+                        expect(status).to_have_text('Hablando')
                         self.assertFalse(page.evaluate('adiTestAudio.paused'))
                         page.keyboard.press('Escape')
                         expect(listen).to_have_attribute('data-state', 'idle')

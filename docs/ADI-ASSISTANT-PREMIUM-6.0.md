@@ -40,3 +40,38 @@ sueños animados empieza a los 15 min. Los tres tiempos quedan configurables por
 6. Tamaños, controles de animación y alternativa de bajo rendimiento.
 7. Validación: capturas y video de cada estado, rendimiento, batería completa.
 8. Publicación solo con autorización expresa.
+
+## Pedido ampliado «Living Intelligence Enterprise» (22/12/2026)
+
+Rama `adi-premium-60`, rebasada sobre **v1.30.13** (`a0f0b0d`). Decisiones de administración: empezar sin la imagen de referencia
+(no llegó), mantener el motor 3D three.js y **dormir a los 10 min** (descanso a los 2 min). Publicación solo con autorización expresa.
+
+### Fase 1 — 16 estados con eventos reales (hecha en rama)
+
+| Estado oficial | Estado interno | Evento real que lo activa |
+|---|---|---|
+| AVAILABLE | idle (< 30 s desde la última actividad) | Interacción del usuario |
+| IDLE | idle (≥ 30 s) | Sin interacción |
+| GREETING | greeting | Saludo al abrir |
+| LISTENING | listening | Solo con el micrófono realmente activo |
+| THINKING | consulting | Consulta enviada y sin respuesta todavía |
+| PROCESSING | working | Operación en curso (p. ej. previsión) |
+| SPEAKING | speaking | Voz sonando (local o remota) |
+| HAPPY | happy / excited | Tras despertar o celebrar |
+| SUCCESS | success | Aviso de éxito real |
+| CONCERNED | concern / surprise | Aviso de advertencia real |
+| ALERT | alert | Alertas críticas del centro de alertas |
+| RESTING | rest / tired | 2 min sin actividad |
+| SLEEPING | sleep (+ sueños) | 10 min sin actividad |
+| WAKING | waking | Cualquier interacción estando en reposo |
+| OFFLINE | offline | 3 fallos de conexión seguidos; vuelve al recuperar |
+| ERROR | error | Consulta fallida o aviso de error |
+
+El estado oficial se expone en `data-adi-state`. Las preferencias guardadas con los tiempos anteriores (5 / 15 min) pasan una sola vez
+a 10 / 12 min; si el usuario los había cambiado, se respetan. Nota: sin «Recordar mi sesión», el aviso de cierre aparece a los 13 min y
+la sesión termina a los 15 min, así que el sueño es visible unos 3 min.
+
+Corrección incluida: el avatar grande perdía el modo «soñando» al volver a dibujarse.
+
+Pendiente: fase 2 (personaje robot), 3 (Conversation Center y modos), 4 (voz con comandos, Knowledge Engine, Control Center),
+5 (validación completa y publicación con autorización).
