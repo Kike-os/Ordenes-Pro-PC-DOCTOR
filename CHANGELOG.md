@@ -4,7 +4,9 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
-## Sin publicar
+## v1.30.17 — 2026-12-23 08:33 (UTC-05:00)
+
+WhatsApp: los avisos de orden aceptan plantillas aprobadas con las variables en otro orden
 
 ### Errores corregidos
 

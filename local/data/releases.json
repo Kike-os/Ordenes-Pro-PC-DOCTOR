@@ -2,13 +2,29 @@
   "unreleased": {
     "features": [],
     "improvements": [],
-    "fixes": [
-      "WhatsApp Business Center: los avisos de orden aceptan plantillas aprobadas cuyo texto muestra las variables en otro orden (confirmación de pago, licencias, recepción, equipo listo y recordatorio de retiro)"
-    ],
+    "fixes": [],
     "security": [],
     "performance": []
   },
   "releases": [
+    {
+      "version": "1.30.17",
+      "date": "2026-12-23T08:33:58-05:00",
+      "type": "patch",
+      "status": "publicada",
+      "summary": "WhatsApp: los avisos de orden aceptan plantillas aprobadas con las variables en otro orden",
+      "changes": {
+        "features": [],
+        "improvements": [],
+        "fixes": [
+          "WhatsApp Business Center: los avisos de orden aceptan plantillas aprobadas cuyo texto muestra las variables en otro orden (confirmación de pago, licencias, recepción, equipo listo y recordatorio de retiro)"
+        ],
+        "security": [],
+        "performance": []
+      },
+      "published_by": "Claude",
+      "authorized_by": "Kike"
+    },
     {
       "version": "1.30.16",
       "date": "2026-12-23T01:18:23-05:00",
