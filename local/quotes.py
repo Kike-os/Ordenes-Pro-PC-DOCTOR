@@ -507,7 +507,7 @@ def brief(c, order_id):
     t = totals(items, row['tax_rate_bp'], row['discount_bp'])
     return {'id': row['id'], 'code': row['code'], 'status': row['status'], 'status_label': STATUS[row['status']], 'editable': row['status'] in EDITABLE,
             'lines': sum(1 for item in items if item['status'] != 'cancelado'), 'approved_count': t['count']['aprobado'], 'rejected_count': t['count']['rechazado'], 'pending_count': t['count']['pendiente'],
-            'sent_at': row['sent_at'], 'budgets': c.execute("SELECT COUNT(DISTINCT series) FROM quotes WHERE order_id=? AND deleted_at=''", (order_id,)).fetchone()[0],
+            'sent_at': row['sent_at'], 'decided_at': row['decided_at'] or '', 'valid_until': row['valid_until'] or '', 'budgets': c.execute("SELECT COUNT(DISTINCT series) FROM quotes WHERE order_id=? AND deleted_at=''", (order_id,)).fetchone()[0],
             'authorized_cents': (lambda found: sum(line['net_cents'] for line in found['items']) if found else 0)(authorized(c, order_id)),  # todos los presupuestos aprobados
             'quoted_cents': t['quoted'], 'approved_cents': t['approved'], 'pending_cents': t['pending'], 'rejected_cents': t['rejected']}
 

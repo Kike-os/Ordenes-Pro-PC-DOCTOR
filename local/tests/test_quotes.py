@@ -350,6 +350,10 @@ class QuotePendingTests(unittest.TestCase):
         done=self.client(link,['aprobado','pendiente','rechazado']);self.assertIn('Por decidir',done);self.assertIn('nuevo presupuesto',done)
         first=self.request('/api/quotes/%d'%quote,cookie=cookie)['body']['quote']
         self.assertEqual((first['status'],[i['status'] for i in first['items']],first['totals']['approved'],first['totals']['pending'],first['totals']['rejected']),('parcial',['aprobado','pendiente','rechazado'],3000,8000,2500))
+        # Resumen del presupuesto (v1.30.13): fecha de envío, de decisión y validez reales; importes por estado para la barra con %.
+        with app.connect() as c:b=quotes.brief(c,order['id']);row=c.execute('SELECT sent_at,decided_at,valid_until FROM quotes WHERE id=?',(quote,)).fetchone()
+        self.assertTrue(b['sent_at'] and b['decided_at']);self.assertEqual((b['sent_at'],b['decided_at'],b['valid_until']),(row['sent_at'],row['decided_at'],row['valid_until'] or ''))
+        self.assertEqual((b['approved_cents'],b['pending_cents'],b['rejected_cents'],b['approved_count'],b['pending_count'],b['rejected_count']),(3000,8000,2500,1,1,1))
         now=detail();self.assertEqual((now['budget']['total_cents'],now['budget_locked'],[(i['description'],i['net_cents'],i['execution'],i['signed']) for i in now['authorized_items']]),(3000,first['code'],[('Mantenimiento ficticio',3000,'pendiente',True)]))
         # Ejecución: solo partidas aprobadas, valores válidos, y queda en el historial.
         approved_id,pending_id=str(first['items'][0]['id']),str(first['items'][1]['id'])

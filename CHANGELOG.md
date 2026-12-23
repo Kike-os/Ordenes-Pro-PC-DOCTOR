@@ -4,6 +4,15 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.30.13 — 2026-12-22 20:01 (UTC-05:00)
+
+Resumen del presupuesto Enterprise Compact y Smart Action Buttons 4.0
+
+### Mejoras realizadas
+
+- Resumen del presupuesto Enterprise Compact: barra por importes con porcentajes reales, partidas aprobadas, por decidir y rechazadas, fecha de envío, tiempo de espera o respuesta, aviso de ADI por vencimiento, historial de aprobación y recordatorio por WhatsApp
+- Smart Action Buttons 4.0: sistema de botones uniforme en todo el panel (tonos semánticos, 38 px estándar, 34 px en barras y 30 px en tablas, foco, carga y deshabilitado) y bloqueo de clics repetidos durante operaciones en curso
+
 ## v1.30.12 — 2026-12-22 18:50 (UTC-05:00)
 
 Seguimiento Técnico Premium 5.0, fase 4: evidencias clasificadas y ordenadas, y salud de batería.

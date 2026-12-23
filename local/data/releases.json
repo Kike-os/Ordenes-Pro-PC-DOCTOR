@@ -8,6 +8,25 @@
   },
   "releases": [
     {
+      "version": "1.30.13",
+      "date": "2026-12-22T20:01:19-05:00",
+      "type": "patch",
+      "status": "publicada",
+      "summary": "Resumen del presupuesto Enterprise Compact y Smart Action Buttons 4.0",
+      "changes": {
+        "features": [],
+        "improvements": [
+          "Resumen del presupuesto Enterprise Compact: barra por importes con porcentajes reales, partidas aprobadas, por decidir y rechazadas, fecha de envío, tiempo de espera o respuesta, aviso de ADI por vencimiento, historial de aprobación y recordatorio por WhatsApp",
+          "Smart Action Buttons 4.0: sistema de botones uniforme en todo el panel (tonos semánticos, 38 px estándar, 34 px en barras y 30 px en tablas, foco, carga y deshabilitado) y bloqueo de clics repetidos durante operaciones en curso"
+        ],
+        "fixes": [],
+        "security": [],
+        "performance": []
+      },
+      "published_by": "Kike-os",
+      "authorized_by": "Kike-os"
+    },
+    {
       "version": "1.30.12",
       "date": "2026-12-22T18:50:20-05:00",
       "type": "patch",

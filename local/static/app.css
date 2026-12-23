@@ -16363,3 +16363,124 @@ body[data-page=dashboard] .ofx5 .inv-icon-btn.ofx5-mv{width:28px;height:28px;min
 .ofx5-battery{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:8px 11px;border:1px solid #1E3A5F;border-radius:9px;background:#0A1628}
 .ofx5-battery .ofx5-hint{flex:1 1 200px;min-width:0}
 @media (max-width:640px){.ofx5-ev-meta{grid-template-columns:minmax(0,1fr)}}
+/* Resumen del presupuesto · Enterprise Compact (v1.30.13): diseño ejecutivo compacto, importes alineados, barra por importes con %,
+   fechas reales en chips, ADI y sistema de botones propio del bloque. Solo afecta a .equip-budget; no cambia cálculos. */
+.equip-budget{gap:12px;padding:14px 16px}
+.equip-budget-main{grid-template-columns:auto minmax(0,1fr);align-items:center;column-gap:18px;row-gap:4px;padding:12px 16px;border-color:#24474e;border-radius:12px;background:linear-gradient(135deg,#0f2b30,#0a1a24 75%);box-shadow:inset 0 1px 0 #ffffff0d}
+.equip-budget-main>span:first-child{grid-column:1/-1;font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#7fb8b2}
+.equip-budget-main>b{font-size:27px;letter-spacing:-.01em}
+.equip-budget-main>small{padding-left:18px;border-left:1px solid #2a4a50;font-size:12.5px;line-height:1.45;color:#c4dcd8}
+.equip-budget-when{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;padding-top:10px;border-top:1px dashed #21424a}
+.equip-budget-when>span{display:inline-flex;align-items:center;gap:6px;min-height:24px;padding:2px 10px;border:1px solid #24414a;border-radius:999px;background:#0b1d26;font-size:11.5px;color:#b5ccd0}
+.equip-budget-when>span>svg{width:13px;height:13px;flex:none;color:#6fc7bd}
+.equip-budget-when .equip-budget-wait{border-color:#8a6a2c99;background:#2a211066;color:#ffe2a8}.equip-budget-when .equip-budget-wait>svg{color:#e0b25c}
+.equip-budget-when .equip-budget-done>svg{color:#3fbf8f}
+.equip-budget-when .equip-budget-adi{border-color:#c06a9a99;background:#3a163066;color:#f7c4de}.equip-budget-when .equip-budget-adi>svg{color:#ff9ecb}
+.equip-budget-progress{gap:8px}
+.equip-budget-track{height:8px;gap:2px;background:#132235;box-shadow:inset 0 1px 2px #00000080}
+.equip-budget-track i{flex-basis:0;min-width:4px;border-radius:2px}
+.equip-budget-track i:first-child{border-top-left-radius:999px;border-bottom-left-radius:999px}.equip-budget-track i:last-child{border-top-right-radius:999px;border-bottom-right-radius:999px}
+.equip-budget-legend{display:flex;flex-wrap:wrap;gap:6px 20px}
+.equip-budget-key{display:inline-flex;align-items:center;gap:7px;font-size:12px;color:#c9d8ea}
+.equip-budget-key>i{width:8px;height:8px;border-radius:50%;background:#3a4b68;box-shadow:0 0 0 3px #ffffff0a}
+.equip-budget-key>b{font-weight:700;color:#eef4fc;font-variant-numeric:tabular-nums}
+.equip-budget-key[data-kind=aprobado]>i{background:#3fbf8f}.equip-budget-key[data-kind=rechazado]>i{background:#e06c78}.equip-budget-key[data-kind=pendiente]>i{background:#e0b25c}
+.equip-budget-values{grid-template-columns:repeat(auto-fit,minmax(128px,1fr))!important;gap:8px;align-items:stretch}
+.equip-budget-values>div{--kpi:#3a4b68;position:relative;display:flex;flex-direction:column;gap:3px;padding:10px 12px 10px 15px;border:1px solid #1f3a44;border-radius:10px;background:linear-gradient(180deg,#0c1d27,#09161e);overflow:hidden}
+.equip-budget-values>div::before{content:"";position:absolute;inset:8px auto 8px 0;width:3px;border-radius:0 3px 3px 0;background:var(--kpi)}
+.equip-budget-values dt{font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#8fb0b8}
+.equip-budget-values dd{font-size:17px;font-weight:700;line-height:1.25;text-align:left}
+.equip-budget-values>div small{margin-top:auto;padding-top:2px;font-size:10.5px;line-height:1.35;color:#8fa6c4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.equip-budget-values>div[data-kind=ok]{--kpi:#3fbf8f}.equip-budget-values>div[data-kind=wait]{--kpi:#e0b25c}.equip-budget-values>div[data-kind=paid]{--kpi:#5b8fd6}
+.equip-budget-values>div[data-kind=rejected]{--kpi:#e06c78;border-color:#e06c7840}.equip-budget-values>div[data-kind=rejected] dd{color:#f4b4bb}
+.equip-budget-values>div[data-kind=clear]{--kpi:#3fbf8f}.equip-budget-values>div[data-kind=credit]{--kpi:#6cc8f0}.equip-budget-values>div[data-kind=proforma]{--kpi:#9b8cff}
+.equip-budget-values>div[data-kind=due]{--kpi:#f0b44c;border-color:#e0b25c8c;background:linear-gradient(180deg,#2d2310,#1d170c)}.equip-budget-values>div[data-kind=due] dd{color:#ffd28a}
+@media(max-width:520px){
+ .equip-budget{padding:12px}
+ .equip-budget-main{grid-template-columns:minmax(0,1fr);padding:11px 12px}.equip-budget-main>b{font-size:23px}
+ .equip-budget-main>small{padding:0;border:0}
+ .equip-budget-values{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ .equip-budget-values>div:last-child:nth-child(odd){grid-column:1/-1}
+}
+.equip-budget-main{row-gap:2px;padding:10px 16px}.equip-budget-when{margin-top:4px;padding-top:8px}
+.equip-budget-values>div{padding:9px 12px 9px 15px}.equip-budget-values dt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:520px){.equip-budget-values dt{white-space:normal;overflow:visible;text-overflow:clip;letter-spacing:.03em}}
+
+/* ===== Smart Action Buttons 4.0 · Enterprise Premium Soft (componente reutilizable .sab / smartAction()) =====
+   Tonos semánticos: blue (principal/navegación), success (guardar/cobrar), whatsapp, violet (historial/inteligente),
+   warning (pendiente), danger (eliminar/anular), pdf (documentos), neutral (cancelar/cerrar/imprimir), adi (ADI). */
+:root{--sab-radius:8px;--sab-speed:180ms;--sab-ring:#7cc4ff}
+:is(button,a).sab[data-tone]{--sab-rgb:148,163,184;--sab-fg:#e2e8f0;--sab-ic:#cbd5e1;--sab-hint:#94a3b8;
+ position:relative;display:inline-flex;align-items:center;gap:10px;min-width:0;min-height:46px;margin:0;padding:6px 14px 6px 8px;
+ border:1px solid rgba(var(--sab-rgb),.28);border-radius:var(--sab-radius);background:rgba(var(--sab-rgb),.10);background-image:none;box-shadow:none;
+ color:var(--sab-fg);font:inherit;font-size:13px;line-height:1.2;text-align:left;text-decoration:none;text-transform:none;letter-spacing:normal;cursor:pointer;
+ transition:background-color var(--sab-speed) ease,border-color var(--sab-speed) ease,color var(--sab-speed) ease,transform var(--sab-speed) ease}
+:is(button,a).sab[data-tone=blue]{--sab-rgb:96,165,250;--sab-fg:#dbeafe;--sab-ic:#93c5fd;--sab-hint:#9db8dc}
+:is(button,a).sab[data-tone=violet]{--sab-rgb:167,139,250;--sab-fg:#ede9fe;--sab-ic:#c4b5fd;--sab-hint:#b3a6d9}
+:is(button,a).sab[data-tone=whatsapp]{--sab-rgb:52,211,153;--sab-fg:#d1fae5;--sab-ic:#25d366;--sab-hint:#9cc9b6}
+:is(button,a).sab[data-tone=success]{--sab-rgb:52,211,153;--sab-fg:#d1fae5;--sab-ic:#6ee7b7;--sab-hint:#9cc9b6}
+:is(button,a).sab[data-tone=pdf]{--sab-rgb:251,146,130;--sab-fg:#ffe4de;--sab-ic:#fda4a4;--sab-hint:#d6aaa2}
+:is(button,a).sab[data-tone=danger]{--sab-rgb:244,63,94;--sab-fg:#ffe4e6;--sab-ic:#fb7185;--sab-hint:#d9a1ab}
+:is(button,a).sab[data-tone=warning]{--sab-rgb:251,191,36;--sab-fg:#fef3c7;--sab-ic:#fcd34d;--sab-hint:#d4bf8a}
+:is(button,a).sab[data-tone=adi]{--sab-rgb:244,114,182;--sab-fg:#fce7f3;--sab-ic:#f9a8d4;--sab-hint:#d6a7c3}
+:is(button,a).sab[data-tone] .sab-icon{position:relative;display:grid;place-items:center;flex:none;width:30px;height:30px;border-radius:6px;background:rgba(var(--sab-rgb),.14);color:var(--sab-ic)}
+:is(button,a).sab[data-tone] .sab-icon svg{width:18px;height:18px;margin:0}
+:is(button,a).sab[data-tone] .sab-text{display:grid;gap:1px;min-width:0}
+:is(button,a).sab[data-tone] .sab-label{font-size:13px;font-weight:600;color:inherit;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+:is(button,a).sab[data-tone] .sab-hint{font-size:11px;font-weight:400;color:var(--sab-hint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+:is(button,a).sab[data-tone]:hover{border-color:rgba(var(--sab-rgb),.5);background:rgba(var(--sab-rgb),.18);color:#fff}
+:is(button,a).sab[data-tone]:active{transform:translateY(1px)}
+:is(button,a).sab[data-tone]:focus-visible{outline:2px solid var(--sab-ring);outline-offset:2px}
+:is(button,a).sab[data-tone]:is(:disabled,[aria-disabled=true]){opacity:.5;cursor:not-allowed;pointer-events:none}
+:is(button,a).sab[data-tone][aria-busy=true]{cursor:progress}
+:is(button,a).sab[data-tone][aria-busy=true] .sab-icon svg{opacity:0}
+:is(button,a).sab[data-tone][aria-busy=true] .sab-icon::after{content:"";position:absolute;width:15px;height:15px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:sab-spin .7s linear infinite}
+@keyframes sab-spin{to{transform:rotate(360deg)}}
+:is(button,a).sab[data-size=compact]{min-height:34px;padding:4px 12px 4px 6px}:is(button,a).sab[data-size=compact] .sab-icon{width:24px;height:24px}:is(button,a).sab[data-size=compact] .sab-icon svg{width:16px;height:16px}
+/* Tooltip informativo: aparece con el cursor o el foco del teclado; se crea solo al mostrarse (no provoca desbordamiento). */
+:is(button,a).sab[data-tip]:is(:hover,:focus-visible)::after{content:attr(data-tip);position:absolute;left:50%;bottom:calc(100% + 8px);z-index:40;width:max-content;max-width:min(240px,80vw);padding:6px 9px;border:1px solid #2b3d55;border-radius:6px;background:#0b1422;color:#e2e8f0;font-size:11.5px;font-weight:500;line-height:1.35;text-align:center;white-space:normal;pointer-events:none;box-shadow:0 6px 18px #00000059;transform:translateX(-50%);animation:sab-tip var(--sab-speed) ease .35s both}
+@keyframes sab-tip{from{opacity:0;transform:translate(-50%,4px)}to{opacity:1;transform:translateX(-50%)}}
+@media(hover:none){:is(button,a).sab[data-tip]:hover::after{content:none}}
+@media(prefers-reduced-motion:reduce){:is(button,a).sab[data-tone]{transition:none}:is(button,a).sab[data-tone]:active{transform:none}:is(button,a).sab[data-tip]::after{animation:none}:is(button,a).sab[data-tone][aria-busy=true] .sab-icon::after{animation-duration:2s}}
+/* ButtonGroup: separación uniforme de 8 px; en móvil, dos columnas con la primera acción a todo el ancho. */
+.sab-group{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+@media(max-width:520px){.sab-group{grid-template-columns:repeat(auto-fit,minmax(124px,1fr))}.sab-group>.sab:last-child:nth-child(odd){grid-column:1/-1}
+ :is(button,a).sab[data-tone]{gap:8px;padding:6px 8px}:is(button,a).sab[data-tone] .sab-icon{width:26px;height:26px}}
+.equip-budget .equip-budget-actions.sab-group{padding-top:12px!important}
+.sab-group>.sab{justify-content:center}
+@media(max-width:520px){.sab-group>.sab{justify-content:flex-start}:is(button,a).sab[data-tone]{gap:7px;padding:6px 7px}:is(button,a).sab[data-tone] .sab-icon{width:24px;height:24px}:is(button,a).sab[data-tone] .sab-label{font-size:12.5px}}
+
+/* ===== Smart Action Buttons 4.0 · capa global del panel (body[data-page=dashboard]) =====
+   Estiliza las clases base existentes (.primary/.secondary/.danger) y su tono semántico data-sab; las reglas propias de cada
+   módulo con mayor especificidad conservan su tamaño. No afecta a páginas públicas (login, citas, portal, PQRS). */
+body[data-page=dashboard] :is(button,a):is(.primary,.secondary):not(.sab){--sabg-rgb:148,163,184;--sabg-fg:#dbe7f5;--sabg-solid:47,111,208;
+ min-height:38px;padding:8px 16px;gap:8px;border:1px solid rgba(var(--sabg-rgb),.26);border-radius:8px;background:rgba(var(--sabg-rgb),.09);background-image:none;box-shadow:none;
+ color:var(--sabg-fg);font-size:13px;font-weight:600;line-height:1.2;text-decoration:none;transition:background-color 160ms ease,border-color 160ms ease,color 160ms ease,transform 160ms ease,opacity 160ms ease}
+body[data-page=dashboard] :is(button,a).primary:not(.sab){border-color:rgba(147,197,253,.38);background:rgb(var(--sabg-solid));color:#fff}
+body[data-page=dashboard] :is(button,a):is(.primary,.secondary):not(.sab):hover{border-color:rgba(var(--sabg-rgb),.5);background:rgba(var(--sabg-rgb),.17);color:#fff;transform:none}
+body[data-page=dashboard] :is(button,a).primary:not(.sab):hover{background:rgba(var(--sabg-solid),.88);border-color:rgba(191,219,254,.55)}
+body[data-page=dashboard] :is(button,a):is(.primary,.secondary):not(.sab):active{transform:translateY(1px)}
+body[data-page=dashboard] :is(button,a):is(.primary,.secondary):not(.sab):focus-visible{outline:2px solid #7cc4ff;outline-offset:2px}
+body[data-page=dashboard] :is(button,a):is(.primary,.secondary):not(.sab):is(:disabled,[aria-disabled=true]){opacity:.5;cursor:not-allowed;transform:none}
+body[data-page=dashboard] :is(button,a):is(.primary,.secondary):not(.sab)[aria-busy=true]{cursor:progress}
+body[data-page=dashboard] :is(button,a):is(.primary,.secondary):not(.sab)>svg{flex:none}
+/* Colores semánticos (azul principal; verde guardar/cobrar/WhatsApp; violeta historial; amarillo pendiente; coral eliminar y PDF; gris cerrar/imprimir; rosado ADI). */
+body[data-page=dashboard] :is(button,a):is(.primary,.secondary)[data-sab=success]{--sabg-rgb:52,211,153;--sabg-fg:#c9f7e3;--sabg-solid:5,150,105}
+body[data-page=dashboard] :is(button,a):is(.primary,.secondary)[data-sab=whatsapp]{--sabg-rgb:37,211,102;--sabg-fg:#c9f7dc;--sabg-solid:22,163,74}
+body[data-page=dashboard] :is(button,a):is(.primary,.secondary)[data-sab=violet]{--sabg-rgb:167,139,250;--sabg-fg:#e4dcff;--sabg-solid:124,58,237}
+body[data-page=dashboard] :is(button,a):is(.primary,.secondary)[data-sab=warning]{--sabg-rgb:251,191,36;--sabg-fg:#fdeab5;--sabg-solid:180,120,10}
+body[data-page=dashboard] :is(button,a):is(.primary,.secondary)[data-sab=danger]{--sabg-rgb:244,63,94;--sabg-fg:#ffd0d8;--sabg-solid:225,29,72}
+body[data-page=dashboard] :is(button,a):is(.primary,.secondary)[data-sab=pdf]{--sabg-rgb:251,146,130;--sabg-fg:#ffd9d1;--sabg-solid:220,90,70}
+body[data-page=dashboard] :is(button,a):is(.primary,.secondary)[data-sab=neutral]{--sabg-rgb:148,163,184;--sabg-fg:#dbe3ee;--sabg-solid:71,85,105}
+body[data-page=dashboard] :is(button,a):is(.primary,.secondary)[data-sab=adi]{--sabg-rgb:244,114,182;--sabg-fg:#fbd5e9;--sabg-solid:219,39,119}
+body[data-page=dashboard] :is(button,a).secondary:not(.sab):not([data-sab=base]):not([data-sab=neutral]){border-color:rgba(var(--sabg-rgb),.36);background:rgba(var(--sabg-rgb),.12)}
+/* Tamaño compacto (32 px) en tablas y listas densas. */
+body[data-page=dashboard] :is(td,th,.compact) :is(button,a):is(.primary,.secondary):not(.sab){min-height:30px;padding:5px 10px;font-size:12px;gap:6px}
+:root[data-theme=light] body[data-page=dashboard] :is(button,a).secondary:not(.sab){--sabg-fg:#1e293b;background:rgba(var(--sabg-rgb),.14)}
+:root[data-theme=light] :is(button,a).sab[data-tone]{--sab-fg:#0f172a;--sab-hint:#475569}
+@media(prefers-reduced-motion:reduce){body[data-page=dashboard] :is(button,a):is(.primary,.secondary):not(.sab){transition:none}body[data-page=dashboard] :is(button,a):is(.primary,.secondary):not(.sab):active{transform:none}}
+/* Barras densas (Centro de acciones, barras de herramientas): tamaño compacto de 34 px dentro del sistema. */
+body[data-page=dashboard] :is(.action-center,.agenda-bar,.opr-acts) :is(button,a):is(.primary,.secondary):not(.sab){min-height:34px;padding:6px 12px;font-size:12.5px;gap:7px}
+/* En pantallas estrechas las barras densas conservan el área táctil mínima de 44 px (accesibilidad). */
+@container action-center (max-width: 660px){body[data-page=dashboard] .action-center :is(button,a):is(.primary,.secondary):not(.sab){min-height:44px}}
+@media(max-width:520px){body[data-page=dashboard] :is(.action-center,.agenda-bar,.opr-acts) :is(button,a):is(.primary,.secondary):not(.sab){min-height:44px}}
