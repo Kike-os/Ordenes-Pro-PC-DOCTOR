@@ -102,3 +102,38 @@ diadema y micrófono, cuerpo compacto con cintura rosada y corazón «ADI», bra
 - Hoja de estados: `docs/adi-6-estados.png`.
 
 Pendiente: fase 3 (Conversation Center y modos), 4 (voz con comandos, Knowledge Engine, Control Center), 5 (validación y publicación).
+
+## Fase 3 · ADI Conversation Center 6.0 (solo administración)
+
+**Ventana**
+- Tamaño compacto de 420 × 640 px, ampliado a 720 px de ancho y pantalla completa.
+- Tamaño manual con el asa de la esquina superior izquierda: ratón, táctil o flechas del teclado. Doble clic restablece el tamaño.
+- En pantallas de 640 px o menos se ocultan «Ampliar» y «Pantalla completa», porque la ventana ya ocupa la pantalla.
+- El encabezado muestra «ADI 6.0» y los botones de historial, ampliar y pantalla completa.
+- Escape cierra primero el historial, después la pantalla completa y por último el chat.
+
+**Modos** (Personal, Técnico, Clientes, Educación, Negocios)
+- Selector accesible con flechas, Inicio y Fin. La preferencia se guarda en el navegador.
+- El servidor valida el modo (`adi_modes.normalize`) y solo añade instrucciones de enfoque y tono a la IA.
+- No da permisos nuevos ni cambia las herramientas de solo lectura. Sin IA configurada, la respuesta por datos no cambia.
+
+**Historial**
+- Muestra solo las conversaciones del propio usuario (`/api/adi/conversations`, que ya existía).
+- Abrir una conversación la continúa; «Nueva conversación» empieza otra.
+
+**Tarjetas inteligentes**
+- Se construyen solo con filas reales de la respuesta por datos: avisos, órdenes y clientes.
+- Muestran 3 filas visibles y el resto con «Ver N más».
+- Acciones: abrir el módulo y copiar el código.
+- No modifican registros.
+
+**Corrección incluida.** La regla que minimiza el chat cuando otra capa se abre encima trataba el botón «Asistencia» de la barra (un `<details>` siempre visible) como un menú abierto. Con la ventana de 640 px de alto, a 1366 × 800 el chat se cerraba solo al abrirlo. Ahora ese botón solo cuenta cuando el menú está abierto (`#assistance-menu[open]`).
+
+**Pruebas.** `tests/test_adi_center_60.py` cubre:
+- validación del modo e instrucciones;
+- tarjetas solo con filas recibidas;
+- en el navegador a 1366, 390 y 320 px: modos, envío del modo, tarjetas 3 + 2, tamaños compacto, ampliado y pantalla completa, historial, Escape, ausencia de desbordamiento y de errores.
+
+Capturas en `/workspaces/respaldos-ordenes-pro/adi6-f3`.
+
+**Pendiente de fases siguientes.** Comandos de voz, Knowledge Engine y Control Center.
