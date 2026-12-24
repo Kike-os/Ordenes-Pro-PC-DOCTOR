@@ -6115,7 +6115,8 @@ class Handler(BaseHTTPRequestHandler):
                         prompt=past[1]['content'];past=past[2:]
                     history=[{'role':'user' if r['role']=='user' else 'assistant','content':str(r['content'])[:1500]} for r in reversed(past[:10])]
                     c.commit()  # la consulta a la IA puede tardar: no se deja abierta la transacción de la sesión
-                    import adi_modes;mode=adi_modes.normalize(data.get('mode'))
+                    import adi_modes
+                    mode=adi_modes.normalize(data.get('mode'))
                     now_q=reception_now();result=adi.admin_reply(c,prompt,now_q,history,user,mode=mode);answer=result['answer']
                     meta=adi_exec.meta(result.get('tools') or [],now_q)
                     if not meta['steps']:meta['steps']=['Revisando registros'];meta['sources']=['Órdenes y agenda (respuesta por datos)']
