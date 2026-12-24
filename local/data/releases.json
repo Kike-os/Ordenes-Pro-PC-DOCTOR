@@ -8,6 +8,26 @@
   },
   "releases": [
     {
+      "version": "1.30.19",
+      "date": "2026-12-23T22:20:21-05:00",
+      "type": "patch",
+      "status": "publicada",
+      "summary": "Equipos Premium 5.0: tabla alineada de 6 columnas, indicadores reales, filtros y menú de acciones",
+      "changes": {
+        "features": [],
+        "improvements": [
+          "Equipos Premium 5.0 (Enterprise Compact): tabla de 6 columnas fijas con encabezados, indicadores reales que filtran (total, en servicio, entregados, series repetidas, sin serie), filtros por tipo, fabricante y estado, búsqueda automática y menú ⋮ con las acciones existentes"
+        ],
+        "fixes": [
+          "Equipos: columnas desalineadas, filas de distinta altura y desplazamiento al aparecer «Reingresar equipo»; marca duplicada en el nombre (solo en pantalla, sin cambiar los datos); logotipos de tamaño y contraste uniformes"
+        ],
+        "security": [],
+        "performance": []
+      },
+      "published_by": "Kike-os",
+      "authorized_by": "Kike-os"
+    },
+    {
       "version": "1.30.18",
       "date": "2026-12-23T09:30:36-05:00",
       "type": "patch",

@@ -4,6 +4,18 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.30.19 — 2026-12-23 22:20 (UTC-05:00)
+
+Equipos Premium 5.0: tabla alineada de 6 columnas, indicadores reales, filtros y menú de acciones
+
+### Mejoras realizadas
+
+- Equipos Premium 5.0 (Enterprise Compact): tabla de 6 columnas fijas con encabezados, indicadores reales que filtran (total, en servicio, entregados, series repetidas, sin serie), filtros por tipo, fabricante y estado, búsqueda automática y menú ⋮ con las acciones existentes
+
+### Errores corregidos
+
+- Equipos: columnas desalineadas, filas de distinta altura y desplazamiento al aparecer «Reingresar equipo»; marca duplicada en el nombre (solo en pantalla, sin cambiar los datos); logotipos de tamaño y contraste uniformes
+
 ## v1.30.18 — 2026-12-23 09:30 (UTC-05:00)
 
 Backup Center Premium 5.0: estado de protección por destino, alerta de copia local atrasada y diseño Enterprise Compact
