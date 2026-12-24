@@ -8,6 +8,26 @@
   },
   "releases": [
     {
+      "version": "1.30.20",
+      "date": "2026-12-24T07:42:26-05:00",
+      "type": "patch",
+      "status": "publicada",
+      "summary": "ADI Assistant Premium 6.0 (fase 3): Conversation Center con modos, historial y tarjetas inteligentes",
+      "changes": {
+        "features": [],
+        "improvements": [
+          "ADI Conversation Center 6.0 (administración): ventana 420×640, ampliada 720 px, pantalla completa y tamaño manual; 5 modos especializados que solo ajustan el enfoque de la IA; historial de conversaciones propias; tarjetas inteligentes con datos reales"
+        ],
+        "fixes": [
+          "ADI: el chat ya no se minimiza solo al abrirse en pantallas de 800 px de alto (el botón «Asistencia» cerrado se tomaba como menú abierto)"
+        ],
+        "security": [],
+        "performance": []
+      },
+      "published_by": "Kike-os",
+      "authorized_by": "Kike-os"
+    },
+    {
       "version": "1.30.19",
       "date": "2026-12-23T22:20:21-05:00",
       "type": "patch",

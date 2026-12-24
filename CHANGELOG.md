@@ -4,6 +4,18 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.30.20 — 2026-12-24 07:42 (UTC-05:00)
+
+ADI Assistant Premium 6.0 (fase 3): Conversation Center con modos, historial y tarjetas inteligentes
+
+### Mejoras realizadas
+
+- ADI Conversation Center 6.0 (administración): ventana 420×640, ampliada 720 px, pantalla completa y tamaño manual; 5 modos especializados que solo ajustan el enfoque de la IA; historial de conversaciones propias; tarjetas inteligentes con datos reales
+
+### Errores corregidos
+
+- ADI: el chat ya no se minimiza solo al abrirse en pantallas de 800 px de alto (el botón «Asistencia» cerrado se tomaba como menú abierto)
+
 ## v1.30.19 — 2026-12-23 22:20 (UTC-05:00)
 
 Equipos Premium 5.0: tabla alineada de 6 columnas, indicadores reales, filtros y menú de acciones
