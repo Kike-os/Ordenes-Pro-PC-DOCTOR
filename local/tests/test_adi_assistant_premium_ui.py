@@ -78,14 +78,15 @@ class AssistantBrowser(unittest.TestCase):
             expect(orb).to_have_attribute('data-adi-state', 'IDLE')
             self.assertNotEqual(orb.get_attribute('data-state'), 'listening')  # nunca «escuchando» sin micrófono activo
             page.route('**/api/adi/admin', lambda route: route.abort())
-            for _ in range(12):
+            # Margen de tiempo simulado: con la espera progresiva (30, 60 y 120 s) y consultas aún en curso, el tercer fallo real puede tardar más de 12 vueltas.
+            for _ in range(20):
                 page.clock.run_for(31000)
                 if orb.get_attribute('data-adi-state') == 'OFFLINE':
                     break
             expect(orb).to_have_attribute('data-adi-state', 'OFFLINE')
             expect(status).to_have_text('Sin conexión')
             page.unroute('**/api/adi/admin')
-            for _ in range(12):
+            for _ in range(20):
                 page.clock.run_for(31000)
                 if orb.get_attribute('data-adi-state') != 'OFFLINE':
                     break

@@ -4,6 +4,20 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.30.21 — 2026-12-24 11:47 (UTC-05:00)
+
+ADI Assistant Premium 7.0 — Living Intelligence 3D
+
+### Mejoras realizadas
+
+- ADI Assistant Premium 7.0 — Living Intelligence 3D: la robot ADI en 3D vive en el botón flotante (96 px; 80/96/112/128), con 17 estados, respiración, parpadeo, latido, lazo con movimiento secundario y mirada que sigue el cursor
+- ADI reacciona una sola vez a las notificaciones reales (equipo listo, correo, citas, errores y avisos), se calma, descansa y duerme según la inactividad, saluda una vez por sesión y se puede arrastrar recordando su posición
+- Configuración → Personalidad y Voz de ADI: nueva tarjeta «ADI Assistant Premium — Personalización» con tamaño, calidad, movimientos, seguimiento del cursor, expresiones, descanso, sueño, luz, notificaciones y vista previa de las 17 emociones
+
+### Errores corregidos
+
+- Motor 3D de ADI: recuperación automática si el navegador pierde el contexto gráfico, tope de cuadros por segundo según la calidad y pausa con el chat abierto
+
 ## v1.30.20 — 2026-12-24 07:42 (UTC-05:00)
 
 ADI Assistant Premium 6.0 (fase 3): Conversation Center con modos, historial y tarjetas inteligentes

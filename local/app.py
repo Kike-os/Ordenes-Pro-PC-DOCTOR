@@ -1506,6 +1506,7 @@ class Handler(BaseHTTPRequestHandler):
         crystal_assets = {
             '/static/adi-crystal/avatar.js': 'text/javascript; charset=utf-8',
             '/static/adi-crystal/engine.js': 'text/javascript; charset=utf-8',
+            '/static/adi-crystal/living.js': 'text/javascript; charset=utf-8',
             '/static/adi-crystal/adi.glb': 'model/gltf-binary',
             '/static/adi-crystal/adi.webp': 'image/webp',
             '/static/adi-crystal/adi-sleep.webp': 'image/webp',

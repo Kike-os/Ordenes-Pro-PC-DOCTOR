@@ -16767,3 +16767,68 @@ body #adi-widget.adi-v2.adi-center.adi-resizing .adi-panel{transition:none;user-
 @media(max-width:640px){body #adi-widget.adi-v2.adi-center .adi-panel>header button:is(.adi-center-wide,.adi-center-full){display:none}}
 @media(max-width:400px){body #adi-widget.adi-v2.adi-center .adi-panel>header button{width:30px;min-width:30px;height:30px}}
 @media(max-width:400px){#adi-widget.adi-center .adi-panel>header{gap:2px}#adi-widget.adi-center .adi-center-version{margin-left:4px;padding:1px 5px}}
+
+/* ===== ADI Assistant Premium 7.0 — Living Intelligence 3D: botón flotante con la robot 3D (solo panel de trabajo) ===== */
+body[data-page=dashboard] #adi-widget.adi-v2.adi-living{--adi-size:96px}
+body[data-page=dashboard] #adi-widget.adi-v2.adi-living .adi-toggle{width:var(--adi-size);height:var(--adi-size);min-height:var(--adi-size);padding:0;border:1px solid #ff75c899;border-radius:50%;
+ background:radial-gradient(circle at 50% 34%,#fff5fa1c 0,#ffc1df12 34%,#080d20cc 66%,#080d20e6 100%);
+ box-shadow:inset 0 1px 0 #fff5fa33,inset 0 -10px 22px #ff4fa31f,0 0 0 1px #ff4fa31a,0 0 18px #ff4fa34d,0 14px 30px #02071499;
+ -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);touch-action:none;cursor:grab;
+ transition:transform .28s cubic-bezier(.3,.7,.3,1),box-shadow .28s,border-color .28s}
+body[data-page=dashboard] #adi-widget.adi-v2.adi-living .adi-toggle:is(:hover,:focus-visible){padding:0;transform:scale(1.104);border-color:#ff75c8;box-shadow:inset 0 1px 0 #fff5fa40,inset 0 -10px 22px #ff4fa329,0 0 0 1px #ff4fa333,0 0 26px #ff4fa373,0 16px 34px #020714b3}
+body[data-page=dashboard] #adi-widget.adi-v2.adi-living .adi-toggle:focus-visible{outline:2px solid #ffc1df;outline-offset:3px}
+body[data-page=dashboard] #adi-widget.adi-v2.adi-living .adi-toggle .adi-orb{position:absolute;inset:auto;left:50%;top:50%;width:87.5%;height:87.5%;translate:-50% -50%;margin:0;border-radius:50%;background:none;box-shadow:none;overflow:visible}
+body[data-page=dashboard] #adi-widget.adi-v2.adi-living .adi-toggle .adi-orb::before,
+body[data-page=dashboard] #adi-widget.adi-v2.adi-living .adi-toggle .adi-orb::after,
+body[data-page=dashboard] #adi-widget.adi-v2.adi-living .adi-toggle .adi-orb>i,
+body[data-page=dashboard] #adi-widget.adi-v2.adi-living .adi-toggle .adi-orb .adi-orb-label{display:none}
+/* Base holográfica bajo la robot: anillo de luz que respira con el estado. */
+body[data-page=dashboard] #adi-widget.adi-v2.adi-living .adi-toggle::after{content:"";position:absolute;left:18%;right:18%;bottom:7%;height:9%;border-radius:50%;background:radial-gradient(ellipse at center,#ff75c866 0,#ff4fa31f 55%,transparent 72%);pointer-events:none;animation:adlv-base 3.2s ease-in-out infinite}
+@keyframes adlv-base{0%,100%{opacity:.55;transform:scaleX(.92)}50%{opacity:1;transform:scaleX(1.04)}}
+body[data-page=dashboard] #adi-widget.adi-v2.adi-living:is([data-adi-living=SLEEPING],[data-adi-living=RESTING],[data-adi-living=OFFLINE]) .adi-toggle::after{animation-duration:6s;opacity:.4}
+body[data-page=dashboard] #adi-widget.adi-v2.adi-living[data-adi-living=ERROR] .adi-toggle{border-color:#ff5c7a}
+/* Indicador de conexión de 12 px. */
+body[data-page=dashboard] #adi-widget.adi-v2.adi-living .adi-toggle .adi-online{width:12px;height:12px;right:9%;bottom:9%;border:2px solid #080d20}
+body[data-page=dashboard] #adi-widget.adi-v2.adi-living[data-presence=available] .adi-toggle .adi-online{--dot:#31f5ae}
+body[data-page=dashboard] #adi-widget.adi-v2.adi-living .adi-toggle .adi-unread{top:4%;right:4%}
+body[data-page=dashboard] #adi-widget.adi-v2.adi-living.adi-dragging .adi-toggle{cursor:grabbing;transition:none;transform:scale(1.06)}
+body[data-page=dashboard] #adi-widget.adi-v2.adi-living.adi-dragging{user-select:none}
+/* Celular y tableta vertical: la franja inferior de 64 px conserva su lugar; la robot mide 72 px y sobresale un poco hacia arriba. */
+@media(max-width:860px){
+ body[data-page=dashboard] #adi-widget.adi-v2.adi-living{--adi-size:72px}
+ body[data-page=dashboard] #adi-widget.adi-v2.adi-living .adi-toggle,
+ body[data-page=dashboard] #adi-widget.adi-v2.adi-living .adi-toggle:is(:hover,:focus-visible){width:72px;height:72px;min-height:72px;margin-top:-14px;cursor:pointer;transform:none}
+}
+@media(prefers-reduced-motion:reduce){
+ body[data-page=dashboard] #adi-widget.adi-v2.adi-living .adi-toggle{transition:none}
+ body[data-page=dashboard] #adi-widget.adi-v2.adi-living .adi-toggle:is(:hover,:focus-visible){transform:none}
+ body[data-page=dashboard] #adi-widget.adi-v2.adi-living .adi-toggle::after{animation:none}
+}
+@media print{body[data-page=dashboard] #adi-widget.adi-v2.adi-living{display:none}}
+
+/* ADI 7.0 — Configuración: Personalización */
+.adlv{margin:0 0 18px;padding:18px;border:1px solid #ff75c840;border-radius:14px;background:linear-gradient(160deg,#ff4fa30d,#080d2000 60%),#0b1526}
+.adlv>h3{margin:0 0 4px;font-size:15px;color:#fff5fa}
+.adlv .adlv-lead{margin:0 0 14px;color:#a9bcd8;font-size:13px;line-height:1.5}
+.adlv .adlv-body{display:grid;grid-template-columns:minmax(0,1fr) 240px;gap:18px;align-items:start}
+.adlv .adlv-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px}
+.config-pane .adlv label.adlv-check{display:flex;align-items:flex-start;gap:10px;margin:0;padding:8px 10px;border:1px solid #1f3352;border-radius:10px;background:#0e1b31;cursor:pointer}
+.adlv .adlv-check input{flex:0 0 auto;width:18px;height:18px;margin:2px 0 0;accent-color:#ff4fa3}
+.adlv .adlv-check span{display:grid;gap:2px;min-width:0}
+.adlv .adlv-check strong{font-size:13px;color:#e6eefc;font-weight:600}
+.adlv .adlv-check small{font-size:11.5px;color:#93a7c6;line-height:1.35}
+.config-pane .adlv label.adlv-field{display:grid;gap:5px;margin:0;font-size:12.5px;color:#a9bcd8}
+.adlv .adlv-field select,.adlv .adlv-field input[type=range]{width:100%;min-width:0}
+.adlv .adlv-field input[type=range]{accent-color:#ff4fa3}
+.adlv .adlv-field output{color:#ffc1df;font-variant-numeric:tabular-nums}
+.adlv .adlv-stage{display:grid;gap:10px;justify-items:center;padding:12px;border:1px solid #ff75c833;border-radius:12px;background:radial-gradient(circle at 50% 30%,#ff4fa31a,#080d20 70%)}
+.adlv .adlv-host{position:relative;width:176px;height:176px;border-radius:50%;border:1px solid #ff75c866;box-shadow:0 0 20px #ff4fa340,inset 0 -12px 26px #ff4fa31f}
+.adlv .adlv-host .adi-crystal-still,.adlv .adlv-host .adi-crystal-canvas{inset:6%;width:88%;height:88%}
+.adlv .adlv-host[data-crystal] .adi-crystal-still{visibility:hidden}
+.adlv .adlv-stage .adlv-field{width:100%}
+.adlv .adlv-fps{margin:0;font-size:11.5px;color:#93a7c6;text-align:center;font-variant-numeric:tabular-nums;min-height:2.6em}
+body[data-page=dashboard] .adlv button.secondary:not(.sab).adlv-tour,body[data-page=dashboard] .adlv button.secondary:not(.sab).adlv-reset{min-height:36px;padding:7px 14px;width:auto}
+.adlv .adlv-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.adlv .adlv-status{margin:8px 0 0;font-size:12px;color:#7ee2b8;min-height:1.2em}
+@media(max-width:900px){.adlv .adlv-body{grid-template-columns:minmax(0,1fr)}.adlv .adlv-stage{order:-1}}
+@media(max-width:560px){.adlv{padding:14px}.adlv .adlv-grid{grid-template-columns:minmax(0,1fr)}.adlv .adlv-host{width:148px;height:148px}}

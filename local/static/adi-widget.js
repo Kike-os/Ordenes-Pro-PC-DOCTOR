@@ -81,7 +81,7 @@
   crystalObserver=new MutationObserver(paintCrystal);
   crystalObserver.observe(root,{attributes:true,attributeFilter:['class','data-voice','data-orb','data-state']});
   scheduleCrystal();
-  import('/static/adi-crystal/avatar.js?v=6.0').then(({mount})=>{
+  import('/static/adi-crystal/avatar.js?v=7.0').then(({mount})=>{
    if(turn===mountTurn&&!panel.hidden&&prefs.motion!==false)headOrb=mount(headHost,crystalState,{interactionTarget:panel});
   }).catch(()=>{});
  }
@@ -90,6 +90,28 @@
   clearTimeout(appearanceTimer);crystalObserver?.disconnect();crystalObserver=null;
   headOrb?.destroy();headOrb=null;
  }
+ // ADI Assistant Premium 7.0: robot 3D viva en el botón flotante del panel de trabajo (no en el acceso ni en el portal).
+ // Las preferencias se guardan en este equipo junto con las demás del chat (prefs.living); nunca datos de la conversación.
+ let living=null,livingTurn=0;
+ const livingSave=patch=>{prefs.living={...(prefs.living||{}),...patch};savePrefs();};
+ function startLiving(){
+  if(!dashboard||!launcher||living||prefs.motion===false||(prefs.living&&prefs.living.enabled===false))return;
+  const turn=++livingTurn;
+  import('/static/adi-crystal/living.js?v=7.0').then(module=>{
+   if(turn!==livingTurn||living)return;
+   living=module.createLiving({root,toggle,host:launcher,save:livingSave,settings:prefs.living||{},read:()=>({voice:root.dataset.voice})});
+   living.pause(isOpen());
+  }).catch(()=>{});
+ }
+ function stopLiving(){livingTurn++;living?.destroy();living=null;root.classList.remove('adi-living');delete root.dataset.adiLiving;toggle.style.translate='';}
+ window.adiLiving={
+  prefs:()=>({...(living?living.prefs():prefs.living||{})}),
+  update(patch){livingSave(patch);if(patch.enabled===false){stopLiving();return this.prefs();}if(living)living.update(patch);else startLiving();return this.prefs();},
+  reset(){livingSave({x:0,y:0});living?.reset();},
+  stats:()=>living?living.stats():{fps:0,frames:0,mode:'off'},
+  state:()=>root.dataset.adiLiving||'',
+  play:(state,ms)=>living?.play(state,ms||1800,2)
+ };
  panel.addEventListener('pointerdown',crystalActivity);
  panel.addEventListener('keydown',crystalActivity);
  document.addEventListener('ordenes:notice',event=>{
@@ -296,7 +318,7 @@
  voiceSelect.addEventListener('change',()=>{prefs.voiceName=voiceSelect.value;prefs.voice=true;savePrefs();paintVoice();speak(T(SAMPLE));});voiceSelect.addEventListener('click',event=>event.stopPropagation());
  if(canSpeak){fillVoices();speechSynthesis.addEventListener?.('voiceschanged',fillVoices);}
  function setMenu(open){menu.hidden=!open;more.setAttribute('aria-expanded',String(open));}
- function setOpen(open,focus=true){clearTimeout(closing);let refocus=false;if(!open){setMenu(false);endTalk();hush();recognizer?.abort();}if(!open)closeHead();if(open){panel.hidden=false;panel.classList.remove('adi-leaving');openHead();pinned=true;autoHidden=false;unread=0;showBadge();root.classList.remove('adi-pulse');poll();if(staff&&!alertsShown)staffAlerts();else if(root.dataset.mode==='team'&&!alertsShown){alertsShown=true;note('Este es el chat de atención a clientes. La consulta de órdenes, presupuestos, citas y licencias con ADI está disponible para administración.');}bottom();grow();if(focus)input.focus();}else if(!panel.hidden){panel.classList.add('adi-leaving');const done=()=>{panel.hidden=true;panel.classList.remove('adi-leaving');};matchMedia('(prefers-reduced-motion:reduce)').matches?done():closing=setTimeout(done,180);refocus=focus;}
+ function setOpen(open,focus=true){clearTimeout(closing);living?.pause(open);let refocus=false;if(!open){setMenu(false);endTalk();hush();recognizer?.abort();}if(!open)closeHead();if(open){panel.hidden=false;panel.classList.remove('adi-leaving');openHead();pinned=true;autoHidden=false;unread=0;showBadge();root.classList.remove('adi-pulse');poll();if(staff&&!alertsShown)staffAlerts();else if(root.dataset.mode==='team'&&!alertsShown){alertsShown=true;note('Este es el chat de atención a clientes. La consulta de órdenes, presupuestos, citas y licencias con ADI está disponible para administración.');}bottom();grow();if(focus)input.focus();}else if(!panel.hidden){panel.classList.add('adi-leaving');const done=()=>{panel.hidden=true;panel.classList.remove('adi-leaving');};matchMedia('(prefers-reduced-motion:reduce)').matches?done():closing=setTimeout(done,180);refocus=focus;}
   // El foco vuelve a la esfera después de quitar «adi-open»: acoplada al acceso, la esfera está oculta mientras el chat sigue abierto.
   toggle.setAttribute('aria-expanded',String(open));root.classList.toggle('adi-open',open);if(refocus)toggle.focus();}
  const isOpen=()=>root.classList.contains('adi-open');
@@ -320,7 +342,7 @@
  more.addEventListener('click',()=>setMenu(menu.hidden));
  const sounds=$('adi-sound'),restore=$('adi-restore');sounds.checked=prefs.sound;
  // La antigua opción «Abrir el chat al entrar» pasa a ser la preferencia de animaciones de la esfera.
- restore.checked=prefs.motion!==false;tx(restore.nextElementSibling,'Animaciones de la esfera');const applyMotion=()=>{root.classList.toggle('adi-still',prefs.motion===false);if(prefs.motion===false)closeHead();else if(isOpen())openHead();};applyMotion();
+ restore.checked=prefs.motion!==false;tx(restore.nextElementSibling,'Animaciones de la esfera');const applyMotion=()=>{root.classList.toggle('adi-still',prefs.motion===false);if(prefs.motion===false){closeHead();stopLiving();}else{if(isOpen())openHead();startLiving();}};applyMotion();
  sounds.addEventListener('change',()=>{prefs.sound=sounds.checked;savePrefs();if(prefs.sound)sound('message');});restore.addEventListener('change',()=>{prefs.motion=restore.checked;savePrefs();applyMotion();});
  document.addEventListener('keydown',event=>{if(event.key!=='Escape'||!isOpen()||document.querySelector('dialog[open]'))return;
   // Dentro de la consulta de reparación, Escape la cancela sin cerrar el chat.

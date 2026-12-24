@@ -387,6 +387,8 @@ function initNotifications(){
  async function load(){
   if(document.hidden&&!mailPrefs().desktop)return;
   try{const data=await api('/api/notifications');const fresh=known===null?[]:data.items.filter(item=>!item.read&&!known.has(item.key));state=data;
+   // ADI 7.0: las notificaciones nuevas (las mismas que ya llegan aquí, sin otra consulta) se comparten con la robot del botón flotante.
+   if(fresh.length)document.dispatchEvent(new CustomEvent('ordenes:adi-event',{detail:{items:fresh.map(item=>({key:item.key,kind:item.kind,icon:item.icon}))}}));
    // Preferencias de la cuenta: al entrar en otro equipo se aplican las guardadas en el servidor.
    if(!adopted){adopted=true;if(data.prefs){prefs={...prefs,...data.prefs};try{localStorage.setItem(prefsKey,JSON.stringify(prefs));}catch{}}if(!prefs.pinned)prefs.open=prefs.open&&shell.dataset.panel!=='closed';paintTools();layout();}
    if(data.app_version&&data.app_version!==autoUpdate.loaded)checkVersion();
@@ -3075,6 +3077,34 @@ async function renderReports(){
 }
 // Audio de la voz natural de ADI como blob local (la política de seguridad solo permite medios propios o blob:, nunca data:).
 function adiAudioUrl(data){return URL.createObjectURL(new Blob([Uint8Array.from(atob(data.audio),ch=>ch.charCodeAt(0))],{type:data.mime||'audio/mpeg'}));}
+// ADI Assistant Premium 7.0 — Personalización. Preferencias de este equipo (las guarda el widget de ADI); vista previa con la misma robot 3D.
+const ADI_LIVING_STATES=[['IDLE','Reposo atento'],['GREETING','Saludo'],['ATTENTIVE','Atenta'],['THINKING','Pensando'],['SPEAKING','Hablando'],['HAPPY','Feliz'],['SUCCESS','Éxito'],['NOTIFICATION','Notificación'],['WARNING','Advertencia'],['ERROR','Error'],['RESTING','Descansando'],['SLEEPING','Dormida'],['WAKING_UP','Despertando'],['OFFLINE','Sin conexión'],['SURPRISED','Sorprendida'],['LISTENING','Escuchando'],['WORKING','Trabajando']];
+function adiLivingCard(){
+ const card=el('section',undefined,'adlv');card.setAttribute('aria-labelledby','adlv-title');const title=el('h3','ADI Assistant Premium — Personalización');title.id='adlv-title';
+ card.append(title,el('p','Cómo se ve y se comporta la robot ADI en el botón flotante. Se guarda solo en este equipo y no cambia la conversación, la voz ni los permisos.','adlv-lead'));
+ const api=window.adiLiving;if(!api){card.append(el('p','La robot animada no está disponible en esta página.','config-note'));return card;}
+ const p=api.prefs(),val=(k,d)=>p[k]===undefined?d:p[k],form=el('div',undefined,'adlv-grid'),status=el('p','','adlv-status');status.setAttribute('role','status');
+ const save=(patch,text)=>{Object.assign(p,api.update(patch));status.textContent=text||'Cambios guardados en este equipo.';};
+ const check=(key,label,hint)=>{const row=el('label',undefined,'adlv-check'),box=el('input');box.type='checkbox';box.checked=val(key,true)!==false;box.addEventListener('change',()=>save({[key]:box.checked}));const txt=el('span');txt.append(el('strong',label));if(hint)txt.append(el('small',hint));row.append(box,txt);return row;};
+ const pick=(key,label,options,cast=String)=>{const row=el('label',undefined,'adlv-field'),sel=el('select');for(const[v,t]of options)sel.add(new Option(t,String(v)));sel.value=String(val(key,options[0][0]));if(sel.selectedIndex<0)sel.selectedIndex=0;sel.addEventListener('change',()=>save({[key]:cast(sel.value)}));row.append(el('span',label),sel);return row;};
+ const light=el('label',undefined,'adlv-field'),range=el('input'),lv=el('output');range.type='range';range.min='60';range.max='140';range.step='5';range.value=String(Math.round(val('light',1)*100));lv.textContent=range.value+' %';
+ range.addEventListener('input',()=>{lv.textContent=range.value+' %';});range.addEventListener('change',()=>save({light:+range.value/100}));const lt=el('span','Intensidad de luz ');lt.append(lv);light.append(lt,range);
+ form.append(check('enabled','Robot 3D activa','Si se desactiva queda la imagen fija de ADI.'),pick('size','Tamaño',[[80,'Pequeño · 80 px'],[96,'Normal · 96 px'],[112,'Grande · 112 px'],[128,'Muy grande · 128 px']],Number),
+  pick('quality','Calidad gráfica',[['auto','Automática'],['high','Alta · 60 cuadros/s'],['medium','Media · 45 cuadros/s'],['low','Baja · 30 cuadros/s']]),pick('idle','Tiempo de inactividad',[[1,'1 minuto'],[2,'2 minutos'],[5,'5 minutos'],[10,'10 minutos']],Number),
+  check('movements','Movimientos','Flotación, respiración y brazos.'),check('follow','Seguir el cursor','Ojos y cabeza miran hacia el puntero.'),check('expressions','Expresiones','Gestos según lo que ocurre en el sistema.'),
+  check('rest','Descanso','Se relaja tras el tiempo de inactividad × 2,5.'),check('sleep','Modo dormir','Duerme tras el tiempo de inactividad × 5, con menos gráficos.'),check('notify','Reaccionar a notificaciones','Nuevas órdenes, pagos, citas, correo y avisos.'),light);
+ const reset=button('Restablecer posición',()=>{api.reset();status.textContent='La robot volvió a su lugar original.';},'secondary adlv-reset');
+ // Vista previa interactiva con selector de las 17 emociones y medición real de cuadros por segundo.
+ const stage=el('div',undefined,'adlv-stage'),host=el('div',undefined,'adlv-host'),still=el('img',undefined,'adi-crystal-still');still.alt='';still.decoding='async';still.src='/static/adi-crystal/adi.webp?v=6.0';host.append(still);
+ const choose=el('label',undefined,'adlv-field'),sel=el('select'),fps=el('p','','adlv-fps');for(const[v,t]of ADI_LIVING_STATES)sel.add(new Option(t,v));choose.append(el('span','Emoción de la vista previa'),sel);
+ const tour=button('Recorrer emociones',()=>{if(tourTimer){clearInterval(tourTimer);tourTimer=0;tour.textContent='Recorrer emociones';return;}tour.textContent='Detener recorrido';tourTimer=setInterval(()=>{sel.selectedIndex=(sel.selectedIndex+1)%sel.options.length;view?.wake();},2200);},'secondary adlv-tour');let tourTimer=0,view=null;
+ sel.addEventListener('change',()=>view?.wake());stage.append(host,choose,tour,fps);
+ import('/static/adi-crystal/living.js?v=7.0').then(m=>{if(!closed)view=m.preview(host,()=>sel.value,()=>api.prefs());}).catch(()=>{fps.textContent='No se pudo cargar la vista previa 3D.';});
+ // Se libera la escena (memoria de la tarjeta gráfica) cuando la tarjeta deja de estar en pantalla al cambiar de apartado.
+ let started=false,closed=false;const watch=setInterval(()=>{if(!card.isConnected){if(started){closed=true;clearInterval(watch);clearInterval(tourTimer);view?.destroy();view=null;}return;}started=true;const st=view?.stats();if(st)fps.textContent=st.mode==='3d'?'Vista previa: '+st.fps+' cuadros/s · lienzo '+st.side+' px':st.mode==='fallback'?'Este equipo usa la imagen fija (sin WebGL o movimiento reducido).':'Cargando la vista previa…';},1000);
+ const body=el('div',undefined,'adlv-body');body.append(form,stage);card.append(body,el('div',undefined,'adlv-actions'),status);card.querySelector('.adlv-actions').append(reset);
+ return card;
+}
 function renderSettings(data){
  const root=$('module-content');root.replaceChildren();const params=routeState().params,shell=el('div',undefined,'config-shell'),nav=el('nav',undefined,'config-nav'),panes=el('div',undefined,'config-panes');nav.setAttribute('aria-label','Categorías de configuración');
  const gear='M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0';
@@ -3181,7 +3211,7 @@ function renderSettings(data){
   signForm.onsubmit=async event=>{event.preventDefault();signSave.disabled=true;try{card=(await api('/api/mail/signature',{card:JSON.stringify(card)})).card;if(currentUser)currentUser.mail_signature=card;fill();toast('Firma guardada.','success');}catch(error){toast(error.message,'error');}finally{signSave.disabled=false;}};mailBox.append(signForm);}
  services.append(mailBox);
  // Personalidad y Voz de ADI: voz natural de OpenAI (desde el servidor), estilo, saludo, conversación continua y tope diario de consumo.
- {const voicePane=pane('adi','Personalidad y Voz de ADI','Cómo suena y conversa ADI con los clientes. La clave de OpenAI vive en el servidor y nunca se muestra aquí.'),holder=el('div',undefined,'adiv');holder.append(el('p','Cargando la configuración de voz…','config-note'));voicePane.append(holder);
+ {const voicePane=pane('adi','Personalidad y Voz de ADI','Cómo suena y conversa ADI con los clientes. La clave de OpenAI vive en el servidor y nunca se muestra aquí.'),holder=el('div',undefined,'adiv');holder.append(el('p','Cargando la configuración de voz…','config-note'));voicePane.append(adiLivingCard(),holder);
   api('/api/adi/voice').then(info=>{const cfg={...info.settings};holder.replaceChildren();
    const stateBar=el('div',undefined,'adiv-state'),usage=()=>{const used=Math.round((info.used_seconds||0)/60),cap=cfg.daily_minutes;return used+' de '+cap+' min usados hoy';};
    const paintState=()=>{stateBar.replaceChildren();for(const[label,value,ok]of [['OpenAI',info.configured?'Conectado (clave en el servidor)':'Sin clave configurada',info.configured],['Voz natural',info.available?'Disponible':cfg.premium?'Tope diario alcanzado o sin clave':'Desactivada',info.available],['Consumo',usage(),null],['Modelos',info.tts_model+' · '+info.stt_model+(info.chat_model?' · '+info.chat_model:''),null]]){const chip=el('span',undefined,'adiv-chip');chip.dataset.on=ok===null?'info':String(!!ok);chip.append(el('b',label),el('span',value));stateBar.append(chip);}};paintState();
@@ -10060,7 +10090,7 @@ async function renderAdminAdi(){
  let mountCrystal=null,crystalHost=null;
  const placeCrystal=()=>{if(!mountCrystal||!shell.isConnected)return;const host=shell.querySelector('.ax-orb-hero')||orb;if(host===crystalHost&&host.isConnected)return;
   crystal?.destroy();crystal=null;crystalHost=host;try{crystal=mountCrystal(host,readCrystal);}catch{crystal=null;}};
- import('/static/adi-crystal/avatar.js?v=6.0').then(({mount})=>{mountCrystal=mount;placeCrystal();}).catch(()=>{});
+ import('/static/adi-crystal/avatar.js?v=7.0').then(({mount})=>{mountCrystal=mount;placeCrystal();}).catch(()=>{});
  new MutationObserver(()=>placeCrystal()).observe(log,{childList:true});
  const view2=window.visualViewport,listeners=new AbortController(),port=()=>{const height=view2?.height||innerHeight;let node=shell.parentElement;while(node&&node!==document.body&&!/(auto|scroll)/.test(getComputedStyle(node).overflowY))node=node.parentElement;if(!node||node===document.body)return{top:0,bottom:height,offset:shell.getBoundingClientRect().top+scrollY};const box=node.getBoundingClientRect();return{top:Math.max(0,box.top),bottom:Math.min(height,box.bottom),offset:shell.getBoundingClientRect().top-box.top+node.scrollTop};},room=()=>{const area=port(),height=area.bottom-area.top;return{area,size:Math.max(Math.min(460,height-12),height-area.offset-14)};};
  let wasNarrow=matchMedia('(max-width:900px)').matches,autoClosed=!!startSide&&matchMedia('(max-width:900px)').matches;function fit(){if(!shell.isConnected)return;const nowNarrow=matchMedia('(max-width:900px)').matches;if(nowNarrow&&!wasNarrow&&prefs.side){prefs.side=false;autoClosed=true;paintSide();}else if(!nowNarrow&&wasNarrow&&autoClosed){prefs.side=true;autoClosed=false;paintSide();}wasNarrow=nowNarrow;if(lastSvc)paintService(lastSvc);shell.style.setProperty('--ax-h',shell.dataset.full==='true'?(view2?.height||innerHeight)+'px':Math.floor(room().size)+'px');}const reveal=()=>{const box=chat.getBoundingClientRect(),area=port();if(box.bottom>area.bottom||box.top<area.top)chat.scrollIntoView({block:box.height>area.bottom-area.top-20?'end':'nearest'});};

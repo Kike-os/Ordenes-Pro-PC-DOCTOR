@@ -17,8 +17,18 @@ const poses = {
   excited:    [1, 0, 0.85, 0, 0, 0.15],
   portrait:   [0.95, 0, 0.3, 0, 0, 0.05],   // retrato fijo (imagen de respaldo): feliz y saludando
   alert:      [0, 0.70, 0.62, 0.40, 0, -0.04],
-  offline:    [0.10, 0.10, 0, 0, 0.42, -0.10]
+  offline:    [0.10, 0.10, 0, 0, 0.42, -0.10],
+  // ADI 7.0: atenta (mira al cursor con interés), aviso (saluda con una mano) y advertencia (seria, sin alarma).
+  attentive:  [0.72, 0, 0.34, 0.18, 0, 0.04],
+  notification: [0.7, 0, 0.72, 0, 0, 0.12],
+  warning:    [0, 0.58, 0.5, 0.45, 0, -0.06]
 };
+// Estados oficiales de ADI 7.0 → postura del modelo.
+export const STATES = {IDLE: 'idle', GREETING: 'greeting', ATTENTIVE: 'attentive', THINKING: 'consulting', SPEAKING: 'speaking',
+  HAPPY: 'happy', SUCCESS: 'success', NOTIFICATION: 'notification', WARNING: 'warning', ERROR: 'error', RESTING: 'rest',
+  SLEEPING: 'sleep', WAKING_UP: 'waking', OFFLINE: 'offline', SURPRISED: 'surprise', LISTENING: 'listening', WORKING: 'working'};
+// Calidad: [lado máximo del lienzo en px, densidad máxima de píxeles, cuadros por segundo en actividad].
+const QUALITY = {high: [384, 2, 60], medium: [256, 1.5, 45], low: [160, 1, 30]};
 
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 const lightDevice = (navigator.hardwareConcurrency || 8) <= 4 ||
@@ -259,7 +269,7 @@ function robot(T) {
   for (const [name, prop] of Object.entries(props)) if (name !== "gear") prop.visible = false;   // el engranaje vive dentro de la nube
 
   model.scale.setScalar(0.88);
-  return {model, head, body, bow, armLeft, armRight, base, halo, face, props};
+  return {model, head, body, heart, bow, armLeft, armRight, base, halo, face, props};
 }
 
 // Cara digital: ojos rosados luminosos dibujados en la pantalla según la expresión (abiertos, felices, cerrados, guiño, preocupados, error).
@@ -310,7 +320,7 @@ function release(tree) {
   });
 }
 
-async function createScene(canvas, gl, signal, width = 0) {
+async function createScene(canvas, gl, signal, width = 0, quality = 'auto') {
   const T = await import('./engine.js?v=6.0');
   if (signal.aborted) return null;
   const renderer = new T.WebGLRenderer({canvas, context: gl, alpha: true, antialias: true});
@@ -318,7 +328,9 @@ async function createScene(canvas, gl, signal, width = 0) {
   let environment, studio, pmrem;
   try {
     // v1.25.8: resolución según el tamaño real del avatar (nítido en la bienvenida); tope 384 px, y 160 px en equipos modestos.
-    const side = Math.min(lightDevice ? 160 : 384, Math.max(lightDevice ? 136 : 216, Math.round(width * Math.min(devicePixelRatio || 1, 2))));
+    // ADI 7.0: la calidad elegida fija el tope del lienzo y de la densidad de píxeles («auto» conserva el criterio anterior).
+    const [cap, dpr] = QUALITY[quality] || [lightDevice ? 160 : 384, 2];
+    const side = Math.min(cap, Math.max(Math.min(cap, lightDevice ? 136 : 216), Math.round(width * Math.min(devicePixelRatio || 1, dpr))));
     renderer.setSize(side, side, false);
     renderer.transmissionResolutionScale = lightDevice ? 0.5 : 0.75;
     renderer.toneMapping = T.ACESFilmicToneMapping;
@@ -342,7 +354,7 @@ async function createScene(canvas, gl, signal, width = 0) {
     const haze = glow(T), dream = dreamscape(T);
     const parts = robot(T), model = parts.model;
     scene.add(model, haze, dream);
-    return {renderer, scene, camera, model, haze, dream, parts,
+    return {renderer, scene, camera, model, haze, dream, parts, key,
       dispose() { release(scene); environment.dispose(); renderer.dispose(); }};
   } catch (error) {
     release(scene);
@@ -359,12 +371,28 @@ function morph(mesh, name, weight) {
   mesh.morphTargetInfluences[mesh.morphTargetDictionary[name]] = weight;
 }
 
-export function mount(host, read, {allowSoftware = false, interactionTarget = host.closest('.ax')} = {}) {
+export function mount(host, read, {allowSoftware = false, interactionTarget = host.closest('.ax'), follow = 'local'} = {}) {
   const lifetime = new AbortController(), {signal} = lifetime;
-  const canvas = document.createElement('canvas');
-  canvas.className = 'adi-crystal-canvas';
-  canvas.setAttribute('aria-hidden', 'true');
+  // Lienzo nuevo en cada arranque: tras perder el contexto WebGL el anterior ya no sirve.
+  const makeCanvas = () => {
+    const node = document.createElement('canvas');
+    node.className = 'adi-crystal-canvas';
+    node.setAttribute('aria-hidden', 'true');
+    node.addEventListener('webglcontextlost', event => {
+      event.preventDefault();
+      if (!structure || node !== canvas) return;
+      destroyGraphics();
+      // Recuperación: hasta dos reintentos espaciados; después queda la imagen fija.
+      if (++losses <= 2) retry = setTimeout(() => { retry = 0; void start(); }, 1500 * losses);
+      else failed = true;
+    }, {signal});
+    return node;
+  };
+  let canvas = makeCanvas(), losses = 0, retry = 0;
   let structure, frame = 0, delay = 0, visible = true, loading = false, failed = false;
+  // Medición real: cuadros dibujados en el último segundo y coste medio del dibujo.
+  const meter = {fps: 0, frames: 0, since: 0, cost: 0, total: 0};
+  let bowAngle = 0.22, bowSpeed = 0, lastHeadZ = 0, lastY = 0;
   let last = 0, movedUntil = 0, blinkAt = Infinity, slowFrames = 0;
   let pointerX = 0, pointerY = 0, gazeX = 0, gazeY = 0, mouthOpen = 0, winkAt = 0, winkSide = 0, greeted = false;
   const pose = [...poses.idle];
@@ -403,7 +431,7 @@ export function mount(host, read, {allowSoftware = false, interactionTarget = ho
     frame = 0;
     if (!ready() || !structure) return;
     const {renderer, scene, camera, model, haze, dream, parts} = structure;
-    const {state, voice, dreaming = false, winks = true} = read(now);
+    const {state, voice, dreaming = false, winks = true, fps = 60, light = 1, movements = true} = read(now);
     const interval = now - last;
     const elapsed = Math.min(100, last ? interval : 16.7);
     last = now;
@@ -438,7 +466,7 @@ export function mount(host, read, {allowSoftware = false, interactionTarget = ho
 
     model.rotation.set(gazeY * -0.04, gazeX * 0.22, tilt * 0.5);
     // Flotación suave sobre el anillo (más baja y lenta en descanso).
-    const float = subdued ? -0.05 : Math.sin(now / 900) * 0.035;
+    const float = subdued ? -0.05 : movements ? Math.sin(now / 900) * 0.035 : 0;
     model.position.y += (float - model.position.y) * easing;
     parts.base.position.y = -1.42 - model.position.y / 0.88;
     parts.halo.material.opacity = 0.12 + (subdued ? 0 : 0.06 + Math.sin(now / 700) * 0.04);
@@ -452,13 +480,15 @@ export function mount(host, read, {allowSoftware = false, interactionTarget = ho
     if (key !== structure.faceKey) { structure.faceKey = key; paintFace(parts.face, look); }
     // Brazos [elevación izq., elevación der., adelante izq., adelante der.] (positivo = hacia fuera / hacia delante):
     // saludo, mano en la barbilla al pensar, manos juntas al escuchar y «teclear» al procesar.
-    const wave = state === 'greeting' || state === 'excited' ? Math.sin(now / 150) * 0.35 : 0;
+    const wave = state === 'greeting' || state === 'excited' || state === 'notification' ? Math.sin(now / 150) * 0.35 : 0;
     const typing = state === 'working' ? Math.sin(now / 90) * 0.12 : 0;
     const arms = {
       greeting: [0.3, 1.75 + wave, 0, 0.35], portrait: [0.3, 1.85, 0, 0.35], excited: [1.7 + wave, 1.7 - wave, 0, 0], happy: [0.38, 0.38, 0, 0], success: [0.2, 1.8, 0, 0.3],
       listening: [-0.45, -0.45, 1.1, 1.1], consulting: [-0.55, 0.22, 1.9, 0], working: [-0.25, -0.25, 0.85 + typing, 0.85 - typing],
-      speaking: [0.3, 0.5, 0, 0.25], concern: [0.55, 0.55, 0.3, 0.3], error: [0.6, 0.6, 0.35, 0.35], alert: [0.55, 0.55, 0.3, 0.3]
-    }[state] || (subdued ? [0.06, 0.06, 0, 0] : [0.2, 0.2, 0, 0]);
+      speaking: [0.3, 0.5, 0, 0.25], concern: [0.55, 0.55, 0.3, 0.3], error: [0.6, 0.6, 0.35, 0.35], alert: [0.55, 0.55, 0.3, 0.3],
+      attentive: [0.28, 0.28, 0.18, 0.18], notification: [0.3, 1.6 + wave, 0, 0.3], warning: [0.5, 0.5, 0.28, 0.28], surprise: [0.9, 0.9, 0.2, 0.2],
+      offline: [0.05, 0.05, 0, 0]
+    }[state] || (subdued ? [0.06, 0.06, 0, 0] : movements ? [0.2 + Math.sin(now / 1700) * 0.05, 0.2 - Math.sin(now / 1900) * 0.05, 0, 0] : [0.2, 0.2, 0, 0]);
     const {armLeft, armRight} = parts;
     armLeft.rotation.z += (-arms[0] - armLeft.rotation.z) * easing;
     armRight.rotation.z += (arms[1] - armRight.rotation.z) * easing;
@@ -474,10 +504,21 @@ export function mount(host, read, {allowSoftware = false, interactionTarget = ho
     zzz.visible = sleeping;
     if (zzz.visible) { zzz.position.y = 1.12 + Math.sin(now / 900) * 0.05; zzz.material.opacity = 0.65 + Math.sin(now / 700) * 0.3; }
     pillow.visible = sleeping;
-    parts.bow.rotation.z = 0.22 + (subdued ? 0 : Math.sin(now / 1300) * 0.04);
+    // Lazo con movimiento secundario: un resorte amortiguado sigue los giros de la cabeza y la flotación.
+    const headZ = parts.head.rotation.z, rise = model.position.y, step = elapsed / 16.7;
+    const bowTarget = 0.22 + (subdued || !movements ? 0 : Math.sin(now / 1300) * 0.04) - (headZ - lastHeadZ) * 9 - (rise - lastY) * 6;
+    lastHeadZ = headZ; lastY = rise;
+    bowSpeed += ((bowTarget - bowAngle) * 0.12 - bowSpeed * 0.22) * step;
+    bowAngle += bowSpeed * step;
+    parts.bow.rotation.z = Math.max(-0.2, Math.min(0.65, bowAngle));
+    // Latido del corazón: doble pulso suave (más lento en descanso, apenas visible al dormir).
+    const period = sleeping ? 1900 : subdued ? 1400 : 1050, phase = (now % period) / period;
+    const beat = phase < 0.14 ? Math.sin(Math.PI * phase / 0.14) : phase > 0.2 && phase < 0.32 ? Math.sin(Math.PI * (phase - 0.2) / 0.12) * 0.55 : 0;
+    parts.heart.scale.setScalar(1 + beat * (sleeping ? 0.025 : 0.07));
     // Pulso luminoso según la actividad (piensa, trabaja, habla) y luz reducida en descanso.
     const busy = state === 'consulting' || state === 'working' || state === 'speaking';
-    haze.material.uniforms.intensity.value = 0.58 - eyelids * 0.25 + (busy ? Math.sin(now / 380) * 0.07 : 0) + (state === 'excited' ? 0.08 : 0);
+    haze.material.uniforms.intensity.value = (0.58 - eyelids * 0.25 + (busy ? Math.sin(now / 380) * 0.07 : 0) + (state === 'excited' ? 0.08 : 0)) * light;
+    structure.key.intensity = 1.95 * light;
     dream.visible = eyelids > 0.55 && sleeping && dreaming;
     dream.rotation.z = Math.sin(now / 3200) * 0.19;
     for (const [index, item] of dream.children.entries()) {
@@ -496,7 +537,10 @@ export function mount(host, read, {allowSoftware = false, interactionTarget = ho
       destroyGraphics();
       return;
     }
-    const costly = performance.now() - before > 25 || (active && interval > 75 && interval < 150);
+    const after = performance.now();
+    meter.frames++; meter.total++; meter.cost += (after - before - meter.cost) * 0.1;
+    if (after - meter.since >= 1000) { meter.fps = Math.round(meter.frames * 1000 / (after - meter.since || 1)); meter.frames = 0; meter.since = after; }
+    const costly = after - before > 25 || (active && interval > 75 && interval < 150);
     slowFrames = costly ? slowFrames + 1 : Math.max(0, slowFrames - 1);
     if (slowFrames > 24) {
       if (canvas.width > 112) {
@@ -510,15 +554,20 @@ export function mount(host, read, {allowSoftware = false, interactionTarget = ho
       }
     }
     host.dataset.crystal = '3d';
-    if (active || blink > 0 || winking || busy || state === 'excited' || state === 'greeting' || state === 'consulting') schedule(lightDevice ? 28 : 0);
+    // Tope de cuadros según la calidad (60, 45 o 30 por segundo); en reposo bastan menos.
+    const floor = fps >= 58 ? 0 : Math.round(1000 / fps) - 2;
+    const lively = ['excited', 'greeting', 'consulting', 'notification', 'success', 'waking', 'surprise', 'attentive', 'working'].includes(state);
+    if (active || blink > 0 || winking || busy || lively) schedule(Math.max(floor, lightDevice ? 28 : 0));
     else if (sleeping) schedule(dreaming ? 66 : 100);    // menos cuadros dormida (10–15 por segundo)
     else if (subdued) schedule(80);
-    else schedule(Math.max(20, Math.min(50, blinkAt - now, (winkAt || Infinity) - now)));   // ~20 cuadros/s para la respiración
+    else schedule(Math.max(20, floor, Math.min(50, blinkAt - now, (winkAt || Infinity) - now)));   // ~20 cuadros/s para la respiración
   }
 
   async function start() {
     if (!ready() || loading || failed) return;
     if (structure) { schedule(); return; }
+    if (canvas.dataset.used) canvas = makeCanvas();
+    canvas.dataset.used = '1';
     let gl;
     try {
       gl = canvas.getContext('webgl2', {
@@ -539,7 +588,7 @@ export function mount(host, read, {allowSoftware = false, interactionTarget = ho
     }
     loading = true;
     try {
-      const candidate = await createScene(canvas, gl, signal, host.clientWidth || 0);
+      const candidate = await createScene(canvas, gl, signal, host.clientWidth || 0, read(performance.now()).quality);
       if (!candidate) { gl.getExtension('WEBGL_lose_context')?.loseContext(); return; }
       structure = candidate;
       host.append(canvas);
@@ -574,21 +623,26 @@ export function mount(host, read, {allowSoftware = false, interactionTarget = ho
   function destroy() {
     if (signal.aborted) return;
     lifetime.abort();
+    clearTimeout(retry);
     observer?.disconnect();
     destroyGraphics();
   }
 
-  canvas.addEventListener('webglcontextlost', event => {
-    event.preventDefault();
-    if (!structure) return;
-    failed = true;
-    destroyGraphics();
-  }, {signal});
   interactionTarget?.addEventListener('pointermove', event => {
     if (!structure || ['sleep', 'rest', 'tired'].includes(read().state)) return;
     const rect = host.getBoundingClientRect();
     pointerX = clamp((event.clientX - rect.left) / rect.width * 0.25 + 0.375) * 2 - 1;
     pointerY = 1 - clamp((event.clientY - rect.top) / rect.height * 0.25 + 0.375) * 2;
+    wake();
+  }, {signal, passive: true});
+  // ADI 7.0: en el botón flotante los ojos y la cabeza siguen el cursor en toda la ventana (con amortiguación).
+  if (follow === 'global') window.addEventListener('pointermove', event => {
+    if (!structure || event.pointerType === 'touch') return;
+    const look = read();
+    if (look.follow === false || ['sleep', 'rest', 'tired', 'offline'].includes(look.state)) { pointerX = pointerY = 0; return; }
+    const rect = host.getBoundingClientRect(), reach = Math.max(320, Math.min(innerWidth, innerHeight) * 0.6);
+    pointerX = Math.max(-1, Math.min(1, (event.clientX - rect.left - rect.width / 2) / reach));
+    pointerY = Math.max(-1, Math.min(1, (rect.top + rect.height / 2 - event.clientY) / reach));
     wake();
   }, {signal, passive: true});
   interactionTarget?.addEventListener('pointerleave', () => {
@@ -608,5 +662,9 @@ export function mount(host, read, {allowSoftware = false, interactionTarget = ho
   }) : null;
   if (observer) observer.observe(host);
   else visibility();
-  return {wake, destroy};
+  function stats() {
+    return {fps: structure ? meter.fps : 0, frames: meter.total, cost: Math.round(meter.cost * 100) / 100,
+      side: structure ? canvas.width : 0, mode: structure ? '3d' : failed ? 'fallback' : 'loading', losses};
+  }
+  return {wake, destroy, stats};
 }
