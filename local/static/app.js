@@ -9292,7 +9292,14 @@ async function openAgendaAppointment(id,done){
    const items=a.communications||[],comms=el('section',undefined,'apx-section'),ch=el('header');ch.append(systemIcon(apxIcons.chat),el('h3','Comunicaciones con el cliente'),el('b',String(items.length)));comms.append(ch);
    if(items.length)comms.append(waCounts(items),waNoticeList(items,{prefix:'a'+id,limit:3,label:'Correo y WhatsApp de la cita',onChange:refresh}));else comms.append(el('p','Todavía no hay comunicaciones registradas.','agenda-hint'));
    if(a.mails.length&&a.mails[0].result!=='sent'&&a.email&&a.communications_consent){const retry=apxButton('Reintentar correo',apxIcons.mail,async()=>{retry.disabled=true;try{const data=await api('/api/appointments/'+id,{action:'resend_mail'}),why={no_email:'el cliente no dejó correo',no_consent:'sin autorización de avisos',not_configured:'correo del sistema sin configurar',failed:'el envío falló: revisa el motivo'};notify(data.mail==='sent'?'Aviso enviado. El servidor de correo aceptó el mensaje.':'El aviso no se envió: '+(why[data.mail]||data.mail)+'.',data.mail==='sent');await refresh();}catch(error){notify(error.message);retry.disabled=false;}});comms.append(retry);}
-   box.append(head,facts);if(a.insights?.length)box.append(adi);box.append(bar,more,comms,apxTimeline(a.events));}
+   // Agenda Pro 3.0: reparaciones anteriores del cliente (solo con cliente vinculado o identificación única; nunca por teléfono).
+   const hist=a.client_history||{client:null,total:0,orders:[]},hs=el('section',undefined,'apx-section apx-client-history'),hh=el('header');hh.append(systemIcon(apxIcons.history),el('h3','Historial del cliente'),el('b',String(hist.total)));hs.append(hh);
+   if(!hist.client)hs.append(el('p','La cita no está vinculada a un cliente registrado. Se vinculará al crear la orden.','agenda-hint'));
+   else if(!hist.orders.length)hs.append(el('p','Sin reparaciones anteriores registradas.','agenda-hint'));
+   else{const list=el('ul',undefined,'apx-client-orders');for(const o of hist.orders){const li=el('li'),b=button('',()=>{dialog.close();go('orders',new URLSearchParams({id:String(o.id)}));},'apx-client-order');
+     b.append(el('strong',o.code),el('span',o.date?dashboardDate(o.date):'Sin fecha'),el('span',[o.brand,o.model].filter(Boolean).join(' ')||'Equipo'),el('em',o.status_label));if(o.problem)b.title=o.problem;b.setAttribute('aria-label','Abrir la orden '+o.code+' · '+o.status_label);li.append(b);list.append(li);}hs.append(list);}
+   if(hist.client)hs.append(apxButton(hist.total>hist.orders.length?'Ver las '+hist.total+' órdenes en el cliente':'Ver ficha del cliente',apxIcons.person,()=>{dialog.close();go('clients',new URLSearchParams({id:String(hist.client.id)}));},'secondary apx-client-open'));
+   box.append(head,facts);if(a.insights?.length)box.append(adi);box.append(bar,more,comms,hs,apxTimeline(a.events));}
   catch(error){if(dialog.isConnected)box.replaceChildren(el('p',error.message,'empty-module'));}};
  await loadReceptionOptions().catch(()=>null);await refresh();
 }

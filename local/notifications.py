@@ -314,6 +314,16 @@ def build(c, user, now, mail_access=False, hidden=False, limit=40):
                           'title': ('Solicitud de cita por confirmar · ' if pending else 'Nueva cita registrada · ') + row['public_code'],
                           'detail': row['customer_name'] + ' · ' + row['service'] + ' · ' + when, 'at': row['created_at'],
                           'href': '#appointments?appointment=' + str(row['id']), 'action': 'Ver cita', 'sound': True, 'group': 'event'})
+        # Agenda Pro 3.0: aviso de ADI 15 minutos antes de cada cita activa. La clave incluye la hora: si se reprograma, avisa de nuevo.
+        soon_from, soon_to = appointments.stamp(now), appointments.stamp(now + appointments.timedelta(minutes=15))
+        for row in c.execute("SELECT a.id,a.public_code,a.customer_name,a.starts_at,COALESCE(NULLIF(a.services_summary,''),s.label,a.service_code) service FROM appointments a LEFT JOIN appointment_services s ON s.code=a.service_code "
+                             "WHERE a.deleted_at IS NULL AND a.status IN ('solicitada','confirmada','reprogramada') AND a.starts_at>=? AND a.starts_at<=? ORDER BY a.starts_at LIMIT 10", (soon_from, soon_to)):
+            start = appointments.datetime.fromisoformat(row['starts_at']).astimezone(appointments.TZ)
+            minutes = max(0, round((start - now).total_seconds() / 60))
+            items.append({'key': 'appointment:soon:%d:%s' % (row['id'], row['starts_at']), 'kind': 'warning', 'icon': 'calendar',
+                          'title': ('ADI · Cita ahora · ' if minutes <= 1 else 'ADI · Cita en %d minutos · ' % minutes) + row['public_code'],
+                          'detail': row['customer_name'] + ' · ' + row['service'] + ' · ' + start.strftime('%H:%M'), 'at': appointments.stamp(now),
+                          'href': '#appointments?appointment=' + str(row['id']), 'action': 'Ver cita', 'sound': True, 'group': 'event'})
         # Mantenimientos preventivos: aviso de creación al entregar y recordatorios internos a 30, 15, 7 y 0 días.
         # Cada clave incluye mantenimiento, generación y umbral: se muestra una sola vez por plazo.
         for row in c.execute("SELECT m.id,m.order_id,m.generation,m.due_date,m.delivered_at,m.state,o.code,cl.name client,d.brand,d.model FROM maintenance m JOIN orders o ON o.id=m.order_id JOIN devices d ON d.id=o.device_id JOIN clients cl ON cl.id=d.client_id WHERE m.state IN ('scheduled','appointment') ORDER BY m.due_date LIMIT 60"):

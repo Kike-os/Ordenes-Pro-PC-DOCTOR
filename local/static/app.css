@@ -17141,3 +17141,11 @@ body #adi-widget.adi-v2.adi-center[data-side=true] :is(#adi-messages,#adi-quick,
 @media (max-width:1100px){.agenda-pro .agenda-main[data-side=true]{grid-template-columns:minmax(0,1fr)}.agenda-pro .agenda-side{position:static;order:-1;max-width:420px;width:100%;justify-self:center}}
 @media (max-width:560px){.agenda-pro .agenda-view span{display:inline}.agenda-pro .agenda-sub>button.secondary{flex:1 1 auto;justify-content:center}}
 @media (max-width:420px){.agenda-pro .agenda-view svg{display:none}.agenda-pro .agenda-views{max-width:100%;flex-wrap:wrap}}
+/* Agenda Pro 3.0 · F4: historial del cliente en la ficha de la cita */
+.apx-client-history .apx-client-orders{list-style:none;display:grid;gap:6px;margin:0 0 8px;padding:0}
+.apx-client-history .apx-client-order{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;align-items:center;gap:4px 12px;width:100%;min-height:40px;height:auto;padding:8px 12px;border:1px solid #223a5c;border-radius:10px;background:#0c1730;color:#cfdcf2;text-align:left;font-size:12.5px;font-weight:500}
+.apx-client-history .apx-client-order:hover,.apx-client-history .apx-client-order:focus-visible{border-color:#4d9bff;background:#10264a}
+.apx-client-history .apx-client-order strong{color:#fff;font-size:13px;font-variant-numeric:tabular-nums}
+.apx-client-history .apx-client-order span{color:#a9bcd8;min-width:0;overflow-wrap:anywhere}
+.apx-client-history .apx-client-order em{justify-self:end;padding:2px 9px;border:1px solid #2f6fd0;border-radius:999px;color:#9fc6ff;font-style:normal;font-size:11.5px;white-space:nowrap}
+@media (max-width:640px){.apx-client-history .apx-client-order{grid-template-columns:minmax(0,1fr) auto}.apx-client-history .apx-client-order span{grid-column:1}.apx-client-history .apx-client-order em{grid-column:2;grid-row:1}}

@@ -8,6 +8,8 @@ from threading import Thread
 import unittest
 
 import app
+import test_adi_config_80
+import test_app
 import test_appointment_premium as tap
 
 try:
@@ -271,6 +273,105 @@ class AgendaSideCalendarTests(AgendaNextTests):
                         page.screenshot(path=os.path.join(SHOTS, 'agenda-calendario-%d.png' % width), full_page=False)
             self.assertEqual(errors, [])
             context.close()
+            browser.close()
+
+
+class AgendaClientHistoryTests(unittest.TestCase):
+    """F4: historial del cliente en la ficha de la cita y aviso de ADI 15 minutos antes."""
+    setUpClass, setUp = classmethod(tap.Base.setUpClass.__func__), tap.Base.setUp
+    request, login, meta, make = tap.Base.request, tap.Base.login, tap.Base.meta, tap.Base.make
+    order_data = test_app.SecurityTests.order_data
+
+    def order(self, n, ident):
+        data = self.order_data({'client': 'Cliente Historial Ficticio', 'identification': ident, 'brand': 'Lenovo', 'model': 'IdeaPad %d' % n,
+                                'problem': 'Falla ficticia %d' % n, 'request_key': 'agenda-pro-30-hist-%d' % n})
+        r = self.request('/api/orders', data, cookie=self.cookie, csrf=self.csrf)
+        self.assertEqual(r['status'], 201, r)
+        return r['body']['id']
+
+    def test_history_only_for_linked_or_unique_client(self):
+        ident = test_adi_config_80.cedula(4321)
+        ids = [self.order(n, ident) for n in range(6)]
+        with app.connect() as c:
+            client = c.execute('SELECT id FROM clients WHERE identification=?', (ident,)).fetchone()[0]
+        linked = self.make(name='Cliente Historial Ficticio')
+        by_ident = self.make(name='Otro Nombre Ficticio')
+        phone_only = self.make(name='Cliente Historial Ficticio', phone='+593991234567')
+        with app.connect() as c:
+            c.execute('UPDATE appointments SET client_id=? WHERE id=?', (client, linked))
+            c.execute('UPDATE appointments SET identification=? WHERE id=?', (ident, by_ident))
+            c.commit()
+        for aid in (linked, by_ident):
+            r = self.request('/api/appointments/%d' % aid, cookie=self.cookie)
+            self.assertEqual(r['status'], 200, r)
+            hist = r['body']['appointment']['client_history']
+            self.assertEqual(hist['client'], {'id': client, 'name': 'Cliente Historial Ficticio'})
+            self.assertEqual(hist['total'], 6)
+            self.assertEqual([o['id'] for o in hist['orders']], ids[::-1][:5])     # las 5 más recientes
+            self.assertRegex(hist['orders'][0]['date'], r'^\d{4}-\d{2}-\d{2}$')
+            self.assertEqual(hist['orders'][0]['model'], 'IdeaPad 5')
+        r = self.request('/api/appointments/%d' % phone_only, cookie=self.cookie)
+        self.assertEqual(r['body']['appointment']['client_history'], {'client': None, 'total': 0, 'orders': []})   # nunca por teléfono o nombre
+
+    def test_adi_notice_fifteen_minutes_before(self):
+        import notifications
+        soon = self.make(status='confirmada', hours=10 / 60, name='Cliente Aviso Ficticio')
+        later = self.make(status='confirmada', hours=40 / 60)
+        cancelled = self.make(status='cancelada', hours=5 / 60)
+        with app.connect() as c:
+            user = c.execute('SELECT * FROM users WHERE id=?', (self.uid,)).fetchone()
+            items = notifications.build(c, user, app.reception_now(), True, None, limit=None)['items']
+        soon_items = [i for i in items if i['key'].startswith('appointment:soon:')]
+        self.assertEqual([i['key'].split(':')[2] for i in soon_items], [str(soon)])
+        item = soon_items[0]
+        self.assertRegex(item['title'], r'^ADI · Cita en (9|10) minutos · CIT-FICTICIA-')
+        self.assertIn('Cliente Aviso Ficticio', item['detail'])
+        self.assertEqual(item['href'], '#appointments?appointment=%d' % soon)
+        self.assertTrue(item['sound'])
+        self.assertTrue(later and cancelled)
+
+
+@unittest.skipUnless(sync_playwright, 'Playwright no está instalado')
+class AgendaClientHistoryBrowser(AgendaClientHistoryTests):
+    test_history_only_for_linked_or_unique_client = test_adi_notice_fifteen_minutes_before = None
+    serve = AgendaNextTests.serve
+
+    def test_history_in_dialog(self):
+        ident = test_adi_config_80.cedula(4322)
+        ids = [self.order(n, ident) for n in range(2)]
+        aid = self.make(name='Cliente Historial Ficticio')
+        with app.connect() as c:
+            c.execute('UPDATE appointments SET identification=? WHERE id=?', (ident, aid)); c.commit()
+            code = c.execute('SELECT code FROM orders WHERE id=?', (ids[-1],)).fetchone()[0]
+        base = self.serve()
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch()
+            for width, height in ((1280, 800), (390, 844)):
+                with self.subTest(width=width):
+                    context = browser.new_context(viewport={'width': width, 'height': height}, reduced_motion='reduce')
+                    name, value = self.cookie.split('=', 1)
+                    context.add_cookies([{'name': name, 'value': value, 'url': base}])
+                    page = context.new_page()
+                    errors = []
+                    page.on('pageerror', lambda error: errors.append(str(error)))
+                    page.goto(base + '/#appointments?appointment=%d' % aid)
+                    dialog = page.locator('dialog.apx-dialog')
+                    section = dialog.locator('.apx-client-history')
+                    expect(section.locator('h3')).to_have_text('Historial del cliente')
+                    expect(section.locator('header b')).to_have_text('2')
+                    expect(section.locator('.apx-client-order')).to_have_count(2)
+                    first = section.locator('.apx-client-order').first
+                    expect(first.locator('strong')).to_have_text(code)
+                    expect(first).to_contain_text('Lenovo IdeaPad 1')
+                    overflow = dialog.evaluate("d=>[...d.querySelectorAll('.apx-client-history *')].filter(x=>x.getClientRects().length&&x.getBoundingClientRect().right>d.getBoundingClientRect().right+1).length")
+                    self.assertEqual(overflow, 0)
+                    if SHOTS:
+                        section.screenshot(path=os.path.join(SHOTS, 'agenda-historial-%d.png' % width))
+                    first.click()
+                    expect(dialog).to_have_count(0)
+                    page.wait_for_function("id=>location.hash.startsWith('#orders')&&location.hash.includes('id='+id)", arg=ids[-1])
+                    self.assertEqual(errors, [])
+                    context.close()
             browser.close()
 
 

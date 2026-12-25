@@ -512,6 +512,25 @@ def queue_notice(c,row,event,generation=None):
  """Encola un correo al cliente (confirmación o cancelación) solo si dejó correo y autorizó comunicaciones."""
  whatsapp_notice(c,row['id'],event,generation or row['generation'])
  if row['email'] and row['communications_consent']:c.execute("INSERT OR IGNORE INTO appointment_notifications(appointment_id,generation,event,channel,result,created_at) VALUES (?,?,?,'email','pending',?)",(row['id'],generation or row['generation'],event,stamp(now())))
+def client_history(c,row):
+ """Agenda Pro 3.0: reparaciones anteriores del cliente de la cita (las 5 más recientes y el total). Solo con el cliente vinculado a la cita
+ o, si no lo está, con una identificación que corresponda a un único cliente registrado; nunca por teléfono ni por nombre."""
+ client=row['client_id']
+ ident=(row['identification'] or '').strip()
+ if not client and len(ident)>=10:
+  found=c.execute('SELECT id FROM clients WHERE identification=? LIMIT 2',(ident,)).fetchall()
+  client=found[0]['id'] if len(found)==1 else None
+ if not client:return {'client':None,'total':0,'orders':[]}
+ name=c.execute('SELECT name FROM clients WHERE id=?',(client,)).fetchone()
+ if not name:return {'client':None,'total':0,'orders':[]}
+ base="FROM orders o JOIN devices d ON d.id=o.device_id JOIN statuses s ON s.code=o.status WHERE d.client_id=?"
+ total=c.execute('SELECT COUNT(*) '+base,(client,)).fetchone()[0]
+ orders=[dict(r) for r in c.execute("SELECT o.id,o.code,o.created_at,o.status,s.label status_label,d.brand,d.model,o.problem "+base+" ORDER BY o.id DESC LIMIT 5",(client,))]
+ for item in orders:
+  item['problem']=(item['problem'] or '')[:120]
+  try:item['date']=datetime.fromtimestamp(int(item.pop('created_at')),TZ).date().isoformat()
+  except (TypeError,ValueError,OSError):item['date']=''
+ return {'client':{'id':client,'name':name['name']},'total':total,'orders':orders}
 def detail(c,aid,full=False):
  """Cita con su servicio, técnico, cliente vinculado e historial de modificaciones."""
  row=c.execute("SELECT a.*,COALESCE(NULLIF(a.services_summary,''),s.label) service_label,u.name technician FROM appointments a JOIN appointment_services s ON s.code=a.service_code LEFT JOIN users u ON u.id=a.technician_id WHERE a.id=? AND a.deleted_at IS NULL",(aid,)).fetchone()
@@ -525,6 +544,7 @@ def detail(c,aid,full=False):
  data['pickup_order']=dict(pickup) if pickup else None
  source=c.execute('SELECT m.id,m.due_date,o.id order_id,o.code FROM maintenance m JOIN orders o ON o.id=m.order_id WHERE m.appointment_id=?',(aid,)).fetchone()
  data['maintenance']=dict(source) if source else None
+ data['client_history']=client_history(c,row)
  import appointment_mail
  data['mails']=appointment_mail.history(c,aid)
  data['authorization']=authorization(c,aid,full)
