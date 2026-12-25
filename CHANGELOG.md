@@ -4,6 +4,17 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.30.29 — 2026-12-25 16:47 (UTC-05:00)
+
+Notification Center Premium 6.0: campana inteligente, barra En vivo integrada, avisos de más módulos, historial compacto, sonidos por tipo y tiempo real sin duplicados
+
+### Mejoras realizadas
+
+- Notification Center Premium 6.0: campana inteligente de 36 px con contador hasta 99+, brillo según prioridad y timbre suave solo ante eventos nuevos; barra En vivo de 34 px bajo el encabezado, integrada al diseño sin superponerse, con rotación cada 5 s, pausa al pasar el cursor, acceso directo, historial y minimizar recordado por usuario.
+- Avisos de más módulos para administración: inventario bajo, caja abierta demasiado tiempo o con diferencia, facturas rechazadas, pendientes o con error del proveedor, ventas vencidas, intentos de acceso fallidos y alertas de privacidad. Cada fuente se omite sola si falta su tabla.
+- Historial compacto con pestañas Todas, Sin leer, Críticas, Advertencias, Activas, Resueltas y Archivadas; archivadas se pueden volver a mostrar. Sonidos por tipo (información, pago, mensaje, advertencia, crítico, actualización) con volumen y silencio por categoría; avisos de escritorio con permiso del navegador.
+- Tiempo real sin dependencias nuevas: sincronización entre pestañas, consulta cada 30 s, reconexión con espera progresiva y recuperación al volver la conexión, sin avisos ni sonidos duplicados. Las críticas siguen pendientes hasta resolverse; leer no las resuelve.
+
 ## v1.30.28 — 2026-12-25 12:52 (UTC-05:00)
 
 Agenda: botón Ver mantenimiento completo

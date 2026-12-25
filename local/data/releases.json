@@ -8,6 +8,27 @@
   },
   "releases": [
     {
+      "version": "1.30.29",
+      "date": "2026-12-25T16:47:44-05:00",
+      "type": "patch",
+      "status": "publicada",
+      "summary": "Notification Center Premium 6.0: campana inteligente, barra En vivo integrada, avisos de más módulos, historial compacto, sonidos por tipo y tiempo real sin duplicados",
+      "changes": {
+        "features": [],
+        "improvements": [
+          "Notification Center Premium 6.0: campana inteligente de 36 px con contador hasta 99+, brillo según prioridad y timbre suave solo ante eventos nuevos; barra En vivo de 34 px bajo el encabezado, integrada al diseño sin superponerse, con rotación cada 5 s, pausa al pasar el cursor, acceso directo, historial y minimizar recordado por usuario.",
+          "Avisos de más módulos para administración: inventario bajo, caja abierta demasiado tiempo o con diferencia, facturas rechazadas, pendientes o con error del proveedor, ventas vencidas, intentos de acceso fallidos y alertas de privacidad. Cada fuente se omite sola si falta su tabla.",
+          "Historial compacto con pestañas Todas, Sin leer, Críticas, Advertencias, Activas, Resueltas y Archivadas; archivadas se pueden volver a mostrar. Sonidos por tipo (información, pago, mensaje, advertencia, crítico, actualización) con volumen y silencio por categoría; avisos de escritorio con permiso del navegador.",
+          "Tiempo real sin dependencias nuevas: sincronización entre pestañas, consulta cada 30 s, reconexión con espera progresiva y recuperación al volver la conexión, sin avisos ni sonidos duplicados. Las críticas siguen pendientes hasta resolverse; leer no las resuelve."
+        ],
+        "fixes": [],
+        "security": [],
+        "performance": []
+      },
+      "published_by": "Kike-os",
+      "authorized_by": "Kike-os"
+    },
+    {
       "version": "1.30.28",
       "date": "2026-12-25T12:52:18-05:00",
       "type": "patch",
