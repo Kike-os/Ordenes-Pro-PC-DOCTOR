@@ -4,6 +4,15 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.30.24 — 2026-12-24 22:57 (UTC-05:00)
+
+Agenda Pro 3.0 — próxima cita, horarios libres, calendario lateral e historial del cliente
+
+### Mejoras realizadas
+
+- Agenda Pro 3.0: próxima cita con cuenta regresiva, acceso a WhatsApp Business y resaltado en las vistas; panel de horarios libres de hoy y mañana que abre «Nueva cita» con la hora elegida; feriados en panel compacto plegable.
+- Agenda Pro 3.0: vistas con iconos, calendario lateral desplegable, historial de reparaciones del cliente en la ficha de la cita y aviso de ADI 15 minutos antes de cada cita.
+
 ## v1.30.23 — 2026-12-24 21:15 (UTC-05:00)
 
 ADI Voice Premium 9.0 — voz natural en tiempo real
