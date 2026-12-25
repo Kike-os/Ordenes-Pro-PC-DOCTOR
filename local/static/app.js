@@ -3106,6 +3106,62 @@ function adiAssistantCard(){
  api('/api/adi/assistant/prefs').then(paint).catch(error=>{form.replaceChildren(el('p','No se pudieron cargar las preferencias: '+error.message,'config-note'));reset.disabled=true;});
  return card;
 }
+function adiVoicePremiumCard(){
+ // ADI Voice Premium 9.0: voz natural en tiempo real (OpenAI Realtime). Preferencias por usuario; activación y límite de gasto, de administración.
+ const card=el('section',undefined,'adivp');card.setAttribute('aria-labelledby','adivp-title');const title=el('h3','ADI Voice Premium — Voz natural en tiempo real');title.id='adivp-title';
+ const status=el('p','','adlv-status');status.setAttribute('role','status');const body=el('div',undefined,'adivp-body');
+ card.append(title,el('p','Conversación por voz con la asistente de administración: escucha mientras hablas, se detiene si la interrumpes y consulta datos reales en solo lectura. El audio no se graba ni se guarda.','adlv-lead'),body,status);
+ body.append(el('p','Cargando la voz premium…','config-note'));
+ let info=null,player=null;
+ const money=v=>'US$ '+Number(v||0).toFixed(2);
+ const emit=(changed=[])=>document.dispatchEvent(new CustomEvent('adi:realtime',{detail:{...info,changed}}));
+ const savePrefs=async patch=>{try{const out=await api('/api/adi/realtime/prefs',patch);info.prefs=out.prefs;status.textContent='Guardado para tu usuario.';emit(Object.keys(patch));}catch(error){status.textContent='No se pudo guardar: '+error.message;}};
+ const field=(label,control)=>{const row=el('label',undefined,'adlv-field');row.append(el('span',label),control);return row;};
+ const select=(key,options)=>{const sel=el('select');sel.dataset.key=key;for(const[v,t]of options)sel.add(new Option(t,String(v)));sel.value=String(info.prefs[key]);sel.addEventListener('change',()=>savePrefs({[key]:sel.value}));return sel;};
+ const check=(key,label,hint)=>{const row=el('label',undefined,'adlv-check'),box=el('input');box.type='checkbox';box.dataset.key=key;box.checked=!!info.prefs[key];box.addEventListener('change',()=>savePrefs({[key]:box.checked}));const txt=el('span');txt.append(el('strong',label),el('small',hint));row.append(box,txt);return row;};
+ const range=(key,label,min,max,step,show)=>{const row=el('label',undefined,'adlv-field'),input=el('input'),out=el('output');input.type='range';input.min=String(min);input.max=String(max);input.step=String(step);input.value=String(info.prefs[key]);input.dataset.key=key;out.textContent=show(info.prefs[key]);
+  input.addEventListener('input',()=>{out.textContent=show(+input.value);});input.addEventListener('change',()=>savePrefs({[key]:input.value}));const t=el('span',label+' ');t.append(out);row.append(t,input);return row;};
+ function connection(){const cfg=info.settings;if(!info.configured)return['off','Sin conexión: falta la clave de OpenAI en el servidor.'];if(!cfg.enabled)return['off','Desactivada: no se abre ninguna sesión ni se genera gasto.'];
+  if(info.limit_reached)return['warn','Pausada: se alcanzó el límite mensual de '+money(cfg.monthly_usd)+'.'];return['on','Lista: pulsa el micrófono del asistente en modo Conversación natural o Ejecutivo.'];}
+ function paint(){const cfg=info.settings,[tone,text]=connection(),dot=el('p',undefined,'adivp-conn');dot.dataset.tone=tone;dot.append(el('span',undefined,'adivp-dot'),el('span',text));
+  const voice=select('voice',Object.entries(info.voices)),listen=button('Escuchar',async()=>{listen.disabled=true;status.textContent='Generando la muestra…';
+   try{player?.pause();const data=await api('/api/adi/realtime/sample',{voice:voice.value,speed:String(info.prefs.speed)});player=new Audio(adiAudioUrl(data));player.volume=(info.prefs.volume??90)/100;await player.play();status.textContent='Reproduciendo la voz '+voice.selectedOptions[0].text.split(' · ')[0]+'. Si te gusta, queda guardada al elegirla.';}
+   catch(error){status.textContent='No se pudo reproducir la muestra: '+error.message;}finally{listen.disabled=false;}},'secondary');listen.setAttribute('aria-label','Escuchar la voz elegida');
+  const voiceRow=el('div',undefined,'adivp-voice');voiceRow.append(field('Voz femenina',voice),listen);
+  const prefsGrid=el('div',undefined,'adlv-grid');prefsGrid.append(voiceRow,
+   field('Modo de voz',select('mode',[['silencioso','Silencioso · solo texto'],['voz','Voz · lee las respuestas'],['conversacion','Conversación natural · tiempo real'],['ejecutivo','Ejecutivo · resúmenes breves en tiempo real']])),
+   range('speed','Velocidad',0.8,1.2,0.05,v=>Number(v).toFixed(2).replace('.',',')+'×'),range('volume','Volumen',0,100,5,v=>v+' %'),
+   field('Idioma',select('language',[['es-419','Español latino neutro'],['es-EC','Español de Ecuador']])),
+   field('Personalidad',select('personality',Object.entries(info.personalities))),
+   field('Expresividad emocional',select('expressiveness',[['baja','Baja'],['media','Media'],['alta','Alta']])),
+   field('Sensibilidad del micrófono',select('sensitivity',[['baja','Baja · espera más antes de responder'],['media','Media'],['alta','Alta · responde más rápido']])),
+   field('Cancelación de ruido',select('noise',[['lejano','Micrófono del equipo o sala'],['cercano','Auriculares o micrófono cercano'],['apagado','Desactivada']])),
+   check('interrupt','Interrupción automática','Si hablas mientras ADI responde, se detiene al instante.'),
+   check('spoken','Respuestas habladas','En modo Voz, ADI lee sus respuestas en voz alta.'));
+  const month=info.month,admin=el('div',undefined,'adlv-grid adivp-admin');
+  const enabled=el('input');enabled.type='checkbox';enabled.checked=!!cfg.enabled;enabled.dataset.key='enabled';
+  const ack=el('input');ack.type='checkbox';ack.dataset.key='cost_ack';
+  const model=el('select');for(const[v,t]of Object.entries(info.models))model.add(new Option(t,v));model.value=cfg.model;model.dataset.key='model';
+  const limit=el('input');limit.type='number';limit.min='1';limit.max='500';limit.step='1';limit.value=String(cfg.monthly_usd);limit.dataset.key='monthly_usd';
+  const minutes=el('input');minutes.type='number';minutes.min='3';minutes.max='55';minutes.value=String(cfg.session_minutes);minutes.dataset.key='session_minutes';
+  const idle=el('input');idle.type='number';idle.min='30';idle.max='600';idle.step='10';idle.value=String(cfg.idle_seconds);idle.dataset.key='idle_seconds';
+  const est=el('p','','adivp-cost');const paintCost=()=>{const [lo,hi]=info.estimate[model.value]||[0,0];est.textContent='Costo estimado de '+model.selectedOptions[0].text.split(' · ')[0]+': entre '+money(lo)+' y '+money(hi)+' por minuto de conversación (unos '+money(lo*60)+'–'+money(hi*60)+' por hora). Es una estimación; el consumo real se mide con los tokens de cada respuesta.';};
+  model.addEventListener('change',paintCost);paintCost();
+  const en=el('label',undefined,'adlv-check');const ent=el('span');ent.append(el('strong','Activar la voz en tiempo real'),el('small','Servicio de pago de OpenAI. Desactivada, no se abre ninguna sesión.'));en.append(enabled,ent);
+  const ak=el('label',undefined,'adlv-check');const akt=el('span');akt.append(el('strong','Revisé el costo estimado'),el('small','Obligatorio para activarla.'));ak.append(ack,akt);ak.hidden=cfg.enabled;
+  enabled.addEventListener('change',()=>{ak.hidden=!enabled.checked||cfg.enabled;});
+  const save=button('Guardar configuración general',async()=>{try{const out=await api('/api/adi/realtime',{enabled:enabled.checked,cost_ack:ack.checked,model:model.value,monthly_usd:limit.value,session_minutes:minutes.value,idle_seconds:idle.value});
+   info=out;delete info.ok;paint();status.textContent=out.settings.enabled?'Voz en tiempo real activada con un límite de '+money(out.settings.monthly_usd)+' al mes.':'Configuración guardada. La voz en tiempo real está desactivada.';emit();}
+   catch(error){status.textContent='No se pudo guardar: '+error.message;}});
+  admin.append(en,ak,field('Modelo',model),field('Límite mensual de gasto (US$)',limit),field('Duración máxima por sesión (min)',minutes),field('Cerrar por inactividad (s)',idle));
+  const table=el('table',undefined,'adivp-history');const cap=el('caption','Consumo de los últimos meses');const head=el('tr');for(const h of['Mes','Gasto','Sesiones','Minutos'])head.append(el('th',h));table.append(cap,head);
+  for(const row of info.history){const tr=el('tr');tr.append(el('td',row.month),el('td',money(row.usd)),el('td',String(row.sessions)),el('td',String(Math.round(row.seconds/60))));table.append(tr);}
+  const used=el('p',undefined,'adivp-month');used.textContent='Este mes: '+money(month.usd)+' de '+money(cfg.monthly_usd)+' · '+month.sessions+' sesiones · '+Math.round(month.seconds/60)+' min.';
+  const sub1=el('h4','Tus preferencias de voz'),sub2=el('h4','Administración · activación y costos');
+  body.replaceChildren(dot,sub1,prefsGrid,sub2,est,admin,save,used,table);}
+ api('/api/adi/realtime').then(data=>{info=data;paint();}).catch(error=>{body.replaceChildren(el('p','No se pudo cargar la voz premium: '+error.message,'config-note'));});
+ return card;
+}
 function adiLivingCard(){
  const card=el('section',undefined,'adlv');card.setAttribute('aria-labelledby','adlv-title');const title=el('h3','ADI Assistant Premium — Personalización');title.id='adlv-title';
  card.append(title,el('p','Cómo se ve y se comporta la robot ADI en el botón flotante. Se guarda solo en este equipo y no cambia la conversación, la voz ni los permisos.','adlv-lead'));
@@ -3238,7 +3294,7 @@ function renderSettings(data){
   signForm.onsubmit=async event=>{event.preventDefault();signSave.disabled=true;try{card=(await api('/api/mail/signature',{card:JSON.stringify(card)})).card;if(currentUser)currentUser.mail_signature=card;fill();toast('Firma guardada.','success');}catch(error){toast(error.message,'error');}finally{signSave.disabled=false;}};mailBox.append(signForm);}
  services.append(mailBox);
  // Personalidad y Voz de ADI: voz natural de OpenAI (desde el servidor), estilo, saludo, conversación continua y tope diario de consumo.
- {const voicePane=pane('adi','Personalidad y Voz de ADI','Cómo suena y conversa ADI con los clientes. La clave de OpenAI vive en el servidor y nunca se muestra aquí.'),holder=el('div',undefined,'adiv');holder.append(el('p','Cargando la configuración de voz…','config-note'));voicePane.append(adiLivingCard(),adiAssistantCard(),holder);
+ {const voicePane=pane('adi','Personalidad y Voz de ADI','Cómo suena y conversa ADI con los clientes. La clave de OpenAI vive en el servidor y nunca se muestra aquí.'),holder=el('div',undefined,'adiv');holder.append(el('p','Cargando la configuración de voz…','config-note'));voicePane.append(adiLivingCard(),adiAssistantCard(),adiVoicePremiumCard(),holder);
   api('/api/adi/voice').then(info=>{const cfg={...info.settings};holder.replaceChildren();
    const stateBar=el('div',undefined,'adiv-state'),usage=()=>{const used=Math.round((info.used_seconds||0)/60),cap=cfg.daily_minutes;return used+' de '+cap+' min usados hoy';};
    const paintState=()=>{stateBar.replaceChildren();for(const[label,value,ok]of [['OpenAI',info.configured?'Conectado (clave en el servidor)':'Sin clave configurada',info.configured],['Voz natural',info.available?'Disponible':cfg.premium?'Tope diario alcanzado o sin clave':'Desactivada',info.available],['Consumo',usage(),null],['Modelos',info.tts_model+' · '+info.stt_model+(info.chat_model?' · '+info.chat_model:''),null]]){const chip=el('span',undefined,'adiv-chip');chip.dataset.on=ok===null?'info':String(!!ok);chip.append(el('b',label),el('span',value));stateBar.append(chip);}};paintState();

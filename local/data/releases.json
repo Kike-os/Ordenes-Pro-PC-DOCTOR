@@ -8,6 +8,25 @@
   },
   "releases": [
     {
+      "version": "1.30.23",
+      "date": "2026-12-24T21:15:51-05:00",
+      "type": "patch",
+      "status": "publicada",
+      "summary": "ADI Voice Premium 9.0 — voz natural en tiempo real",
+      "changes": {
+        "features": [],
+        "improvements": [
+          "ADI Voice Premium 9.0: conversación de voz natural en tiempo real con OpenAI Realtime (WebRTC) para administración, con interrupciones, órdenes de voz («espera», «continúa», «más despacio», «termina la conversación»), boca del avatar sincronizada con la voz y consultas en solo lectura.",
+          "Panel «ADI Voice Premium» en Configuración: 4 voces femeninas con muestra, modos Silencioso, Voz, Conversación natural y Ejecutivo, velocidad, volumen, sensibilidad, cancelación de ruido, costo estimado, límite mensual de gasto e historial de consumo. Desactivada por defecto."
+        ],
+        "fixes": [],
+        "security": [],
+        "performance": []
+      },
+      "published_by": "Kike-os",
+      "authorized_by": "Kike-os"
+    },
+    {
       "version": "1.30.22",
       "date": "2026-12-24T19:40:39-05:00",
       "type": "patch",

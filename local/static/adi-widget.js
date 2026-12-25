@@ -40,11 +40,13 @@
   portrait.onload=()=>{host.classList.add('adi-crystal-ready');host.append(portrait);};
   portrait.src='/static/adi-crystal/adi.webp?v=6.0';
  }
+ let rt=null,rtCfg=null,rtLevel=0,rtHeld=false;const rtOn=()=>!!rt?.active;
  let headOrb,crystalObserver,appearanceTimer,openedAt=0,lastActivity=0,lastPose='',mountTurn=0,wakingUntil=0,criticalUntil=0;
  function crystalState(now=performance.now()){
   const elapsed=now-lastActivity,voice=root.dataset.voice;
   if(now<criticalUntil||root.dataset.orb==='error'||root.dataset.state==='offline')return {state:'error'};
   if(voice==='speaking'){
+   if(rtOn())return {state:'speaking',voice:rtLevel};
    const env=premium?.adiEnvelope,age=Math.max(0,now-voiceBeat);
    const jaw=env?(env[Math.floor(premium.currentTime*ENVELOPE_RATE)]||0):age<340?.72*Math.exp(-age/190):0;
    return {state:'speaking',voice:jaw};
@@ -99,7 +101,7 @@
   const turn=++livingTurn;
   import('/static/adi-crystal/living.js?v=8.0').then(module=>{
    if(turn!==livingTurn||living)return;
-   living=module.createLiving({root,toggle,host:launcher,save:livingSave,settings:prefs.living||{},read:()=>({voice:root.dataset.voice})});
+   living=module.createLiving({root,toggle,host:launcher,save:livingSave,settings:prefs.living||{},read:()=>({voice:root.dataset.voice,jaw:rtOn()?rtLevel:0})});
    living.pause(isOpen());
   }).catch(()=>{});
  }
@@ -307,11 +309,29 @@
   if(!started&&voiceCfg.premium&&!staff){try{await playPremium({kind:'greeting'});return;}catch(error){if(error?.name==='AbortError')return;}}talkListen();}
  function endTalk(){if(!talk.on)return;talk.on=false;cancelAnimationFrame(talk.frame);try{talk.rec?.stop();}catch{}talk.rec=null;talk.stream?.getTracks().forEach(track=>track.stop());talk.ctx?.close().catch(()=>{});talk.stream=talk.ctx=null;
   talkBar.hidden=true;root.classList.remove('adi-talking','adi-busy');delete root.dataset.meter;delete root.dataset.heard;root.style.removeProperty('--adi-level');hush();voiceState('');mic.setAttribute('aria-pressed','false');}
- talkMute.addEventListener('click',()=>{talk.muted=!talk.muted;talk.stream?.getAudioTracks().forEach(track=>{track.enabled=!talk.muted;});if(talk.muted&&talk.rec){try{talk.rec.stop();}catch{}talk.rec=null;}talkMute.setAttribute('aria-pressed',String(talk.muted));{const tip=talk.muted?'Activar el micrófono':'Silenciar el micrófono';ta(talkMute,'title',tip);ta(talkMute,'aria-label',tip);}talkPaint();});
- talkEnd.addEventListener('click',()=>{endTalk();input.focus();});
- new MutationObserver(()=>{if(talk.on)talkPaint();}).observe(root,{attributes:true,attributeFilter:['data-voice','data-heard']});
+ talkMute.addEventListener('click',()=>{if(rtOn()){const on=talkMute.getAttribute('aria-pressed')!=='true';rt.mute(on);talkMute.setAttribute('aria-pressed',String(on));rtPaint(on?'held':'listening');return;}talk.muted=!talk.muted;talk.stream?.getAudioTracks().forEach(track=>{track.enabled=!talk.muted;});if(talk.muted&&talk.rec){try{talk.rec.stop();}catch{}talk.rec=null;}talkMute.setAttribute('aria-pressed',String(talk.muted));{const tip=talk.muted?'Activar el micrófono':'Silenciar el micrófono';ta(talkMute,'title',tip);ta(talkMute,'aria-label',tip);}talkPaint();});
+ talkEnd.addEventListener('click',()=>{if(rtOn()){rt.stop();input.focus();return;}endTalk();input.focus();});
+ new MutationObserver(()=>{if(talk.on&&!rtOn())talkPaint();}).observe(root,{attributes:true,attributeFilter:['data-voice','data-heard']});
  // El micrófono inicia la conversación continua (si la voz natural está disponible); si no, el dictado de un turno de siempre.
- mic.addEventListener('click',()=>{if(talk.on){endTalk();return;}loadVoiceCfg().then(cfg=>cfg.continuous&&cfg.premium&&window.MediaRecorder?startTalk():listen());});voiceToggle.addEventListener('click',()=>{prefs.voice=!prefs.voice;savePrefs();paintVoice();if(!prefs.voice)hush();else speak(T(GREETING));});voiceState('');paintVoice();
+ // ADI Voice Premium 9.0 (administración): conversación natural en tiempo real si está activada y el modo es «Conversación natural» o «Ejecutivo».
+ const rtWanted=()=>!!(staff&&rtCfg&&rtCfg.settings?.enabled&&rtCfg.configured&&!rtCfg.limit_reached&&['conversacion','ejecutivo'].includes(rtCfg.prefs?.mode));
+ function loadRealtime(){if(!staff)return Promise.resolve(null);return staffRequest('/api/adi/realtime').then(cfg=>{applyRealtime(cfg);return cfg;}).catch(()=>null);}
+ function applyRealtime(cfg,chosen){rtCfg=cfg;root.dataset.voiceMode=cfg?.prefs?.mode||'';if(!chosen)return;
+  // Solo cuando la persona cambia el modo en Configuración: al cargar nunca se modifican sus preferencias guardadas.
+  if(cfg?.prefs?.mode==='silencioso'&&prefs.voice){prefs.voice=false;savePrefs();paintVoice();hush();}
+  if(cfg?.prefs?.mode==='voz'&&cfg.prefs.spoken!==prefs.voice){prefs.voice=cfg.prefs.spoken;savePrefs();paintVoice();}}
+ document.addEventListener('adi:realtime',event=>{if(staff&&event.detail)applyRealtime(event.detail,(event.detail.changed||[]).some(k=>k==='mode'||k==='spoken'));});
+ const rtPaint=value=>{talkBar.dataset.state=value==='held'?'muted':value==='speaking'?'speaking':value==='processing'||value==='connecting'?'processing':'listening';
+  tx(talkText,value==='connecting'?'Conectando la voz…':value==='held'?'En espera · di «Adi, continúa» o «escúchame»':value==='speaking'?'ADI está hablando · habla para interrumpirla':value==='processing'?'Pensando…':value==='hearing'?'Te escucho…':'Escuchando · habla cuando quieras');};
+ function rtLine(who,text){const bubble=el('p',undefined,'adi-message '+(who==='user'?'client':'adi')+' adi-rt');if(who!=='user')bubble.append(el('span','ADI','adi-author'));bubble.append(el('span',text,'adi-text'));place(bubble);bottom();}
+ async function rtStart(){if(rtOn())return;let createRealtime;try{({createRealtime}=await import('/static/adi-realtime.js?v=9.0'));}catch{note('No se pudo cargar la voz en tiempo real. Puedes escribir tu mensaje.','error');return;}
+  rt=rt||createRealtime({request:staffRequest,onLevel:value=>{rtLevel=value;},onTranscript:rtLine,onNote:text=>note(text),
+   onEnd:()=>{talkBar.hidden=true;root.classList.remove('adi-talking','adi-rt-live');rtLevel=0;voiceState('');mic.setAttribute('aria-pressed','false');loadRealtime();},
+   onState:value=>{rtHeld=value==='held';if(value==='hearing')root.dataset.heard='1';else delete root.dataset.heard;if(value)voiceState(value==='speaking'?'speaking':value==='processing'||value==='connecting'?'processing':'listening');rtPaint(value);}});
+  talkBar.hidden=false;root.classList.add('adi-talking','adi-rt-live');mic.setAttribute('aria-pressed','true');hush();
+  try{await rt.start({mode:rtCfg.prefs.mode,voice:rtCfg.prefs.voice,volume:rtCfg.prefs.volume});sound('listen');}
+  catch(error){note(error.message||'No se pudo iniciar la voz en tiempo real.','error');}}
+ mic.addEventListener('click',()=>{if(rtOn()){rt.stop();return;}if(rtWanted()&&window.RTCPeerConnection){rtStart();return;}if(talk.on){endTalk();return;}loadVoiceCfg().then(cfg=>cfg.continuous&&cfg.premium&&window.MediaRecorder?startTalk():listen());});voiceToggle.addEventListener('click',()=>{prefs.voice=!prefs.voice;savePrefs();paintVoice();if(!prefs.voice)hush();else speak(T(GREETING));});voiceState('');paintVoice();
  // Selector de voz en el menú de opciones: lista las voces en español del dispositivo; la elegida queda guardada.
  const voiceBox=el('label',undefined,'adi-voice-pick'),voiceSelect=el('select');ta(voiceSelect,'aria-label','Voz de ADI');voiceBox.append(el('span','Voz de ADI'),voiceSelect);voiceBox.hidden=!canSpeak;menu.append(voiceBox);
  const speedBox=el('label',undefined,'adi-voice-pick adi-voice-speed'),speed=el('input'),speedValue=el('b');speed.type='range';speed.min='0.8';speed.max='1.5';speed.step='0.02';speed.value=String(rate());ta(speed,'aria-label','Velocidad de la voz de ADI');const speedLabel=raw('span');speedLabel.append(el('span','Velocidad de voz'),' ',speedValue);speedBox.append(speedLabel,speed);speedBox.hidden=!canSpeak;
@@ -321,7 +341,7 @@
  voiceSelect.addEventListener('change',()=>{prefs.voiceName=voiceSelect.value;prefs.voice=true;savePrefs();paintVoice();speak(T(SAMPLE));});voiceSelect.addEventListener('click',event=>event.stopPropagation());
  if(canSpeak){fillVoices();speechSynthesis.addEventListener?.('voiceschanged',fillVoices);}
  function setMenu(open){menu.hidden=!open;more.setAttribute('aria-expanded',String(open));}
- function setOpen(open,focus=true){clearTimeout(closing);living?.pause(open);let refocus=false;if(!open){setMenu(false);endTalk();hush();recognizer?.abort();}if(!open)closeHead();if(open){panel.hidden=false;panel.classList.remove('adi-leaving');openHead();pinned=true;autoHidden=false;unread=0;showBadge();root.classList.remove('adi-pulse');poll();if(staff&&!alertsShown)staffAlerts();else if(root.dataset.mode==='team'&&!alertsShown){alertsShown=true;note('Este es el chat de atención a clientes. La consulta de órdenes, presupuestos, citas y licencias con ADI está disponible para administración.');}bottom();grow();if(focus)input.focus();}else if(!panel.hidden){panel.classList.add('adi-leaving');const done=()=>{panel.hidden=true;panel.classList.remove('adi-leaving');};matchMedia('(prefers-reduced-motion:reduce)').matches?done():closing=setTimeout(done,180);refocus=focus;}
+ function setOpen(open,focus=true){clearTimeout(closing);living?.pause(open);let refocus=false;if(!open){setMenu(false);endTalk();rt?.stop();hush();recognizer?.abort();}if(!open)closeHead();if(open){panel.hidden=false;panel.classList.remove('adi-leaving');openHead();pinned=true;autoHidden=false;unread=0;showBadge();root.classList.remove('adi-pulse');poll();if(staff&&!alertsShown)staffAlerts();else if(root.dataset.mode==='team'&&!alertsShown){alertsShown=true;note('Este es el chat de atención a clientes. La consulta de órdenes, presupuestos, citas y licencias con ADI está disponible para administración.');}bottom();grow();if(focus)input.focus();}else if(!panel.hidden){panel.classList.add('adi-leaving');const done=()=>{panel.hidden=true;panel.classList.remove('adi-leaving');};matchMedia('(prefers-reduced-motion:reduce)').matches?done():closing=setTimeout(done,180);refocus=focus;}
   // El foco vuelve a la esfera después de quitar «adi-open»: acoplada al acceso, la esfera está oculta mientras el chat sigue abierto.
   toggle.setAttribute('aria-expanded',String(open));root.classList.toggle('adi-open',open);if(refocus)toggle.focus();}
  const isOpen=()=>root.classList.contains('adi-open');
@@ -775,7 +795,7 @@
   const tag=el('p',undefined,'adi-staff-tag');tag.append(svg(['M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z']),el('span','Administración · Solo lectura'));const tagTip='Modo administración: ADI consulta datos reales del sistema (órdenes, estados, presupuestos, citas y licencias) y no modifica nada.';ta(tag,'title',tagTip);ta(tag,'aria-label',tagTip);tag.tabIndex=0;panel.querySelector('header')?.after(tag);
   labels.adi='Disponible';labels.consulting='Consultando información…';voiceLabels.processing='Pensando…';voiceLabels.speaking='Hablando…';
   staffQuick();
-  ta(quick,'aria-label','Consultas de administración');quick.hidden=false;ta(input,'placeholder','Pregúntame lo que necesites…');paint();enterCenter();loadAssistant();if(isOpen()&&!alertsShown)staffAlerts();}
+  ta(quick,'aria-label','Consultas de administración');quick.hidden=false;ta(input,'placeholder','Pregúntame lo que necesites…');paint();enterCenter();loadAssistant();loadRealtime();if(isOpen()&&!alertsShown)staffAlerts();}
  if(dashboard)fetch('/api/me',{credentials:'same-origin'}).then(response=>response.ok?response.json():null).then(me=>{if(me?.user?.role==='administrador')enterStaff(me.user);else if(me?.user)root.dataset.mode='team';}).catch(()=>{});
  // Textos de la plantilla HTML (iguales en el acceso, el panel y la Agenda): quedan enlazados al idioma de la interfaz.
  for(const node of [panel.querySelector('header strong'),list.querySelector('.adi-welcome'),...quick.querySelectorAll('button'),$('adi-sound')?.nextElementSibling,form.querySelector('label.sr-only')])if(node&&!node.childElementCount&&node.textContent.trim()&&!node.dataset.i18nSrc)tx(node,node.textContent.trim());

@@ -4,6 +4,15 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.30.23 — 2026-12-24 21:15 (UTC-05:00)
+
+ADI Voice Premium 9.0 — voz natural en tiempo real
+
+### Mejoras realizadas
+
+- ADI Voice Premium 9.0: conversación de voz natural en tiempo real con OpenAI Realtime (WebRTC) para administración, con interrupciones, órdenes de voz («espera», «continúa», «más despacio», «termina la conversación»), boca del avatar sincronizada con la voz y consultas en solo lectura.
+- Panel «ADI Voice Premium» en Configuración: 4 voces femeninas con muestra, modos Silencioso, Voz, Conversación natural y Ejecutivo, velocidad, volumen, sensibilidad, cancelación de ruido, costo estimado, límite mensual de gasto e historial de consumo. Desactivada por defecto.
+
 ## v1.30.22 — 2026-12-24 19:40 (UTC-05:00)
 
 ADI Assistant Premium 8.0 — Enterprise Intelligence

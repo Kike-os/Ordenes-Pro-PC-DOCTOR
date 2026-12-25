@@ -929,7 +929,7 @@ def resend_delivery(c,row,address,user):
     return 200,{'ok':True,'id':next(iter(tracked.values())),'status':c.execute('SELECT status FROM mail_deliveries WHERE id=?',(next(iter(tracked.values())),)).fetchone()['status']}
 
 
-DEFAULT_CSP="default-src 'self'; media-src 'self' blob:; frame-src 'self' blob: https://challenges.cloudflare.com; script-src 'self' https://challenges.cloudflare.com; style-src 'self'; img-src 'self' blob:; connect-src 'self' https://challenges.cloudflare.com; frame-ancestors 'none'; form-action 'self'; base-uri 'none'"
+DEFAULT_CSP="default-src 'self'; media-src 'self' blob:; frame-src 'self' blob: https://challenges.cloudflare.com; script-src 'self' https://challenges.cloudflare.com; style-src 'self'; img-src 'self' blob:; connect-src 'self' https://challenges.cloudflare.com https://api.openai.com; frame-ancestors 'none'; form-action 'self'; base-uri 'none'"
 
 
 def note_runtime_error(method,path,error,user=None,status=500):
@@ -1470,7 +1470,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.cache_policy = 'public, max-age=86400'
                 return self.reply(200, preview.read_bytes(), 'image/png')
             return self.reply(404, {'error': 'Imagen no disponible.'})
-        files = {**{'/static/'+name:name for name in ('battery-widget.js','battery-widget.css','customer-device.js','customer-device.css','cre7.css','smart-links.css','notice-validation.js','notice-validation.css','privacy-center.js','privacy-center.css')}, '/static/label.css':'label.css','/static/tracking.css':'tracking.css','/static/design-tokens.css':'design-tokens.css','/static/public-identity.css':'public-identity.css','/static/public-identity.js':'public-identity.js','/static/licencias.css':'licencias.css','/static/licencias-5.css':'licencias-5.css','/static/app.css':'app.css','/static/app.js':'app.js','/static/i18n.js':'i18n.js','/static/service-picker.js':'service-picker.js','/static/licenses.js':'licenses.js','/static/inventory.js':'inventory.js','/static/sales.js':'sales.js','/static/reschedule.js':'reschedule.js','/static/form-validation.js':'form-validation.js','/static/appointments.js':'appointments.js','/static/pqrs.js':'pqrs.js','/static/pqrs-admin.js':'pqrs-admin.js','/static/adi-widget.js':'adi-widget.js','/static/adi-orb.js':'adi-orb.js','/static/ui-select.js':'ui-select.js','/static/ticket.css':'ticket.css','/static/phone-input.js':'phone-input.js','/static/phone-input.css':'phone-input.css','/static/libphonenumber-max.js':'libphonenumber-max.js','/static/seguimiento-a4.css':'seguimiento-a4.css','/static/seguimiento-informe-a4.css':'seguimiento-informe-a4.css','/static/portal.css':'portal.css','/static/ticket.js':'ticket.js','/static/quote.css':'quote.css','/static/quote-sign.js':'quote-sign.js','/static/quote-premium.css':'quote-premium.css','/static/quote-premium.js':'quote-premium.js','/static/echarts.min.js':'echarts.min.js','/static/logo-original.png':'logo-original.png',
+        files = {**{'/static/'+name:name for name in ('battery-widget.js','battery-widget.css','customer-device.js','customer-device.css','cre7.css','smart-links.css','notice-validation.js','notice-validation.css','privacy-center.js','privacy-center.css')}, '/static/label.css':'label.css','/static/tracking.css':'tracking.css','/static/design-tokens.css':'design-tokens.css','/static/public-identity.css':'public-identity.css','/static/public-identity.js':'public-identity.js','/static/licencias.css':'licencias.css','/static/licencias-5.css':'licencias-5.css','/static/app.css':'app.css','/static/app.js':'app.js','/static/i18n.js':'i18n.js','/static/service-picker.js':'service-picker.js','/static/licenses.js':'licenses.js','/static/inventory.js':'inventory.js','/static/sales.js':'sales.js','/static/reschedule.js':'reschedule.js','/static/form-validation.js':'form-validation.js','/static/appointments.js':'appointments.js','/static/pqrs.js':'pqrs.js','/static/pqrs-admin.js':'pqrs-admin.js','/static/adi-widget.js':'adi-widget.js','/static/adi-realtime.js':'adi-realtime.js','/static/adi-orb.js':'adi-orb.js','/static/ui-select.js':'ui-select.js','/static/ticket.css':'ticket.css','/static/phone-input.js':'phone-input.js','/static/phone-input.css':'phone-input.css','/static/libphonenumber-max.js':'libphonenumber-max.js','/static/seguimiento-a4.css':'seguimiento-a4.css','/static/seguimiento-informe-a4.css':'seguimiento-informe-a4.css','/static/portal.css':'portal.css','/static/ticket.js':'ticket.js','/static/quote.css':'quote.css','/static/quote-sign.js':'quote-sign.js','/static/quote-premium.css':'quote-premium.css','/static/quote-premium.js':'quote-premium.js','/static/echarts.min.js':'echarts.min.js','/static/logo-original.png':'logo-original.png',
                  '/favicon.ico':'favicon.ico','/static/favicon.ico':'favicon.ico','/static/favicon-16.png':'favicon-16.png','/static/favicon-32.png':'favicon-32.png','/static/logo-firma.png':'logo-firma.png','/static/favicon-48.png':'favicon-48.png',
                  '/apple-touch-icon.png':'apple-touch-icon.png','/apple-touch-icon-precomposed.png':'apple-touch-icon.png','/static/apple-touch-icon.png':'apple-touch-icon.png'}
         # Logotipos de marcas: solo nombres simples dentro de static/brands; si el archivo no existe la interfaz usa un icono genérico.
@@ -2277,6 +2277,11 @@ class Handler(BaseHTTPRequestHandler):
                 if user['role']!='administrador':return self.reply(403,{'error':'Solo administración configura la voz de ADI.'})
                 import adi_voice
                 return self.reply(200,adi_voice.admin_status(c,reception_now()))
+            if path == '/api/adi/realtime':
+                # ADI Voice Premium 9.0: estado, preferencias de voz de este usuario, consumo mensual y costo estimado. No expone claves.
+                if user['role']!='administrador':return self.reply(403,{'error':'Solo administración puede usar la voz de ADI.'})
+                import adi_realtime
+                return self.reply(200,adi_realtime.status(c,reception_now(),user['id']))
             if path == '/api/adi/assistant/prefs':
                 # ADI 8.0: preferencias del asistente de este usuario (solo presentación y comportamiento; no dan permisos).
                 if user['role']!='administrador':return self.reply(403,{'error':'Solo administración puede usar la asistente administrativa.'})
@@ -6112,6 +6117,58 @@ class Handler(BaseHTTPRequestHandler):
                         audit(c,user['id'],'adi_lab_knowledge_submitted',did)
                         return self.reply(201,{'id':did})
                     except adi_lab.LabError as error:
+                        return self.reply(error.status,{'error':str(error)})
+                if path.startswith('/api/adi/realtime'):
+                    # ADI Voice Premium 9.0 (solo administración). La clave de OpenAI nunca sale del servidor: el navegador recibe una
+                    # credencial temporal de 60 s. Activar el servicio de pago exige confirmar el costo estimado.
+                    if user['role']!='administrador':return self.reply(403,{'error':'Solo administración puede usar la voz de ADI.'})
+                    import adi_realtime
+                    now=reception_now()
+                    try:
+                        if path=='/api/adi/realtime':
+                            current=adi_realtime.settings(c)
+                            if data.get('enabled') is True and not current['enabled'] and data.get('cost_ack') is not True:
+                                return self.reply(400,{'error':'Confirma que revisaste el costo estimado antes de activar la voz en tiempo real.','fields':{'cost_ack':'Requerido'}})
+                            errors,saved=adi_realtime.save_settings(c,data)
+                            if errors:return self.reply(400,{'error':next(iter(errors.values())),'fields':errors})
+                            audit(c,user['id'],'adi_realtime_settings','activada' if saved['enabled'] else 'desactivada')
+                            return self.reply(200,{'ok':True,**adi_realtime.status(c,now,user['id'])})
+                        if path=='/api/adi/realtime/prefs':
+                            return self.reply(200,{'ok':True,'prefs':adi_realtime.save_user(c,user['id'],data)})
+                        if path=='/api/adi/realtime/sample':
+                            # Muestra de la voz elegida con la síntesis de OpenAI (cuenta en el tope diario de voz); no abre sesión en tiempo real.
+                            import adi_voice
+                            if data.get('voice') not in adi_realtime.VOICES:return self.reply(400,{'error':'Elige una de las voces disponibles.'})
+                            if adi_voice.usage(c,now)>=adi_voice.settings(c)['daily_minutes']*60:return self.reply(429,{'error':'Se alcanzó el tope diario de voz. Súbelo o espera a mañana.'})
+                            trial=dict(adi_voice.settings(c),voice=data['voice'],style='calido')
+                            try:trial['speed']=min(1.2,max(0.8,float(str(data.get('speed','1')).replace(',','.'))))
+                            except ValueError:pass
+                            audio,seconds=adi_voice.synthesize(c,now,adi_realtime.SAMPLE,trial)
+                            return self.reply(200,{'ok':True,'mime':'audio/mpeg','audio':adi_voice.encode(audio),'seconds':round(seconds,1)})
+                        if path=='/api/adi/realtime/session':
+                            started=adi_realtime.create(c,now,user,str(data.get('mode','conversacion')),data.get('voice'))
+                            audit(c,user['id'],'adi_realtime_session',started['mode'])
+                            return self.reply(200,started)
+                        sess=adi_realtime.session_owner(c,data.get('session_id'))
+                        if not sess or sess.get('user')!=user['id']:return self.reply(404,{'error':'Sesión de voz no disponible.'})
+                        if path=='/api/adi/realtime/tool':
+                            name=str(data.get('name',''))[:60]
+                            result=adi_realtime.run_tool(c,now,user,name,str(data.get('arguments','{}'))[:2000])
+                            return self.reply(200,{'output':json.dumps(result,ensure_ascii=False,default=str)[:4000]})
+                        if path=='/api/adi/realtime/usage':
+                            try:usage=json.loads(str(data.get('usage','{}'))[:4000])
+                            except ValueError:return self.reply(400,{'error':'Datos inválidos.'})
+                            out=adi_realtime.record(c,now,data['session_id'],usage) or {}
+                            if data.get('closed') is True:
+                                try:secs=int(float(str(data.get('seconds','0'))))
+                                except ValueError:secs=0
+                                adi_realtime.close(c,now,data['session_id'],secs)
+                            cfg=adi_realtime.settings(c)
+                            return self.reply(200,{'ok':True,'month_usd':adi_realtime.month_usage(c,now)['usd'],'limit_reached':adi_realtime.month_usage(c,now)['usd']>=cfg['monthly_usd']})
+                        return self.reply(404,{'error':'No encontrado.'})
+                    except adi_realtime.RealtimeError as error:
+                        return self.reply(error.status,{'error':str(error)})
+                    except __import__('adi_voice').VoiceError as error:
                         return self.reply(error.status,{'error':str(error)})
                 if path == '/api/adi/assistant/prefs':
                     if user['role']!='administrador':return self.reply(403,{'error':'Solo administración puede usar la asistente administrativa.'})

@@ -16807,31 +16807,31 @@ body[data-page=dashboard] #adi-widget.adi-v2.adi-living.adi-dragging{user-select
 @media print{body[data-page=dashboard] #adi-widget.adi-v2.adi-living{display:none}}
 
 /* ADI 7.0 — Configuración: Personalización */
-:is(.adlv,.adia){margin:0 0 18px;padding:18px;border:1px solid #ff75c840;border-radius:14px;background:linear-gradient(160deg,#ff4fa30d,#080d2000 60%),#0b1526}
-:is(.adlv,.adia)>h3{margin:0 0 4px;font-size:15px;color:#fff5fa}
-:is(.adlv,.adia) .adlv-lead{margin:0 0 14px;color:#a9bcd8;font-size:13px;line-height:1.5}
-:is(.adlv,.adia) .adlv-body{display:grid;grid-template-columns:minmax(0,1fr) 240px;gap:18px;align-items:start}
-:is(.adlv,.adia) .adlv-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px}
-.config-pane :is(.adlv,.adia) label.adlv-check{display:flex;align-items:flex-start;gap:10px;margin:0;padding:8px 10px;border:1px solid #1f3352;border-radius:10px;background:#0e1b31;cursor:pointer}
-:is(.adlv,.adia) .adlv-check input{flex:0 0 auto;width:18px;height:18px;margin:2px 0 0;accent-color:#ff4fa3}
-:is(.adlv,.adia) .adlv-check span{display:grid;gap:2px;min-width:0}
-:is(.adlv,.adia) .adlv-check strong{font-size:13px;color:#e6eefc;font-weight:600}
-:is(.adlv,.adia) .adlv-check small{font-size:11.5px;color:#93a7c6;line-height:1.35}
-.config-pane :is(.adlv,.adia) label.adlv-field{display:grid;gap:5px;margin:0;font-size:12.5px;color:#a9bcd8}
-:is(.adlv,.adia) .adlv-field select,:is(.adlv,.adia) .adlv-field input[type=range]{width:100%;min-width:0}
-:is(.adlv,.adia) .adlv-field input[type=range]{accent-color:#ff4fa3}
-:is(.adlv,.adia) .adlv-field output{color:#ffc1df;font-variant-numeric:tabular-nums}
-:is(.adlv,.adia) .adlv-stage{display:grid;gap:10px;justify-items:center;padding:12px;border:1px solid #ff75c833;border-radius:12px;background:radial-gradient(circle at 50% 30%,#ff4fa31a,#080d20 70%)}
-:is(.adlv,.adia) .adlv-host{position:relative;width:176px;height:176px;border-radius:50%;border:1px solid #ff75c866;box-shadow:0 0 20px #ff4fa340,inset 0 -12px 26px #ff4fa31f}
-:is(.adlv,.adia) .adlv-host .adi-crystal-still,:is(.adlv,.adia) .adlv-host .adi-crystal-canvas{inset:6%;width:88%;height:88%}
-:is(.adlv,.adia) .adlv-host[data-crystal] .adi-crystal-still{visibility:hidden}
-:is(.adlv,.adia) .adlv-stage .adlv-field{width:100%}
-:is(.adlv,.adia) .adlv-fps{margin:0;font-size:11.5px;color:#93a7c6;text-align:center;font-variant-numeric:tabular-nums;min-height:2.6em}
-body[data-page=dashboard] :is(.adlv,.adia) button.secondary:not(.sab).adlv-tour,body[data-page=dashboard] :is(.adlv,.adia) button.secondary:not(.sab).adlv-reset{min-height:36px;padding:7px 14px;width:auto}
-:is(.adlv,.adia) .adlv-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
-:is(.adlv,.adia) .adlv-status{margin:8px 0 0;font-size:12px;color:#7ee2b8;min-height:1.2em}
-@media(max-width:900px){:is(.adlv,.adia) .adlv-body{grid-template-columns:minmax(0,1fr)}:is(.adlv,.adia) .adlv-stage{order:-1}}
-@media(max-width:560px){:is(.adlv,.adia){padding:14px}:is(.adlv,.adia) .adlv-grid{grid-template-columns:minmax(0,1fr)}:is(.adlv,.adia) .adlv-host{width:148px;height:148px}}
+:is(.adlv,.adia,.adivp){margin:0 0 18px;padding:18px;border:1px solid #ff75c840;border-radius:14px;background:linear-gradient(160deg,#ff4fa30d,#080d2000 60%),#0b1526}
+:is(.adlv,.adia,.adivp)>h3{margin:0 0 4px;font-size:15px;color:#fff5fa}
+:is(.adlv,.adia,.adivp) .adlv-lead{margin:0 0 14px;color:#a9bcd8;font-size:13px;line-height:1.5}
+:is(.adlv,.adia,.adivp) .adlv-body{display:grid;grid-template-columns:minmax(0,1fr) 240px;gap:18px;align-items:start}
+:is(.adlv,.adia,.adivp) .adlv-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px}
+.config-pane :is(.adlv,.adia,.adivp) label.adlv-check{display:flex;align-items:flex-start;gap:10px;margin:0;padding:8px 10px;border:1px solid #1f3352;border-radius:10px;background:#0e1b31;cursor:pointer}
+:is(.adlv,.adia,.adivp) .adlv-check input{flex:0 0 auto;width:18px;height:18px;margin:2px 0 0;accent-color:#ff4fa3}
+:is(.adlv,.adia,.adivp) .adlv-check span{display:grid;gap:2px;min-width:0}
+:is(.adlv,.adia,.adivp) .adlv-check strong{font-size:13px;color:#e6eefc;font-weight:600}
+:is(.adlv,.adia,.adivp) .adlv-check small{font-size:11.5px;color:#93a7c6;line-height:1.35}
+.config-pane :is(.adlv,.adia,.adivp) label.adlv-field{display:grid;gap:5px;margin:0;font-size:12.5px;color:#a9bcd8}
+:is(.adlv,.adia,.adivp) .adlv-field select,:is(.adlv,.adia,.adivp) .adlv-field input[type=range]{width:100%;min-width:0}
+:is(.adlv,.adia,.adivp) .adlv-field input[type=range]{accent-color:#ff4fa3}
+:is(.adlv,.adia,.adivp) .adlv-field output{color:#ffc1df;font-variant-numeric:tabular-nums}
+:is(.adlv,.adia,.adivp) .adlv-stage{display:grid;gap:10px;justify-items:center;padding:12px;border:1px solid #ff75c833;border-radius:12px;background:radial-gradient(circle at 50% 30%,#ff4fa31a,#080d20 70%)}
+:is(.adlv,.adia,.adivp) .adlv-host{position:relative;width:176px;height:176px;border-radius:50%;border:1px solid #ff75c866;box-shadow:0 0 20px #ff4fa340,inset 0 -12px 26px #ff4fa31f}
+:is(.adlv,.adia,.adivp) .adlv-host .adi-crystal-still,:is(.adlv,.adia,.adivp) .adlv-host .adi-crystal-canvas{inset:6%;width:88%;height:88%}
+:is(.adlv,.adia,.adivp) .adlv-host[data-crystal] .adi-crystal-still{visibility:hidden}
+:is(.adlv,.adia,.adivp) .adlv-stage .adlv-field{width:100%}
+:is(.adlv,.adia,.adivp) .adlv-fps{margin:0;font-size:11.5px;color:#93a7c6;text-align:center;font-variant-numeric:tabular-nums;min-height:2.6em}
+body[data-page=dashboard] :is(.adlv,.adia,.adivp) button.secondary:not(.sab).adlv-tour,body[data-page=dashboard] :is(.adlv,.adia,.adivp) button.secondary:not(.sab).adlv-reset{min-height:36px;padding:7px 14px;width:auto}
+:is(.adlv,.adia,.adivp) .adlv-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+:is(.adlv,.adia,.adivp) .adlv-status{margin:8px 0 0;font-size:12px;color:#7ee2b8;min-height:1.2em}
+@media(max-width:900px){:is(.adlv,.adia,.adivp) .adlv-body{grid-template-columns:minmax(0,1fr)}:is(.adlv,.adia,.adivp) .adlv-stage{order:-1}}
+@media(max-width:560px){:is(.adlv,.adia,.adivp){padding:14px}:is(.adlv,.adia,.adivp) .adlv-grid{grid-template-columns:minmax(0,1fr)}:is(.adlv,.adia,.adivp) .adlv-host{width:148px;height:148px}}
 
 /* ===== ADI Assistant Premium 8.0 · Enterprise Intelligence · fase 1: ventana, cabecera y compositor (solo administración) =====
    Acotado a #adi-widget.adi-center. Paleta 8.0: fondo #080F1D, secundario #101B30, tarjetas #14213A, bordes #293956, rosa #FF5DA8/#FF91C8. */
@@ -17020,3 +17020,23 @@ body #adi-widget.adi-v2.adi-center .adi-history-delete{border-color:#f87171aa;ba
 /* Pantalla completa: historial fijo a la izquierda y la conversación a su derecha. */
 body #adi-widget.adi-v2.adi-center[data-side=true] .adi-history-side{position:absolute;left:0;bottom:0;z-index:5;display:flex;flex-direction:column;width:300px;border-right:1px solid var(--a8-line);border-bottom-left-radius:inherit}
 body #adi-widget.adi-v2.adi-center[data-side=true] :is(#adi-messages,#adi-quick,#adi-form,.adi-note-bar){margin-left:300px}
+/* ADI Voice Premium 9.0 · panel de configuración y conversación en tiempo real */
+.adivp h4{margin:16px 0 8px;font-size:13px;color:#ffd6ec;font-weight:600}
+.adivp-conn{display:flex;align-items:center;gap:8px;margin:0 0 6px;padding:8px 10px;border:1px solid #1f3352;border-radius:10px;background:#0e1b31;color:#cfdcf2;font-size:12.5px}
+.adivp-dot{flex:0 0 auto;width:10px;height:10px;border-radius:50%;background:#64748b}
+.adivp-conn[data-tone=on] .adivp-dot{background:#22c55e;box-shadow:0 0 0 3px #22c55e33}
+.adivp-conn[data-tone=warn] .adivp-dot{background:#f59e0b}
+.adivp-voice{display:flex;align-items:flex-end;gap:8px;min-width:0}
+.adivp-voice>label{flex:1 1 auto;min-width:0}
+.adivp-voice>button{flex:0 0 auto}
+.adivp-cost{margin:0 0 10px;padding:8px 10px;border-left:3px solid #ff4fa3;background:#ff4fa30f;color:#e6eefc;font-size:12.5px;line-height:1.45}
+.adivp .adivp-admin{margin-bottom:10px}
+.adivp .adivp-admin input[type=number]{width:100%;min-width:0}
+.adivp-month{margin:10px 0 6px;color:#cfdcf2;font-size:12.5px}
+.adivp-history{width:100%;border-collapse:collapse;font-size:12px;color:#cfdcf2}
+.adivp-history caption{text-align:left;color:#93a7c6;padding:0 0 4px}
+.adivp-history :is(th,td){padding:5px 6px;border-bottom:1px solid #1f3352;text-align:left}
+.adivp-history th{color:#93a7c6;font-weight:600}
+@media (max-width:640px){.adivp .adlv-grid{grid-template-columns:minmax(0,1fr)}.adivp-voice{flex-wrap:wrap}}
+.adi-widget .adi-message.adi-rt{opacity:.92}
+.adi-widget.adi-rt-live .adi-talk[data-state=listening] .adi-talk-dot{background:#22c55e}
