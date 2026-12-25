@@ -181,6 +181,21 @@ def available_slots(c,day_text,service_code,staff=False):
   if free:out.append({'time':cursor.strftime('%H:%M'),'technician_id':free[0]})
   cursor+=timedelta(minutes=15)
  return out
+def busy_slots(c,day_text,service_code,staff=False):
+ """Agenda 8.0: horas del horario de atención que ya no tienen técnico libre para la duración pedida. Solo la hora: nunca quién
+ ni por qué. Las horas que ya pasaron no se listan. Usa las mismas reglas que available_slots (feriados, horarios especiales)."""
+ try:day=date.fromisoformat(day_text)
+ except (ValueError,TypeError):return []
+ cache=_ReadCache(c)
+ try:_,minutes=selected(cache,service_code)
+ except ValueError:return []
+ span=day_hours(cache,day)
+ if not span:return []
+ cursor=datetime.combine(day,span[0],TZ);finish=datetime.combine(day,span[1],TZ);out=[]
+ while cursor+timedelta(minutes=minutes)<=finish:
+  if cursor>now()+timedelta(minutes=10) and not technicians(cache,cursor,minutes):out.append(cursor.strftime('%H:%M'))
+  cursor+=timedelta(minutes=15)
+ return out
 def alternatives(c,day_text,service_code,after='',staff=False,limit=3):
  """Próximas horas realmente libres: primero el mismo día a partir de la hora pedida y luego los días siguientes (hasta una semana)."""
  out=[]

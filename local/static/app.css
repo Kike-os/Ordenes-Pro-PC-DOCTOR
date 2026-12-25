@@ -17214,3 +17214,145 @@ body #adi-widget.adi-v2 .adi-menu.adi-setpanel .adi-voice-stop:hover{border-colo
 body #adi-widget.adi-v2 .adi-menu.adi-setpanel .adi-voice-sample[hidden],body #adi-widget.adi-v2 .adi-menu.adi-setpanel .adi-voice-stop[hidden]{display:none}
 body #adi-widget.adi-v2 .adi-menu.adi-setpanel :is(button,select,input):focus-visible{outline:2px solid #8bb8ff;outline-offset:2px}
 @media (prefers-reduced-motion:reduce){body #adi-widget.adi-v2 .adi-menu.adi-setpanel *,body #adi-widget.adi-v2 .adi-menu.adi-setpanel *::after{transition:none!important}}
+/* Agenda de Citas Premium 8.0 · componentes compartidos (portal público y «Nueva cita»). Paleta del pedido: fondo #071121,
+   paneles #0D1B30, campos #091526, bordes #304967, azul #1265F5, verde #34D399, rosado ADI #FF75B8, textos #F8FAFC / #A5B4CC. */
+:is(body[data-page=appointments],.booking-dialog){--bk-bg:#071121;--bk-panel:#0d1b30;--bk-field:#091526;--bk-line:#304967;--bk-blue:#1265f5;--bk-blue2:#3b82f6;--bk-green:#34d399;--bk-pink:#ff75b8;--bk-text:#f8fafc;--bk-muted:#a5b4cc;--bk-red:#f87171}
+.bk-carried{position:absolute!important;width:1px!important;height:1px!important;min-height:0!important;margin:-1px!important;padding:0!important;border:0!important;overflow:hidden!important;clip-path:inset(50%)!important;white-space:nowrap!important}
+.bk-ico{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+/* Botones reutilizables: principal, secundario y de selección, con estados normal, hover, pulsado, deshabilitado, procesando, error y foco. */
+.bk-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 18px;border:1px solid var(--bk-line);border-radius:12px;background:var(--bk-panel);color:var(--bk-text);font:inherit;font-size:14px;font-weight:600;line-height:1.2;text-decoration:none;white-space:normal;text-align:center;cursor:pointer;transition:background .16s ease,border-color .16s ease,transform .12s ease,box-shadow .16s ease}
+.bk-btn:hover{border-color:#4a6a92;background:#12243f}
+.bk-btn:active{transform:translateY(1px) scale(.99)}
+.bk-btn:focus-visible{outline:2px solid #8ab4ff;outline-offset:2px}
+.bk-btn:disabled,.bk-btn[aria-disabled=true]{opacity:.5;cursor:not-allowed;transform:none}
+.bk-btn[aria-busy=true]{cursor:progress}
+.bk-btn[aria-busy=true]::before{content:"";width:15px;height:15px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:bk-spin .7s linear infinite}
+.bk-btn[data-state=error]{border-color:var(--bk-red);box-shadow:0 0 0 3px #f8717126}
+.bk-btn-primary{border-color:var(--bk-blue);background:linear-gradient(180deg,#2a78ff,var(--bk-blue));color:#fff;box-shadow:0 8px 20px #1265f540}
+.bk-btn-primary:hover{border-color:#5b9bff;background:linear-gradient(180deg,#3d86ff,#1a6cff);box-shadow:0 10px 24px #1265f555}
+@keyframes bk-spin{to{transform:rotate(360deg)}}
+.bk-group-title{grid-column:1/-1;margin:0 0 8px;font-size:13.5px;font-weight:600;color:var(--bk-text)}
+.bk-group-title[hidden]{display:none}
+/* Tipo de equipo en tarjetas. */
+.bk-devices{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fill,minmax(108px,1fr));gap:10px;margin:0 0 4px}
+.bk-device{display:grid;justify-items:center;align-content:center;gap:8px;min-width:0;min-height:88px;padding:12px 8px;border:1px solid var(--bk-line);border-radius:12px;background:var(--bk-field);color:var(--bk-muted);font:inherit;font-size:13px;font-weight:600;text-align:center;cursor:pointer;transition:border-color .16s ease,background .16s ease,color .16s ease,box-shadow .16s ease}
+.bk-device .bk-ico{width:26px;height:26px;stroke-width:1.6}
+.bk-device-name{line-height:1.25;overflow-wrap:anywhere}
+.bk-device:hover{border-color:#4a6a92;color:var(--bk-text);background:#0e1f38}
+.bk-device[aria-checked=true],.bk-device[aria-checked=true]:hover{border-color:var(--bk-blue2);background:linear-gradient(180deg,#1265f533,#1265f514);color:#fff;box-shadow:0 0 0 1px var(--bk-blue2) inset,0 6px 18px #1265f533}
+.bk-device[aria-checked=true] .bk-ico{color:#9cc3ff}
+.bk-device:focus-visible{outline:2px solid #8ab4ff;outline-offset:2px}
+.bk-devices[data-invalid] .bk-device{border-color:#f8717199}
+label.bk-devices-more:not(.bk-open){display:none}
+/* Calendario. */
+.bk-cal{display:grid;gap:8px;margin-top:8px;padding:12px;border:1px solid var(--bk-line);border-radius:12px;background:var(--bk-field)}
+.bk-cal[data-invalid]{border-color:var(--bk-red)}
+.bk-cal-head{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px}
+.bk-cal-title{text-align:center;font-size:14px;font-weight:700;color:var(--bk-text)}
+.bk-cal-nav{display:grid;place-items:center;width:36px;height:36px;min-width:36px;min-height:36px;padding:0;border:1px solid var(--bk-line);border-radius:10px;background:var(--bk-panel);color:var(--bk-text);cursor:pointer}
+.bk-cal-nav:disabled{opacity:.35;cursor:not-allowed}
+.bk-cal-week,.bk-cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.bk-cal-week span{text-align:center;font-size:11.5px;font-weight:700;text-transform:uppercase;color:var(--bk-muted)}
+.bk-cal-day{display:grid;place-items:center;min-width:0;width:100%;height:38px;min-height:38px;padding:0;border:1px solid transparent;border-radius:9px;background:transparent;color:var(--bk-text);font:inherit;font-size:13.5px;font-weight:600;cursor:pointer;transition:background .15s ease,border-color .15s ease}
+.bk-cal-day:hover:not(:disabled){background:#14284a;border-color:#3f5f88}
+.bk-cal-day[data-today]{border-color:#4a6a92}
+.bk-cal-day[aria-pressed=true],.bk-cal-day[aria-pressed=true]:hover{background:var(--bk-blue);border-color:var(--bk-blue2);color:#fff;box-shadow:0 4px 12px #1265f555}
+.bk-cal-day:disabled{color:#56657e;cursor:not-allowed}
+.bk-cal-day[data-closed]{color:#c084a8;text-decoration:line-through}
+.bk-cal-day:focus-visible{outline:2px solid #8ab4ff;outline-offset:1px}
+.bk-cal-legend{margin:0;font-size:12px;color:var(--bk-muted)}
+.bk-cal-legend[hidden]{display:none}
+/* Horarios en botones. */
+.bk-slots{display:grid;gap:12px;margin-top:8px}
+.bk-slots[hidden],.bk-slots-empty[hidden]{display:none}
+.bk-slots[data-invalid] .bk-slot:not(:disabled){border-color:#f8717199}
+.bk-slots-empty{margin:8px 0 0;padding:12px;border:1px dashed var(--bk-line);border-radius:12px;font-size:13px;color:var(--bk-muted)}
+.bk-slot-part{display:grid;gap:8px}
+.bk-slot-head{display:flex;align-items:center;gap:6px;margin:0;font-size:12.5px;font-weight:700;color:var(--bk-muted)}
+.bk-slot-head .bk-ico{width:15px;height:15px}
+.bk-slot-head small{margin-left:auto;font-weight:600;color:var(--bk-green)}
+.bk-slot-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px}
+.bk-slot{min-width:0;min-height:40px;padding:6px 4px;border:1px solid var(--bk-line);border-radius:10px;background:var(--bk-field);color:var(--bk-text);font:inherit;font-size:13.5px;font-weight:600;font-variant-numeric:tabular-nums;cursor:pointer;transition:background .15s ease,border-color .15s ease}
+.bk-slot:hover:not(:disabled){border-color:var(--bk-green);background:#0f2a2a}
+.bk-slot[aria-checked=true],.bk-slot[aria-checked=true]:hover{border-color:var(--bk-blue2);background:var(--bk-blue);color:#fff;box-shadow:0 4px 12px #1265f555}
+.bk-slot:disabled{color:#5b6a83;cursor:not-allowed}
+.bk-slot[data-busy]{background:repeating-linear-gradient(135deg,#0a1628 0 6px,#0d1b30 6px 12px);text-decoration:line-through}
+.bk-slot:focus-visible{outline:2px solid #8ab4ff;outline-offset:2px}
+
+/* Portal público /citas. */
+html:has(body[data-page=appointments]){background:#071121}
+body[data-page=appointments]{background:var(--bk-bg);color:var(--bk-text)}
+body[data-page=appointments] .appointment-card{border:1px solid #22385a;border-radius:14px;background:linear-gradient(180deg,#0d1b30,#0a1628);box-shadow:0 24px 60px #0008,0 0 0 1px #1265f514}
+body[data-page=appointments] .appointment-intro h1{color:var(--bk-text)}
+body[data-page=appointments] .appointment-intro p,body[data-page=appointments] .booking-required{color:var(--bk-muted)}
+body[data-page=appointments] .appointment-form-grid :is(input:not([type=checkbox]):not([type=radio]):not(.bk-carried),select:not(.bk-carried),textarea){min-height:44px;border:1px solid var(--bk-line);border-radius:10px;background:var(--bk-field);color:var(--bk-text);font-size:14px;transition:border-color .16s ease,box-shadow .16s ease}
+body[data-page=appointments] .appointment-form-grid textarea{min-height:88px}
+body[data-page=appointments] .appointment-form-grid :is(input,select,textarea):focus-visible{border-color:var(--bk-blue2);box-shadow:0 0 0 3px #1265f533;outline:0}
+body[data-page=appointments] .booking-steps button[aria-current=step]{background:linear-gradient(180deg,#1265f52e,#1265f514);box-shadow:0 0 0 1px #3b82f666 inset}
+body[data-page=appointments] .booking-steps button[data-state=done] .booking-step-icon{border-color:var(--bk-green);color:var(--bk-green)}
+body[data-page=appointments] .booking-actions :is(.nav-next,#booking-submit){min-height:46px;border-color:var(--bk-blue);background:linear-gradient(180deg,#2a78ff,var(--bk-blue));box-shadow:0 8px 20px #1265f540}
+body[data-page=appointments] .booking-actions :is(.nav-cancel,.nav-back){min-height:46px;border:1px solid var(--bk-line);background:var(--bk-panel);color:var(--bk-text)}
+body[data-page=appointments] .bk-head-actions{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;flex:none;justify-content:flex-end}
+body[data-page=appointments] .bk-adi-help{display:inline-flex;align-items:center;gap:8px;min-height:42px;padding:0 16px;border:1px solid #ff75b880;border-radius:12px;background:linear-gradient(180deg,#ff75b829,#ff75b812);color:#ffd1e8;font:inherit;font-size:14px;font-weight:700;cursor:pointer;transition:background .16s ease,box-shadow .16s ease,transform .12s ease}
+body[data-page=appointments] .bk-adi-help:hover{background:linear-gradient(180deg,#ff75b840,#ff75b81f);box-shadow:0 6px 18px #ff75b833}
+body[data-page=appointments] .bk-adi-help:active{transform:translateY(1px)}
+body[data-page=appointments] .bk-adi-help:focus-visible{outline:2px solid #ffb3d9;outline-offset:2px}
+body[data-page=appointments] .bk-adi-help .nav-icon{width:17px;height:17px;color:var(--bk-pink)}
+body[data-page=appointments] .bk-when{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
+body[data-page=appointments] .bk-when>div{display:grid;align-content:start;min-width:0}
+body[data-page=appointments] .bk-hours{margin-top:14px;border:1px solid #22385a;border-radius:12px;background:#0a1628}
+body[data-page=appointments] .bk-hours[hidden]{display:none}
+body[data-page=appointments] .bk-hours>summary{display:flex;align-items:center;gap:10px;min-height:46px;padding:0 14px;font-size:14px;font-weight:600;color:var(--bk-text);cursor:pointer;list-style:none}
+body[data-page=appointments] .bk-hours>summary::-webkit-details-marker{display:none}
+body[data-page=appointments] .bk-hours>summary::after{content:"";width:8px;height:8px;margin-left:4px;border-right:2px solid var(--bk-muted);border-bottom:2px solid var(--bk-muted);transform:rotate(45deg);transition:transform .18s ease}
+body[data-page=appointments] .bk-hours[open]>summary::after{transform:rotate(-135deg)}
+body[data-page=appointments] .bk-hours>summary:focus-visible{outline:2px solid #8ab4ff;outline-offset:-2px;border-radius:12px}
+body[data-page=appointments] .bk-hours-state{margin-left:auto;padding:3px 10px;border-radius:999px;background:#fbbf2420;color:#fcd34d;font-size:12px;font-style:normal;font-weight:700;text-align:right}
+body[data-page=appointments] .bk-hours-state[data-open=true]{background:#34d39920;color:var(--bk-green)}
+body[data-page=appointments] .bk-hours .public-hours{margin:0;padding:4px 14px 14px;border-top:1px solid #1d3150}
+body[data-page=appointments] .bk-hours .public-hours-state{display:none}
+body[data-page=appointments] .bk-final-actions{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0 4px}
+body[data-page=appointments] .bk-final-actions .bk-btn{flex:1 1 200px}
+@media (max-width:760px){body[data-page=appointments] .bk-when{grid-template-columns:minmax(0,1fr)}body[data-page=appointments] .bk-devices{grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}}
+@media (max-width:420px){body[data-page=appointments] .bk-adi-help span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}body[data-page=appointments] .bk-adi-help{padding:0 12px}body[data-page=appointments] .bk-hours-state{display:none}}
+@media (prefers-reduced-motion:reduce){:is(body[data-page=appointments],.booking-dialog) :is(.bk-btn,.bk-device,.bk-cal-day,.bk-slot,.bk-adi-help){transition:none}.bk-btn[aria-busy=true]::before{animation-duration:2s}}
+body[data-page=appointments] #booking-summary>div{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:10px;align-items:center}body[data-page=appointments] #booking-summary>div>:is(dt,dd){grid-column:1;min-width:0}
+body[data-page=appointments] #booking-summary .bk-edit{grid-column:2;grid-row:1/3;min-height:32px;padding:0 10px;border:1px solid var(--bk-line);border-radius:8px;background:var(--bk-panel);color:#9cc3ff;font:inherit;font-size:12.5px;font-weight:600;cursor:pointer}
+body[data-page=appointments] #booking-summary .bk-edit:hover{border-color:var(--bk-blue2);color:#fff}
+body[data-page=appointments] #booking-summary .bk-edit:focus-visible{outline:2px solid #8ab4ff;outline-offset:2px}
+
+/* «Nueva cita» administrativa en dos columnas (Agenda de Citas Premium 8.0). Encabezado y acciones fijos; cada columna se desplaza sola. */
+dialog.booking-dialog.bk-admin-dialog{width:min(1180px,calc(100vw - 32px));max-width:none;max-height:calc(100dvh - 32px);border:1px solid #22385a;border-radius:14px;background:linear-gradient(180deg,#0d1b30,#0a1628);color:var(--bk-text)}
+dialog.bk-admin-dialog .booking-scroll{padding:0;overflow:hidden;display:flex;min-height:0}
+dialog.bk-admin-dialog .bk-admin{display:grid;grid-template-columns:minmax(0,64fr) minmax(0,36fr);flex:1;min-height:0}
+dialog.bk-admin-dialog .bk-admin-main{min-width:0;min-height:0;padding:16px 20px 20px;overflow-y:auto;overscroll-behavior:contain}
+dialog.bk-admin-dialog .bk-admin-side{display:grid;align-content:start;gap:14px;min-width:0;min-height:0;padding:16px 20px 20px;overflow-y:auto;overscroll-behavior:contain;border-left:1px solid #1d3150;background:#091526b3}
+dialog.bk-admin-dialog .bk-admin-title{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:12.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#9cc3ff}
+dialog.bk-admin-dialog .bk-admin-title .bk-ico{width:16px;height:16px;color:var(--bk-pink)}
+dialog.bk-admin-dialog .agenda-booking-grid>.bk-admin-title{grid-column:1/-1;margin:10px 0 0;padding-top:14px;border-top:1px solid #1d3150}
+dialog.bk-admin-dialog .bk-admin-card{display:grid;gap:10px;min-width:0;padding:14px;border:1px solid #22385a;border-radius:12px;background:var(--bk-panel)}
+dialog.bk-admin-dialog .bk-admin-card>.bk-admin-title{margin:0}
+dialog.bk-admin-dialog :is(input:not([type=checkbox]):not([type=radio]):not(.bk-carried),select:not(.bk-carried),textarea){border-color:var(--bk-line);background:var(--bk-field);color:var(--bk-text)}
+dialog.bk-admin-dialog .bk-summary dl{display:grid;gap:8px;margin:0}
+dialog.bk-admin-dialog .bk-summary dl>div{display:grid;grid-template-columns:minmax(96px,auto) minmax(0,1fr);gap:10px;align-items:baseline}
+dialog.bk-admin-dialog .bk-summary dt{font-size:12.5px;color:var(--bk-muted)}
+dialog.bk-admin-dialog .bk-summary dd{margin:0;font-size:13.5px;font-weight:600;color:var(--bk-text);overflow-wrap:anywhere;text-align:right}
+dialog.bk-admin-dialog .bk-summary dl>div[data-empty] dd{font-weight:500;color:#64748b}
+dialog.bk-admin-dialog .bk-summary-state{margin:0;padding:9px 12px;border-radius:10px;background:#1e293b;color:var(--bk-muted);font-size:12.5px;font-weight:600}
+dialog.bk-admin-dialog .bk-summary-state[data-state=ok]{background:#34d3991a;color:var(--bk-green);box-shadow:0 0 0 1px #34d39940 inset}
+dialog.bk-admin-dialog .bk-summary-state[data-state=pick]{background:#1265f51a;color:#9cc3ff}
+dialog.bk-admin-dialog .bk-summary-state[data-state=none]{background:#f871711a;color:#fca5a5}
+dialog.bk-admin-dialog .bk-slot-grid{grid-template-columns:repeat(auto-fill,minmax(76px,1fr))}
+dialog.bk-admin-dialog .booking-foot .primary{min-height:46px;border-color:var(--bk-blue);background:linear-gradient(180deg,#2a78ff,var(--bk-blue));box-shadow:0 8px 20px #1265f540}
+dialog.bk-admin-dialog .booking-foot .secondary{min-height:46px}
+@media (max-width:900px){dialog.bk-admin-dialog .booking-scroll{overflow-y:auto;display:block}dialog.bk-admin-dialog .bk-admin{grid-template-columns:minmax(0,1fr)}dialog.bk-admin-dialog :is(.bk-admin-main,.bk-admin-side){overflow:visible}dialog.bk-admin-dialog .bk-admin-side{border-left:0;border-top:1px solid #1d3150}}
+dialog.bk-admin-dialog .booking-error:empty{display:none}
+dialog.bk-admin-dialog .agenda-booking-grid{row-gap:12px}
+dialog.bk-admin-dialog .booking-foot{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+dialog.bk-admin-dialog .booking-foot .message{flex:1 1 200px;margin:0}
+dialog.bk-admin-dialog .booking-foot .primary{margin-left:auto;padding:0 22px}
+dialog.bk-admin-dialog :is(.agenda-booking-grid,.bk-admin-card)>label{margin-bottom:0}
+dialog.bk-admin-dialog .bk-devices{grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px}dialog.bk-admin-dialog .bk-device{min-height:76px;padding:10px 6px}
+/* Las tarjetas, días y horarios no se desplazan al pasar el cursor: un desplazamiento de 1 px hacía vibrar la tarjeta bajo el puntero. */
+:is(.bk-device,.bk-slot,.bk-cal-day,.bk-cal-nav,.bk-edit):is(:hover,:active){transform:none!important}
+body[data-page=appointments] a.bk-btn,body[data-page=appointments] a.bk-btn:hover{text-decoration:none}

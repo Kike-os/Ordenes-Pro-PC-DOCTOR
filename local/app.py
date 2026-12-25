@@ -1470,7 +1470,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.cache_policy = 'public, max-age=86400'
                 return self.reply(200, preview.read_bytes(), 'image/png')
             return self.reply(404, {'error': 'Imagen no disponible.'})
-        files = {**{'/static/'+name:name for name in ('battery-widget.js','battery-widget.css','customer-device.js','customer-device.css','cre7.css','smart-links.css','notice-validation.js','notice-validation.css','privacy-center.js','privacy-center.css')}, '/static/label.css':'label.css','/static/tracking.css':'tracking.css','/static/design-tokens.css':'design-tokens.css','/static/public-identity.css':'public-identity.css','/static/public-identity.js':'public-identity.js','/static/licencias.css':'licencias.css','/static/licencias-5.css':'licencias-5.css','/static/app.css':'app.css','/static/app.js':'app.js','/static/i18n.js':'i18n.js','/static/service-picker.js':'service-picker.js','/static/licenses.js':'licenses.js','/static/inventory.js':'inventory.js','/static/sales.js':'sales.js','/static/reschedule.js':'reschedule.js','/static/form-validation.js':'form-validation.js','/static/appointments.js':'appointments.js','/static/pqrs.js':'pqrs.js','/static/pqrs-admin.js':'pqrs-admin.js','/static/adi-widget.js':'adi-widget.js','/static/adi-realtime.js':'adi-realtime.js','/static/adi-orb.js':'adi-orb.js','/static/ui-select.js':'ui-select.js','/static/ticket.css':'ticket.css','/static/phone-input.js':'phone-input.js','/static/phone-input.css':'phone-input.css','/static/libphonenumber-max.js':'libphonenumber-max.js','/static/seguimiento-a4.css':'seguimiento-a4.css','/static/seguimiento-informe-a4.css':'seguimiento-informe-a4.css','/static/portal.css':'portal.css','/static/ticket.js':'ticket.js','/static/quote.css':'quote.css','/static/quote-sign.js':'quote-sign.js','/static/quote-premium.css':'quote-premium.css','/static/quote-premium.js':'quote-premium.js','/static/echarts.min.js':'echarts.min.js','/static/logo-original.png':'logo-original.png',
+        files = {**{'/static/'+name:name for name in ('battery-widget.js','battery-widget.css','customer-device.js','customer-device.css','cre7.css','smart-links.css','notice-validation.js','notice-validation.css','privacy-center.js','privacy-center.css')}, '/static/label.css':'label.css','/static/tracking.css':'tracking.css','/static/design-tokens.css':'design-tokens.css','/static/public-identity.css':'public-identity.css','/static/public-identity.js':'public-identity.js','/static/licencias.css':'licencias.css','/static/licencias-5.css':'licencias-5.css','/static/app.css':'app.css','/static/app.js':'app.js','/static/i18n.js':'i18n.js','/static/service-picker.js':'service-picker.js','/static/licenses.js':'licenses.js','/static/inventory.js':'inventory.js','/static/sales.js':'sales.js','/static/reschedule.js':'reschedule.js','/static/form-validation.js':'form-validation.js','/static/appointments.js':'appointments.js','/static/pqrs.js':'pqrs.js','/static/pqrs-admin.js':'pqrs-admin.js','/static/adi-widget.js':'adi-widget.js','/static/booking-premium.js':'booking-premium.js','/static/adi-realtime.js':'adi-realtime.js','/static/adi-orb.js':'adi-orb.js','/static/ui-select.js':'ui-select.js','/static/ticket.css':'ticket.css','/static/phone-input.js':'phone-input.js','/static/phone-input.css':'phone-input.css','/static/libphonenumber-max.js':'libphonenumber-max.js','/static/seguimiento-a4.css':'seguimiento-a4.css','/static/seguimiento-informe-a4.css':'seguimiento-informe-a4.css','/static/portal.css':'portal.css','/static/ticket.js':'ticket.js','/static/quote.css':'quote.css','/static/quote-sign.js':'quote-sign.js','/static/quote-premium.css':'quote-premium.css','/static/quote-premium.js':'quote-premium.js','/static/echarts.min.js':'echarts.min.js','/static/logo-original.png':'logo-original.png',
                  '/favicon.ico':'favicon.ico','/static/favicon.ico':'favicon.ico','/static/favicon-16.png':'favicon-16.png','/static/favicon-32.png':'favicon-32.png','/static/logo-firma.png':'logo-firma.png','/static/favicon-48.png':'favicon-48.png',
                  '/apple-touch-icon.png':'apple-touch-icon.png','/apple-touch-icon-precomposed.png':'apple-touch-icon.png','/static/apple-touch-icon.png':'apple-touch-icon.png'}
         # Logotipos de marcas: solo nombres simples dentro de static/brands; si el archivo no existe la interfaz usa un icono genérico.
@@ -1579,6 +1579,9 @@ class Handler(BaseHTTPRequestHandler):
                 import business_hours
                 now=reception_now();info=business_hours.public(c,now)
                 info['en']=business_hours.public_en(c,now)  # 1.5.277: la Agenda de Citas los muestra en inglés con English elegido
+                # Agenda 8.0: dirección pública del establecimiento y WhatsApp corporativo (los mismos del seguimiento impreso) para la pantalla final.
+                import corporate,tracking_print
+                info['place']={'address':tracking_print.ADDRESS,'city':tracking_print.CITY,'whatsapp':corporate.settings().get('whatsapp','')}
                 return self.reply(200,info)
             if path == '/api/public/versions':
                 # Historial público de versiones (las mismas notas que ya muestra /novedades), por páginas. Sin datos técnicos ni credenciales.
@@ -1739,7 +1742,7 @@ class Handler(BaseHTTPRequestHandler):
                 # Si la fecha es feriado, la página lo nombra (solo el nombre y el modo de atención; nada interno).
                 import holidays
                 found=holidays.on(c,appointments.date.fromisoformat(query.get('date',[''])[0]))
-                return self.reply(200,{'slots':[{'time':r['time']} for r in rows],'holiday':{'label':found['label'],'mode':found['mode'],'scope':found['scope']} if found else None})
+                return self.reply(200,{'slots':[{'time':r['time']} for r in rows],'busy':appointments.busy_slots(c,query.get('date',[''])[0],query.get('service',[''])[0]),'holiday':{'label':found['label'],'mode':found['mode'],'scope':found['scope']} if found else None})
             reschedule_info=re.fullmatch(r'/api/public/reschedule/([A-Za-z0-9_-]{20,80})',path)
             if reschedule_info:
                 # Enlace privado de reagendamiento: estado de la cita, días con horarios realmente libres y, con ?date=, sus horarios.
@@ -2113,7 +2116,7 @@ class Handler(BaseHTTPRequestHandler):
                 query=parse_qs(urlsplit(self.path).query)
                 try: rows=appointments.available_slots(c,query.get('date',[''])[0],query.get('service',[''])[0],staff=True)
                 except ValueError as error:return self.reply(400,{'error':str(error)})
-                return self.reply(200,{'slots':[{'time':r['time']} for r in rows]})
+                return self.reply(200,{'slots':[{'time':r['time']} for r in rows],'busy':appointments.busy_slots(c,query.get('date',[''])[0],query.get('service',[''])[0],staff=True)})
             if path in ('/api/holidays','/api/holidays/today'):
                 # Feriados: nacionales calculados y los definidos por administración, con su modo de atención y los conflictos con citas vigentes.
                 if user['role'] not in ('administrador','tecnico'):return self.reply(403,{'error':'Acceso no permitido.'})
