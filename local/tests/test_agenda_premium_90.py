@@ -29,7 +29,9 @@ class AgendaStaticTests(unittest.TestCase):
             self.assertIn(marker, agenda)
         self.assertNotIn("'agenda-stats'", agenda)                     # sin indicadores superiores duplicados
         self.assertNotIn("'Total de citas'", agenda)
-        block = css[css.index('/* Agenda Premium 9.0 · Enterprise Compact'):]
+        start = css.index('/* Agenda Premium 9.0 · Enterprise Compact')
+        end = css.find('/* Notification Center Premium 6.0', start)          # bloques posteriores de otros módulos
+        block = css[start:end if end > 0 else None]
         for line in block.splitlines():
             line = line.strip()
             if not line or line.startswith(('/*', '@media', '@keyframes', 'from', 'to', '}')) or line.endswith('*/'):
