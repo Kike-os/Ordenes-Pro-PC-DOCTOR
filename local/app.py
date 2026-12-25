@@ -1580,8 +1580,8 @@ class Handler(BaseHTTPRequestHandler):
                 now=reception_now();info=business_hours.public(c,now)
                 info['en']=business_hours.public_en(c,now)  # 1.5.277: la Agenda de Citas los muestra en inglés con English elegido
                 # Agenda 8.0: dirección pública del establecimiento y WhatsApp corporativo (los mismos del seguimiento impreso) para la pantalla final.
-                import corporate,tracking_print
-                info['place']={'address':tracking_print.ADDRESS,'city':tracking_print.CITY,'whatsapp':corporate.settings().get('whatsapp','')}
+                import tracking_print as place_print
+                info['place']={'address':place_print.ADDRESS,'city':place_print.CITY,'whatsapp':corporate.settings().get('whatsapp','')}
                 return self.reply(200,info)
             if path == '/api/public/versions':
                 # Historial público de versiones (las mismas notas que ya muestra /novedades), por páginas. Sin datos técnicos ni credenciales.
