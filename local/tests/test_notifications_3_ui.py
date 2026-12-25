@@ -1,6 +1,7 @@
 """ADI Notification Intelligence 3.0 en el navegador: el panel ocupa su columna y nada queda debajo. Chromium, base temporal y datos ficticios."""
 from http.server import ThreadingHTTPServer
 import os
+import re
 from threading import Thread
 import unittest
 from uuid import uuid4
@@ -391,7 +392,7 @@ class NotificationPanelTests(unittest.TestCase):
             c.commit()
         page = self.page(1366)
         page.evaluate("location.hash='notices?vista=notificaciones'")
-        page.get_by_role('button', name='Alertas resueltas').click()
+        page.get_by_role('button', name=re.compile('^Resueltas')).click()
         expect(page.locator('.activity-row')).to_have_count(20)
         expect(page.locator('.ani-pager')).to_contain_text('Página 1 de 3')
         page.locator('.ani-pager').get_by_role('button', name='Siguiente').click()
@@ -409,7 +410,7 @@ class NotificationPanelTests(unittest.TestCase):
         expect(page.locator('.activity-row')).to_have_count(0)
         page.get_by_label('Hasta la fecha').fill('')
         page.get_by_label('Categoría').select_option('')
-        page.get_by_role('button', name='Alertas activas').click()
+        page.get_by_role('button', name=re.compile('^Activas')).click()
         expect(page.locator('.activity-row', has_text='entrega vencida')).to_be_visible()
         if self.shots:
             page.screenshot(path=os.path.join(self.shots, 'historial-1366.png'))
