@@ -167,7 +167,7 @@ class AgendaFreeSlotsTests(AgendaNextTests):
             panel.locator('.agenda-free-tab', has_text='Mañana').click()
             expect(panel.locator('.agenda-free-tab[aria-pressed=true]')).to_have_text('Mañana')
             expect(panel.locator('.agenda-free-count')).to_have_text(re.compile(r'^\d+ horarios libres$'))
-            expect(panel.locator('.agenda-free-slot:visible')).to_have_count(8)
+            expect(panel.locator('.agenda-free-slot:visible')).to_have_count(6)          # Agenda Premium 9.0: seis visibles
             total = int(panel.locator('.agenda-free-count').inner_text().split()[0])
             panel.locator('.agenda-free-more').click()
             expect(panel.locator('.agenda-free-slot:visible')).to_have_count(total)
@@ -191,6 +191,7 @@ class AgendaFreeSlotsTests(AgendaNextTests):
             browser.close()
 
     def test_holidays_compact_panel_and_responsive(self):
+        """Agenda Premium 9.0: tarjeta compacta con el próximo feriado; el resto se abre en un panel lateral que no desplaza la tabla."""
         self.open_days()
         base = self.serve()
         with sync_playwright() as playwright:
@@ -198,18 +199,24 @@ class AgendaFreeSlotsTests(AgendaNextTests):
             for width, height in ((1280, 800), (768, 1024), (390, 844), (320, 640)):
                 with self.subTest(width=width):
                     context, page, errors = self.open(browser, base, width, height)
+                    fold = page.locator('.agenda-fold')
+                    if width < 1100:                                                # plegable en tableta y móvil
+                        expect(fold).not_to_have_attribute('open', '')
+                        fold.locator('.agenda-fold-sum').click()
                     feasts = page.locator('.agenda-tools .agenda-holidays')
                     expect(feasts).to_be_visible()
-                    toggle = feasts.locator('.feast-toggle')
-                    expect(toggle).to_have_attribute('aria-expanded', 'true')      # hay un feriado en los próximos 14 días
                     expect(feasts.locator('.feast-summary')).to_contain_text('Próximo:')
-                    expect(feasts.locator('.feast-list')).to_be_visible()
-                    toggle.click()
-                    expect(toggle).to_have_attribute('aria-expanded', 'false')
-                    expect(feasts.locator('.feast-list')).to_be_hidden()
-                    toggle.click()
-                    expect(feasts.locator('.feast-list')).to_be_visible()
+                    expect(feasts.locator('.feast-list .feast-card')).to_have_count(1)    # sin lista expandida permanente
                     expect(page.locator('.agenda-free-list')).not_to_contain_text('Consultando')
+                    table_box = page.evaluate("()=>{const b=document.querySelector('.agenda-body').getBoundingClientRect(),w=document.querySelector('.agenda-v9').getBoundingClientRect();return [Math.round(b.left-w.left),Math.round(b.top-w.top),Math.round(b.width),Math.round(b.height)]}")       # posición dentro del módulo
+                    feasts.locator('.feast-more').click()
+                    drawer = page.locator('dialog.agenda-drawer')
+                    expect(drawer).to_be_visible()
+                    self.assertGreaterEqual(drawer.locator('.feast-card').count(), 2)
+                    self.assertEqual(page.evaluate("()=>{const b=document.querySelector('.agenda-body').getBoundingClientRect(),w=document.querySelector('.agenda-v9').getBoundingClientRect();return [Math.round(b.left-w.left),Math.round(b.top-w.top),Math.round(b.width),Math.round(b.height)]}"), table_box)              # el panel no desplaza la tabla
+                    page.keyboard.press('Escape')
+                    expect(drawer).to_have_count(0)
+                    expect(feasts.locator('.feast-more')).to_be_focused()
                     overflow = page.evaluate("()=>{const t=document.querySelector('.agenda-tools'),r=t.getBoundingClientRect();return [document.documentElement.scrollWidth>innerWidth,...[...t.querySelectorAll('*')].filter(x=>x.getClientRects().length&&x.getBoundingClientRect().right>r.right+1).map(x=>x.className)]}")
                     self.assertEqual(overflow, [False])
                     if SHOTS:

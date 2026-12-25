@@ -17356,3 +17356,207 @@ dialog.bk-admin-dialog .bk-devices{grid-template-columns:repeat(auto-fill,minmax
 /* Las tarjetas, días y horarios no se desplazan al pasar el cursor: un desplazamiento de 1 px hacía vibrar la tarjeta bajo el puntero. */
 :is(.bk-device,.bk-slot,.bk-cal-day,.bk-cal-nav,.bk-edit):is(:hover,:active){transform:none!important}
 body[data-page=appointments] a.bk-btn,body[data-page=appointments] a.bk-btn:hover{text-decoration:none}
+
+/* Agenda Premium 9.0 · Enterprise Compact: franja superior única, dos columnas (tabla 70 % · panel 30 %), contadores en pestañas,
+   tabla protagonista con encabezado fijo y paginación; panel lateral compacto. Todo acotado a .agenda-v9. */
+.agenda-v9{--v9-line:#1c3050;--v9-card:#0b1628;--v9-card2:#0e1c33;--v9-text:#e9f1ff;--v9-muted:#93a8c8;gap:12px;margin-top:8px}
+.agenda-v9 :is(button,.agenda-pill,.agenda-free-slot,.feast-more){transition:background-color .16s ease,border-color .16s ease,color .16s ease,box-shadow .16s ease}
+/* Franja superior: título y estado · vistas, búsqueda, filtros y opciones · Calendario y Nueva cita. */
+.agenda-v9 .agenda-hero{display:grid;grid-template-columns:auto minmax(150px,auto) minmax(0,1fr) auto;align-items:center;gap:12px;padding:8px 10px;border:1px solid var(--v9-line);border-radius:12px;background:var(--v9-card);flex-wrap:nowrap}
+.agenda-v9 .agenda-hero-icon{width:38px;height:38px;border-radius:10px}.agenda-v9 .agenda-hero-icon svg{width:19px;height:19px}
+.agenda-v9 .agenda-hero-text{display:grid;gap:1px;min-width:0;flex:none}
+.agenda-v9 .agenda-hero-text h2{font-size:18px;line-height:1.2;white-space:nowrap}
+.agenda-v9 .agenda-hero-text .tracking-status{margin:0;padding:0;border:0;background:none;font-size:11.5px;line-height:1.3;color:var(--v9-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.agenda-v9 .agenda-hero-text .tracking-status::before{content:"";display:inline-block;width:7px;height:7px;margin-right:6px;border-radius:50%;background:#54cda4;vertical-align:1px}
+.agenda-v9 .agenda-hero-text .tracking-status[data-state=error]::before{background:#f08089}
+.agenda-v9 .agenda-hero-actions{display:flex;align-items:center;gap:8px}
+.agenda-v9 .agenda-hero-actions button{height:38px;margin:0;padding:0 14px;border-radius:10px;font-size:13.5px;white-space:nowrap}
+.agenda-v9 button.agenda-new-button{height:38px;padding:0 16px;font-size:13.5px}.agenda-v9 button.agenda-new-button svg{width:17px;height:17px}
+.agenda-v9 .agenda-toolbar{display:flex;align-items:center;gap:8px;min-width:0;margin:0;padding:0;border:0;background:none;flex-wrap:nowrap}
+.agenda-v9 .agenda-toolbar .agenda-views{flex:none}
+.agenda-v9 .agenda-toolbar .agenda-view{height:34px}
+.agenda-v9 .agenda-finder-slot{flex:1 1 220px;min-width:150px}
+.agenda-v9 .agenda-finder-slot .agenda-search{display:flex;align-items:center;gap:8px;width:100%;max-width:none;height:36px;margin:0;padding:0 12px;border:1px solid var(--v9-line);border-radius:10px;background:#081222}
+.agenda-v9 .agenda-finder-slot .agenda-search:focus-within{border-color:#4d8ff0;box-shadow:0 0 0 3px #2f6fd033}
+.agenda-v9 .agenda-finder-slot .agenda-search input{flex:1;min-width:0;height:34px;margin:0;padding:0;border:0;background:none;box-shadow:none;font-size:13.5px}
+.agenda-v9 .agenda-toolbar>button,.agenda-v9 .agenda-opts-btn{display:inline-flex;align-items:center;gap:7px;height:36px;margin:0;padding:0 12px;border-radius:10px;font-size:13px;white-space:nowrap}
+.agenda-v9 .agenda-toolbar svg{width:16px;height:16px;flex:none}
+.agenda-v9 .agenda-opts{position:relative}
+.agenda-v9 .agenda-opts-panel{position:absolute;right:0;top:calc(100% + 6px);z-index:30;display:grid;gap:8px;width:min(340px,86vw);max-height:min(70vh,560px);overflow:auto;padding:12px;border:1px solid #29466f;border-radius:12px;background:#0c1a2f;box-shadow:0 14px 34px #00000073;animation:v9-pop .16s ease-out}
+.agenda-v9 .agenda-opts-panel[hidden]{display:none}
+.agenda-v9 .agenda-opts-title{margin:2px 0 0;font-size:11px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:#7f9bc4}
+.agenda-v9 .agenda-opts-note{margin:0;font-size:12px;color:var(--v9-muted)}
+.agenda-v9 .agenda-opts-panel .cascade-ctl{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:8px;margin:0}
+.agenda-v9 .agenda-opts-panel .appointment-config{margin:0;padding:10px;border-radius:10px}
+@keyframes v9-pop{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+/* Dos columnas: ambas empiezan a la misma altura; el panel lateral nunca empuja la tabla. */
+.agenda-v9 .agenda-layout{display:grid;grid-template-columns:minmax(0,7fr) minmax(300px,3fr);gap:12px;align-items:start}
+.agenda-v9 .agenda-col-main{display:grid;gap:10px;min-width:0}
+.agenda-v9 .agenda-col-side{display:grid;gap:12px;min-width:0;align-content:start}
+.agenda-v9 .agenda-main{display:block}
+.agenda-v9 .agenda-col-side>.agenda-side{position:static;width:auto;max-width:none;margin:0}
+/* Pestañas con contador (mismas filas que la tabla) y período. */
+.agenda-v9 .agenda-bar{display:flex;align-items:center;gap:10px;margin:0;padding:6px;border:1px solid var(--v9-line);border-radius:12px;background:var(--v9-card)}
+.agenda-v9 .agenda-pills{flex-wrap:nowrap;gap:4px;overflow-x:auto;scrollbar-width:none}.agenda-v9 .agenda-pills::-webkit-scrollbar{display:none}
+.agenda-v9 button.agenda-pill{flex:none;height:34px;margin:0;padding:0 10px;gap:7px;border-radius:9px;font-size:13px;border-color:transparent;background:transparent}
+.agenda-v9 button.agenda-pill:hover{background:#12223c}
+.agenda-v9 button.agenda-pill[aria-pressed=true]{background:#15305a;border-color:#2f6fd0;color:#fff}
+.agenda-v9 button.agenda-pill b{min-width:22px;padding:1px 7px;border-radius:999px;font-size:11.5px}
+.agenda-v9 .agenda-period-box{display:flex;align-items:center;gap:8px;margin-left:auto;flex:none}
+.agenda-v9 .agenda-period-box .agenda-nav{display:flex;align-items:center;gap:6px}
+.agenda-v9 .agenda-period-box .agenda-nav button,.agenda-v9 .agenda-period-box .agenda-nav input{height:34px;margin:0}
+.agenda-v9 .agenda-period-box .agenda-period{font-size:13px;color:var(--v9-muted);white-space:nowrap;padding-right:6px}
+.agenda-v9 .agenda-filters{margin:0}
+/* Tabla protagonista. */
+.agenda-v9 .agenda-table.agenda-cascade{max-height:none;border-radius:12px;border-color:var(--v9-line);background:var(--v9-card)}
+.agenda-v9 .agenda-row{grid-template-columns:112px minmax(0,1.45fr) minmax(0,1fr) minmax(0,1.25fr) 148px 84px;gap:12px;min-height:56px;padding:6px 14px;align-items:center}
+.agenda-v9 .agenda-head{min-height:40px;padding:0 14px;font-size:11px;letter-spacing:.4px;color:#a9bddb}
+.agenda-v9 .agenda-head svg{width:14px;height:14px}
+.agenda-v9 .agenda-row:not(.agenda-head){cursor:default}
+.agenda-v9 .agenda-row:not(.agenda-head):hover{background:#0f1f38}
+.agenda-v9 .agenda-row[aria-selected=true]{background:#13294a;box-shadow:inset 3px 0 0 #4d9bff}
+.agenda-v9 .agenda-row:focus-visible{outline:2px solid #8bb8ff;outline-offset:-2px}
+.agenda-v9 .agenda-row b{font-size:13.5px}.agenda-v9 .agenda-row small{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.agenda-v9 .agenda-row .agenda-weekday{display:none}
+.agenda-v9 .agenda-row .agenda-cell-pro{display:flex;align-items:center;gap:10px;min-width:0}
+.agenda-v9 .agenda-row .agenda-cell-text{display:grid;gap:1px;min-width:0}
+.agenda-v9 .agenda-row .agenda-cell-pro>svg{width:17px;height:17px;flex:none;color:#7fb0f5}
+.agenda-v9 .agenda-row .agenda-when>svg{display:none}
+.agenda-v9 .agenda-avatar{display:grid;place-items:center;flex:none;width:32px;height:32px;border-radius:50%;font-size:12px;font-weight:700;color:#dbe8ff;background:#1a3560;border:1px solid #2c5491}
+.agenda-v9 .agenda-device>svg{padding:6px;width:30px!important;height:30px!important;border-radius:8px;background:#11233f}
+.agenda-v9 .agenda-state{display:flex;flex-wrap:wrap;align-items:center;gap:4px;min-width:0}
+.agenda-v9 .agenda-state .agenda-badge{font-size:11.5px;white-space:nowrap}
+.agenda-v9 .agenda-row .agenda-act{gap:4px}
+.agenda-v9 .agenda-row .agenda-act button.agenda-icon{width:34px;height:34px;border-radius:9px}
+/* Pie de la tabla: resultados, filas por página y navegación. */
+.agenda-v9 .agenda-foot{display:flex;align-items:center;gap:12px;padding:4px 6px;font-size:13px;color:var(--v9-muted)}
+.agenda-v9 .agenda-foot[hidden]{display:none}
+.agenda-v9 .agenda-foot-info{margin:0;font-variant-numeric:tabular-nums}
+.agenda-v9 .agenda-foot-size{display:inline-flex;align-items:center;gap:8px;margin:0 0 0 auto}
+.agenda-v9 .agenda-foot-size select{width:auto;height:32px;margin:0;padding:0 28px 0 10px}
+.agenda-v9 .agenda-foot-nav{display:flex;align-items:center;gap:6px}
+.agenda-v9 button.agenda-foot-btn{display:grid;place-items:center;width:32px;height:32px;margin:0;padding:0;border-radius:9px}
+.agenda-v9 button.agenda-foot-btn svg{width:16px;height:16px}
+.agenda-v9 .agenda-foot-page{white-space:nowrap}
+/* Panel lateral: tarjetas compactas. */
+.agenda-v9 .agenda-col-side>section,.agenda-v9 .agenda-fold{margin:0}
+.agenda-v9 .agenda-next{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-areas:"icon info" "clock clock" "actions actions";gap:8px 10px;padding:12px;border-radius:12px}
+.agenda-v9 .agenda-next-icon{grid-area:icon;width:36px;height:36px;border-radius:10px}
+.agenda-v9 .agenda-next-info{grid-area:info;min-width:0}
+.agenda-v9 .agenda-next-info strong{font-size:15px}
+.agenda-v9 .agenda-next-detail,.agenda-v9 .agenda-next-when{display:block;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.agenda-v9 .agenda-next-count{grid-area:clock;justify-self:start;margin:0}
+.agenda-v9 .agenda-next-actions{grid-area:actions;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.agenda-v9 .agenda-next-actions button{width:100%;height:36px;margin:0;padding:0 10px;border-radius:10px;font-size:13px}
+.agenda-v9 .agenda-next[data-running=true] .agenda-next-kicker{color:#7ee0b8}
+.agenda-v9 .agenda-next-empty{grid-column:1/-1;margin:0}
+.agenda-v9 .agenda-fold{border:0;background:none;padding:0}
+.agenda-v9 .agenda-fold-sum{display:none}
+.agenda-v9 .agenda-fold-body{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin:0}
+.agenda-v9 .agenda-free,.agenda-v9 .agenda-holidays,.agenda-v9 .agenda-notices{padding:12px;border:1px solid var(--v9-line);border-radius:12px;background:var(--v9-card);margin:0}
+.agenda-v9 .agenda-free{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 10px;align-items:center}
+.agenda-v9 .agenda-free-head{gap:8px}.agenda-v9 .agenda-free-head p{display:none}.agenda-v9 .agenda-free-head h3{font-size:14px;margin:0}
+.agenda-v9 .agenda-free-icon{width:30px;height:30px;border-radius:9px}
+.agenda-v9 .agenda-free-tabs{margin:0}.agenda-v9 .agenda-free-tab{height:30px;padding:0 10px;font-size:12.5px}
+.agenda-v9 select.agenda-free-service{grid-column:1/-1;height:36px;margin:0;font-size:13px}
+.agenda-v9 .agenda-free-list{grid-column:1/-1;display:grid;gap:8px}
+.agenda-v9 .agenda-free-count{margin:0;font-size:12px;color:var(--v9-muted)}
+.agenda-v9 .agenda-free-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.agenda-v9 button.agenda-free-slot{height:34px;margin:0;padding:0;border-radius:9px;font-size:13px;font-variant-numeric:tabular-nums}
+.agenda-v9 button.agenda-free-more{height:34px;margin:0;border-radius:9px;font-size:12.5px}
+.agenda-v9 .agenda-notices{display:grid;gap:8px}
+.agenda-v9 .agenda-notices-head{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:650;color:#dbe8ff}
+.agenda-v9 .agenda-notices-head svg{width:16px;height:16px;color:#a99cff}
+.agenda-v9 .agenda-notices-head b{margin-left:auto;min-width:22px;padding:1px 7px;border-radius:999px;background:#1d2f52;font-size:11.5px;text-align:center}
+.agenda-v9 .agenda-notices .adi-holiday{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 10px;margin:0;padding:10px;border-radius:10px;box-shadow:none}
+.agenda-v9 .agenda-notices .adi-holiday strong{font-size:12.5px;line-height:1.35}
+.agenda-v9 .agenda-notices .adi-holiday small{font-size:11.5px}
+.agenda-v9 .agenda-notices .adi-holiday-icon{width:30px;height:30px}
+.agenda-v9 .agenda-notices .adi-holiday>button{grid-column:2;justify-self:start;height:32px;margin:0;padding:0 12px;font-size:12.5px}
+.agenda-v9 .agenda-holidays{display:grid;gap:10px}
+.agenda-v9 .agenda-holidays .feast-head{display:flex;align-items:center;gap:10px;margin:0}
+.agenda-v9 .agenda-holidays .feast-head h3{margin:0;font-size:14px}
+.agenda-v9 .agenda-holidays .feast-summary{margin:1px 0 0;font-size:12px;color:var(--v9-muted)}
+.agenda-v9 .agenda-holidays .feast-icon{width:30px;height:30px;border-radius:9px}
+.agenda-v9 .feast-list{margin:0;padding:0;list-style:none;display:grid;gap:8px}
+.agenda-v9 .feast-card,.agenda-drawer .feast-card{grid-template-columns:auto minmax(0,1fr);gap:4px 10px}
+.agenda-v9 .feast-card .feast-state,.agenda-drawer .feast-card .feast-state{grid-column:2;justify-self:start}
+.agenda-v9 button.feast-more{display:inline-flex;align-items:center;justify-content:center;gap:8px;width:100%;height:34px;margin:0;border-radius:9px;font-size:12.5px}
+.agenda-v9 button.feast-more svg{width:15px;height:15px}
+/* Panel lateral de feriados: se superpone a la derecha, no desplaza la tabla. */
+dialog.agenda-drawer{position:fixed;inset:0 0 0 auto;width:min(420px,100vw);max-width:100vw;height:100dvh;max-height:100dvh;margin:0;padding:16px;border:0;border-left:1px solid #29466f;border-radius:12px 0 0 12px;background:#0b1628;color:#e9f1ff;overflow:auto;box-shadow:-18px 0 40px #00000080;animation:v9-drawer .2s ease-out}
+dialog.agenda-drawer::backdrop{background:#020812a6}
+dialog.agenda-drawer .agenda-drawer-head{display:flex;align-items:center;gap:10px;margin-bottom:4px}
+dialog.agenda-drawer h2{flex:1;margin:0;font-size:17px}
+dialog.agenda-drawer button.agenda-drawer-close{display:grid;place-items:center;width:36px;height:36px;margin:0;padding:0;border-radius:10px}
+dialog.agenda-drawer button.agenda-drawer-close svg{width:18px;height:18px}
+dialog.agenda-drawer .agenda-drawer-note{margin:0 0 12px;font-size:12.5px;color:#93a8c8}
+dialog.agenda-drawer .feast-list{margin:0;padding:0;list-style:none;display:grid;gap:8px}
+dialog.agenda-drawer button.agenda-drawer-cfg{display:inline-flex;align-items:center;gap:8px;width:100%;justify-content:center;height:38px;margin:14px 0 0}
+@keyframes v9-drawer{from{transform:translateX(24px);opacity:0}to{transform:none;opacity:1}}
+/* Tableta y móvil: el panel lateral va primero (próxima cita visible) y el resto queda plegable; la tabla sigue accesible. */
+@media (max-width:1279px){
+ .agenda-v9 .agenda-hero{grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"icon text actions" "tools tools tools"}
+ .agenda-v9 .agenda-hero-icon{grid-area:icon}.agenda-v9 .agenda-hero-text{grid-area:text}.agenda-v9 .agenda-hero-actions{grid-area:actions}.agenda-v9 .agenda-toolbar{grid-area:tools}
+}
+@media (max-width:1099px){
+ .agenda-v9 .agenda-layout{grid-template-columns:minmax(0,1fr)}
+ .agenda-v9 .agenda-col-side{order:-1;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
+ .agenda-v9 .agenda-fold{grid-column:1/-1;border:1px solid var(--v9-line);border-radius:12px;background:var(--v9-card)}
+ .agenda-v9 .agenda-fold-sum{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 14px;cursor:pointer;list-style:none;font-size:13.5px;font-weight:600;color:#dbe8ff}
+ .agenda-v9 .agenda-fold-sum::-webkit-details-marker{display:none}
+ .agenda-v9 .agenda-fold-sum svg{width:16px;height:16px;flex:none}.agenda-v9 .agenda-fold-sum svg:last-child{margin-left:auto;transition:transform .18s}
+ .agenda-v9 .agenda-fold[open] .agenda-fold-sum svg:last-child{transform:rotate(180deg)}
+ .agenda-v9 .agenda-fold[open]>.agenda-fold-body{padding:0 10px 10px}
+ .agenda-v9 .agenda-fold-body{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+}
+@media (max-width:760px){
+ .agenda-v9 .agenda-hero{grid-template-columns:auto minmax(0,1fr);grid-template-areas:"icon text" "actions actions" "tools tools"}
+ .agenda-v9 .agenda-hero-actions>button{flex:1}
+ .agenda-v9 .agenda-toolbar{flex-wrap:wrap}
+ .agenda-v9 .agenda-toolbar .agenda-views{flex:1 1 100%;display:grid;grid-template-columns:repeat(4,1fr)}
+ .agenda-v9 .agenda-finder-slot{flex:1 1 100%}
+ .agenda-v9 .agenda-toolbar>button,.agenda-v9 .agenda-opts{flex:1}.agenda-v9 .agenda-opts-btn{width:100%;justify-content:center}
+ .agenda-v9 .agenda-bar{flex-wrap:wrap}.agenda-v9 .agenda-period-box{margin-left:0;flex-wrap:wrap}
+ .agenda-v9 .agenda-row{grid-template-columns:minmax(0,1fr) auto;min-height:0;padding:10px 12px}
+ .agenda-v9 .agenda-foot{flex-wrap:wrap}.agenda-v9 .agenda-foot-size{margin-left:auto}.agenda-v9 .agenda-foot-nav{flex:1 1 100%;justify-content:space-between}
+ .agenda-v9 .agenda-free-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media (prefers-reduced-motion:reduce){.agenda-v9 *,dialog.agenda-drawer{animation:none!important;transition:none!important}}
+/* Acciones de fila: Ver y «Más acciones» visibles; el resto en un menú desplegable de posición fija. */
+.agenda-v9 .agenda-act button.agenda-icon-more{display:inline-grid}
+.agenda-v9 .agenda-act-menu{display:none;position:fixed;z-index:60;flex-direction:column;align-items:stretch;gap:2px;min-width:190px;padding:6px;border:1px solid #2f4a75;border-radius:12px;background:#0c192d;box-shadow:0 14px 34px #020714cc}
+.agenda-v9 .agenda-act[data-open=true] .agenda-act-menu{display:flex;animation:v9-pop .16s ease-out}
+.agenda-v9 .agenda-act-menu button.agenda-icon{display:flex;align-items:center;justify-content:flex-start;gap:9px;width:100%!important;height:36px!important;padding:0 10px;border-color:transparent;background:transparent}
+.agenda-v9 .agenda-act-menu button.agenda-icon:hover,.agenda-v9 .agenda-act-menu button.agenda-icon:focus-visible{background:#15294a}
+.agenda-v9 .agenda-act-menu .agenda-icon-label{display:inline;font-size:13px;font-weight:600}
+/* Estado en una sola línea: insignia y marca «Nueva» compacta. */
+.agenda-v9 .agenda-state{flex-wrap:nowrap;overflow:hidden}
+.agenda-v9 .agenda-state>*:not(:first-child){flex:none;padding:1px 7px;font-size:10.5px}
+.agenda-v9 .agenda-state>*:not(:first-child) svg{display:none}
+.agenda-v9 .agenda-row{grid-template-columns:108px minmax(0,1.45fr) minmax(0,1fr) minmax(0,1.2fr) 178px 80px}
+/* Tableta (761–1099 px): dos líneas por cita sin perder columnas. */
+@media (min-width:761px) and (max-width:1099px){
+ .agenda-v9 .agenda-row:not(.agenda-head){grid-template-columns:104px minmax(0,1.2fr) minmax(0,1fr) 186px 80px;grid-template-areas:"when who device state act" "when service service state act";row-gap:4px}
+ .agenda-v9 .agenda-head{grid-template-columns:104px minmax(0,1.2fr) minmax(0,1fr) 186px 80px}.agenda-v9 .agenda-head>span:nth-child(4){display:none}
+ .agenda-v9 .agenda-row>.agenda-when{grid-area:when}.agenda-v9 .agenda-row>.agenda-who{grid-area:who}.agenda-v9 .agenda-row>.agenda-device{grid-area:device}.agenda-v9 .agenda-row>.agenda-service{grid-area:service}.agenda-v9 .agenda-row>.agenda-state{grid-area:state}.agenda-v9 .agenda-row>.agenda-act{grid-area:act}
+}
+/* Móvil: cada cita como tarjeta compacta (cliente y acciones, fecha y estado, equipo, servicio). */
+@media (max-width:760px){
+ .agenda-v9 .agenda-head{display:none}
+ .agenda-v9 .agenda-row:not(.agenda-head){grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"who act" "when state" "device device" "service service";gap:6px 10px;padding:12px}
+ .agenda-v9 .agenda-row>.agenda-when{grid-area:when}.agenda-v9 .agenda-row>.agenda-who{grid-area:who}.agenda-v9 .agenda-row>.agenda-device{grid-area:device}.agenda-v9 .agenda-row>.agenda-service{grid-area:service}.agenda-v9 .agenda-row>.agenda-state{grid-area:state;justify-self:end}.agenda-v9 .agenda-row>.agenda-act{grid-area:act}
+ .agenda-v9 .agenda-row .agenda-when .agenda-cell-text{display:flex;gap:8px;align-items:baseline}
+ .agenda-v9 .agenda-device>svg{width:26px!important;height:26px!important;padding:5px}
+ .agenda-v9 .agenda-table.agenda-cascade{max-height:none}
+}
+.agenda-v9 .agenda-col-main{grid-template-columns:minmax(0,1fr)}.agenda-v9 .agenda-main,.agenda-v9 .agenda-body{min-width:0}
+@media (min-width:1100px){.agenda-v9 .agenda-col-side{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:379px){.agenda-v9 .agenda-row:not(.agenda-head){grid-template-areas:"who act" "when when" "state state" "device device" "service service"}.agenda-v9 .agenda-row>.agenda-state{justify-self:start}}
+.agenda-v9 .agenda-period-box[hidden]{display:none}
+@media (min-width:761px) and (max-width:1099px){.agenda-v9 .agenda-opts-label{display:none}.agenda-v9 .agenda-opts-btn{padding:0 10px}.agenda-v9 .agenda-finder-slot{min-width:120px}}
+dialog.agenda-drawer .feast-list{grid-template-columns:minmax(0,1fr)}
+dialog.agenda-drawer .feast-card{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;gap:4px 12px;padding:10px 12px}
+dialog.agenda-drawer .feast-card .feast-state{grid-column:2;justify-self:start;white-space:normal}
+.agenda-v9 .agenda-holidays .feast-card{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;gap:4px 10px;padding:10px}
+.agenda-v9 .agenda-holidays .feast-card .feast-state{white-space:normal}
