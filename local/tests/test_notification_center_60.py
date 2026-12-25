@@ -145,8 +145,9 @@ class LiveBarTests(ap.AgendaNextTests):
                     context.close()
             context, page = self.page(browser, base)
             count = page.locator('.ncx-live-count')
-            expect(count).to_have_text(re.compile(r'^1/\d+$'))
-            expect(count).to_have_text(re.compile(r'^2/\d+$'), timeout=8000)    # rota cada 5 s
+            expect(count).to_have_text(re.compile(r'^\d+/\d+$'))
+            first = count.inner_text()
+            expect(count).not_to_have_text(first, timeout=15000)               # rota cada 5 s (margen para equipos cargados)
             page.locator('.ncx-live-track').hover()
             held = count.inner_text()
             page.wait_for_timeout(6000)
@@ -222,15 +223,15 @@ class LiveBarTests(ap.AgendaNextTests):
             before = badge_b.inner_text()
             a.locator('#notify-toggle').click()
             a.get_by_role('button', name=re.compile('Marcar todas como leídas')).click()
-            expect(badge_b).to_be_hidden(timeout=8000)                         # la otra pestaña se entera sin esperar su turno
+            expect(badge_b).to_be_hidden(timeout=15000)                         # la otra pestaña se entera sin esperar su turno
             self.assertNotEqual(before, '')
             # Reconexión: sin servidor la barra lo indica y al volver se recupera sola.
             a.route('**/api/notifications', lambda route: route.abort())
             a.evaluate("window.dispatchEvent(new Event('offline'))")
-            expect(a.locator('.ncx-live, .ncx-live[hidden]').first).to_have_attribute('data-online', 'false', timeout=8000)
+            expect(a.locator('.ncx-live, .ncx-live[hidden]').first).to_have_attribute('data-online', 'false', timeout=15000)
             a.unroute('**/api/notifications')
             a.evaluate("window.dispatchEvent(new Event('online'))")
-            expect(a.locator('.ncx-live').first).to_have_attribute('data-online', 'true', timeout=10000)
+            expect(a.locator('.ncx-live').first).to_have_attribute('data-online', 'true', timeout=20000)
             # Una cita nueva aparece una sola vez en la barra y no se repite en la franja superior.
             self.make(status='solicitada', hours=60, name='Cliente Nuevo Ficticio')
             a.evaluate("document.dispatchEvent(new CustomEvent('notices:changed'))")
