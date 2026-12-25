@@ -355,7 +355,7 @@ function initNotifications(){
   if(value&&$('account-toggle').getAttribute('aria-expanded')==='true')$('account-toggle').click();
   const was=prefs.open;prefs.open=value;if(value)prefs.collapsed=false;remember();layout();if(value&&!was){panel.classList.remove('ani-in');void panel.offsetWidth;panel.classList.add('ani-in');}if(value){if(strip.dataset.id&&!['version'].includes(strip.dataset.id)){queue.splice(0);nextStrip();}title.focus({preventScroll:true});}else if(focus)toggle.focus();}
  // ---- Lista por categorías: solo las que tienen avisos; plegables; avisos equivalentes agrupados ----
- function counters(){const n=state.unread;badge.hidden=!n;badge.textContent=n>99?'99+':String(n);document.title=(n?'('+(n>99?'99+':n)+') ':'')+pageTitle;toggle.setAttribute('aria-label',n?'Notificaciones: '+n+' sin leer':'Notificaciones');
+ function counters(){const n=state.unread;bellTone();paintLive();badge.hidden=!n;badge.textContent=n>99?'99+':String(n);document.title=(n?'('+(n>99?'99+':n)+') ':'')+pageTitle;toggle.setAttribute('aria-label',n?'Notificaciones: '+n+' sin leer':'Notificaciones');
   const total=state.total??state.items.length,active=state.active_alerts??0;pills.replaceChildren(el('span',n+' sin leer',n?'ani-pill ani-pill-on':'ani-pill'),el('span',total+' en total','ani-pill'));if(active){const a=el('span',active+(active===1?' alerta activa':' alertas activas'),'ani-pill ani-pill-alert');a.title='Problemas que siguen sin resolverse: leerlos no los cierra.';pills.append(a);}
   readAll.disabled=!n;readAll.lastChild.textContent=n?'Marcar todas como leídas':'Todo está leído';rail.replaceChildren(systemIcon(ANI_ICON.unfold),el('b',n>99?'99+':String(n)),el('span','Notificaciones'));rail.setAttribute('aria-label','Expandir notificaciones: '+n+' sin leer');rail.title='Expandir notificaciones';rail.dataset.unread=String(n>0);}
  function card(item,family){const li=el('li'),unread=family.some(x=>!x.read),b=button('',()=>openItem(item,family),'ani-card'),text=el('span',undefined,'ani-text'),t=el('strong',item.title),meta=el('span',undefined,'ani-meta'),pr=el('i',undefined,'ani-prio'),when=el('time',aniWhen(item));
@@ -381,25 +381,55 @@ function initNotifications(){
  async function markRead(keys){try{const out=await api('/api/notifications/read',keys?{keys:keys.join(',')}:{all:true});state={...state,...out};paint();}catch(error){toast(error.message,'error');}}
  // ---- Franja de novedades: dentro del flujo de la página (empuja el contenido, no lo tapa). Una a la vez. ----
  const strip=el('div',undefined,'ani-strip'),queue=[];strip.hidden=true;strip.setAttribute('role','status');$('ani-col').prepend(strip);let stripTimer=0;
+ // ---- Notification Center Premium 6.0 · Barra en vivo: forma parte de la distribución (debajo de la cabecera, empuja el contenido y nunca lo
+ // tapa). Rota las novedades reales cada 5 s, se pausa con el cursor o el foco, abre el registro, da acceso al historial, se minimiza y se oculta
+ // sola cuando no hay novedades. La preferencia de minimizado se guarda con las demás de la cuenta.
+ const live=el('section',undefined,'ncx-live'),liveDot=el('span',undefined,'ncx-live-dot'),liveState=el('span','En vivo','ncx-live-state'),liveTrack=el('div',undefined,'ncx-live-track'),liveCount=el('span','','ncx-live-count'),liveTools=el('div',undefined,'ncx-live-tools');
+ live.setAttribute('aria-label','Novedades en tiempo real');live.hidden=true;liveTrack.setAttribute('aria-live','polite');liveTrack.setAttribute('aria-atomic','true');
+ const liveBtn=(icon,label,run,cls='')=>{const b=button('',run,'ncx-live-btn '+cls);b.append(systemIcon(icon));b.setAttribute('aria-label',label);b.title=label;return b;};
+ const livePrev=liveBtn('m15 18-6-6 6-6','Novedad anterior',()=>{liveStep(-1,true);}),liveNext=liveBtn('m9 18 6-6-6-6','Novedad siguiente',()=>{liveStep(1,true);}),liveHist=liveBtn(NCP_ICONS.history,'Ver historial de notificaciones',()=>{location.hash=ANI.page.slice(1);}),liveMin=liveBtn('M18 15l-6-6-6 6','Minimizar la barra',()=>{prefs.live_min=!prefs.live_min;remember();paintLive(true);liveMin.focus();});
+ liveHist.append(el('span','Historial','ncx-live-label'));liveTools.append(livePrev,liveCount,liveNext,liveHist,liveMin);live.append(liveDot,liveState,liveTrack,liveTools);
+ (document.querySelector('#ani-col>header.command-bar')||$('ani-col').firstElementChild).after(live);
+ let liveFeed=[],liveAt=0,liveTimer=0,liveHold=false,liveSign='',liveOnline=true;const liveReduce=matchMedia('(prefers-reduced-motion: reduce)');
+ const liveTone=item=>item.category==='adi'?'adi':item.kind==='success'?'ok':({critica:'critical',alta:'warning',media:'info'})[item.priority]||'normal';
+ function liveItems(){return state.items.filter(i=>!i.read||(i.operational&&i.priority!=='baja')).sort((a,b)=>((ANI_RANK[a.priority]??3)-(ANI_RANK[b.priority]??3))||(new Date(b.at)-new Date(a.at))).slice(0,12);}
+ function liveRow(item){const b=button('',()=>openItem(item),'ncx-live-item'),icon=el('span',undefined,'ncx-live-ico'),when=el('time',aniWhen(item),'ncx-live-when');b.dataset.tone=liveTone(item);b.dataset.key=item.key;icon.append(aniIcon(aniCat(item)));
+  const text=el('span',undefined,'ncx-live-text');text.append(el('strong',item.title));if(item.detail)text.append(el('span',item.detail,'ncx-live-detail'));when.dateTime=item.at||'';b.append(icon,text,when);b.setAttribute('aria-label',item.title+(item.detail?'. '+item.detail:'')+'. '+aniWhen(item)+'. Abrir');b.title=item.title+(item.detail?' · '+item.detail:'');return b;}
+ function liveShow(dir=0){const item=liveFeed[liveAt];if(!item)return;const row=liveRow(item);if(dir&&!liveReduce.matches)row.classList.add(dir>0?'ncx-in-next':'ncx-in-prev');liveTrack.replaceChildren(row);liveCount.textContent=(liveAt+1)+'/'+liveFeed.length;live.dataset.tone=liveTone(item);}
+ function liveStep(dir,manual=false){if(!liveFeed.length)return;liveAt=(liveAt+dir+liveFeed.length)%liveFeed.length;liveShow(dir);if(manual)liveArm();}
+ function liveArm(){clearInterval(liveTimer);if(liveFeed.length>1)liveTimer=setInterval(()=>{if(!liveHold&&!document.hidden&&!live.hidden&&!prefs.live_min)liveStep(1);},5000);}
+ function paintLive(force=false,jumpTo=''){liveFeed=liveItems();const sign=liveFeed.map(i=>i.key+i.title+i.detail).join('|')+'|'+prefs.live_min+'|'+prefs.silent;
+  live.hidden=!liveFeed.length;live.dataset.min=String(!!prefs.live_min);live.dataset.online=String(liveOnline);liveState.textContent=liveOnline?'En vivo':'Reconectando…';liveMin.setAttribute('aria-expanded',String(!prefs.live_min));
+  const ml=prefs.live_min?'Expandir la barra de novedades':'Minimizar la barra';liveMin.setAttribute('aria-label',ml);liveMin.title=ml;liveMin.replaceChildren(systemIcon(prefs.live_min?'M6 9l6 6 6-6':'M18 15l-6-6-6 6'));
+  livePrev.hidden=liveNext.hidden=liveFeed.length<2;if(!liveFeed.length){liveTrack.replaceChildren();clearInterval(liveTimer);liveSign=sign;return;}
+  if(jumpTo){const at=liveFeed.findIndex(i=>i.key===jumpTo);if(at>=0)liveAt=at;}
+  if(!force&&sign===liveSign&&!jumpTo)return;liveSign=sign;if(liveAt>=liveFeed.length)liveAt=0;
+  if(prefs.live_min){liveTrack.replaceChildren(el('span',liveFeed.length===1?'1 novedad':liveFeed.length+' novedades','ncx-live-mini'));liveCount.textContent='';clearInterval(liveTimer);live.dataset.tone=liveTone(liveFeed[0]);return;}
+  liveShow(jumpTo?1:0);liveArm();}
+ for(const[on,off]of [['mouseenter','mouseleave'],['focusin','focusout']]){live.addEventListener(on,()=>{liveHold=true;live.dataset.hold='true';});live.addEventListener(off,event=>{if(off==='focusout'&&live.contains(event.relatedTarget))return;liveHold=false;delete live.dataset.hold;});}
+ // Campana: color según la prioridad más alta pendiente (crítico, advertencia, información, confirmación, ADI o normal).
+ function bellTone(){const pending=state.items.filter(i=>!i.read||(i.operational&&i.priority!=='baja'));const top=pending.sort((a,b)=>(ANI_RANK[a.priority]??3)-(ANI_RANK[b.priority]??3))[0];toggle.dataset.tone=top?liveTone(top):'normal';}
  function announce(entry){if(prefs.silent&&!entry.force)return;if(shell.dataset.panel==='open'&&!entry.force)return;if(queue.some(e=>e.id===entry.id)||strip.dataset.id===entry.id)return;queue.push(entry);if(strip.hidden)nextStrip();}
  function nextStrip(){clearTimeout(stripTimer);const e=queue.shift();if(!e){strip.hidden=true;strip.replaceChildren();delete strip.dataset.id;return;}
   strip.dataset.id=e.id;strip.dataset.kind=e.kind||'info';const text=el('p'),go=button(e.action,()=>{nextStrip();e.run();},'ani-strip-go'),x=button('',()=>nextStrip(),'ani-tool');text.append(el('strong',e.title));if(e.text)text.append(document.createTextNode(' '+e.text));x.setAttribute('aria-label','Descartar aviso');x.append(systemIcon(ANI_ICON.close));strip.replaceChildren(systemIcon(ANI_ICON.bell),text,go,x);strip.hidden=false;document.dispatchEvent(new CustomEvent('ordenes:notice',{detail:{kind:e.kind||'info'}}));if(!e.keep)stripTimer=setTimeout(nextStrip,9000);}
  async function load(){
   if(document.hidden&&!mailPrefs().desktop)return;
-  try{const data=await api('/api/notifications');const fresh=known===null?[]:data.items.filter(item=>!item.read&&!known.has(item.key));state=data;
+  try{const data=await api('/api/notifications');const fresh=known===null?[]:data.items.filter(item=>!item.read&&!known.has(item.key));state=data;liveOnline=true;paintLive();
    // ADI 7.0: las notificaciones nuevas (las mismas que ya llegan aquí, sin otra consulta) se comparten con la robot del botón flotante.
    if(fresh.length)document.dispatchEvent(new CustomEvent('ordenes:adi-event',{detail:{items:fresh.map(item=>({key:item.key,kind:item.kind,icon:item.icon}))}}));
    // Preferencias de la cuenta: al entrar en otro equipo se aplican las guardadas en el servidor.
    if(!adopted){adopted=true;if(data.prefs){prefs={...prefs,...data.prefs};try{localStorage.setItem(prefsKey,JSON.stringify(prefs));}catch{}}if(!prefs.pinned)prefs.open=prefs.open&&shell.dataset.panel!=='closed';paintTools();layout();}
    if(data.app_version&&data.app_version!==autoUpdate.loaded)checkVersion();
    if(data.app_version&&document.body.dataset.version&&data.app_version!==document.body.dataset.version&&!window.staleNoticed){window.staleNoticed=true;announce({id:'version',force:true,keep:true,kind:'warning',title:'Órdenes Pro se actualizó.',text:'Recarga la página para usar la versión '+data.app_version+'.',action:'Recargar ahora',run:()=>location.reload()});}
-   if(known===null){let announced='';try{announced=sessionStorage.getItem(prefsKey+':resumen')||'';}catch{}if(data.unread&&announced!==String(data.unread)){announce({id:'resumen',title:data.unread===1?'Tienes 1 notificación sin leer.':'Tienes '+data.unread+' notificaciones sin leer.',action:'Ver notificaciones',run:()=>setOpen(true)});try{sessionStorage.setItem(prefsKey+':resumen',String(data.unread));}catch{}}}
+   if(known===null){let announced='';try{announced=sessionStorage.getItem(prefsKey+':resumen')||'';}catch{}if(data.unread&&announced!==String(data.unread)&&live.hidden){announce({id:'resumen',title:data.unread===1?'Tienes 1 notificación sin leer.':'Tienes '+data.unread+' notificaciones sin leer.',action:'Ver notificaciones',run:()=>setOpen(true)});try{sessionStorage.setItem(prefsKey+':resumen',String(data.unread));}catch{}}}
    const visit=item=>()=>{markRead([item.key]);location.hash=item.href.slice(1);};
    // Correo devuelto o retrasado: aviso propio con el destinatario afectado y acceso al informe.
    for(const item of fresh.filter(item=>item.bounce).slice(0,2)){announce({id:item.key,keep:true,kind:item.kind,title:item.title+'.',text:item.detail,action:'Ver informe',run:visit(item)});if(!prefs.silent)mailSound('error');}
-   const loud=fresh.filter(item=>!item.quiet&&!item.mail&&!item.bounce);
-   if(loud.length>1)announce({id:'lote:'+loud[0].key,title:loud.length+' notificaciones nuevas.',text:loud.slice(0,2).map(item=>item.title).join(' · ')+(loud.length>2?' y '+(loud.length-2)+' más':''),action:'Ver notificaciones',run:()=>setOpen(true)});
-   else for(const item of loud)announce({id:item.key,kind:item.kind,title:item.title+'.',text:item.detail,action:item.action||(item.href.startsWith('#orders?id=')?'Ver orden':'Abrir'),run:visit(item)});
+   const loud=fresh.filter(item=>!item.quiet&&!item.mail&&!item.bounce);liveOnline=true;
+   // Con la barra en vivo visible, la novedad aparece en ella (sin repetirla en la franja superior).
+   const inLive=loud.length&&liveItems().some(i=>i.key===loud[0].key);if(inLive){paintLive(false,loud[0].key);live.classList.remove('ncx-flash');void live.offsetWidth;live.classList.add('ncx-flash');}
+   if(!inLive&&loud.length>1)announce({id:'lote:'+loud[0].key,title:loud.length+' notificaciones nuevas.',text:loud.slice(0,2).map(item=>item.title).join(' · ')+(loud.length>2?' y '+(loud.length-2)+' más':''),action:'Ver notificaciones',run:()=>setOpen(true)});
+   else if(!inLive)for(const item of loud)announce({id:item.key,kind:item.kind,title:item.title+'.',text:item.detail,action:item.action||(item.href.startsWith('#orders?id=')?'Ver orden':'Abrir'),run:visit(item)});
    if(loud.some(item=>item.sound)){if(!prefs.silent)mailSound('received');if(currentModule==='home')refreshHomeAppointments();}
    // Correo nuevo: una sola vez por mensaje (clave = UID de IMAP), con las preferencias de Mail Pro.
    const mails=fresh.filter(item=>item.mail);
@@ -408,7 +438,7 @@ function initNotifications(){
     document.dispatchEvent(new CustomEvent('mail:new'));}
    if(loud.length){chime(loud.map(i=>i.priority||'baja').sort((a,b)=>ANI_RANK[a]-ANI_RANK[b])[0]);}if(fresh.some(item=>!item.quiet)){ring();badge.classList.remove('nc-pulse');void badge.offsetWidth;badge.classList.add('nc-pulse');}
    known=new Set([...(known||[]),...data.items.map(item=>item.key)]);paint();
-  }catch{if(!state.items.length&&!panel.hidden&&!body.childElementCount)body.replaceChildren(el('p','No se pudieron cargar las notificaciones.','ani-empty'));}
+  }catch{liveOnline=false;paintLive(true);if(!state.items.length&&!panel.hidden&&!body.childElementCount)body.replaceChildren(el('p','No se pudieron cargar las notificaciones.','ani-empty'));}
  }
  // La novedad de versión se considera vista al abrir «Sistema y actualizaciones».
  function versionSeen(){if(routeState().name!=='system')return;const item=state.items.find(entry=>entry.key.startsWith('version:')&&!entry.read);if(item)markRead([item.key]);}

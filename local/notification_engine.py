@@ -18,6 +18,8 @@ HISTORY_DAYS = 90
 SNAPSHOT = re.compile(r':(?:\d{4}-\d{2}-\d{2})(?::\d+)?$')
 STAFF_ALERTS = {'alert:overdue', 'alert:waiting', 'alert:ready', 'alert:today', 'alert:requested', 'alert:quotes-waiting'}
 PREFS = {'sound': True, 'silent': False, 'pinned': False, 'collapsed': False, 'open': False}
+PREFS['live_min'] = False                       # Notification Center 6.0: barra en vivo minimizada
+SOUNDS = ('info', 'payment', 'message', 'warning', 'critical', 'update')   # tipos de sonido que cada usuario puede silenciar
 
 
 def installed(c):
@@ -169,6 +171,10 @@ def clean_prefs(raw):
     out = {key: raw.get(key) is True if key in raw else value for key, value in PREFS.items()}
     folded = raw.get('folded')
     out['folded'] = sorted({str(k) for k in folded if str(k) in CATEGORIES}) if isinstance(folded, list) else []
+    volume = raw.get('volume')
+    out['volume'] = max(0, min(100, int(volume))) if isinstance(volume, (int, float)) and not isinstance(volume, bool) else 70
+    mute = raw.get('mute')
+    out['mute'] = sorted({str(k) for k in mute if str(k) in SOUNDS}) if isinstance(mute, list) else []
     return out
 
 
