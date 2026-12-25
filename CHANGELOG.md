@@ -4,6 +4,14 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.30.25 — 2026-12-25 08:47 (UTC-05:00)
+
+ADI Settings Premium 10.0: panel de configuración de ADI rediseñado y corregido
+
+### Mejoras realizadas
+
+- ADI Settings Premium 10.0: panel de configuración de ADI compacto y ordenado. Se corrigió la causa de los botones encimados y los textos cortados; tamaño de ventana en un control de tres opciones iguales, interruptores para sonido, animaciones, movimiento, respuestas habladas y modo silencioso, selector de voz con idioma y región, velocidad, volumen y botones para escuchar y detener la muestra.
+
 ## v1.30.24 — 2026-12-24 22:57 (UTC-05:00)
 
 Agenda Pro 3.0 — próxima cita, horarios libres, calendario lateral e historial del cliente
