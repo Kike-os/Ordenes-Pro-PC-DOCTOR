@@ -8,6 +8,25 @@
   },
   "releases": [
     {
+      "version": "1.30.26",
+      "date": "2026-12-25T10:58:55-05:00",
+      "type": "patch",
+      "status": "publicada",
+      "summary": "Agenda de Citas Premium 8.0: portal público y Nueva cita renovados",
+      "changes": {
+        "features": [],
+        "improvements": [
+          "Agenda de Citas Premium 8.0 · portal público de citas: calendario interactivo, horarios en botones (los ocupados se ven deshabilitados), tarjetas para elegir el tipo de equipo, horarios de atención en una sección desplegable, botón «Ayuda de ADI», confirmación con «Corregir» y pantalla final con dirección, «Agregar al calendario» y WhatsApp.",
+          "Agenda de Citas Premium 8.0 · ventana «Nueva cita» del personal en dos columnas: datos del cliente, equipo y servicio a la izquierda; calendario, horarios y un resumen con inicio, fin y duración que se actualiza solo a la derecha."
+        ],
+        "fixes": [],
+        "security": [],
+        "performance": []
+      },
+      "published_by": "Kike-os",
+      "authorized_by": "Kike-os"
+    },
+    {
       "version": "1.30.25",
       "date": "2026-12-25T08:47:10-05:00",
       "type": "patch",

@@ -4,6 +4,15 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.30.26 — 2026-12-25 10:58 (UTC-05:00)
+
+Agenda de Citas Premium 8.0: portal público y Nueva cita renovados
+
+### Mejoras realizadas
+
+- Agenda de Citas Premium 8.0 · portal público de citas: calendario interactivo, horarios en botones (los ocupados se ven deshabilitados), tarjetas para elegir el tipo de equipo, horarios de atención en una sección desplegable, botón «Ayuda de ADI», confirmación con «Corregir» y pantalla final con dirección, «Agregar al calendario» y WhatsApp.
+- Agenda de Citas Premium 8.0 · ventana «Nueva cita» del personal en dos columnas: datos del cliente, equipo y servicio a la izquierda; calendario, horarios y un resumen con inicio, fin y duración que se actualiza solo a la derecha.
+
 ## v1.30.25 — 2026-12-25 08:47 (UTC-05:00)
 
 ADI Settings Premium 10.0: panel de configuración de ADI rediseñado y corregido
