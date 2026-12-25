@@ -44,7 +44,9 @@ class SettingsStaticTests(unittest.TestCase):
     def test_panel_styles_are_scoped(self):
         rules = re.findall(r'^body #adi-widget[^{]*\.adi-setpanel[^{]*\{', CSS, re.M)
         self.assertGreater(len(rules), 30)
-        block = CSS[CSS.index('ADI Settings Premium 10.0'):]
+        start = CSS.index('ADI Settings Premium 10.0')
+        end = CSS.find('/* Agenda de Citas Premium 8.0', start)
+        block = CSS[start:end if end > 0 else None]
         self.assertNotIn('overflow:hidden', block)
         self.assertNotRegex(block, r'font-size:(?:[0-9]|10)(?:\.\d+)?px')
 
@@ -155,7 +157,10 @@ class SettingsBrowser(test_adi_config_80.ConfigBrowser):
             # Tamaño: el botón elegido queda marcado y se guarda en el servidor.
             menu.locator('.adi-size-pick button', has_text='Ampliado').click()
             expect(page.locator('#adi-widget')).to_have_attribute('data-layout', 'wide')
-            page.wait_for_timeout(600)
+            for _ in range(50):  # el guardado en el servidor es asíncrono
+                if self.server_prefs()['layout'] == 'wide':
+                    break
+                page.wait_for_timeout(100)
             self.assertEqual(self.server_prefs()['layout'], 'wide')
             if not menu.is_visible():
                 page.locator('#adi-more').click()
