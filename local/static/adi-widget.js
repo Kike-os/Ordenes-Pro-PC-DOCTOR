@@ -14,7 +14,7 @@
  let staff=null,adminConv='',adminSeq=0,alertsShown=false;
  let lastId=0,busy=false,state='adi',transient='',started=false,loaded=false,typing=null,unread=0,lastDay='',failures=0,autoHidden=false,closing=null;
  let prefs={sound:true,motion:true};try{prefs=Object.assign(prefs,JSON.parse(localStorage.getItem(prefsKey)||'{}'));}catch{}// Solo se guardan preferencias (sonido, voz elegida, velocidad, animaciones). Nunca el estado de la conversación, la escucha ni la voz en curso.
- delete prefs.restore;const savePrefs=()=>{try{localStorage.setItem(prefsKey,JSON.stringify(prefs));}catch{}};
+ delete prefs.restore;let afterSave=null;const savePrefs=()=>{try{localStorage.setItem(prefsKey,JSON.stringify(prefs));}catch{}afterSave?.();};
  // Idioma: el mismo módulo i18n.js de la interfaz (sin sistema propio). Sin él (Agenda de Citas pública, todavía solo en español) queda en español.
  const I18N=window.i18n||null,LANG=()=>I18N?.lang==='en-US'?'en-US':'es-EC',EN=()=>LANG()==='en-US',T=text=>I18N?I18N.tr(text):text;
  const tx=(node,text)=>{if(I18N)I18N.text(node,text);else node.textContent=text??'';return node;},ta=(node,name,text)=>{if(I18N)I18N.attr(node,name,text);else node.setAttribute(name,text);};
@@ -97,7 +97,7 @@
  function startLiving(){
   if(!dashboard||!launcher||living||prefs.motion===false||(prefs.living&&prefs.living.enabled===false))return;
   const turn=++livingTurn;
-  import('/static/adi-crystal/living.js?v=7.0').then(module=>{
+  import('/static/adi-crystal/living.js?v=8.0').then(module=>{
    if(turn!==livingTurn||living)return;
    living=module.createLiving({root,toggle,host:launcher,save:livingSave,settings:prefs.living||{},read:()=>({voice:root.dataset.voice})});
    living.pause(isOpen());
@@ -187,16 +187,19 @@
  let readMax=0,readTimer=null;const readObserver='IntersectionObserver' in window?new IntersectionObserver(entries=>{if(document.hidden||panel.hidden)return;for(const e of entries){if(e.isIntersecting&&e.intersectionRatio>=0.6){readMax=Math.max(readMax,Number(e.target.dataset.mid)||0);readObserver.unobserve(e.target);}}
   clearTimeout(readTimer);if(readMax&&readMax<1e9)readTimer=setTimeout(()=>{if(document.hidden||panel.hidden)return;request('/api/public/adi/read',{up_to:String(readMax),visible:true}).catch(()=>{});},800);},{threshold:[0.6]}):null;
  function poll(){if(staff)return Promise.resolve();if(polling)return polling;polling=(async()=>{try{const data=await request('/api/public/adi/messages?after='+lastId),replies=loaded?freshItems(data.messages):[],incoming=draw(data.messages);applyReceipts(data.receipts);spoken=Math.max(spoken,lastId);if(replies.length&&(prefs.voice||talk.on)&&!panel.hidden)speakItems(replies);if(failures>=3){list.querySelector('.adi-offline')?.remove();note('Conexión restablecida.');}failures=0;setState(data.state||(data.mode==='human'?'waiting':data.mode));if(loaded&&incoming&&!busy){if(panel.hidden){unread+=incoming;showBadge();root.classList.remove('adi-pulse');void root.offsetWidth;root.classList.add('adi-pulse');}sound('message');}loaded=true;list.querySelector('.adi-offline')?.remove();}catch{failures++;if(failures===3){paint();sound('error');if(!list.querySelector('.adi-offline')){const lost=note('Sin conexión con ADI. ','error');lost.classList.add('adi-offline');const again=el('button','Reintentar','adi-retry');again.type='button';again.addEventListener('click',()=>{again.disabled=true;poll().finally(()=>{again.disabled=false;});});lost.append(again);}}}finally{polling=null;}})();return polling;}
- const grow=()=>{input.style.height='auto';const full=input.scrollHeight+2;input.style.height=Math.min(full,112)+'px';input.style.overflowY=full>112?'auto':'hidden';};
+ const grow=()=>{input.style.height='auto';const full=input.scrollHeight+2,line=parseFloat(getComputedStyle(input).lineHeight)||20,pad=parseFloat(getComputedStyle(input).paddingTop)*2||16,cap=Math.round(line*5+pad+2);input.style.height=Math.min(full,cap)+'px';input.style.overflowY=full>cap?'auto':'hidden';root.classList.toggle('adi-has-draft',!!input.value.trim());};
+ // ADI 8.0 (administración): detener la respuesta en curso. La consulta se cancela en el navegador y el texto vuelve al campo para editarlo.
+ let staffAbort=null;
  async function send(text){text=text.trim();if(busy||!text)return;busy=true;root.classList.add('adi-busy');submit.disabled=true;submit.dataset.busy='true';quick.hidden=true;list.querySelector('.adi-note-error')?.remove();const draft=input.value;input.value='';grow();
   const pending=el('p',undefined,'adi-message client adi-pending');pending.append(raw('span',text,'adi-text'),el('time','Enviando…'));place(pending);bottom(true);if(state==='adi'||state==='closed'){transient='consulting';setTyping(true);bottom(true);}paint();
   try{delete root.dataset.orb;
-   if(staff){const out=await staffRequest('/api/adi/admin',{message:text,conversation_id:adminConv,mode:prefs.mode||'personal'});adminConv=String(out.conversation?.id||adminConv);pending.remove();setTyping(false);transient='';
-    const at=out.created_at||new Date().toISOString(),reply={id:++adminSeq+1e9,author:'adi',content:out.answer,created_at:at};draw([{id:adminSeq+1e9-0.5,author:'client',content:text,created_at:at},reply]);staffLinks(out.links||[]);staffCards(out.cards);loaded=true;
+   if(staff){staffAbort=new AbortController();const out=await staffRequest('/api/adi/admin',{message:text,conversation_id:adminConv,mode:modeOf(),shown:shownOrders.slice(0,50).join(','),module:currentModule()},staffAbort.signal);staffAbort=null;adminConv=String(out.conversation?.id||adminConv);pending.remove();setTyping(false);transient='';
+    const at=out.created_at||new Date().toISOString(),reply={id:++adminSeq+1e9,author:'adi',content:out.answer,created_at:at};draw([{id:adminSeq+1e9-0.5,author:'client',content:text,created_at:at},reply]);staffLinks(out.links||[]);staffCards(out.cards);loaded=true;afterReference(out);if(panel.hidden){unread++;showBadge();}
     if((prefs.voice||talk.on)&&!panel.hidden)speakItems([reply]);else sound('message');paint();document.dispatchEvent(new CustomEvent('adi:sent'));return;}
    const sent=await request('/api/public/adi/message',{message:text});pending.remove();setTyping(false);transient='';const replies=freshItems(sent.messages);draw(sent.messages);spoken=Math.max(spoken,lastId);loaded=true;if(replies.length&&(prefs.voice||talk.on)&&!panel.hidden)speakItems(replies);else if(replies.length)sound('message');else if(talk.on)talkListen();if(sent.state)setState(sent.state);
    paintSuggestions(sent.suggestions||[]);if(sent.action?.type==='booking')bookingCard(sent.action);paint();poll();document.dispatchEvent(new CustomEvent('adi:sent'));}
-  catch(error){pending.remove();setTyping(false);transient='';paint();root.dataset.orb='error';clearTimeout(root.orbTimer);root.orbTimer=setTimeout(()=>{delete root.dataset.orb;},6000);if(!input.value.trim()){input.value=draft.trim()?draft:text;grow();}if(!started)quick.hidden=false;const failed=note(error.message+' ','error'),again=el('button','Reintentar','adi-retry');again.type='button';
+  catch(error){if(error?.name==='AbortError'||staffAbort?.signal.aborted){staffAbort=null;pending.remove();setTyping(false);transient='';paint();if(!input.value.trim()){input.value=text;grow();}note('Respuesta detenida. Tu mensaje quedó en el campo para editarlo.');input.focus();return;}
+   staffAbort=null;pending.remove();setTyping(false);transient='';paint();root.dataset.orb='error';clearTimeout(root.orbTimer);root.orbTimer=setTimeout(()=>{delete root.dataset.orb;},6000);if(!input.value.trim()){input.value=draft.trim()?draft:text;grow();}if(!started)quick.hidden=false;const failed=note(error.message+' ','error'),again=el('button','Reintentar','adi-retry');again.type='button';
    again.addEventListener('click',()=>{failed.remove();if(input.value.trim()===text){input.value='';grow();}send(text);});failed.append(again);sound('error');}
   finally{busy=false;root.classList.remove('adi-busy');submit.disabled=false;delete submit.dataset.busy;if(!panel.hidden&&!talk.on)input.focus();}}
  // ── Voz de ADI ─────────────────────────────────────────────────────────────────────────────────────────────
@@ -456,7 +459,7 @@
  const docked=document.body.dataset.page==='login'&&matchMedia('(min-width:1100px) and (min-height:600px)').matches;if(docked){root.classList.add('adi-docked');
   // El panel acoplado copia la posición vertical y el alto de la tarjeta de acceso, para que formen un conjunto.
   const card=document.querySelector('.access-card'),align=()=>{const active=matchMedia('(min-width:1100px) and (min-height:600px)').matches,box=card?.getBoundingClientRect();if(!active||!box?.height){panel.style.top=panel.style.bottom=panel.style.height='';return;}const height=Math.min(Math.max(box.height,500),innerHeight-32);panel.style.top=Math.max(16,Math.min(box.top,innerHeight-height-16))+'px';panel.style.bottom='auto';panel.style.height=height+'px';};align();addEventListener('resize',align);addEventListener('load',align);setTimeout(align,700);setTimeout(align,2500);if(card&&'ResizeObserver' in window)new ResizeObserver(align).observe(card);}
- function staffRequest(path,data){return fetch(path,{method:data===undefined?'GET':'POST',credentials:'same-origin',headers:data===undefined?{}:{'Content-Type':'application/json','X-CSRF-Token':staff.csrf},body:data===undefined?undefined:JSON.stringify(data)})
+ function staffRequest(path,data,signal){return fetch(path,{method:data===undefined?'GET':'POST',credentials:'same-origin',signal,headers:data===undefined?{}:{'Content-Type':'application/json','X-CSRF-Token':staff.csrf},body:data===undefined?undefined:JSON.stringify(data)})
   .catch(()=>{throw new Error('Sin conexión. Tu mensaje sigue en el editor.');}).then(async response=>{let result;try{result=await response.json();}catch{throw new Error('No se pudo conectar con ADI. Inténtalo de nuevo.');}if(!response.ok)throw new Error(result.error||'No se pudo consultar.');return result;});}
  // Enlaces de la respuesta (órdenes citadas, módulos consultados): abren el módulo del panel.
  function staffLinks(links){if(!links.length)return;const row=el('div',undefined,'adi-suggest adi-staff-links');row.setAttribute('role','group');row.setAttribute('aria-label','Abrir en Órdenes Pro');
@@ -464,51 +467,244 @@
  // ── ADI Conversation Center 6.0 (solo administración) ─────────────────────────────────────────────────────
  // Ventana compacta 420×640, ampliada 720 px, pantalla completa y tamaño manual; historial de conversaciones propias; 5 modos que solo ajustan
  // las instrucciones de la IA en el servidor; tarjetas con filas reales (3 visibles y el resto al expandir). Nada de esto modifica registros.
- const CENTER_MODES=[['personal','Personal','ADI Personal · asistente general del gerente'],['technical','Técnico','ADI Technical Expert · informática, reparación y microelectrónica'],['customer','Clientes','ADI Customer Care · atención al cliente, ventas y garantías'],['education','Educación','ADI Education · capacitación técnica y profesional'],['business','Negocios','ADI Business Intelligence · órdenes, inventario y finanzas operativas']];
+ const CENTER_MODES=[['personal','Personal','ADI Personal · asistente general del gerente'],['management','Gerencia','ADI Gerencia · prioridades del día, atrasos y decisiones'],['technical','Técnico','ADI Technical Expert · informática, reparación y microelectrónica'],['customer','Clientes','ADI Customer Care · atención al cliente, ventas y garantías'],['finance','Finanzas','ADI Finanzas · ventas, cobros, cartera y caja (solo lectura)'],['education','Educación','ADI Education · capacitación técnica y profesional'],['business','Negocios','ADI Business Intelligence · órdenes, inventario y finanzas operativas']];
+ // Sugerencias por categoría: solo consultas que ADI responde con datos reales (también sin proveedor de IA).
+ const MODE_SUGGESTIONS={personal:[['Resumen del día','Dame el resumen del taller de hoy.'],['Citas de hoy','¿Qué citas hay hoy?'],['Citas de mañana','¿Qué citas hay mañana?'],['Conversaciones','¿Hay conversaciones con clientes pendientes?']],
+  management:[['Resumen gerencial','Dame el resumen gerencial de hoy.'],['Trabajos atrasados','¿Qué trabajos están atrasados o pendientes?'],['Listos para entregar','¿Qué órdenes están listas para entregar?'],['Recibidas hoy','¿Qué órdenes se recibieron hoy?']],
+  technical:[['Órdenes en proceso','¿Qué órdenes están en proceso?'],['En espera','¿Cuántas órdenes hay en espera?'],['Trabajos atrasados','¿Qué trabajos están atrasados o pendientes?'],['Mantenimientos','¿Qué mantenimientos están próximos?']],
+  customer:[['Esperan respuesta','¿Qué órdenes esperan respuesta del cliente?'],['Presupuestos pendientes','¿Qué presupuestos están pendientes de respuesta del cliente?'],['Citas de hoy','¿Qué citas hay hoy?'],['Conversaciones','¿Hay conversaciones con clientes pendientes?']],
+  finance:[['Por cobrar','¿Cuánto hay por cobrar en cartera?'],['Presupuestos aprobados','¿Qué presupuestos están aprobados?'],['Listos para entregar','¿Qué órdenes están listas para entregar?'],['Resumen del mes','Dame el resumen gerencial del mes.']],
+  education:[['BIOS y UEFI','¿Qué es el BIOS y en qué se diferencia del UEFI?'],['Batería','¿Cómo diagnosticar una batería de laptop?'],['MOSFET','Explícame cómo funciona un MOSFET en la placa.'],['Firmware SPI','¿Qué es el firmware en la memoria SPI?']],
+  business:[['Órdenes activas','¿Cuántas órdenes activas hay?'],['Clientes','¿Cuántos clientes hay registrados?'],['Licencias','¿Cómo está el inventario de licencias y cuáles vencen pronto?'],['Presupuestos pendientes','¿Qué presupuestos están pendientes de respuesta del cliente?']]};
+ // Modo automático: la categoría sigue al módulo abierto (ruta #módulo). Elegir una categoría a mano lo desactiva.
+ const MODULE_MODES={home:'management',reports:'management',activity:'management',system:'management',orders:'technical',devices:'technical',maintenance:'technical',deliveries:'technical',
+  clients:'customer',appointments:'customer',live:'customer',pqrs:'customer',mail:'customer',invoicing:'finance',sales:'finance',inventory:'business',licenses:'business',adi:'personal',settings:'personal'};
+ const MODULE_NAMES={home:'Inicio',reports:'Reportes',activity:'Actividad',system:'Sistema',orders:'Órdenes',devices:'Equipos',maintenance:'Mantenimientos',deliveries:'Entregas',clients:'Clientes',appointments:'Citas',live:'Atención en vivo',pqrs:'PQRS',mail:'Correo',invoicing:'Facturación',sales:'Ventas',inventory:'Inventario',licenses:'Licencias',adi:'ADI',settings:'Configuración'};
+ const currentModule=()=>{const name=(location.hash.match(/^#([a-z]+)/)||[])[1]||'home';return MODULE_MODES[name]?name:'home';};
+ const modeOf=()=>prefs.auto?MODULE_MODES[currentModule()]:(MODE_SUGGESTIONS[prefs.mode]?prefs.mode:'personal');
+ const modeLabel=key=>(CENTER_MODES.find(m=>m[0]===key)||CENTER_MODES[0])[1];
  const CENTER_ICONS={history:['M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8','M3 3v5h5','M12 7v5l4 2'],wide:['M15 3h6v6','M9 21H3v-6','M21 3l-7 7','M3 21l7-7'],narrow:['M4 14h6v6','M20 10h-6V4','M14 10l7-7','M3 21l7-7'],full:['M8 3H5a2 2 0 0 0-2 2v3','M21 8V5a2 2 0 0 0-2-2h-3','M3 16v3a2 2 0 0 0 2 2h3','M16 21h3a2 2 0 0 0 2-2v-3'],exitFull:['M8 3v3a2 2 0 0 1-2 2H3','M21 8h-3a2 2 0 0 1-2-2V3','M3 16h3a2 2 0 0 1 2 2v3','M16 21v-3a2 2 0 0 1 2-2h3'],open:['M15 3h6v6','M10 14 21 3','M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6'],copy:['M8 8h12v12H8z','M16 8V4H4v12h4'],plus:['M12 5v14','M5 12h14'],back:['M19 12H5','M12 19l-7-7 7-7']};
  let centerEscape=null,centerReady=false,aiNoted=false;
  const centerButton=(icon,label,run,className)=>{const b=el('button',undefined,'adi-center-btn'+(className?' '+className:''));b.type='button';b.append(svg(icon));ta(b,'title',label);ta(b,'aria-label',label);b.addEventListener('click',run);return b;};
  const narrowScreen=()=>matchMedia('(max-width:640px)').matches;
- function centerLayout(){const layout=['wide','full'].includes(prefs.layout)?prefs.layout:'compact';root.dataset.layout=layout;
-  const custom=layout==='compact'&&!narrowScreen()&&prefs.size&&prefs.size.w>0;panel.style.width=custom?Math.min(prefs.size.w,innerWidth-24)+'px':'';panel.style.height=custom?Math.min(prefs.size.h,innerHeight-96)+'px':'';
-  const wide=panel.querySelector('.adi-center-wide'),full=panel.querySelector('.adi-center-full');
-  if(wide){wide.replaceChildren(svg(layout==='wide'?CENTER_ICONS.narrow:CENTER_ICONS.wide));const tip=layout==='wide'?'Volver al tamaño compacto':'Ampliar la ventana';ta(wide,'title',tip);ta(wide,'aria-label',tip);wide.setAttribute('aria-pressed',String(layout==='wide'));}
-  if(full){full.replaceChildren(svg(layout==='full'?CENTER_ICONS.exitFull:CENTER_ICONS.full));const tip=layout==='full'?'Salir de pantalla completa':'Pantalla completa';ta(full,'title',tip);ta(full,'aria-label',tip);full.setAttribute('aria-pressed',String(layout==='full'));}}
- function setLayout(layout){prefs.layout=prefs.layout===layout?'compact':layout;savePrefs();centerLayout();bottom(true);}
+  // ADI 8.0: compacto 400×580, normal 460×680 (predeterminado), ampliado 620 px de ancho y alto disponible, y pantalla completa.
+ // El tamaño manual (asa) y la posición (arrastrando la cabecera) se recuerdan en este equipo y siempre se ajustan a la pantalla real.
+ const LAYOUTS=['compact','normal','wide','full'];
+ function centerLayout(){const layout=LAYOUTS.includes(prefs.layout)?prefs.layout:'normal';root.dataset.layout=layout;
+  const custom=layout!=='full'&&!narrowScreen()&&prefs.size&&prefs.size.w>0;panel.style.width=custom?Math.min(prefs.size.w,innerWidth-24)+'px':'';panel.style.height=custom?Math.min(prefs.size.h,innerHeight-32)+'px':'';
+  const full=panel.querySelector('.adi-center-full');
+  if(full){full.replaceChildren(svg(layout==='full'?CENTER_ICONS.exitFull:CENTER_ICONS.full));const tip=layout==='full'?'Restaurar el tamaño de la ventana':'Maximizar la ventana';ta(full,'title',tip);ta(full,'aria-label',tip);full.setAttribute('aria-pressed',String(layout==='full'));}
+  for(const b of panel.querySelectorAll('.adi-size-pick button'))b.setAttribute('aria-checked',String(b.dataset.layout===layout));
+  placePanel();syncSide();}
+ function setLayout(layout){if(layout==='full'){prefs.layout=prefs.layout==='full'?(prefs.restore||'normal'):'full';if(prefs.layout==='full')prefs.restore=LAYOUTS.includes(root.dataset.layout)&&root.dataset.layout!=='full'?root.dataset.layout:'normal';}else{prefs.layout=layout;delete prefs.size;}savePrefs();centerLayout();bottom(true);}
+ // Posición: desplazamiento respecto del lugar original, limitado para que la ventana nunca quede fuera de la pantalla.
+ function placePanel(x=prefs.pos?.x||0,y=prefs.pos?.y||0){panel.style.translate='';if(root.dataset.layout==='full'||narrowScreen()||panel.hidden)return[0,0];
+  const r=panel.getBoundingClientRect(),m=8,dx=Math.round(Math.max(m-r.left,Math.min(innerWidth-m-r.right,x))),dy=Math.round(Math.max(m-r.top,Math.min(innerHeight-m-r.bottom,y)));
+  panel.style.translate=dx||dy?dx+'px '+dy+'px':'';return[dx,dy];}
+ function centerMove(head){head.addEventListener('pointerdown',event=>{if(event.button!==0||event.target.closest('button,a,input,select,textarea,label,.adi-menu')||root.dataset.layout==='full'||narrowScreen())return;
+   const sx=event.clientX,sy=event.clientY,bx=prefs.pos?.x||0,by=prefs.pos?.y||0;let moved=false;head.setPointerCapture?.(event.pointerId);
+   const move=e=>{if(!moved&&Math.hypot(e.clientX-sx,e.clientY-sy)<5)return;if(!moved){moved=true;root.classList.add('adi-moving');}placePanel(bx+e.clientX-sx,by+e.clientY-sy);};
+   const up=e=>{head.removeEventListener('pointermove',move);head.removeEventListener('pointerup',up);head.removeEventListener('pointercancel',up);if(!moved)return;root.classList.remove('adi-moving');const[x,y]=placePanel(bx+e.clientX-sx,by+e.clientY-sy);prefs.pos={x,y};savePrefs();};
+   head.addEventListener('pointermove',move);head.addEventListener('pointerup',up);head.addEventListener('pointercancel',up);});}
+ function resetWindow(){delete prefs.size;delete prefs.pos;delete prefs.restore;prefs.layout='normal';savePrefs();centerLayout();bottom(true);note('Ventana restablecida: tamaño normal y posición original.');}
+ // Menú de opciones: tamaño de la ventana, restablecer y (en ventanas estrechas) la voz, que sale de la cabecera.
+ function centerMenu(){const box=el('div',undefined,'adi-size-pick');box.setAttribute('role','radiogroup');ta(box,'aria-label','Tamaño de la ventana');box.append(el('span','Tamaño de la ventana','adi-menu-title'));
+  for(const[key,label]of [['compact','Compacto'],['normal','Normal'],['wide','Ampliado']]){const b=el('button',label);b.type='button';b.dataset.layout=key;b.setAttribute('role','radio');b.addEventListener('click',event=>{event.stopPropagation();setLayout(key);});box.append(b);}
+  const reset=el('button','Restablecer ventana','adi-menu-action');reset.type='button';reset.addEventListener('click',event=>{event.stopPropagation();resetWindow();setMenu(false);more.focus();});
+  const voiceItem=el('button','','adi-menu-action adi-menu-voice');voiceItem.type='button';const paintVoiceItem=()=>{tx(voiceItem,voiceToggle.getAttribute('aria-label')||'Voz de ADI');voiceItem.hidden=voiceToggle.hidden;};paintVoiceItem();
+  new MutationObserver(paintVoiceItem).observe(voiceToggle,{attributes:true,attributeFilter:['aria-label','hidden']});voiceItem.addEventListener('click',event=>{event.stopPropagation();voiceToggle.click();});
+  menu.prepend(box,reset,voiceItem);}
  // Tamaño manual (solo escritorio, modo compacto): asa en la esquina superior izquierda, con ratón, táctil o flechas del teclado.
  function centerGrip(){const grip=el('button',undefined,'adi-grip');grip.type='button';ta(grip,'aria-label','Cambiar el tamaño de la ventana (flechas). Doble clic para restablecer');ta(grip,'title','Arrastra para cambiar el tamaño · doble clic para restablecer');
-  const clamp=(w,h)=>({w:Math.round(Math.max(360,Math.min(w,innerWidth-24))),h:Math.round(Math.max(480,Math.min(h,innerHeight-96)))});
-  const commit=(w,h)=>{prefs.layout='compact';prefs.size=clamp(w,h);savePrefs();centerLayout();};
+  const clamp=(w,h)=>({w:Math.round(Math.max(360,Math.min(w,innerWidth-24))),h:Math.round(Math.max(480,Math.min(h,innerHeight-32)))});
+  const commit=(w,h)=>{if(root.dataset.layout==='full')prefs.layout=prefs.restore||'normal';prefs.size=clamp(w,h);savePrefs();centerLayout();};
   grip.addEventListener('pointerdown',event=>{if(narrowScreen())return;event.preventDefault();const box=panel.getBoundingClientRect(),x=event.clientX,y=event.clientY;grip.setPointerCapture(event.pointerId);root.classList.add('adi-resizing');
-   const move=e=>{const s=clamp(box.width+(x-e.clientX),box.height+(y-e.clientY));prefs.layout='compact';panel.style.width=s.w+'px';panel.style.height=s.h+'px';root.dataset.layout='compact';};
+   const move=e=>{const s=clamp(box.width+(x-e.clientX),box.height+(y-e.clientY));panel.style.width=s.w+'px';panel.style.height=s.h+'px';};
    const up=e=>{grip.removeEventListener('pointermove',move);grip.removeEventListener('pointerup',up);grip.removeEventListener('pointercancel',up);root.classList.remove('adi-resizing');const b=panel.getBoundingClientRect();commit(b.width,b.height);};
    grip.addEventListener('pointermove',move);grip.addEventListener('pointerup',up);grip.addEventListener('pointercancel',up);});
   grip.addEventListener('keydown',event=>{const step=event.shiftKey?60:20,d={ArrowLeft:[step,0],ArrowRight:[-step,0],ArrowUp:[0,step],ArrowDown:[0,-step]}[event.key];if(!d)return;event.preventDefault();const b=panel.getBoundingClientRect();commit(b.width+d[0],b.height+d[1]);});
-  grip.addEventListener('dblclick',()=>{delete prefs.size;prefs.layout='compact';savePrefs();centerLayout();});return grip;}
+  grip.addEventListener('dblclick',()=>{delete prefs.size;savePrefs();centerLayout();});return grip;}
  // Historial: solo las conversaciones del propio usuario (el servidor lo comprueba). Abrir una la continúa; «Nueva» empieza otra.
- let historyBox=null;
- function closeHistory(focus=true){if(!historyBox)return false;historyBox.remove();historyBox=null;panel.querySelector('.adi-center-history')?.setAttribute('aria-expanded','false');if(focus)panel.querySelector('.adi-center-history')?.focus();return true;}
- function newConversation(){adminConv='';list.replaceChildren();adminSeq=0;quick.hidden=false;note('Nueva conversación. Las anteriores siguen en el historial.');closeHistory();input.focus();}
- async function openHistory(){if(closeHistory())return;const box=el('section',undefined,'adi-history');box.setAttribute('role','region');ta(box,'aria-label','Historial de conversaciones');historyBox=box;panel.querySelector('.adi-center-history')?.setAttribute('aria-expanded','true');
-  const head=el('div',undefined,'adi-history-head'),back=centerButton(CENTER_ICONS.back,'Volver a la conversación',()=>closeHistory()),fresh=el('button',undefined,'adi-history-new');fresh.type='button';fresh.append(svg(CENTER_ICONS.plus),el('span','Nueva conversación'));fresh.addEventListener('click',newConversation);
-  head.append(back,el('strong','Historial'),fresh);const rows=el('div',undefined,'adi-history-list');rows.append(el('p','Cargando conversaciones…','adi-history-empty'));box.append(head,rows);list.before(box);back.focus();
-  try{const data=await staffRequest('/api/adi/conversations');if(historyBox!==box)return;rows.replaceChildren();
-   if(!data.rows?.length){rows.append(el('p','Todavía no hay conversaciones guardadas.','adi-history-empty'));return;}
-   for(const row of data.rows.slice(0,40)){const b=el('button',undefined,'adi-history-item');b.type='button';if(String(row.id)===adminConv)b.setAttribute('aria-current','true');const when=new Date(String(row.updated_at||'').replace(' ','T'));
-    b.append(raw('strong',row.title||'Conversación'),raw('small',Number.isNaN(when.getTime())?'':longStamp(when)));b.addEventListener('click',()=>loadConversation(row.id));rows.append(b);}}
+ let historyBox=null,historyView='recientes',historyTerm='',historyTimer=0;
+ const sideHistory=()=>root.dataset.layout==='full'&&innerWidth>=900;
+ function closeHistory(focus=true){if(!historyBox)return false;historyBox.remove();historyBox=null;delete root.dataset.side;panel.querySelector('.adi-center-history')?.setAttribute('aria-expanded','false');if(focus)panel.querySelector('.adi-center-history')?.focus();return true;}
+ function keepSide(){return !!historyBox?.classList.contains('adi-history-side');}
+ function newConversation(){adminConv='';shownOrders=[];list.replaceChildren();adminSeq=0;lastId=0;lastDay='';quick.hidden=false;note('Nueva conversación. Las anteriores siguen en el historial.');if(keepSide())refreshHistory();else closeHistory(false);input.focus();}
+ // ADI 8.0 · fase 5: agrupación por fecha (zona de Ecuador). Las fijadas van primero en «Recientes».
+ function historyGroup(stamp){const when=new Date(String(stamp||'').replace(' ','T'));if(Number.isNaN(when.getTime()))return 'Anteriores';
+  const day=dayKey(when),today=dayKey(new Date()),diff=Math.round((Date.parse(today)-Date.parse(day))/864e5);
+  return diff<=0?'Hoy':diff===1?'Ayer':diff<7?'Últimos 7 días':day.slice(0,7)===today.slice(0,7)?'Este mes':'Anteriores';}
+ function manageConversation(row,action,extra){return staffRequest('/api/adi/conversations/'+encodeURIComponent(row.id),{action,...extra});}
+ function historyRow(row,ready){const item=el('div',undefined,'adi-history-row');item.dataset.id=String(row.id);if(row.favorite)item.dataset.pinned='true';
+  const open=el('button',undefined,'adi-history-item');open.type='button';if(String(row.id)===adminConv)open.setAttribute('aria-current','true');const when=new Date(String(row.updated_at||'').replace(' ','T'));
+  if(row.favorite){const pin=el('span','Fijada','adi-history-pin');open.append(pin);}
+  open.append(raw('strong',row.title||'Conversación'),raw('small',Number.isNaN(when.getTime())?'':longStamp(when)));open.addEventListener('click',()=>loadConversation(row.id));
+  const more=centerButton(['M12 6h.01','M12 12h.01','M12 18h.01'],'Opciones de «'+(row.title||'Conversación')+'»',()=>toggleRowMenu(item,row,ready,more),'adi-history-more');more.setAttribute('aria-haspopup','true');more.setAttribute('aria-expanded','false');
+  item.append(open,more);return item;}
+ function closeRowMenus(){for(const m of historyBox?.querySelectorAll('.adi-history-menu,.adi-history-edit,.adi-history-confirm')||[])m.remove();for(const b of historyBox?.querySelectorAll('.adi-history-more[aria-expanded=true]')||[])b.setAttribute('aria-expanded','false');}
+ function toggleRowMenu(item,row,ready,more){const open=item.querySelector('.adi-history-menu');closeRowMenus();if(open){more.focus();return;}
+  const menu=el('div',undefined,'adi-history-menu');menu.setAttribute('role','menu');ta(menu,'aria-label','Opciones de la conversación');more.setAttribute('aria-expanded','true');
+  const entry=(label,run,cls)=>{const b=el('button',label,'adi-history-menu-item'+(cls?' '+cls:''));b.type='button';b.setAttribute('role','menuitem');b.addEventListener('click',run);menu.append(b);return b;};
+  entry('Renombrar',()=>renameRow(item,row));
+  if(ready){entry(row.favorite?'Quitar de fijadas':'Fijar',()=>flagRow(row,'favorite',!row.favorite,row.favorite?'Conversación quitada de fijadas.':'Conversación fijada.'));
+   entry(row.archived?'Desarchivar':'Archivar',()=>flagRow(row,'archive',!row.archived,row.archived?'Conversación restaurada.':'Conversación archivada. La encuentras en «Archivadas».'));}
+  entry('Eliminar',()=>confirmDelete(item,row),'adi-danger');
+  menu.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();closeRowMenus();more.focus();return;}if(!['ArrowDown','ArrowUp'].includes(event.key))return;event.preventDefault();const items=[...menu.querySelectorAll('button')],at=items.indexOf(document.activeElement);items[(at+(event.key==='ArrowDown'?1:-1)+items.length)%items.length].focus();});
+  item.append(menu);menu.querySelector('button').focus();}
+ async function flagRow(row,action,value,done){closeRowMenus();try{await manageConversation(row,action,{value});note(done);refreshHistory();}catch(error){note('No se pudo actualizar la conversación: '+error.message,'error');}}
+ function renameRow(item,row){closeRowMenus();const form=el('form',undefined,'adi-history-edit'),field=el('input');field.value=row.title||'';field.maxLength=80;ta(field,'aria-label','Nuevo nombre de la conversación');
+  const save=el('button','Guardar','adi-history-save');save.type='submit';const cancel=el('button','Cancelar','adi-history-cancel');cancel.type='button';
+  const stop=()=>{form.remove();item.querySelector('.adi-history-more').focus();};cancel.addEventListener('click',stop);
+  form.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();stop();}});
+  form.addEventListener('submit',async event=>{event.preventDefault();const title=field.value.replace(/\s+/g,' ').trim();if(!title){field.focus();return;}if(title===row.title){stop();return;}
+   save.disabled=true;try{await manageConversation(row,'rename',{title});note('Conversación renombrada.');refreshHistory();}catch(error){save.disabled=false;note('No se pudo renombrar: '+error.message,'error');}});
+  form.append(field,save,cancel);item.append(form);field.focus();field.select();}
+ function confirmDelete(item,row){closeRowMenus();const box=el('div',undefined,'adi-history-confirm');box.setAttribute('role','alertdialog');ta(box,'aria-label','Confirmar eliminación');
+  const yes=el('button','Eliminar','adi-history-delete');yes.type='button';const no=el('button','Cancelar','adi-history-cancel');no.type='button';
+  const stop=()=>{box.remove();item.querySelector('.adi-history-more').focus();};no.addEventListener('click',stop);
+  box.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();stop();}});
+  yes.addEventListener('click',async()=>{yes.disabled=true;try{await manageConversation(row,'delete');if(String(row.id)===adminConv){adminConv='';shownOrders=[];list.replaceChildren();adminSeq=0;lastId=0;lastDay='';quick.hidden=false;}note('Conversación eliminada.');refreshHistory();}catch(error){yes.disabled=false;note('No se pudo eliminar: '+error.message,'error');}});
+  box.append(raw('p','¿Eliminar «'+(row.title||'Conversación')+'»? Se borran sus mensajes y no se puede deshacer.'),yes,no);item.append(box);no.focus();}
+ async function refreshHistory(){const box=historyBox;if(!box)return;const rows=box.querySelector('.adi-history-list');
+  for(const t of box.querySelectorAll('.adi-history-view'))t.setAttribute('aria-pressed',String(t.dataset.view===historyView));
+  try{const data=await staffRequest('/api/adi/conversations?view='+encodeURIComponent(historyView)+(historyTerm?'&q='+encodeURIComponent(historyTerm):''));if(historyBox!==box)return;rows.replaceChildren();
+   box.querySelector('.adi-history-views').hidden=!data.history_ready;
+   if(!data.rows?.length){rows.append(el('p',historyTerm?'No hay conversaciones que coincidan con «'+historyTerm+'».':historyView==='favoritas'?'No hay conversaciones fijadas.':historyView==='archivadas'?'No hay conversaciones archivadas.':'Todavía no hay conversaciones guardadas.','adi-history-empty'));return;}
+   const groups=new Map();
+   for(const row of data.rows.slice(0,60)){const g=historyView==='recientes'&&row.favorite?'Fijadas':historyGroup(row.updated_at);if(!groups.has(g))groups.set(g,[]);groups.get(g).push(row);}
+   for(const g of ['Fijadas','Hoy','Ayer','Últimos 7 días','Este mes','Anteriores']){if(!groups.has(g))continue;const sec=el('section',undefined,'adi-history-group');ta(sec,'aria-label',g);sec.append(raw('h4',g));for(const row of groups.get(g))sec.append(historyRow(row,data.history_ready));rows.append(sec);}}
   catch(error){if(historyBox===box){rows.replaceChildren();rows.append(el('p','No se pudo cargar el historial: '+error.message,'adi-history-empty'));}}}
- async function loadConversation(id){try{const data=await staffRequest('/api/adi/conversations/'+encodeURIComponent(id));closeHistory(false);adminConv=String(data.conversation.id);list.replaceChildren();adminSeq=0;quick.hidden=true;started=true;
+ function placeSide(){if(!keepSide())return;const modes=panel.querySelector('.adi-modes');historyBox.style.top=(modes?modes.offsetTop+modes.offsetHeight:0)+'px';}
+ function openHistory(side=false){if(historyBox&&side!==true){closeHistory();return;}if(historyBox)return;const box=el('section',undefined,'adi-history');box.setAttribute('role','region');ta(box,'aria-label','Historial de conversaciones');historyBox=box;panel.querySelector('.adi-center-history')?.setAttribute('aria-expanded','true');
+  const head=el('div',undefined,'adi-history-head'),back=centerButton(CENTER_ICONS.back,side===true?'Ocultar historial':'Volver a la conversación',()=>closeHistory()),fresh=el('button',undefined,'adi-history-new');fresh.type='button';fresh.append(svg(CENTER_ICONS.plus),el('span','Nueva'));ta(fresh,'title','Nueva conversación');fresh.addEventListener('click',newConversation);
+  head.append(back,el('strong','Historial'),fresh);
+  const find=el('input',undefined,'adi-history-search');find.type='search';ta(find,'placeholder','Buscar conversaciones…');ta(find,'aria-label','Buscar en el historial');find.value=historyTerm;
+  find.addEventListener('input',()=>{clearTimeout(historyTimer);historyTimer=setTimeout(()=>{historyTerm=find.value.trim().slice(0,100);refreshHistory();},300);});
+  const views=el('div',undefined,'adi-history-views');views.setAttribute('role','group');ta(views,'aria-label','Vista del historial');
+  for(const[key,label]of [['recientes','Recientes'],['favoritas','Fijadas'],['archivadas','Archivadas']]){const b=el('button',label,'adi-history-view');b.type='button';b.dataset.view=key;b.addEventListener('click',()=>{historyView=key;refreshHistory();});views.append(b);}
+  const rows=el('div',undefined,'adi-history-list');rows.append(el('p','Cargando conversaciones…','adi-history-empty'));box.append(head,find,views,rows);
+  if(side===true){box.classList.add('adi-history-side');root.dataset.side='true';panel.append(box);placeSide();}else{list.before(box);back.focus();}
+  refreshHistory();}
+ // En pantalla completa (≥ 900 px) el historial queda fijo a la izquierda; al salir de ella se retira.
+ function syncSide(){if(!staff)return;if(sideHistory()){if(!historyBox)openHistory(true);else if(!keepSide()){closeHistory(false);openHistory(true);}else placeSide();}else if(keepSide())closeHistory(false);}
+ addEventListener('resize',()=>{clearTimeout(syncSide.t);syncSide.t=setTimeout(syncSide,150);});
+ async function loadConversation(id){try{const data=await staffRequest('/api/adi/conversations/'+encodeURIComponent(id));if(keepSide())refreshHistory();else closeHistory(false);adminConv=String(data.conversation.id);shownOrders=[];list.replaceChildren();adminSeq=0;lastId=0;lastDay='';quick.hidden=true;started=true;
    draw((data.messages||[]).map(m=>({id:++adminSeq+1e9,author:m.role==='user'?'client':'adi',content:m.content,created_at:m.created_at})));const lastLinks=[...(data.messages||[])].reverse().find(m=>m.role!=='user')?.links||[];staffLinks(lastLinks);bottom(true);input.focus();}
   catch(error){note('No se pudo abrir la conversación: '+error.message,'error');}}
  // Modos: preferencia de este navegador; el servidor valida el valor y solo cambia las instrucciones de la IA.
- function centerModes(){const bar=el('div',undefined,'adi-modes');bar.setAttribute('role','radiogroup');ta(bar,'aria-label','Especialidad de ADI');
-  const paintModes=()=>{for(const b of bar.children){const on=b.dataset.mode===(prefs.mode||'personal');b.setAttribute('aria-checked',String(on));b.tabIndex=on?0:-1;}root.dataset.adiMode=prefs.mode||'personal';};
-  for(const[key,label,tip]of CENTER_MODES){const b=el('button',label,'adi-mode');b.type='button';b.dataset.mode=key;b.setAttribute('role','radio');ta(b,'title',tip);b.addEventListener('click',()=>{if((prefs.mode||'personal')===key)return;prefs.mode=key;savePrefs();paintModes();note('Modo '+tip.split(' · ')[0]+'.');});bar.append(b);}
-  bar.addEventListener('keydown',event=>{const keys=['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'];if(!keys.includes(event.key))return;event.preventDefault();const items=[...bar.children],at=items.findIndex(b=>b.dataset.mode===(prefs.mode||'personal'));
+ let paintModes=()=>{},modePopClose=()=>false;
+ function centerModes(){const wrap=el('div',undefined,'adi-modes'),bar=el('div',undefined,'adi-mode-radios');bar.setAttribute('role','radiogroup');ta(bar,'aria-label','Especialidad de ADI');
+  const moreBtn=el('button',undefined,'adi-mode adi-mode-more');moreBtn.type='button';moreBtn.append(el('span','Más'),svg(['m6 9 6 6 6-6']));ta(moreBtn,'aria-haspopup','true');moreBtn.setAttribute('aria-expanded','false');ta(moreBtn,'title','Más categorías y modo automático');
+  const pop=el('div',undefined,'adi-mode-pop');pop.hidden=true;pop.setAttribute('role','menu');ta(pop,'aria-label','Más especialidades y modo automático');
+  const radios=[];
+  const choose=key=>{const was=prefs.auto;if(!was&&(prefs.mode||'personal')===key)return;prefs.mode=key;prefs.auto=false;savePrefs();paintModes();const tip=CENTER_MODES.find(m=>m[0]===key)[2];note('Modo '+tip.split(' · ')[0]+'.'+(was?' Modo automático desactivado.':''));};
+  for(const[key,label,tip]of CENTER_MODES){const b=el('button',label,'adi-mode');b.type='button';b.dataset.mode=key;b.setAttribute('role','radio');ta(b,'title',tip);b.addEventListener('click',()=>choose(key));bar.append(b);radios.push(b);}
+  const setPop=open=>{pop.hidden=!open;moreBtn.setAttribute('aria-expanded',String(open));if(open){paintPop();(pop.querySelector('button')||moreBtn).focus();}};
+  function paintPop(){pop.replaceChildren();const active=modeOf();const hidden=radios.filter(b=>b.hidden);
+   if(hidden.length){pop.append(el('p','Categorías','adi-mode-pop-title'));for(const b of hidden){const i=el('button',b.textContent,'adi-mode-pop-item');i.type='button';i.setAttribute('role','menuitemradio');i.setAttribute('aria-checked',String(b.dataset.mode===active));ta(i,'title',b.title);i.addEventListener('click',()=>{setPop(false);choose(b.dataset.mode);moreBtn.focus();});pop.append(i);}}
+   const auto=el('button',undefined,'adi-mode-pop-item adi-mode-auto');auto.type='button';auto.setAttribute('role','menuitemcheckbox');auto.setAttribute('aria-checked',String(!!prefs.auto));
+   auto.append(el('strong','Modo automático'),el('small',prefs.auto?'Ahora: '+modeLabel(active)+' ('+MODULE_NAMES[currentModule()]+')':'Elige la categoría según el módulo abierto'));
+   auto.addEventListener('click',()=>{prefs.auto=!prefs.auto;savePrefs();paintModes();paintPop();pop.querySelector('.adi-mode-auto')?.focus();note(prefs.auto?'Modo automático: ADI usará la categoría '+modeLabel(modeOf())+' en '+MODULE_NAMES[currentModule()]+'.':'Modo automático desactivado. Categoría '+modeLabel(modeOf())+'.');});pop.append(auto);}
+  moreBtn.addEventListener('click',()=>setPop(pop.hidden));modePopClose=()=>{if(pop.hidden)return false;setPop(false);moreBtn.focus();return true;};
+  pop.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();setPop(false);moreBtn.focus();return;}
+   if(!['ArrowDown','ArrowUp'].includes(event.key))return;event.preventDefault();const items=[...pop.querySelectorAll('button')],at=items.indexOf(document.activeElement);items[(at+(event.key==='ArrowDown'?1:-1)+items.length)%items.length]?.focus();});
+  document.addEventListener('pointerdown',event=>{if(!pop.hidden&&!wrap.contains(event.target))setPop(false);});
+  // Las categorías que no caben en una fila pasan a «Más» (la elegida siempre queda visible).
+  function fit(){for(const b of radios)b.hidden=false;if(!wrap.isConnected||!wrap.clientWidth)return;const active=modeOf();
+   for(let i=radios.length-1;i>=0&&bar.scrollWidth>bar.clientWidth+1;i--){if(radios[i].dataset.mode!==active)radios[i].hidden=true;}
+   if(bar.scrollWidth>bar.clientWidth+1)for(const b of radios)if(b.dataset.mode!==active)b.hidden=true;}
+  paintModes=()=>{const active=modeOf();for(const b of radios){const on=b.dataset.mode===active;b.setAttribute('aria-checked',String(on));b.tabIndex=on?0:-1;b.dataset.auto=String(on&&!!prefs.auto);}
+   root.dataset.adiMode=active;wrap.dataset.auto=String(!!prefs.auto);moreBtn.dataset.auto=String(!!prefs.auto);tx(moreBtn.firstChild,prefs.auto?'Auto':'Más');fit();moreBtn.dataset.hidden=String(radios.filter(b=>b.hidden).length);
+   if(staff)staffQuick();if(!pop.hidden)paintPop();};
+  bar.addEventListener('keydown',event=>{const keys=['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'];if(!keys.includes(event.key))return;event.preventDefault();const items=radios.filter(b=>!b.hidden),at=items.findIndex(b=>b.dataset.mode===modeOf());
    const next=event.key==='Home'?0:event.key==='End'?items.length-1:(at+(['ArrowLeft','ArrowUp'].includes(event.key)?-1:1)+items.length)%items.length;items[next].click();items[next].focus();});
-  paintModes();return bar;}
- // Tarjetas inteligentes: solo filas reales devueltas por el servidor; 3 visibles y el resto al expandir.
- function staffCards(cards){for(const card of (cards||[]).slice(0,3)){const items=(card.items||[]).filter(item=>item&&item.title);if(!items.length)continue;
+  if('ResizeObserver'in window)new ResizeObserver(()=>{const before=radios.map(b=>b.hidden).join();fit();if(before!==radios.map(b=>b.hidden).join())moreBtn.dataset.hidden=String(radios.filter(b=>b.hidden).length);}).observe(wrap);
+  addEventListener('hashchange',()=>{if(prefs.auto)paintModes();});
+  wrap.append(bar,moreBtn,pop);requestAnimationFrame(()=>paintModes());paintModes();return wrap;}
+ // Tarjetas inteligentes: solo filas reales devueltas por el servidor; 3 visibles y el resto al expandir (forma simple).
+ // ADI 8.0: si el servidor envía los datos de cada orden (item.order), cada una es una tarjeta individual con prioridad, datos y acciones.
+ const CARD_ICONS={user:['M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2','M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8z'],wallet:['M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1','M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4'],
+  chat:['M7.9 20A9 9 0 1 0 4 16.1L2 22z'],link:['M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71','M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71'],chevron:['m6 9 6 6 6-6'],
+  red:['M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z','M12 9v4','M12 17h.01'],yellow:['M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z','M12 6v6l4 2'],
+  blue:['M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z','M12 16v-4','M12 8h.01'],green:['M22 11.08V12a10 10 0 1 1-5.93-9.14','M22 4 12 14.01l-3-3'],gray:['M21 8v13H3V8','M1 3h22v5H1z','M10 12h4'],
+  search:['M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16z','m21 21-4.3-4.3']};
+ const cardIcon=name=>CENTER_ICONS[name]||CARD_ICONS[name]||CENTER_ICONS.open;
+ let shownOrders=[];   // ids de la última lista de órdenes mostrada, en el orden visible: «abre la segunda» se resuelve con ellos en el servidor
+ // Tras una referencia («abre la segunda»): ir a la ruta pedida o abrir el borrador de WhatsApp de esa orden. Nunca envía nada.
+ function afterReference(out){if(out.draft){const tile=[...list.querySelectorAll('.adi-card-rich[data-kind=selection] .adi-order')].pop();[...(tile?.querySelectorAll('.adi-order-act')||[])].find(b=>b.textContent==='WhatsApp')?.click();}
+  if(out.navigate)setTimeout(()=>go(out.navigate),350);}
+ const go=href=>{if(!/^#[a-z]/.test(href||''))return;location.hash=href;if(narrowScreen())setOpen(false,false);};
+ function copyText(text,button,label){if(!navigator.clipboard){note('Este navegador no permite copiar al portapapeles.','error');return;}
+  navigator.clipboard.writeText(text).then(()=>{button.dataset.done='true';const old=button.title;ta(button,'title','Copiado');setTimeout(()=>{delete button.dataset.done;ta(button,'title',old||label);},1600);}).catch(()=>note('No se pudo copiar al portapapeles.','error'));}
+ function orderTile(o){const li=el('li',undefined,'adi-order');li.dataset.id=String(o.id);li.dataset.priority=o.priority;li.dataset.status=o.status;li.dataset.late=String(o.late||0);li.dataset.due=o.due?o.due.split('/').reverse().join(''):'99999999';
+  li.dataset.search=[o.code,o.client,o.device,o.status,o.technician].join(' ').toLowerCase();
+  const head=el('div',undefined,'adi-order-head'),mark=el('span',undefined,'adi-order-mark');mark.append(svg(cardIcon(o.priority)));
+  const code=raw('strong',o.code,'adi-order-code'),badge=raw('span',o.priority_label,'adi-order-badge'),more=centerButton(CARD_ICONS.chevron,'Ver detalles de '+o.code,()=>{const open=li.dataset.open!=='true';li.dataset.open=String(open);more.setAttribute('aria-expanded',String(open));ta(more,'title',(open?'Ocultar detalles de ':'Ver detalles de ')+o.code);},'adi-order-more');
+  more.setAttribute('aria-expanded','false');head.append(mark,code,badge,more);
+  const who=raw('p',o.client,'adi-order-client'),what=raw('p',o.device,'adi-order-device');
+  const facts=el('dl',undefined,'adi-order-facts'),fact=(label,value,cls)=>{if(!value)return;const row=el('div',undefined,cls||'');row.append(el('dt',label),raw('dd',value));facts.append(row);};
+  fact('Entrega prevista',o.due||'Sin fecha');if(o.late)fact('Atraso',o.late===1?'1 día':o.late+' días','adi-order-late');fact('Estado',o.status);
+  const extra=el('dl',undefined,'adi-order-facts adi-order-extra');const add=(label,value)=>{if(!value)return;const row=el('div');row.append(el('dt',label),raw('dd',value));extra.append(row);};
+  add('Ingreso',o.received);add('Responsable',o.technician||'Sin asignar');add('Saldo pendiente',o.balance);add('Motivo',o.reason);
+  const acts=el('div',undefined,'adi-order-actions'),rest=el('div',undefined,'adi-order-actions adi-order-more-actions'),primary=['Abrir orden','WhatsApp','Seguimiento'];
+  for(const a of o.actions||[]){const b=el('button',undefined,'adi-order-act');b.type='button';b.append(svg(cardIcon(a.icon)),el('span',a.label));ta(b,'title',a.label+' · '+o.code);
+   if(a.action==='whatsapp')b.addEventListener('click',()=>whatsappDraft(li,o,a.text,b));
+   else if(a.action==='copy-link')b.addEventListener('click',()=>copyText(location.origin+'/'+a.href,b,a.label));
+   else b.addEventListener('click',()=>go(a.href));
+   (primary.includes(a.label)?acts:rest).append(b);}
+  const details=el('div',undefined,'adi-order-details');details.append(extra,rest);li.append(head,who,what,facts,acts,details);return li;}
+ // WhatsApp: ADI solo prepara el texto; la persona lo revisa, lo copia y lo envía desde WhatsApp. Nunca se envía desde aquí.
+ function whatsappDraft(li,o,text,button){const open=li.querySelector('.adi-wa-draft');if(open){open.remove();button.setAttribute('aria-expanded','false');return;}
+  const box=el('div',undefined,'adi-wa-draft'),area=el('textarea');area.value=text;area.rows=4;ta(area,'aria-label','Mensaje de WhatsApp para '+o.client);
+  const copy=el('button',undefined,'adi-order-act');copy.type='button';copy.append(svg(CENTER_ICONS.copy),el('span','Copiar mensaje'));copy.addEventListener('click',()=>copyText(area.value,copy,'Copiar mensaje'));
+  box.append(area,el('p','ADI no envía mensajes: revísalo, cópialo y envíalo desde WhatsApp.','adi-wa-note'),copy);li.append(box);button.setAttribute('aria-expanded','true');area.focus();}
+ function orderCards(card,items){const box=el('section',undefined,'adi-card adi-card-rich');box.dataset.kind=card.kind||'';box.setAttribute('role','group');ta(box,'aria-label',card.title||'Resultados');
+  const deduped=card.orders!=null,shown=deduped?items.length:(card.total||items.length);
+  const head=el('header'),count=raw('span',String(shown),'adi-card-count');count.title=shown+' en total';head.append(raw('strong',card.title||'Resultados'),count);
+  if(/^#[a-z]/.test(card.href||'')){const all=el('button','Ver todos','adi-card-all');all.type='button';all.addEventListener('click',()=>go(card.href));head.append(all);}box.append(head);
+  if(card.summary?.length){const chips=el('div',undefined,'adi-card-summary');for(const c of card.summary){const chip=el('span',undefined,'adi-chip');chip.dataset.tone=c.tone;chip.append(raw('strong',String(c.count)),raw('span',c.label));chips.append(chip);}box.append(chips);}
+  const ul=el('ul',undefined,'adi-order-list'),simple=[];
+  for(const item of items){if(item.order)ul.append(orderTile(item.order));else simple.push(item);}
+  const tiles=[...ul.children],LIMIT=assistant.card_limit||4;let expanded=false,query='',status='',order='priority';
+  const tools=el('div',undefined,'adi-card-tools');
+  const find=el('input');find.type='search';ta(find,'placeholder','Buscar…');ta(find,'aria-label','Buscar en estos resultados');
+  const filter=el('select');ta(filter,'aria-label','Filtrar por estado');filter.add(new Option('Todos los estados',''));for(const st of [...new Set(tiles.map(t=>t.dataset.status))].sort())filter.add(new Option(st,st));
+  const sort=el('select');ta(sort,'aria-label','Ordenar');for(const[v,t]of [['priority','Prioridad'],['late','Mayor atraso'],['due','Entrega más próxima']])sort.add(new Option(t,v));
+  tools.append(find,filter,sort);if(tiles.length>LIMIT)box.append(tools);box.append(ul);
+  const more=el('button',undefined,'adi-card-more');more.type='button';const empty=el('p','No hay resultados con ese filtro.','adi-card-note');empty.hidden=true;
+  const rank={red:0,yellow:1,blue:2,green:3,gray:4};
+  function paintList(){const match=tiles.filter(t=>(!query||t.dataset.search.includes(query))&&(!status||t.dataset.status===status));
+   const sorted=[...match].sort((a,b)=>order==='late'?b.dataset.late-a.dataset.late:order==='due'?a.dataset.due.localeCompare(b.dataset.due):(rank[a.dataset.priority]-rank[b.dataset.priority])||(b.dataset.late-a.dataset.late));
+   for(const t of tiles)t.hidden=true;sorted.forEach((t,i)=>{ul.append(t);t.hidden=!expanded&&i>=LIMIT;});
+   if(card.kind!=='selection')shownOrders=sorted.map(t=>Number(t.dataset.id));
+   const hiddenCount=sorted.length-LIMIT;more.hidden=hiddenCount<=0;tx(more,expanded?'Mostrar menos':'Ver '+hiddenCount+' más');more.setAttribute('aria-expanded',String(expanded));empty.hidden=sorted.length>0;}
+  find.addEventListener('input',()=>{query=find.value.trim().toLowerCase();paintList();});filter.addEventListener('change',()=>{status=filter.value;paintList();});sort.addEventListener('change',()=>{order=sort.value;paintList();});
+  more.addEventListener('click',()=>{expanded=!expanded;paintList();});box.append(empty,more);
+  const beyond=deduped?0:Math.max(0,(card.total||0)-items.length);if(beyond)box.append(el('p',beyond===1?'1 resultado más en el módulo':beyond+' resultados más en el módulo','adi-card-note'));
+  paintList();place(box);if(simple.length)staffCards([{...card,title:'Otros avisos',summary:null,total:simple.length,items:simple}]);}
+ // ADI 8.0 · Resumen gerencial: cifras de la base por período, comparadas con el período anterior equivalente. Solo lectura.
+ function execTile(i,compare){const tile=el(i.href?'button':'div',undefined,'adi-exec-tile');if(i.href){tile.type='button';ta(tile,'title','Abrir '+i.label);tile.addEventListener('click',()=>go(i.href));}
+  if(i.tone)tile.dataset.tone=i.tone;tile.append(raw('span',i.label,'adi-exec-label'),raw('strong',i.display,'adi-exec-value'));
+  if(i.prev_display!=null){const d=i.delta||0,better=d===0?'same':((d>0)===(i.good!=='down'))?'better':'worse',line=el('small',undefined,'adi-exec-cmp');line.dataset.trend=better;
+   const sign=d>0?'▲ ':d<0?'▼ ':'= ';const amount=i.kind==='money'?(i.pct!=null?Math.abs(i.pct)+' %':''):String(Math.abs(d));
+   line.append(raw('span',sign+(d===0?'Igual que '+compare:amount?amount+' vs '+compare:'vs '+compare)),raw('span',d===0?'':' ('+i.prev_display+')','adi-exec-prev'));
+   ta(line,'title',compare.charAt(0).toUpperCase()+compare.slice(1)+': '+i.prev_display);tile.append(line);}
+  return tile;}
+ function executiveCard(data,replace){const box=el('section',undefined,'adi-card adi-card-exec');box.setAttribute('role','group');ta(box,'aria-label','Resumen gerencial · '+data.label);
+  const head=el('header');head.append(raw('strong','Resumen gerencial'));const all=el('button','Reportes','adi-card-all');all.type='button';all.addEventListener('click',()=>go('#reports'));head.append(all);box.append(head);
+  const tabs=el('div',undefined,'adi-exec-periods');tabs.setAttribute('role','group');ta(tabs,'aria-label','Período');
+  for(const[key,label]of [['hoy','Hoy'],['semana','Semana'],['mes','Mes']]){const b=el('button',label,'adi-exec-period');b.type='button';b.setAttribute('aria-pressed',String(key===data.period));
+   b.addEventListener('click',async()=>{if(key===data.period||box.dataset.loading)return;box.dataset.loading='true';b.setAttribute('aria-busy','true');
+    try{const out=await staffRequest('/api/adi/admin/summary?period='+key);const next=executiveCard(out.card.summary_data,box);next.querySelector('.adi-exec-period[aria-pressed=true]')?.focus();}
+    catch(error){delete box.dataset.loading;b.removeAttribute('aria-busy');note('No se pudo calcular el resumen: '+error.message,'error');}});tabs.append(b);}
+  box.append(tabs,raw('p',data.range+' · comparado con '+data.compare+' ('+data.compare_range+')','adi-exec-range'));
+  for(const sec of data.sections){if(!sec.items.length)continue;const block=el('div',undefined,'adi-exec-section');block.append(raw('h4',sec.title));const grid=el('div',undefined,'adi-exec-grid');
+   for(const i of sec.items)grid.append(execTile(i,data.compare));block.append(grid);box.append(block);}
+  if(data.missing?.length)box.append(raw('p','Sin datos disponibles de: '+data.missing.join(', ')+'.','adi-card-note'));
+  box.append(raw('p',data.note,'adi-exec-note'));
+  if(replace)replace.replaceWith(box);else place(box);return box;}
+ function staffCards(cards){let richTop=null;for(const card of (cards||[]).slice(0,3)){if(card?.kind==='executive'&&card.summary_data){executiveCard(card.summary_data);richTop=richTop||list.lastElementChild;continue;}const items=(card.items||[]).filter(item=>item&&item.title);if(!items.length)continue;
+  if(items.some(item=>item.order)){orderCards(card,items);richTop=richTop||list.lastElementChild;continue;}
   const box=el('section',undefined,'adi-card');box.dataset.kind=card.kind||'';box.setAttribute('role','group');ta(box,'aria-label',card.title||'Resultados');
   const head=el('header'),title=raw('strong',card.title||'Resultados'),count=raw('span',String(card.total||items.length),'adi-card-count');count.title=(card.total||items.length)+' en total';head.append(title,count);
   if(/^#[a-z]/.test(card.href||'')){const go=el('button','Ver todo','adi-card-all');go.type='button';go.addEventListener('click',()=>{location.hash=card.href;if(narrowScreen())setOpen(false,false);});head.append(go);}
@@ -521,25 +717,65 @@
   const hiddenCount=items.length-3,beyond=Math.max(0,(card.total||0)-items.length);
   if(hiddenCount>0){const more=el('button',undefined,'adi-card-more');more.type='button';const label=()=>tx(more,box.dataset.expanded?'Mostrar menos':'Ver '+hiddenCount+' más');label();more.setAttribute('aria-expanded','false');
    more.addEventListener('click',()=>{const open=!box.dataset.expanded;if(open)box.dataset.expanded='true';else delete box.dataset.expanded;[...ul.children].forEach((li,i)=>{if(i>=3)li.hidden=!open;});more.setAttribute('aria-expanded',String(open));label();if(open)ul.children[3]?.querySelector('button')?.focus();});box.append(more);}
-  if(beyond)box.append(el('p',beyond+' más en el módulo','adi-card-note'));place(box);}bottom();}
+  if(beyond)box.append(el('p',beyond+' más en el módulo','adi-card-note'));place(box);}
+  // Con tarjetas de órdenes se muestra su comienzo (mensaje, resumen y primeras órdenes), no el final de la lista.
+  if(richTop){const lead=richTop.previousElementSibling||richTop;requestAnimationFrame(()=>{list.scrollTop+=lead.getBoundingClientRect().top-list.getBoundingClientRect().top-8;});}else bottom();}
  function enterCenter(){if(centerReady)return;centerReady=true;root.classList.add('adi-center');
-  const head=panel.querySelector('header'),name=head?.querySelector('strong');if(name){name.replaceChildren();name.append(raw('span','ADI','adi-center-name'),raw('span','6.0','adi-center-version'));ta(panel,'aria-label','ADI Conversation Center 6.0');}
-  const minimize=$('adi-minimize'),history=centerButton(CENTER_ICONS.history,'Historial de conversaciones',()=>openHistory(),'adi-center-history');history.setAttribute('aria-expanded','false');
-  const wide=centerButton(CENTER_ICONS.wide,'Ampliar la ventana',()=>setLayout('wide'),'adi-center-wide'),full=centerButton(CENTER_ICONS.full,'Pantalla completa',()=>setLayout('full'),'adi-center-full');
-  voiceToggle.after(history);minimize.after(wide,full);panel.prepend(centerGrip());
+  const head=panel.querySelector('header'),name=head?.querySelector('strong');if(name){name.replaceChildren();name.append(raw('span','ADI','adi-center-name'),raw('span','8.0','adi-center-version'));ta(name.lastChild,'title','ADI Assistant Premium 8.0 · Enterprise Intelligence');ta(panel,'aria-label','ADI Assistant Premium 8.0');}
+  const minimize=$('adi-minimize'),history=centerButton(CENTER_ICONS.history,'Historial de conversaciones',()=>openHistory(sideHistory()&&!historyBox),'adi-center-history');history.setAttribute('aria-expanded','false');
+  const full=centerButton(CENTER_ICONS.full,'Maximizar la ventana',()=>setLayout('full'),'adi-center-full');
+  voiceToggle.after(history);minimize.after(full);panel.prepend(centerGrip());centerMenu();centerMove(head);
+  // Compositor: sugerencias, borrar el borrador y detener la respuesta (visible solo mientras ADI responde).
+  const suggest=centerButton(['M9.94 14.06 3 21','M15 4V2','M15 16v-2','M8 9h2','M20 9h2','M17.8 11.8 19 13','M15 9h.01','M17.8 6.2 19 5','M12.2 6.2 11 5'],'Mostrar sugerencias',()=>{quick.hidden=!quick.hidden;suggest.setAttribute('aria-expanded',String(!quick.hidden));if(!quick.hidden)quick.querySelector('button')?.focus();},'adi-suggest');suggest.setAttribute('aria-expanded','false');
+  const clear=centerButton(['M18 6 6 18','M6 6l12 12'],'Borrar el borrador',()=>{input.value='';grow();input.focus();},'adi-clear');
+  const stop=centerButton(['M7 7h10v10H7z'],'Detener la respuesta',()=>staffAbort?.abort(),'adi-halt');
+  form.insertBefore(suggest,input);input.after(clear);form.insertBefore(stop,submit);grow();
   const tag=panel.querySelector('.adi-staff-tag');(tag||head).after(centerModes());
-  centerEscape=()=>{if(historyBox){closeHistory();return true;}if(root.dataset.layout==='full'){setLayout('full');panel.querySelector('.adi-center-full')?.focus();return true;}return false;};
-  addEventListener('resize',()=>centerLayout(),{passive:true});centerLayout();}
+  centerEscape=()=>{if(modePopClose())return true;const rowUi=historyBox?.querySelector('.adi-history-menu,.adi-history-edit,.adi-history-confirm');if(rowUi){const more=rowUi.closest('.adi-history-row')?.querySelector('.adi-history-more');closeRowMenus();more?.focus();return true;}if(historyBox){closeHistory();return true;}if(root.dataset.layout==='full'){setLayout('full');panel.querySelector('.adi-center-full')?.focus();return true;}return false;};
+  addEventListener('resize',()=>centerLayout(),{passive:true});centerLayout();
+  // Al abrir, la ventana se coloca (y se corrige si la pantalla cambió desde la última vez).
+  new MutationObserver(()=>{if(!panel.hidden)requestAnimationFrame(()=>placePanel());}).observe(panel,{attributes:true,attributeFilter:['hidden']});}
  // Aviso al abrir: trabajos atrasados y pendientes reales (una vez por visita).
- async function staffAlerts(){alertsShown=true;try{const data=await staffRequest('/api/adi/admin/alerts');const at=new Date().toISOString();
-  const head=data.total?('Tienes '+data.total+(data.total===1?' trabajo que requiere':' trabajos que requieren')+' atención:\n'+data.avisos.slice(0,5).map(item=>'• '+item.texto+(item.accion?'\n  → '+item.accion:'')).join('\n')+(data.total>5?'\n• y '+(data.total-5)+' más.':'')):'No hay trabajos que requieran atención: ninguna entrega vencida, ninguna orden sin movimiento ('+data.criterio_sin_movimiento+'), ningún presupuesto vencido ni inconsistencias entre diagnóstico, presupuesto y estado.';
-  const extra=[data.citas_por_confirmar?data.citas_por_confirmar+' cita(s) por confirmar.':'',data.ordenes_activas_sin_fecha_de_entrega?data.ordenes_activas_sin_fecha_de_entrega+' orden(es) activa(s) sin fecha de entrega estimada.':''].filter(Boolean).join(' ');
-  draw([{id:++adminSeq+1e9,author:'adi',content:head+(extra?'\n'+extra:''),created_at:at}]);staffLinks(data.avisos.slice(0,3).map(item=>({label:'Abrir '+item.texto.split(' ')[0],href:item.enlace})));if(data.total)sound('message');}
+ // ADI 8.0 · fase 5: avisos nuevos con el chat cerrado. Cada 10 min (pestaña visible) se revisan los avisos; los que no se han visto en
+ // esta sesión suman al contador del botón. Un aviso ya visto no vuelve a contar. Solo lectura: no envía nada a nadie.
+ const SEEN_KEY='ordenes-pro:adi-seen-alerts';
+ const seenAlerts=()=>{try{return new Set(JSON.parse(sessionStorage.getItem(SEEN_KEY)||'[]'));}catch{return new Set();}};
+ const alertKey=a=>(a.tipo||'')+'|'+(a.enlace||a.texto||'');
+ function markSeen(avisos){const seen=seenAlerts();for(const a of avisos||[])seen.add(alertKey(a));try{sessionStorage.setItem(SEEN_KEY,JSON.stringify([...seen].slice(-300)));}catch{}}
+ async function checkAlerts(){if(!staff||!assistant.alert_check||isOpen()||document.visibilityState!=='visible')return;
+  try{const data=await staffRequest('/api/adi/admin/alerts');const seen=seenAlerts(),fresh=(data.avisos||[]).filter(a=>!seen.has(alertKey(a)));
+   if(!fresh.length)return;markSeen(fresh);unread=Math.min(99,unread+fresh.length);showBadge();alertsShown=false;root.dataset.adiAlerts=String(fresh.length);
+   root.classList.add('adi-pulse');document.dispatchEvent(new CustomEvent('ordenes:adi-event',{detail:{key:'adi-alerts:'+alertKey(fresh[0]),kind:'warning',icon:'alert'}}));}
+  catch(error){console.debug('adi-alerts',error?.message);}}
+ setInterval(checkAlerts,600000);
+ async function staffAlerts(){alertsShown=true;delete root.dataset.adiAlerts;if(!assistant.alerts_on_open)return;try{const data=await staffRequest('/api/adi/admin/alerts');markSeen(data.avisos);const at=new Date().toISOString();
+  // ADI 8.0: con tarjeta inteligente, el texto queda en una línea y el detalle va en las tarjetas (no en un bloque largo).
+  const rich=data.total&&data.card?.items?.some(item=>item.order);
+  const nOrders=data.card?.orders||0,nOther=(data.card?.items||[]).filter(item=>!item.order).length;
+  const head=rich?('Tienes '+nOrders+(nOrders===1?' orden que requiere':' órdenes que requieren')+' atención'+(nOther?(nOther===1?' y 1 aviso más.':' y '+nOther+' avisos más.'):'.')):data.total?('Tienes '+data.total+(data.total===1?' trabajo que requiere':' trabajos que requieren')+' atención:\n'+data.avisos.slice(0,5).map(item=>'• '+item.texto+(item.accion?'\n  → '+item.accion:'')).join('\n')+(data.total>5?'\n• y '+(data.total-5)+' más.':'')):'No hay trabajos que requieran atención: ninguna entrega vencida, ninguna orden sin movimiento ('+data.criterio_sin_movimiento+'), ningún presupuesto vencido ni inconsistencias entre diagnóstico, presupuesto y estado.';
+  const n1=n=>Number(n)===1,extra=[data.citas_por_confirmar?data.citas_por_confirmar+(n1(data.citas_por_confirmar)?' cita por confirmar.':' citas por confirmar.'):'',data.ordenes_activas_sin_fecha_de_entrega?data.ordenes_activas_sin_fecha_de_entrega+(n1(data.ordenes_activas_sin_fecha_de_entrega)?' orden activa sin fecha de entrega estimada.':' órdenes activas sin fecha de entrega estimada.'):''].filter(Boolean).join(' ');
+  draw([{id:++adminSeq+1e9,author:'adi',content:head+(extra&&!rich?'\n'+extra:''),created_at:at}]);if(rich)staffCards([data.card]);else staffLinks(data.avisos.slice(0,3).map(item=>({label:'Abrir '+item.texto.split(' ')[0],href:item.enlace})));if(data.total)sound('message');}
   catch(error){note('No se pudieron revisar los trabajos atrasados: '+error.message,'error');}}
+ function staffQuick(){const key=modeOf(),stamp=key+'|'+assistant.summary_period;if(quick.dataset.mode===stamp)return;quick.dataset.mode=stamp;quick.replaceChildren();
+  const period={hoy:'de hoy',semana:'de la semana',mes:'del mes'}[assistant.summary_period]||'de hoy';
+  for(const[label,text]of MODE_SUGGESTIONS[key]){const ask=label==='Resumen gerencial'?'Dame el resumen gerencial '+period+'.':text;const b=el('button',label);b.type='button';ta(b,'title',ask);b.addEventListener('click',()=>send(ask));quick.append(b);}}
+ // ADI 8.0 · fase 6: preferencias del asistente por usuario (servidor). Se aplican si el usuario ya guardó alguna; los cambios hechos en la
+ // ventana (categoría, modo automático, tamaño, sonido y lectura en voz alta) se guardan para su usuario. Nunca activan el micrófono.
+ let assistant={alerts_on_open:true,alert_check:true,card_limit:4,summary_period:'hoy'},lastPushed='',pushTimer=0;
+ const prefSnapshot=()=>({mode:MODE_SUGGESTIONS[prefs.mode]?prefs.mode:'personal',auto:!!prefs.auto,layout:LAYOUTS.includes(prefs.layout)?prefs.layout:'normal',sound:prefs.sound!==false,voice_replies:!!prefs.voice});
+ function applyAssistant(p){if(!p)return;Object.assign(prefs,{mode:p.mode,auto:!!p.auto,layout:p.layout,sound:p.sound!==false,voice:!!p.voice_replies});try{localStorage.setItem(prefsKey,JSON.stringify(prefs));}catch{}
+  assistant={alerts_on_open:p.alerts_on_open!==false,alert_check:p.alert_check!==false,card_limit:+p.card_limit||4,summary_period:p.summary_period||'hoy'};lastPushed=JSON.stringify(prefSnapshot());
+  root.dataset.adiPrefs='server';quick.dataset.mode='';paintModes();if(root.classList.contains('adi-center'))centerLayout();paintVoice();if(sounds)sounds.checked=prefs.sound!==false;staffQuick();}
+ async function loadAssistant(){try{const data=await staffRequest('/api/adi/assistant/prefs');if(data.stored)applyAssistant(data.prefs);else{assistant={alerts_on_open:true,alert_check:true,card_limit:4,summary_period:'hoy'};lastPushed=JSON.stringify(prefSnapshot());}root.dataset.adiPrefsReady='true';}
+  catch(error){console.debug('adi-prefs',error?.message);}
+  afterSave=()=>{if(!staff)return;const snap=prefSnapshot(),json=JSON.stringify(snap);if(json===lastPushed)return;clearTimeout(pushTimer);pushTimer=setTimeout(()=>{lastPushed=json;staffRequest('/api/adi/assistant/prefs',snap).catch(()=>{lastPushed='';});},700);};}
+ document.addEventListener('adi:prefs',event=>{if(staff&&event.detail)applyAssistant(event.detail);});
  function enterStaff(user){staff={csrf:user.csrf};root.dataset.mode='admin';list.replaceChildren();lastId=0;started=false;human.hidden=true;
-  const tag=el('p','Modo administración · datos reales del sistema, solo lectura','adi-staff-tag');tag.title='ADI consulta órdenes, estados, presupuestos, citas y licencias. No modifica nada.';panel.querySelector('header')?.after(tag);
-  quick.replaceChildren();for(const[label,ask]of [['Trabajos atrasados','¿Qué trabajos están atrasados o pendientes?'],['Resumen del taller','Dame el resumen del taller de hoy.'],['Presupuestos pendientes','¿Qué presupuestos están pendientes de respuesta del cliente?'],['Citas de hoy','¿Qué citas hay hoy?'],['Órdenes en proceso','¿Qué órdenes están en proceso?'],['Licencias','¿Cómo está el inventario de licencias y cuáles vencen pronto?']]){const b=el('button',label);b.type='button';b.addEventListener('click',()=>send(ask));quick.append(b);}
-  ta(quick,'aria-label','Consultas de administración');quick.hidden=false;ta(input,'placeholder','Pregunta por órdenes, estados, presupuestos, citas o licencias…');paint();enterCenter();if(isOpen()&&!alertsShown)staffAlerts();}
+  // Insignia compacta; el detalle va en el texto de ayuda (también para lectores de pantalla).
+  const tag=el('p',undefined,'adi-staff-tag');tag.append(svg(['M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z']),el('span','Administración · Solo lectura'));const tagTip='Modo administración: ADI consulta datos reales del sistema (órdenes, estados, presupuestos, citas y licencias) y no modifica nada.';ta(tag,'title',tagTip);ta(tag,'aria-label',tagTip);tag.tabIndex=0;panel.querySelector('header')?.after(tag);
+  labels.adi='Disponible';labels.consulting='Consultando información…';voiceLabels.processing='Pensando…';voiceLabels.speaking='Hablando…';
+  staffQuick();
+  ta(quick,'aria-label','Consultas de administración');quick.hidden=false;ta(input,'placeholder','Pregúntame lo que necesites…');paint();enterCenter();loadAssistant();if(isOpen()&&!alertsShown)staffAlerts();}
  if(dashboard)fetch('/api/me',{credentials:'same-origin'}).then(response=>response.ok?response.json():null).then(me=>{if(me?.user?.role==='administrador')enterStaff(me.user);else if(me?.user)root.dataset.mode='team';}).catch(()=>{});
  // Textos de la plantilla HTML (iguales en el acceso, el panel y la Agenda): quedan enlazados al idioma de la interfaz.
  for(const node of [panel.querySelector('header strong'),list.querySelector('.adi-welcome'),...quick.querySelectorAll('button'),$('adi-sound')?.nextElementSibling,form.querySelector('label.sr-only')])if(node&&!node.childElementCount&&node.textContent.trim()&&!node.dataset.i18nSrc)tx(node,node.textContent.trim());

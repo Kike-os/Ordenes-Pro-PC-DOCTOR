@@ -540,7 +540,7 @@ def insights(c, now):
             rows = c.execute("SELECT u.name,COUNT(*) n,SUM(k.difference_cents) cents FROM cash_session_closings k JOIN cash_sessions s ON s.id=k.session_id JOIN users u ON u.id=s.cashier_id "
                              "WHERE k.difference_cents<0 AND k.closed_at>=? GROUP BY s.cashier_id HAVING COUNT(*)>=3", (ago(days=30),)).fetchall()
             if rows:
-                add('caja_faltantes_recurrentes', 'Faltantes de caja recurrentes', 'media', '%d cajero(s) con 3 o más cierres con faltante en 30 días.' % len(rows),
+                add('caja_faltantes_recurrentes', 'Faltantes de caja recurrentes', 'media', ('1 cajero con 3 o más cierres con faltante en 30 días.' if len(rows) == 1 else '%d cajeros con 3 o más cierres con faltante en 30 días.' % len(rows)),
                     ['%s: %d cierres, %s' % (r['name'], r['n'], _usd(-r['cents'])) for r in rows], 'Diferencias registradas en los cierres de caja.',
                     'Revisa el procedimiento de arqueo con cada cajero; no implica responsabilidad sin revisión.', '#invoicing')
         if {'cash_sessions', 'cash_session_closings'} <= tables:
@@ -673,15 +673,15 @@ def insights(c, now):
         if 'cash_movements' in tables:
             n = c.execute("SELECT COUNT(*) FROM cash_movements WHERE voided_at<>'' AND voided_at>=?", (ago(days=7),)).fetchone()[0]
             if n:
-                audit_items.append('%d movimiento(s) de caja anulado(s)' % n)
+                audit_items.append(('1 movimiento de caja anulado' if n == 1 else '%d movimientos de caja anulados' % n))
         if 'cash_session_reopenings' in tables:
             n = c.execute('SELECT COUNT(*) FROM cash_session_reopenings WHERE created_at>=?', (ago(days=7),)).fetchone()[0]
             if n:
-                audit_items.append('%d reapertura(s) de caja' % n)
+                audit_items.append(('1 reapertura de caja' if n == 1 else '%d reaperturas de caja' % n))
         if 'advance_refunds' in tables:
             n = c.execute('SELECT COUNT(*) FROM advance_refunds WHERE created_at>=?', (ago(days=7),)).fetchone()[0]
             if n:
-                audit_items.append('%d devolución(es) de anticipo' % n)
+                audit_items.append(('1 devolución de anticipo' if n == 1 else '%d devoluciones de anticipo' % n))
         if audit_items:
             add('auditoria_financiera', 'Operaciones financieras sensibles (7 días)', 'informativa', 'En los últimos 7 días: ' + ', '.join(audit_items) + '.', audit_items,
                 'Registros de anulaciones, reaperturas y devoluciones (cada una con motivo y autorización).', 'Revísalas en Caja y en Pagos y anticipos; todas quedan en la auditoría.', '#invoicing')

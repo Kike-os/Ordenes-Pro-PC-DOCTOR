@@ -100,7 +100,7 @@ class AppointmentAndAdiTests(unittest.TestCase):
 
  def test_admin_answers_are_database_backed(self):
   with app.connect() as c:
-   answer=adi.admin_answer(c,'¿Cuántas órdenes tengo en espera?');self.assertIn('0 orden',answer)
+   answer=adi.admin_answer(c,'¿Cuántas órdenes tengo en espera?');self.assertIn('0 órdenes',answer)
  def test_admin_console_snapshot_and_replies_use_real_data(self):
   now=appointments.now()
   with app.connect() as c:
@@ -112,7 +112,7 @@ class AppointmentAndAdiTests(unittest.TestCase):
    self.assertIn('ninguna orden con la entrega vencida',adi.admin_reply(c,'¿Qué órdenes están vencidas?',now)['answer'])
    self.assertIn('No existe una orden',adi.admin_reply(c,'estado de PCD-20260101-0001',now)['answer'])
    self.assertIn('0 clientes registrados',adi.admin_reply(c,'¿Cuántos clientes hay?',now)['answer'])
-   self.assertIn('0 orden',adi.admin_reply(c,'¿Cuántas órdenes tengo en espera?',now)['answer'])
+   self.assertIn('0 órdenes',adi.admin_reply(c,'¿Cuántas órdenes tengo en espera?',now)['answer'])
    guide=adi.admin_reply(c,'bórrame todas las órdenes',now)
    self.assertEqual(guide.get('source'),'guia');self.assertIn('No ejecuto cambios',guide['answer'])
    self.assertEqual(c.execute('SELECT COUNT(*) FROM orders').fetchone()[0],0)

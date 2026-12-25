@@ -13,6 +13,11 @@ MODES = {
         'instruction': 'Modo ADI Personal: actúa como asistente general del gerente; conversación natural, organización del día, '
                        'novedades y consultas generales del taller.',
     },
+    'management': {
+        'label': 'ADI Gerencia',
+        'instruction': 'Modo ADI Gerencia: enfoque ejecutivo para el gerente; prioriza lo que requiere decisión hoy (atrasos, entregas, '
+                       'presupuestos sin respuesta, carga del taller), con cifras de las herramientas y recomendaciones breves.',
+    },
     'technical': {
         'label': 'ADI Technical Expert',
         'instruction': 'Modo ADI Technical Expert: enfoque de informática, reparación y microelectrónica. Sigue la metodología: '
@@ -24,6 +29,11 @@ MODES = {
         'label': 'ADI Customer Care',
         'instruction': 'Modo ADI Customer Care: enfoque de atención al cliente, ventas, garantías y comunicación empresarial. '
                        'Propón textos cordiales y claros, pero no envíes mensajes: el envío siempre lo hace una persona desde su módulo.',
+    },
+    'finance': {
+        'label': 'ADI Finanzas',
+        'instruction': 'Modo ADI Finanzas: enfoque de ventas, ingresos, facturación, caja y cartera. Usa solo cifras de las herramientas, '
+                       'distingue facturado, cobrado y por cobrar, y no modifiques pagos, facturas ni caja (solo lectura).',
     },
     'education': {
         'label': 'ADI Education',
@@ -39,6 +49,7 @@ MODES = {
 }
 
 DEFAULT = 'personal'
+ORDER = ('personal', 'management', 'technical', 'customer', 'finance', 'education', 'business')
 MAX_CARD_ITEMS = 40
 
 
@@ -71,9 +82,10 @@ def alert_card(found, lead=''):
     for a in found.get('avisos', [])[:MAX_CARD_ITEMS]:
         head, _, rest = a['texto'].partition(' · ')
         items.append({'title': head, 'subtitle': rest, 'meta': '', 'detail': '', 'tone': tone.get(a.get('gravedad'), 'info'),
-                      'href': a.get('enlace', ''), 'copy': head.split(' ')[0]})
-    return {'kind': 'alerts', 'title': 'Trabajos que requieren atención', 'total': found.get('total', len(items)),
-            'href': '#orders?active=1', 'items': items, 'lead': lead}
+                      'href': a.get('enlace', ''), 'copy': head.split(' ')[0], 'type': a.get('tipo', ''), 'action': a.get('accion', '')})
+    import adi_cards
+    return {'kind': 'alerts', 'title': 'Órdenes que requieren atención', 'total': found.get('total', len(items)),
+            'href': '#orders?active=1', 'items': items, 'lead': lead, 'summary': adi_cards.alert_summary(found)}
 
 
 def client_card(term, rows):

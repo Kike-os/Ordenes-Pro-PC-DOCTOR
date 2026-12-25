@@ -54,15 +54,19 @@ def order_status(c,code,identification):
  row=c.execute("SELECT o.code,s.label status,d.brand,d.model FROM orders o JOIN statuses s ON s.code=o.status JOIN devices d ON d.id=o.device_id JOIN clients cl ON cl.id=d.client_id WHERE o.code=? AND cl.identification=?",(reception.current_order_code(c,code),identification)).fetchone()
  return dict(row) if row else None
 
+def pl(n,one,many):
+ """«1 orden», «3 órdenes»: singular y plural correctos en lugar de «orden(es)»."""
+ n=int(n or 0);return f"{n} {one if n==1 else many}"
+
 def admin_answer(c,text):
  q=text.casefold()
  if 'en espera' in q:
-  n=c.execute("SELECT count(*) FROM orders WHERE status='pendiente'").fetchone()[0];return f"Hay {n} orden(es) en espera."
- if 'listo' in q and ('entrega' in q or 'retirar' in q):
+  n=c.execute("SELECT count(*) FROM orders WHERE status='pendiente'").fetchone()[0];return f"Hay {pl(n,'orden','órdenes')} en espera."
+ if re.search(r'\blist[oa]s?\b',q) and ('entrega' in q or 'retirar' in q):
   rows=list(c.execute("SELECT o.code,cl.name,d.brand,d.model FROM orders o JOIN devices d ON d.id=o.device_id JOIN clients cl ON cl.id=d.client_id WHERE o.status='listo' ORDER BY o.id DESC LIMIT 10"))
   return 'Órdenes listas para entregar: '+('; '.join(f"{r['code']} · {r['name']} · {r['brand'] or ''} {r['model'] or ''}" for r in rows) if rows else 'ninguna.')
  if 'esperan respuesta' in q or 'esperando respuesta' in q:
-  n=c.execute("SELECT count(*) FROM orders WHERE status='esperando_cliente'").fetchone()[0];return f"Hay {n} orden(es) que esperan respuesta del cliente."
+  n=c.execute("SELECT count(*) FROM orders WHERE status='esperando_cliente'").fetchone()[0];return f"Hay {pl(n,'orden que espera','órdenes que esperan')} respuesta del cliente."
  if 'presupuesto' in q:
   # Presupuestos reales (tabla de presupuestos), no el estado de la orden: uno enviado puede estar en una orden «Esperando respuesta del cliente».
   import adi_admin
@@ -115,6 +119,12 @@ def admin_reply(c,text,now,history=(),user=None,mode=''):
  import adi_admin, adi_technical, adi_modes
  technical=adi_technical.answer(text,user)
  if technical:return technical
+ import adi_executive
+ period=adi_executive.wants(plain(text))
+ if period:
+  # ADI 8.0: resumen gerencial por período con cifras de la base (también con IA: la tarjeta es la misma).
+  data=adi_executive.summary(c,now,period)
+  return {'answer':adi_executive.text(data),'links':[{'label':'Abrir reportes','href':'#reports'}],'source':'datos','cards':[adi_executive.card(data)],'tools':[],'summary_sources':data['sources']}
  smart=adi_admin.ask(c,text,now,history,user,mode=mode)
  if smart:return {'answer':smart['answer'],'links':adi_admin.links_for(c,smart['answer'],smart['tools']),'source':'ia','tools':smart['tools']}
  q=plain(text);live=snapshot(c,now);today=now.date().isoformat();link=lambda label,href:{'label':label,'href':href}
@@ -135,7 +145,7 @@ def admin_reply(c,text,now,history=(),user=None,mode=''):
   return {'answer':answer,'links':[link('Abrir la agenda','#appointments')]}
  if has('licencia') and has('stock','inventario','disponible','existencia','cuantas'):
   rows=adi_admin.license_rows(c,'inventario',now)
-  return {'answer':('Inventario de licencias: '+'; '.join(f"{r['producto']}: {r['disponibles']} disponible(s), {r['reservadas']} reservada(s), {r['entregadas']} entregada(s)" for r in rows[:12])+'.') if rows else 'No hay productos de licencias configurados en el inventario.','links':[link('Abrir Licencias Pro','#licenses')]}
+  return {'answer':('Inventario de licencias: '+'; '.join(f"{r['producto']}: {pl(r['disponibles'],'disponible','disponibles')}, {pl(r['reservadas'],'reservada','reservadas')}, {pl(r['entregadas'],'entregada','entregadas')}" for r in rows[:12])+'.') if rows else 'No hay productos de licencias configurados en el inventario.','links':[link('Abrir Licencias Pro','#licenses')]}
  if has('licencia','renovacion','renovar','vencen','por vencer'):
   # Licencias Pro: próximas renovaciones (7 días) y resultado real de los recordatorios enviados. Solo lectura.
   import licenses
@@ -159,35 +169,47 @@ def admin_reply(c,text,now,history=(),user=None,mode=''):
   found=adi_admin.alerts(c,now)
   if not found['total']:answer='No hay trabajos atrasados: ninguna orden con la entrega vencida ni sin movimiento ('+found['criterio_sin_movimiento']+') y ningún presupuesto vencido sin respuesta.'
   else:answer='Trabajos que requieren atención ('+str(found['total'])+'): '+'; '.join(item['texto'] for item in found['avisos'][:8])+('; y '+str(found['total']-8)+' más' if found['total']>8 else '')+'.'
-  if found['citas_por_confirmar']:answer+=' Además hay '+str(found['citas_por_confirmar'])+' cita(s) por confirmar.'
-  if found['ordenes_activas_sin_fecha_de_entrega']:answer+=' '+str(found['ordenes_activas_sin_fecha_de_entrega'])+' orden(es) activa(s) no tienen fecha de entrega estimada: no se puede saber si van atrasadas.'
-  return {'answer':answer,'links':[link(item['texto'].split(' ')[0],item['enlace']) for item in found['avisos'][:3]]+[link('Órdenes activas','#orders?active=1')],'cards':[adi_modes.alert_card(found,' '.join(x for x in ['Hay '+str(found['total'])+(' trabajo que requiere' if found['total']==1 else ' trabajos que requieren')+' atención.',('Además hay '+str(found['citas_por_confirmar'])+' cita(s) por confirmar.') if found['citas_por_confirmar'] else '',(str(found['ordenes_activas_sin_fecha_de_entrega'])+' orden(es) activa(s) no tienen fecha de entrega estimada.') if found['ordenes_activas_sin_fecha_de_entrega'] else ''] if x))] if found['total'] else []}
+  if found['citas_por_confirmar']:answer+=' Además hay '+pl(found['citas_por_confirmar'],'cita','citas')+' por confirmar.'
+  if found['ordenes_activas_sin_fecha_de_entrega']:answer+=' '+(pl(found['ordenes_activas_sin_fecha_de_entrega'],'orden activa no tiene','órdenes activas no tienen'))+' fecha de entrega estimada: no se puede saber si van atrasadas.'
+  return {'answer':answer,'links':[link(item['texto'].split(' ')[0],item['enlace']) for item in found['avisos'][:3]]+[link('Órdenes activas','#orders?active=1')],'cards':[adi_modes.alert_card(found,' '.join(x for x in ['Hay '+str(found['total'])+(' trabajo que requiere' if found['total']==1 else ' trabajos que requieren')+' atención.',('Además hay '+pl(found['citas_por_confirmar'],'cita','citas')+' por confirmar.') if found['citas_por_confirmar'] else '',(pl(found['ordenes_activas_sin_fecha_de_entrega'],'orden activa no tiene','órdenes activas no tienen')+' fecha de entrega estimada.') if found['ordenes_activas_sin_fecha_de_entrega'] else ''] if x))] if found['total'] else []}
  if has('procesando','en proceso','en reparacion','reparando'):
   rows=order_rows(c,"o.status='reparacion'")
-  return {'answer':(f"Hay {live['statuses']['reparacion']} orden(es) en proceso: "+'; '.join(order_line(r) for r in rows)+'.') if rows else 'No hay órdenes en proceso.','links':[link('Ver en proceso','#orders?status=reparacion')],'cards':[adi_modes.order_card('Órdenes en proceso',rows,live['statuses']['reparacion'],'#orders?status=reparacion',f"Hay {live['statuses']['reparacion']} orden(es) en proceso.")] if rows else []}
- if has('entregad') and has('hoy'):
-  return {'answer':f"Hoy se han entregado {live['delivered_today']} equipo(s) y se han recibido {live['received_today']}.",'links':[link('Órdenes entregadas','#orders?status=entregado')]}
- if has('recibid','ingresad','ingresaron','entraron') and has('hoy'):
+  return {'answer':(f"Hay {pl(live['statuses']['reparacion'],'orden','órdenes')} en proceso: "+'; '.join(order_line(r) for r in rows)+'.') if rows else 'No hay órdenes en proceso.','links':[link('Ver en proceso','#orders?status=reparacion')],'cards':[adi_modes.order_card('Órdenes en proceso',rows,live['statuses']['reparacion'],'#orders?status=reparacion',f"Hay {pl(live['statuses']['reparacion'],'orden','órdenes')} en proceso.")] if rows else []}
+ if has('entregad','entregaron','se entrego') and has('hoy'):
+  return {'answer':f"Hoy se han entregado {pl(live['delivered_today'],'equipo','equipos')} y se han recibido {live['received_today']}.",'links':[link('Órdenes entregadas','#orders?status=entregado')]}
+ if has('recibid','recibieron','ingresad','ingresaron','entraron') and has('hoy'):
   rows=order_rows(c,"substr(o.received_at,1,10)=?",(today,))
-  return {'answer':(f"Hoy se recibieron {live['received_today']} orden(es): "+'; '.join(order_line(r) for r in rows)+'.') if rows else 'Hoy todavía no se ha recibido ningún equipo.','links':[link('Ver órdenes','#orders')],'cards':[adi_modes.order_card('Recibidas hoy',rows,live['received_today'],'#orders',f"Hoy se recibieron {live['received_today']} orden(es).")] if rows else []}
+  return {'answer':(f"Hoy se recibieron {pl(live['received_today'],'orden','órdenes')}: "+'; '.join(order_line(r) for r in rows)+'.') if rows else 'Hoy todavía no se ha recibido ningún equipo.','links':[link('Ver órdenes','#orders')],'cards':[adi_modes.order_card('Recibidas hoy',rows,live['received_today'],'#orders',f"Hoy se recibieron {pl(live['received_today'],'orden','órdenes')}.")] if rows else []}
  if has('cliente') and has('cuant','total','numero'):
   return {'answer':f"Hay {live['clients']} clientes registrados; {live['clients_review']} tienen la ficha por completar.",'links':[link('Clientes','#clients'),link('Fichas por completar','#clients?filter=review')]}
  found=re.search(r'(?:cliente|buscar?|ordenes de)\s+(?:a\s+|de\s+|llamad[oa]\s+)?([a-z0-9ñ@. ]{3,60})$',q)
  if found and not has('cuant'):
   term=found[1].strip()
   rows=c.execute("SELECT c.id,c.name,c.phone,(SELECT COUNT(*) FROM orders o JOIN devices d ON d.id=o.device_id WHERE d.client_id=c.id) orders FROM clients c WHERE instr(lower(c.name||' '||c.identification||' '||COALESCE(c.phone,'')||' '||COALESCE(c.email,'')||' '||c.trade_name),?)>0 ORDER BY c.name LIMIT 6",(term,)).fetchall()
-  if rows:return {'answer':f"Encontré {len(rows)}{' o más' if len(rows)==6 else ''} cliente(s) para «{term}»: "+'; '.join(f"{r['name']} ({r['orders']} órdenes)" for r in rows)+'.','links':[link(r['name'][:40],'#clients?id='+str(r['id'])) for r in rows[:4]],'cards':[adi_modes.client_card(term,rows)]}
+  if rows:return {'answer':f"Encontré {len(rows)}{' o más' if len(rows)==6 else ''} {'cliente' if len(rows)==1 else 'clientes'} para «{term}»: "+'; '.join(f"{r['name']} ({r['orders']} órdenes)" for r in rows)+'.','links':[link(r['name'][:40],'#clients?id='+str(r['id'])) for r in rows[:4]],'cards':[adi_modes.client_card(term,rows)]}
   return {'answer':f"No encontré clientes que coincidan con «{term}».",'links':[link('Clientes','#clients')]}
  if has('solicitud') and has('cuenta','acceso','usuario'):
-  return {'answer':f"Hay {live['accounts_pending']} solicitud(es) de cuenta por revisar.",'links':[link('Usuarios y permisos','#settings?tab=users')]}
+  return {'answer':f"Hay {pl(live['accounts_pending'],'solicitud','solicitudes')} de cuenta por revisar.",'links':[link('Usuarios y permisos','#settings?tab=users')]}
  if has('conversacion','chat','asesor'):
-  return {'answer':f"Hay {live['chats_waiting']} conversación(es) esperando a un asesor.",'links':[link('Atención en vivo','#live')]}
+  return {'answer':f"Hay {pl(live['chats_waiting'],'conversación','conversaciones')} esperando a un asesor.",'links':[link('Atención en vivo','#live')]}
  factual=admin_answer(c,text)
  if factual:
   links=[link('Agenda de Citas','#appointments')] if 'cita' in q else [link('Mantenimientos','#maintenance')] if 'mantenimiento' in q else [link('Órdenes','#orders?active=1')]
   return {'answer':factual,'links':links}
  if has('cuantas ordenes','total de ordenes','ordenes activas','ordenes hay'):
-  return {'answer':f"Hay {live['active']} órdenes activas y {live['statuses']['entregado']} entregadas en total.",'links':[link('Órdenes activas','#orders?active=1')]}
+  return {'answer':f"Hay {pl(live['active'],'orden activa','órdenes activas')} y {pl(live['statuses']['entregado'],'entregada','entregadas')} en total.",'links':[link('Órdenes activas','#orders?active=1')]}
+ if has('por cobrar','cartera','cobranza','cuentas pendientes','saldos pendientes','saldo pendiente','nos deben'):
+  # ADI 8.0 · Finanzas: cartera real (misma fuente que Facturación › Cartera). Solo lectura.
+  import collections_center,quotes
+  p=collections_center.portfolio(c,now);k=p['kpis'];usd=lambda cents:quotes.usd(cents or 0)
+  late=[it for it in p['items'] if it['state'] in ('pago_vencido','mora_90','compromiso_incumplido')]
+  late.sort(key=lambda it:-(it.get('days_overdue') or 0))
+  if not p['items']:return {'answer':'No hay saldos pendientes de cobro registrados.','links':[link('Cartera','#invoicing?tab=cartera')]}
+  parts=[f"Saldo por cobrar: {usd(k['capital_cents'])} en {pl(len(p['items']),'cuenta','cuentas')}.",
+         f"Vencido: {usd(k['overdue_cents'])}"+(f" ({pl(len(late),'cuenta','cuentas')})" if late else '')+'.',f"Pago al retirar el equipo: {usd(k['at_pickup_cents'])}.",
+         f"Recuperado este mes: {usd(k['recovered_month_cents'])}."]
+  if late:parts.append('Más atrasadas: '+'; '.join(f"{it['code']} · {it['client']} · {usd(it['balance_cents'])}"+(f" · {pl(it['days_overdue'],'día','días')} vencida" if it.get('days_overdue') else '') for it in late[:5])+'.')
+  return {'answer':' '.join(parts),'links':[link('Abrir cartera','#invoicing?tab=cartera')]}
  if has('redact','notificacion','mensaje para','correo para'):
   drafted=ask(text,admin=True)
   if drafted:return {'answer':drafted,'links':[],'source':'ia'}

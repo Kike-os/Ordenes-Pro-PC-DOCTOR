@@ -46,31 +46,45 @@ def _block(rows, today):
             'prev_year': total('prev_year'), 'series': _sum_by_day(rows, spark_first, today), 'series_from': spark_first.isoformat()}
 
 
-def summary(c, now):
-    today = now.date()
-    out = {'today': today.isoformat(), 'sources': {}}
+def ledgers(c, now):
+    """Movimientos con fecha e importe de cada fuente financiera (los mismos criterios para el tablero y para ADI).
+    Cada entrada: (filas o None si la fuente no está disponible, texto de la fuente)."""
+    out = {}
     try:
         import sales_center
-        rows = [(r['at'], r['total_cents']) for r in sales_center.ledger(c) if r['state'] != 'anulada']
-        out['sales'] = _block(rows, today)
-        out['sources']['sales'] = 'Centro de Ventas (sin anuladas)'
+        out['sales'] = ([(r['at'], r['total_cents']) for r in sales_center.ledger(c) if r['state'] != 'anulada'], 'Centro de Ventas (sin anuladas)')
     except Exception as error:
-        out['sales'] = None
-        out['sources']['sales'] = 'No disponible (%s)' % type(error).__name__
-    rows = [(r[0], r[1]) for r in c.execute(
+        out['sales'] = (None, 'No disponible (%s)' % type(error).__name__)
+    out['income'] = ([(r[0], r[1]) for r in c.execute(
         "SELECT p.created_at,CASE WHEN p.kind='pago' THEN p.amount_cents ELSE -p.amount_cents END FROM order_payments p LEFT JOIN bank_transfers t ON t.payment_id=p.id "
-        "WHERE p.voided_at IS NULL AND COALESCE(t.status,'confirmado') NOT IN ('pendiente','rechazado')")]
-    out['income'] = _block(rows, today)
-    out['sources']['income'] = 'Cobros de órdenes confirmados (sin transferencias por validar), menos devoluciones'
+        "WHERE p.voided_at IS NULL AND COALESCE(t.status,'confirmado') NOT IN ('pendiente','rechazado')")],
+        'Cobros de órdenes confirmados (sin transferencias por validar), menos devoluciones')
     try:
         import invoicing
         env = invoicing.active_environment()
-        rows = [(r[0], r[1]) for r in c.execute("SELECT COALESCE(NULLIF(authorized_at,''),created_at),total_cents FROM invoices WHERE status='autorizado' AND environment=?", (env,))]
-        out['invoiced'] = _block(rows, today)
-        out['sources']['invoiced'] = 'Facturas autorizadas por el SRI (%s)' % invoicing.ENVIRONMENTS.get(env, env)
+        out['invoiced'] = ([(r[0], r[1]) for r in c.execute("SELECT COALESCE(NULLIF(authorized_at,''),created_at),total_cents FROM invoices WHERE status='autorizado' AND environment=?", (env,))],
+                           'Facturas autorizadas por el SRI (%s)' % invoicing.ENVIRONMENTS.get(env, env))
     except Exception as error:
-        out['invoiced'] = None
-        out['sources']['invoiced'] = 'No disponible (%s)' % type(error).__name__
+        out['invoiced'] = (None, 'No disponible (%s)' % type(error).__name__)
+    try:
+        out['expenses'] = ([(r[0], r[1]) for r in c.execute("SELECT created_at,amount_cents FROM cash_movements WHERE direction='egreso' AND COALESCE(voided_at,'')=''")],
+                           'Egresos de caja no anulados')
+    except Exception as error:
+        out['expenses'] = (None, 'No disponible (%s)' % type(error).__name__)
+    return out
+
+
+def total_between(rows, first, last):
+    """Suma de los importes con fecha entre first y last (inclusive)."""
+    return sum(int(c or 0) for at, c in rows if first.isoformat() <= str(at or '')[:10] <= last.isoformat())
+
+
+def summary(c, now):
+    today = now.date()
+    out = {'today': today.isoformat(), 'sources': {}}
+    for key, (rows, source) in ledgers(c, now).items():
+        out[key] = None if rows is None else _block(rows, today)
+        out['sources'][key] = source
     try:
         import collections_center
         k = collections_center.portfolio(c, now)['kpis']
@@ -79,13 +93,6 @@ def summary(c, now):
     except Exception as error:
         out['portfolio'] = None
         out['sources']['portfolio'] = 'No disponible (%s)' % type(error).__name__
-    try:
-        rows = [(r[0], r[1]) for r in c.execute("SELECT created_at,amount_cents FROM cash_movements WHERE direction='egreso' AND COALESCE(voided_at,'')=''")]
-        out['expenses'] = _block(rows, today)
-        out['sources']['expenses'] = 'Egresos de caja no anulados'
-    except Exception as error:
-        out['expenses'] = None
-        out['sources']['expenses'] = 'No disponible (%s)' % type(error).__name__
     out['profitability'] = {'available': False, 'reason': 'Sin datos suficientes: el sistema no registra el costo de todo lo vendido y de los servicios, así que no se calcula una rentabilidad.'}
     return out
 

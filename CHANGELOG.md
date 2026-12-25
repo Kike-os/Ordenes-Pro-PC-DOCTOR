@@ -4,6 +4,21 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.30.22 — 2026-12-24 19:40 (UTC-05:00)
+
+ADI Assistant Premium 8.0 — Enterprise Intelligence
+
+### Mejoras realizadas
+
+- ADI Assistant Premium 8.0 · Enterprise Intelligence: ventana compacta/normal/ampliada/pantalla completa que se mueve, recuerda y nunca sale de la pantalla; cabecera con estado completo, insignia 8.0 y «Administración · Solo lectura»; campo de escritura de hasta 5 líneas con detener, borrar y sugerencias.
+- Tarjetas inteligentes de órdenes con datos reales (cliente, equipo, entrega prevista, atraso, responsable, saldo y prioridad con color, texto e icono), acciones con rutas existentes, búsqueda, filtro, orden y «Ver más». WhatsApp solo prepara el texto: ADI no envía mensajes.
+- Categorías Personal, Gerencia, Técnico, Clientes, Finanzas, Educación y Negocios con modo automático por módulo, sugerencias con datos reales y memoria de la lista mostrada («abre la segunda»).
+- Resumen gerencial de hoy, la semana y el mes comparado con el período anterior; historial con búsqueda, fijadas, archivadas, renombrar y eliminar con confirmación (lateral en pantalla completa); contador de avisos nuevos; centro de configuración del asistente por usuario.
+
+### Errores corregidos
+
+- ADI: plurales correctos, consultas «listas para entregar», «se recibieron hoy» y «se entregaron hoy», mensajes perdidos al abrir una conversación guardada y una sola robot 3D con el chat abierto.
+
 ## v1.30.21 — 2026-12-24 11:47 (UTC-05:00)
 
 ADI Assistant Premium 7.0 — Living Intelligence 3D

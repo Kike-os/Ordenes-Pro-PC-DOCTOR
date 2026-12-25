@@ -16807,28 +16807,216 @@ body[data-page=dashboard] #adi-widget.adi-v2.adi-living.adi-dragging{user-select
 @media print{body[data-page=dashboard] #adi-widget.adi-v2.adi-living{display:none}}
 
 /* ADI 7.0 — Configuración: Personalización */
-.adlv{margin:0 0 18px;padding:18px;border:1px solid #ff75c840;border-radius:14px;background:linear-gradient(160deg,#ff4fa30d,#080d2000 60%),#0b1526}
-.adlv>h3{margin:0 0 4px;font-size:15px;color:#fff5fa}
-.adlv .adlv-lead{margin:0 0 14px;color:#a9bcd8;font-size:13px;line-height:1.5}
-.adlv .adlv-body{display:grid;grid-template-columns:minmax(0,1fr) 240px;gap:18px;align-items:start}
-.adlv .adlv-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px}
-.config-pane .adlv label.adlv-check{display:flex;align-items:flex-start;gap:10px;margin:0;padding:8px 10px;border:1px solid #1f3352;border-radius:10px;background:#0e1b31;cursor:pointer}
-.adlv .adlv-check input{flex:0 0 auto;width:18px;height:18px;margin:2px 0 0;accent-color:#ff4fa3}
-.adlv .adlv-check span{display:grid;gap:2px;min-width:0}
-.adlv .adlv-check strong{font-size:13px;color:#e6eefc;font-weight:600}
-.adlv .adlv-check small{font-size:11.5px;color:#93a7c6;line-height:1.35}
-.config-pane .adlv label.adlv-field{display:grid;gap:5px;margin:0;font-size:12.5px;color:#a9bcd8}
-.adlv .adlv-field select,.adlv .adlv-field input[type=range]{width:100%;min-width:0}
-.adlv .adlv-field input[type=range]{accent-color:#ff4fa3}
-.adlv .adlv-field output{color:#ffc1df;font-variant-numeric:tabular-nums}
-.adlv .adlv-stage{display:grid;gap:10px;justify-items:center;padding:12px;border:1px solid #ff75c833;border-radius:12px;background:radial-gradient(circle at 50% 30%,#ff4fa31a,#080d20 70%)}
-.adlv .adlv-host{position:relative;width:176px;height:176px;border-radius:50%;border:1px solid #ff75c866;box-shadow:0 0 20px #ff4fa340,inset 0 -12px 26px #ff4fa31f}
-.adlv .adlv-host .adi-crystal-still,.adlv .adlv-host .adi-crystal-canvas{inset:6%;width:88%;height:88%}
-.adlv .adlv-host[data-crystal] .adi-crystal-still{visibility:hidden}
-.adlv .adlv-stage .adlv-field{width:100%}
-.adlv .adlv-fps{margin:0;font-size:11.5px;color:#93a7c6;text-align:center;font-variant-numeric:tabular-nums;min-height:2.6em}
-body[data-page=dashboard] .adlv button.secondary:not(.sab).adlv-tour,body[data-page=dashboard] .adlv button.secondary:not(.sab).adlv-reset{min-height:36px;padding:7px 14px;width:auto}
-.adlv .adlv-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
-.adlv .adlv-status{margin:8px 0 0;font-size:12px;color:#7ee2b8;min-height:1.2em}
-@media(max-width:900px){.adlv .adlv-body{grid-template-columns:minmax(0,1fr)}.adlv .adlv-stage{order:-1}}
-@media(max-width:560px){.adlv{padding:14px}.adlv .adlv-grid{grid-template-columns:minmax(0,1fr)}.adlv .adlv-host{width:148px;height:148px}}
+:is(.adlv,.adia){margin:0 0 18px;padding:18px;border:1px solid #ff75c840;border-radius:14px;background:linear-gradient(160deg,#ff4fa30d,#080d2000 60%),#0b1526}
+:is(.adlv,.adia)>h3{margin:0 0 4px;font-size:15px;color:#fff5fa}
+:is(.adlv,.adia) .adlv-lead{margin:0 0 14px;color:#a9bcd8;font-size:13px;line-height:1.5}
+:is(.adlv,.adia) .adlv-body{display:grid;grid-template-columns:minmax(0,1fr) 240px;gap:18px;align-items:start}
+:is(.adlv,.adia) .adlv-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px}
+.config-pane :is(.adlv,.adia) label.adlv-check{display:flex;align-items:flex-start;gap:10px;margin:0;padding:8px 10px;border:1px solid #1f3352;border-radius:10px;background:#0e1b31;cursor:pointer}
+:is(.adlv,.adia) .adlv-check input{flex:0 0 auto;width:18px;height:18px;margin:2px 0 0;accent-color:#ff4fa3}
+:is(.adlv,.adia) .adlv-check span{display:grid;gap:2px;min-width:0}
+:is(.adlv,.adia) .adlv-check strong{font-size:13px;color:#e6eefc;font-weight:600}
+:is(.adlv,.adia) .adlv-check small{font-size:11.5px;color:#93a7c6;line-height:1.35}
+.config-pane :is(.adlv,.adia) label.adlv-field{display:grid;gap:5px;margin:0;font-size:12.5px;color:#a9bcd8}
+:is(.adlv,.adia) .adlv-field select,:is(.adlv,.adia) .adlv-field input[type=range]{width:100%;min-width:0}
+:is(.adlv,.adia) .adlv-field input[type=range]{accent-color:#ff4fa3}
+:is(.adlv,.adia) .adlv-field output{color:#ffc1df;font-variant-numeric:tabular-nums}
+:is(.adlv,.adia) .adlv-stage{display:grid;gap:10px;justify-items:center;padding:12px;border:1px solid #ff75c833;border-radius:12px;background:radial-gradient(circle at 50% 30%,#ff4fa31a,#080d20 70%)}
+:is(.adlv,.adia) .adlv-host{position:relative;width:176px;height:176px;border-radius:50%;border:1px solid #ff75c866;box-shadow:0 0 20px #ff4fa340,inset 0 -12px 26px #ff4fa31f}
+:is(.adlv,.adia) .adlv-host .adi-crystal-still,:is(.adlv,.adia) .adlv-host .adi-crystal-canvas{inset:6%;width:88%;height:88%}
+:is(.adlv,.adia) .adlv-host[data-crystal] .adi-crystal-still{visibility:hidden}
+:is(.adlv,.adia) .adlv-stage .adlv-field{width:100%}
+:is(.adlv,.adia) .adlv-fps{margin:0;font-size:11.5px;color:#93a7c6;text-align:center;font-variant-numeric:tabular-nums;min-height:2.6em}
+body[data-page=dashboard] :is(.adlv,.adia) button.secondary:not(.sab).adlv-tour,body[data-page=dashboard] :is(.adlv,.adia) button.secondary:not(.sab).adlv-reset{min-height:36px;padding:7px 14px;width:auto}
+:is(.adlv,.adia) .adlv-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+:is(.adlv,.adia) .adlv-status{margin:8px 0 0;font-size:12px;color:#7ee2b8;min-height:1.2em}
+@media(max-width:900px){:is(.adlv,.adia) .adlv-body{grid-template-columns:minmax(0,1fr)}:is(.adlv,.adia) .adlv-stage{order:-1}}
+@media(max-width:560px){:is(.adlv,.adia){padding:14px}:is(.adlv,.adia) .adlv-grid{grid-template-columns:minmax(0,1fr)}:is(.adlv,.adia) .adlv-host{width:148px;height:148px}}
+
+/* ===== ADI Assistant Premium 8.0 · Enterprise Intelligence · fase 1: ventana, cabecera y compositor (solo administración) =====
+   Acotado a #adi-widget.adi-center. Paleta 8.0: fondo #080F1D, secundario #101B30, tarjetas #14213A, bordes #293956, rosa #FF5DA8/#FF91C8. */
+body #adi-widget.adi-v2.adi-center{--a8-bg:#080f1d;--a8-bg2:#101b30;--a8-card:#14213a;--a8-line:#293956;--a8-pink:#ff5da8;--a8-pink2:#ff91c8;--a8-text:#f1f5f9;--a8-muted:#a5b4cc;--a8-ok:#34d399;--a8-info:#60a5fa;--a8-warn:#fbbf24;--a8-err:#f87171}
+body #adi-widget.adi-v2.adi-center .adi-panel{width:min(460px,calc(100vw - 24px));height:min(680px,calc(100dvh - 32px));max-height:calc(100dvh - 32px);background:linear-gradient(180deg,#0c1528fc,#080f1dfd);border:1px solid var(--a8-line);border-radius:16px;box-shadow:0 24px 60px #020714cc,0 0 0 1px #ff5da81a,0 0 30px #ff5da80f;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+body #adi-widget.adi-v2.adi-center[data-layout=compact] .adi-panel{width:min(400px,calc(100vw - 24px));height:min(580px,calc(100dvh - 32px))}
+body #adi-widget.adi-v2.adi-center[data-layout=wide] .adi-panel{width:min(620px,calc(100vw - 24px));height:calc(100dvh - 32px)}
+body #adi-widget.adi-v2.adi-center[data-layout=full] .adi-panel{position:fixed;inset:12px;width:auto;height:auto;max-height:none;translate:none}
+body #adi-widget.adi-v2.adi-center.adi-moving .adi-panel{transition:none;user-select:none}
+/* Sin ADI duplicada: con el chat abierto el botón flotante se oculta; vuelve al cerrar o minimizar (con el contador de mensajes). */
+body[data-page=dashboard] #adi-widget.adi-v2.adi-open .adi-toggle{opacity:0;visibility:hidden;pointer-events:none;transform:scale(.6);transition:opacity .18s,transform .18s,visibility 0s linear .18s}
+body[data-page=dashboard] #adi-widget.adi-v2:not(.adi-open) .adi-toggle{transition:opacity .2s,transform .28s cubic-bezier(.3,.7,.3,1),visibility 0s}
+@media(min-width:861px){body[data-page=dashboard] #adi-widget.adi-v2.adi-center .adi-panel{right:0;bottom:0}}
+/* Cabecera inteligente: robot de 58 px, nombre con presencia, versión discreta, estado completo y controles separados. */
+body #adi-widget.adi-v2.adi-center .adi-panel>header{display:flex;align-items:center;gap:6px;min-height:76px;padding:9px 10px 9px 12px;background:linear-gradient(180deg,#101b30,#0c1528);border-bottom:1px solid var(--a8-line);border-radius:16px 16px 0 0}
+body #adi-widget.adi-v2.adi-center:not([data-layout=full]) .adi-panel>header{cursor:move}
+body #adi-widget.adi-v2.adi-center .adi-panel>header .adi-avatar,body #adi-widget.adi-v2.adi-center .adi-panel>header .adi-avatar.adi-crystal-ready{width:58px;height:58px;flex:0 0 58px}
+body #adi-widget.adi-v2.adi-center .adi-panel>header>div{display:grid;gap:3px;flex:1 1 auto;min-width:96px}
+body #adi-widget.adi-v2.adi-center .adi-panel>header>div>strong{display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:16px;line-height:1.15;color:var(--a8-text)}
+body #adi-widget.adi-v2.adi-center .adi-center-name{font-size:17px;font-weight:800;letter-spacing:.06em}
+body #adi-widget.adi-v2.adi-center .adi-center-version{margin:0;padding:1px 7px;border-radius:999px;background:#ff5da81f;border:1px solid #ff5da84d;color:var(--a8-pink2);font-size:10.5px;font-weight:700;letter-spacing:.02em}
+body #adi-widget.adi-v2.adi-center #adi-status{display:block;max-width:none;overflow:visible;white-space:normal;text-overflow:clip;font-size:12px;line-height:1.3;color:var(--a8-muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+body #adi-widget.adi-v2.adi-center .adi-panel>header button{flex:none;width:32px;min-width:32px;height:32px;margin:0}
+body #adi-widget.adi-v2.adi-center .adi-panel>header>button+button{margin-left:1px}
+/* Ventana compacta: la voz pasa al menú de opciones para que la cabecera no se apriete. */
+body #adi-widget.adi-v2.adi-center[data-layout=compact] .adi-panel>header .adi-voice{display:none}
+body #adi-widget.adi-v2.adi-center:not([data-layout=compact]) .adi-menu .adi-menu-voice{display:none}
+@media(max-width:640px){body #adi-widget.adi-v2.adi-center .adi-panel>header .adi-voice{display:none}body #adi-widget.adi-v2.adi-center .adi-menu .adi-menu-voice:not([hidden]){display:block}}
+/* Menú de opciones: tamaño de la ventana y restablecer. */
+body #adi-widget.adi-v2.adi-center .adi-menu{cursor:default}
+body #adi-widget.adi-v2.adi-center .adi-size-pick{display:flex;flex-wrap:wrap;gap:4px;padding:2px 0 8px;margin-bottom:6px;border-bottom:1px solid var(--a8-line)}
+body #adi-widget.adi-v2.adi-center .adi-menu-title{flex-basis:100%;margin:0 0 2px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--a8-muted)}
+body #adi-widget.adi-v2.adi-center .adi-size-pick button{flex:1;height:30px;padding:0 8px;border:1px solid var(--a8-line);border-radius:8px;background:var(--a8-bg2);color:#cbd5e1;font-size:12px;font-weight:600;cursor:pointer}
+body #adi-widget.adi-v2.adi-center .adi-size-pick button[aria-checked=true]{border-color:#ff5da888;background:#ff5da81f;color:#fff}
+body #adi-widget.adi-v2.adi-center .adi-menu-action{display:block;width:100%;min-height:32px;margin:0 0 4px;padding:6px 10px;border:1px solid var(--a8-line);border-radius:8px;background:var(--a8-bg2);color:#e2e8f0;font-size:12.5px;font-weight:600;text-align:left;cursor:pointer}
+body #adi-widget.adi-v2.adi-center .adi-menu-action:hover,body #adi-widget.adi-v2.adi-center .adi-size-pick button:hover{border-color:#ff91c866}
+body #adi-widget.adi-v2.adi-center .adi-menu-voice{display:none}
+/* Insignia «Administración · Solo lectura» con detalle en el texto de ayuda. */
+body #adi-widget.adi-v2.adi-center .adi-staff-tag{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;width:auto;margin:8px 12px 0;padding:3px 10px 3px 8px;border:1px solid #34d39940;border-radius:999px;background:#34d39914;color:#a7f3d0;font-size:11.5px;font-weight:600;line-height:1.4;cursor:help}
+body #adi-widget.adi-v2.adi-center .adi-staff-tag svg{width:13px;height:13px;flex:none}
+body #adi-widget.adi-v2.adi-center .adi-staff-tag:focus-visible{outline:2px solid var(--a8-pink2);outline-offset:2px}
+body #adi-widget.adi-v2.adi-center .adi-modes{border-bottom-color:var(--a8-line);background:transparent;padding:8px 12px}
+/* Compositor moderno */
+body #adi-widget.adi-v2.adi-center #adi-form{display:flex;align-items:flex-end;gap:6px;padding:10px 12px 12px;border-top:1px solid var(--a8-line);background:#0c1528}
+body #adi-widget.adi-v2.adi-center #adi-form textarea{flex:1;min-width:0;min-height:42px;padding:10px 34px 10px 12px;border:1px solid var(--a8-line);border-radius:12px;background:var(--a8-bg2);color:var(--a8-text);font-size:14px;line-height:20px;resize:none}
+body #adi-widget.adi-v2.adi-center #adi-form textarea::placeholder{color:#7d8ca6;text-overflow:ellipsis}
+body #adi-widget.adi-v2.adi-center #adi-form textarea:focus{border-color:#ff5da899;outline:none;box-shadow:0 0 0 3px #ff5da81f}
+body #adi-widget.adi-v2.adi-center #adi-form .adi-center-btn{width:42px;height:42px;border:1px solid var(--a8-line);border-radius:12px;background:var(--a8-bg2)}
+body #adi-widget.adi-v2.adi-center #adi-form .adi-suggest{width:34px;border-color:transparent;background:transparent}
+body #adi-widget.adi-v2.adi-center #adi-form .adi-clear{position:relative;width:26px;height:26px;margin:0 0 8px -38px;border:0;background:transparent;color:#7d8ca6;z-index:1}
+body #adi-widget.adi-v2.adi-center:not(.adi-has-draft) #adi-form .adi-clear{visibility:hidden}
+body #adi-widget.adi-v2.adi-center #adi-form .adi-halt{display:none;color:var(--a8-err);border-color:#f8717166}
+body #adi-widget.adi-v2.adi-center.adi-busy #adi-form .adi-halt{display:inline-grid}
+body #adi-widget.adi-v2.adi-center.adi-busy #adi-form button[type=submit]{display:none}
+body #adi-widget.adi-v2.adi-center #adi-form button[type=submit]{background:linear-gradient(135deg,#ff5da8,#e0468f);border-color:#ff5da8;color:#fff}
+@media(max-width:400px){body #adi-widget.adi-v2.adi-center #adi-form{gap:4px;padding:8px}body #adi-widget.adi-v2.adi-center #adi-form .adi-suggest{display:none}body #adi-widget.adi-v2.adi-center .adi-panel>header .adi-avatar,body #adi-widget.adi-v2.adi-center .adi-panel>header .adi-avatar.adi-crystal-ready{width:46px;height:46px;flex-basis:46px}}
+@media(prefers-reduced-motion:reduce){body[data-page=dashboard] #adi-widget.adi-v2 .adi-toggle{transition:none!important}}
+/* Celular y tableta vertical: la ventana queda entre la cabecera de la página y la franja inferior de ADI (nunca fuera de la pantalla). */
+@media(max-width:860px){body[data-page=dashboard] #adi-widget.adi-v2.adi-center:not([data-layout=full]) .adi-panel{height:min(680px,calc(100dvh - 88px));max-height:calc(100dvh - 88px)}}
+body #adi-widget.adi-v2.adi-center .adi-panel>header .adi-center-name{color:var(--a8-text)}
+@media(max-width:400px){body #adi-widget.adi-v2.adi-center .adi-panel>header{gap:2px;padding:8px 6px 8px 8px}body #adi-widget.adi-v2.adi-center .adi-panel>header button{width:30px;min-width:30px;height:30px}body #adi-widget.adi-v2.adi-center .adi-panel>header>div{min-width:64px}body #adi-widget.adi-v2.adi-center .adi-center-name{font-size:15px}}
+/* ===== ADI 8.0 · fase 2: tarjetas inteligentes de órdenes (prioridad = color + texto + icono) ===== */
+body #adi-widget.adi-v2.adi-center .adi-card-rich{gap:8px;padding:10px;background:#0f1a2e;border-color:var(--a8-line);border-radius:14px}
+body #adi-widget.adi-v2.adi-center .adi-card-rich>header strong{font-size:14px}
+body #adi-widget.adi-v2.adi-center .adi-card-rich .adi-card-count{background:#ff5da81f;color:var(--a8-pink2)}
+body #adi-widget.adi-v2.adi-center .adi-card-summary{display:flex;flex-wrap:wrap;gap:6px}
+body #adi-widget.adi-v2.adi-center .adi-chip{display:inline-flex;align-items:baseline;gap:5px;padding:3px 9px;border:1px solid var(--chip,#293956);border-radius:999px;background:color-mix(in srgb,var(--chip,#293956) 14%,transparent);font-size:12px;color:var(--a8-text)}
+body #adi-widget.adi-v2.adi-center .adi-chip strong{font-size:13px;font-variant-numeric:tabular-nums}
+body #adi-widget.adi-v2.adi-center .adi-chip span{color:#cbd5e1}
+body #adi-widget.adi-v2.adi-center :is(.adi-chip,.adi-order)[data-tone=red],body #adi-widget.adi-v2.adi-center .adi-order[data-priority=red]{--chip:#f87171;--prio:#f87171}
+body #adi-widget.adi-v2.adi-center .adi-chip[data-tone=yellow],body #adi-widget.adi-v2.adi-center .adi-order[data-priority=yellow]{--chip:#fbbf24;--prio:#fbbf24}
+body #adi-widget.adi-v2.adi-center .adi-chip[data-tone=blue],body #adi-widget.adi-v2.adi-center .adi-order[data-priority=blue]{--chip:#60a5fa;--prio:#60a5fa}
+body #adi-widget.adi-v2.adi-center .adi-chip[data-tone=green],body #adi-widget.adi-v2.adi-center .adi-order[data-priority=green]{--chip:#34d399;--prio:#34d399}
+body #adi-widget.adi-v2.adi-center .adi-chip[data-tone=gray],body #adi-widget.adi-v2.adi-center .adi-order[data-priority=gray]{--chip:#94a3b8;--prio:#94a3b8}
+body #adi-widget.adi-v2.adi-center .adi-card-tools{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px}
+body #adi-widget.adi-v2.adi-center .adi-card-tools :is(input,select){min-width:0;height:32px;padding:0 9px;border:1px solid var(--a8-line);border-radius:8px;background:var(--a8-bg2);color:var(--a8-text);font-size:12.5px}
+body #adi-widget.adi-v2.adi-center .adi-card-tools select{max-width:150px}
+body #adi-widget.adi-v2.adi-center .adi-card-tools :is(input,select):focus{outline:2px solid #ff91c8;outline-offset:1px}
+body #adi-widget.adi-v2.adi-center .adi-order-list{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+body #adi-widget.adi-v2.adi-center .adi-order{display:grid;gap:4px;padding:10px 10px 10px 12px;border:1px solid var(--a8-line);border-left:3px solid var(--prio,#60a5fa);border-radius:12px;background:var(--a8-card)}
+body #adi-widget.adi-v2.adi-center .adi-order[hidden]{display:none}
+body #adi-widget.adi-v2.adi-center .adi-order-head{display:flex;align-items:center;gap:7px;min-width:0}
+body #adi-widget.adi-v2.adi-center .adi-order-mark{display:inline-grid;place-items:center;flex:none;width:22px;height:22px;color:var(--prio)}
+body #adi-widget.adi-v2.adi-center .adi-order-mark svg{width:16px;height:16px}
+body #adi-widget.adi-v2.adi-center .adi-order-code{flex:1;min-width:0;font-size:13px;font-weight:700;color:var(--a8-text);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+body #adi-widget.adi-v2.adi-center .adi-order-badge{flex:none;padding:1px 8px;border-radius:999px;border:1px solid color-mix(in srgb,var(--prio) 55%,transparent);background:color-mix(in srgb,var(--prio) 14%,transparent);color:var(--prio);font-size:11px;font-weight:700}
+body #adi-widget.adi-v2.adi-center .adi-order-more{width:28px;min-width:28px;height:28px}
+body #adi-widget.adi-v2.adi-center .adi-order-more svg{transition:transform .2s}
+body #adi-widget.adi-v2.adi-center .adi-order[data-open=true] .adi-order-more svg{transform:rotate(180deg)}
+body #adi-widget.adi-v2.adi-center .adi-order-client{margin:0;font-size:13.5px;font-weight:600;color:var(--a8-text);overflow-wrap:anywhere}
+body #adi-widget.adi-v2.adi-center .adi-order-device{margin:0;font-size:12.5px;color:var(--a8-muted);overflow-wrap:anywhere}
+body #adi-widget.adi-v2.adi-center .adi-order-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:4px 10px;margin:4px 0 0}
+body #adi-widget.adi-v2.adi-center .adi-order-facts>div{display:grid;gap:0;min-width:0}
+body #adi-widget.adi-v2.adi-center .adi-order-facts dt{font-size:11px;color:#8b9bb6}
+body #adi-widget.adi-v2.adi-center .adi-order-facts dd{margin:0;font-size:12.5px;color:#e2e8f0;overflow-wrap:anywhere}
+body #adi-widget.adi-v2.adi-center .adi-order-late dd{color:#fca5a5;font-weight:700}
+body #adi-widget.adi-v2.adi-center .adi-order-details{display:none;gap:6px;padding-top:6px;border-top:1px dashed var(--a8-line)}
+body #adi-widget.adi-v2.adi-center .adi-order[data-open=true] .adi-order-details{display:grid}
+body #adi-widget.adi-v2.adi-center .adi-order-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+body #adi-widget.adi-v2.adi-center .adi-order-act{display:inline-flex;align-items:center;gap:5px;height:30px;padding:0 10px;border:1px solid var(--a8-line);border-radius:8px;background:var(--a8-bg2);color:#e2e8f0;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap}
+body #adi-widget.adi-v2.adi-center .adi-order-act svg{width:14px;height:14px;flex:none}
+body #adi-widget.adi-v2.adi-center .adi-order-act:hover{border-color:#ff91c888;color:#fff}
+body #adi-widget.adi-v2.adi-center .adi-order-act:focus-visible,body #adi-widget.adi-v2.adi-center .adi-order-more:focus-visible{outline:2px solid #ff91c8;outline-offset:2px}
+body #adi-widget.adi-v2.adi-center .adi-order-act[data-done=true]{border-color:#34d39988;color:#a7f3d0}
+body #adi-widget.adi-v2.adi-center .adi-order-actions .adi-order-act:first-child{border-color:#ff5da866;background:#ff5da81a;color:#ffd1e6}
+body #adi-widget.adi-v2.adi-center .adi-wa-draft{display:grid;gap:6px;margin-top:6px;padding:8px;border:1px solid #34d39940;border-radius:10px;background:#0c1f1a}
+body #adi-widget.adi-v2.adi-center .adi-wa-draft textarea{width:100%;min-height:84px;padding:8px;border:1px solid var(--a8-line);border-radius:8px;background:var(--a8-bg2);color:var(--a8-text);font:inherit;font-size:12.5px;resize:vertical}
+body #adi-widget.adi-v2.adi-center .adi-wa-note{margin:0;font-size:11.5px;color:#a7f3d0}
+body #adi-widget.adi-v2.adi-center .adi-wa-draft .adi-order-act{justify-self:start}
+@media(max-width:400px){body #adi-widget.adi-v2.adi-center .adi-card-tools{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}body #adi-widget.adi-v2.adi-center .adi-card-tools input{grid-column:1/-1}body #adi-widget.adi-v2.adi-center .adi-card-tools select{max-width:none}}
+@media(prefers-reduced-motion:reduce){body #adi-widget.adi-v2.adi-center .adi-order-more svg{transition:none}}
+/* ADI 8.0 · fase 2: herramientas de tarjetas compactas en móvil (16 px evita el zoom de iOS al enfocar). */
+@media(max-width:860px){body #adi-widget.adi-v2.adi-center .adi-card-tools :is(input,select){height:36px;min-height:0;margin:0;padding:0 8px;font-size:16px;line-height:1.2}}
+@media(max-width:360px){body #adi-widget.adi-v2.adi-center #adi-input::placeholder{font-size:13px}}
+/* ADI 8.0 · fase 3: categorías en una fila; las que no caben y el modo automático van en «Más». */
+body #adi-widget.adi-v2.adi-center .adi-modes{position:relative;display:flex;flex-wrap:nowrap;align-items:center;gap:6px;overflow:visible}
+body #adi-widget.adi-v2.adi-center .adi-mode-radios{display:flex;flex-wrap:nowrap;gap:5px;flex:1 1 auto;min-width:0;overflow:hidden}
+body #adi-widget.adi-v2.adi-center .adi-mode[hidden]{display:none}
+body #adi-widget.adi-v2.adi-center .adi-mode[data-auto=true]{box-shadow:inset 0 -2px 0 #60a5fa}
+body #adi-widget.adi-v2.adi-center .adi-mode-more{display:inline-flex;align-items:center;gap:3px;flex:none;padding:0 8px 0 11px}
+body #adi-widget.adi-v2.adi-center .adi-mode-more svg{width:14px;height:14px}
+body #adi-widget.adi-v2.adi-center .adi-mode-more[aria-expanded=true] svg{transform:rotate(180deg)}
+body #adi-widget.adi-v2.adi-center .adi-mode-more[data-auto=true]{border-color:#60a5fa88;color:#bfdbfe}
+body #adi-widget.adi-v2.adi-center .adi-mode-pop{position:absolute;z-index:30;top:calc(100% + 4px);right:12px;display:grid;gap:2px;min-width:220px;max-width:min(300px,calc(100% - 24px));padding:6px;border:1px solid var(--a8-line);border-radius:12px;background:#101b30;box-shadow:0 14px 36px #0009}
+body #adi-widget.adi-v2.adi-center .adi-mode-pop[hidden]{display:none}
+body #adi-widget.adi-v2.adi-center .adi-mode-pop-title{margin:2px 8px 4px;color:var(--a8-muted);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+body #adi-widget.adi-v2.adi-center .adi-mode-pop-item{display:grid;gap:2px;width:100%;min-height:34px;padding:6px 10px;border:0;border-radius:8px;background:transparent;color:var(--a8-text);font-size:13px;text-align:left;cursor:pointer}
+body #adi-widget.adi-v2.adi-center .adi-mode-pop-item:hover,body #adi-widget.adi-v2.adi-center .adi-mode-pop-item:focus-visible{background:#14213a;outline:2px solid #ff91c8;outline-offset:-2px}
+body #adi-widget.adi-v2.adi-center .adi-mode-pop-item[aria-checked=true]{color:#ff91c8;font-weight:700}
+body #adi-widget.adi-v2.adi-center .adi-mode-auto{margin-top:2px;padding-left:34px;position:relative;border-top:1px solid var(--a8-line);border-radius:0 0 8px 8px}
+body #adi-widget.adi-v2.adi-center .adi-mode-auto::before{content:"";position:absolute;left:10px;top:50%;width:16px;height:16px;margin-top:-8px;border:1.5px solid #60a5fa;border-radius:4px}
+body #adi-widget.adi-v2.adi-center .adi-mode-auto[aria-checked=true]::before{background:#60a5fa;box-shadow:inset 0 0 0 3px #101b30}
+body #adi-widget.adi-v2.adi-center .adi-mode-auto small{color:var(--a8-muted);font-size:12px;font-weight:400}
+@media(prefers-reduced-motion:reduce){body #adi-widget.adi-v2.adi-center .adi-mode-more svg{transition:none}}
+/* ADI 8.0 · fase 4: resumen gerencial por períodos. */
+body #adi-widget.adi-v2.adi-center .adi-card-exec{display:grid;gap:10px}
+body #adi-widget.adi-v2.adi-center .adi-exec-periods{display:inline-flex;gap:2px;justify-self:start;padding:3px;border:1px solid var(--a8-line);border-radius:10px;background:var(--a8-bg2)}
+body #adi-widget.adi-v2.adi-center .adi-exec-period{min-width:64px;height:30px;padding:0 12px;border:0;border-radius:8px;background:transparent;color:var(--a8-muted);font-size:13px;font-weight:600;cursor:pointer}
+body #adi-widget.adi-v2.adi-center .adi-exec-period[aria-pressed=true]{background:linear-gradient(135deg,#ff5da833,#ff91c833);color:#fdf2f8;box-shadow:inset 0 0 0 1px #ff5da877}
+body #adi-widget.adi-v2.adi-center .adi-exec-period:focus-visible{outline:2px solid #ff91c8;outline-offset:1px}
+body #adi-widget.adi-v2.adi-center .adi-card-exec[data-loading] .adi-exec-grid{opacity:.55}
+body #adi-widget.adi-v2.adi-center .adi-exec-range,body #adi-widget.adi-v2.adi-center .adi-exec-note{margin:0;color:var(--a8-muted);font-size:12px;line-height:1.45}
+body #adi-widget.adi-v2.adi-center .adi-exec-section h4{margin:0 0 6px;color:var(--a8-text);font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+body #adi-widget.adi-v2.adi-center .adi-exec-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:6px}
+body #adi-widget.adi-v2.adi-center .adi-exec-tile{display:grid;gap:2px;align-content:start;min-width:0;padding:8px 10px;border:1px solid var(--a8-line);border-radius:10px;background:var(--a8-card);color:var(--a8-text);text-align:left;font:inherit}
+body #adi-widget.adi-v2.adi-center button.adi-exec-tile{cursor:pointer}
+body #adi-widget.adi-v2.adi-center button.adi-exec-tile:hover{border-color:#ff91c877}
+body #adi-widget.adi-v2.adi-center button.adi-exec-tile:focus-visible{outline:2px solid #ff91c8;outline-offset:1px}
+body #adi-widget.adi-v2.adi-center .adi-exec-tile[data-tone=red]{border-left:3px solid #f87171}
+body #adi-widget.adi-v2.adi-center .adi-exec-tile[data-tone=yellow]{border-left:3px solid #fbbf24}
+body #adi-widget.adi-v2.adi-center .adi-exec-tile[data-tone=green]{border-left:3px solid #34d399}
+body #adi-widget.adi-v2.adi-center .adi-exec-label{color:var(--a8-muted);font-size:12px;line-height:1.3}
+body #adi-widget.adi-v2.adi-center .adi-exec-value{font-size:16px;font-weight:700;overflow-wrap:anywhere}
+body #adi-widget.adi-v2.adi-center .adi-exec-cmp{font-size:11.5px;line-height:1.35;color:var(--a8-muted)}
+body #adi-widget.adi-v2.adi-center .adi-exec-cmp[data-trend=better]>span:first-child{color:#34d399}
+body #adi-widget.adi-v2.adi-center .adi-exec-cmp[data-trend=worse]>span:first-child{color:#fbbf24}
+@media(max-width:400px){body #adi-widget.adi-v2.adi-center .adi-exec-grid{grid-template-columns:1fr 1fr}body #adi-widget.adi-v2.adi-center .adi-exec-period{min-width:0;padding:0 10px}}
+/* ADI 8.0 · fase 5: historial con búsqueda, vistas, grupos por fecha y gestión; lateral en pantalla completa. */
+body #adi-widget.adi-v2.adi-center .adi-history{background:var(--a8-bg)}
+body #adi-widget.adi-v2.adi-center .adi-history-head{border-bottom-color:var(--a8-line)}
+body #adi-widget.adi-v2.adi-center .adi-history-search{box-sizing:border-box;width:calc(100% - 20px);min-height:0;flex:none;margin:8px 10px 0;height:34px;padding:0 10px;border:1px solid var(--a8-line);border-radius:9px;background:var(--a8-bg2);color:var(--a8-text);font-size:13px}
+body #adi-widget.adi-v2.adi-center .adi-history-search:focus{outline:2px solid #ff91c8;outline-offset:1px}
+body #adi-widget.adi-v2.adi-center .adi-history-views{display:flex;gap:4px;margin:8px 10px 0}
+body #adi-widget.adi-v2.adi-center .adi-history-views[hidden]{display:none}
+body #adi-widget.adi-v2.adi-center .adi-history-view{height:28px;padding:0 10px;border:1px solid var(--a8-line);border-radius:999px;background:transparent;color:var(--a8-muted);font-size:12px;font-weight:600;cursor:pointer}
+body #adi-widget.adi-v2.adi-center .adi-history-view[aria-pressed=true]{border-color:#ff5da888;background:#ff5da81f;color:#fdf2f8}
+body #adi-widget.adi-v2.adi-center .adi-history-view:focus-visible,body #adi-widget.adi-v2.adi-center .adi-history-menu-item:focus-visible,body #adi-widget.adi-v2.adi-center .adi-history-edit button:focus-visible,body #adi-widget.adi-v2.adi-center .adi-history-confirm button:focus-visible{outline:2px solid #ff91c8;outline-offset:1px}
+body #adi-widget.adi-v2.adi-center .adi-history-list{gap:10px}
+body #adi-widget.adi-v2.adi-center .adi-history-group{display:grid;gap:4px}
+body #adi-widget.adi-v2.adi-center .adi-history-group h4{margin:2px 2px 0;color:var(--a8-muted);font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase}
+body #adi-widget.adi-v2.adi-center .adi-history-row{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:4px}
+body #adi-widget.adi-v2.adi-center .adi-history-row .adi-history-item{background:var(--a8-card);border-color:var(--a8-line)}
+body #adi-widget.adi-v2.adi-center .adi-history-pin{justify-self:start;padding:0 6px;border-radius:999px;background:#60a5fa22;color:#bfdbfe;font-size:10.5px;font-weight:700;line-height:16px}
+body #adi-widget.adi-v2.adi-center .adi-history-more{width:30px;height:30px;margin-top:4px}
+body #adi-widget.adi-v2.adi-center .adi-history-menu{grid-column:1/-1;display:grid;gap:2px;padding:4px;border:1px solid var(--a8-line);border-radius:10px;background:#101b30;box-shadow:0 10px 28px #0008}
+body #adi-widget.adi-v2.adi-center .adi-history-menu-item{min-height:32px;padding:0 10px;border:0;border-radius:7px;background:transparent;color:var(--a8-text);font-size:13px;text-align:left;cursor:pointer}
+body #adi-widget.adi-v2.adi-center .adi-history-menu-item:hover{background:#14213a}
+body #adi-widget.adi-v2.adi-center .adi-history-menu-item.adi-danger{color:#fca5a5}
+body #adi-widget.adi-v2.adi-center .adi-history-edit,body #adi-widget.adi-v2.adi-center .adi-history-confirm{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px;border:1px solid var(--a8-line);border-radius:10px;background:#101b30}
+body #adi-widget.adi-v2.adi-center .adi-history-edit input{flex:1 1 160px;min-width:0;height:32px;padding:0 9px;border:1px solid var(--a8-line);border-radius:8px;background:var(--a8-bg2);color:var(--a8-text);font-size:13px}
+body #adi-widget.adi-v2.adi-center .adi-history-confirm{border-color:#f8717166}
+body #adi-widget.adi-v2.adi-center .adi-history-confirm p{flex:1 1 100%;margin:0;color:var(--a8-text);font-size:13px;line-height:1.4}
+body #adi-widget.adi-v2.adi-center :is(.adi-history-save,.adi-history-cancel,.adi-history-delete){height:30px;padding:0 12px;border:1px solid var(--a8-line);border-radius:8px;background:transparent;color:var(--a8-text);font-size:12.5px;font-weight:600;cursor:pointer}
+body #adi-widget.adi-v2.adi-center .adi-history-save{border-color:#ff5da888;background:#ff5da82a;color:#fdf2f8}
+body #adi-widget.adi-v2.adi-center .adi-history-delete{border-color:#f87171aa;background:#f8717126;color:#fecaca}
+/* Pantalla completa: historial fijo a la izquierda y la conversación a su derecha. */
+body #adi-widget.adi-v2.adi-center[data-side=true] .adi-history-side{position:absolute;left:0;bottom:0;z-index:5;display:flex;flex-direction:column;width:300px;border-right:1px solid var(--a8-line);border-bottom-left-radius:inherit}
+body #adi-widget.adi-v2.adi-center[data-side=true] :is(#adi-messages,#adi-quick,#adi-form,.adi-note-bar){margin-left:300px}

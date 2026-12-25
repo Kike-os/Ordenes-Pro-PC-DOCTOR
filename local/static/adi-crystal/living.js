@@ -155,12 +155,13 @@ export function createLiving({root, toggle, host, read: chat = () => ({}), save 
   toggle.addEventListener('pointerdown', event => {
     if (event.button !== 0 || mobile.matches || !prefs.enabled) return;
     drag = {id: event.pointerId, sx: event.clientX, sy: event.clientY, x: prefs.x, y: prefs.y, moved: false};
+    toggle.setPointerCapture?.(event.pointerId);
   }, {signal});
   toggle.addEventListener('pointermove', event => {
     if (!drag || event.pointerId !== drag.id) return;
     const mx = event.clientX - drag.sx, my = event.clientY - drag.sy;
     if (!drag.moved && Math.hypot(mx, my) < 6) return;
-    if (!drag.moved) { drag.moved = true; toggle.setPointerCapture?.(event.pointerId); root.classList.add('adi-dragging'); play('SURPRISED', 500, 1); }
+    if (!drag.moved) { drag.moved = true; root.classList.add('adi-dragging'); play('SURPRISED', 500, 1); }
     offsets(drag.x + mx, drag.y + my);
   }, {signal});
   const drop = event => {
@@ -185,7 +186,7 @@ export function createLiving({root, toggle, host, read: chat = () => ({}), save 
     root.dataset.adiQuality = prefs.quality;
     if (!prefs.enabled) { avatar?.destroy(); avatar = null; delete root.dataset.adiLiving; toggle.style.translate = ''; return; }
     requestAnimationFrame(() => offsets(prefs.x, prefs.y));
-    if (!avatar) avatar = mount(host, read, {interactionTarget: null, follow: 'global', allowSoftware: window.ADI_ALLOW_SOFTWARE === true});
+    if (!avatar && !paused) avatar = mount(host, read, {interactionTarget: null, follow: 'global', allowSoftware: window.ADI_ALLOW_SOFTWARE === true});
     poke();
   }
 
@@ -219,9 +220,12 @@ export function createLiving({root, toggle, host, read: chat = () => ({}), save 
       return {...prefs};
     },
     reset() { prefs = {...prefs, x: 0, y: 0}; save({x: 0, y: 0}); offsets(0, 0); },
+    // ADI 8.0: con el chat abierto el botón se oculta y su escena se libera (una sola robot y un solo renderizador a la vez:
+    // la de la cabecera). Al cerrar o minimizar se vuelve a montar; el estado y la personalidad siguen en este controlador.
     pause(value) {
       paused = !!value;
-      if (paused) host.dataset.motion = 'paused'; else delete host.dataset.motion;
+      if (paused) { host.dataset.motion = 'paused'; avatar?.destroy(); avatar = null; }
+      else { delete host.dataset.motion; if (prefs.enabled && !avatar) avatar = mount(host, read, {interactionTarget: null, follow: 'global', allowSoftware: window.ADI_ALLOW_SOFTWARE === true}); }
       avatar?.wake(); poke();
     },
     destroy() { destroyed = true; lifetime.abort(); clearTimeout(timer); clearTimeout(greetTimer); greetWatch?.disconnect(); avatar?.destroy(); avatar = null; }

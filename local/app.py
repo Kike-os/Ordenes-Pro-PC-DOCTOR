@@ -2277,11 +2277,26 @@ class Handler(BaseHTTPRequestHandler):
                 if user['role']!='administrador':return self.reply(403,{'error':'Solo administración configura la voz de ADI.'})
                 import adi_voice
                 return self.reply(200,adi_voice.admin_status(c,reception_now()))
+            if path == '/api/adi/assistant/prefs':
+                # ADI 8.0: preferencias del asistente de este usuario (solo presentación y comportamiento; no dan permisos).
+                if user['role']!='administrador':return self.reply(403,{'error':'Solo administración puede usar la asistente administrativa.'})
+                import adi_prefs
+                return self.reply(200,adi_prefs.payload(c,user['id']))
+            if path == '/api/adi/admin/summary':
+                # ADI 8.0: resumen gerencial por período (hoy, semana, mes). Solo administración; solo lectura.
+                if user['role']!='administrador':return self.reply(403,{'error':'Solo administración puede usar la asistente administrativa.'})
+                import adi_executive
+                data=adi_executive.summary(c,reception_now(),parse_qs(urlsplit(self.path).query).get('period',['hoy'])[0])
+                return self.reply(200,{'answer':adi_executive.text(data),'card':adi_executive.card(data)})
             if path == '/api/adi/admin/alerts':
                 # Trabajos atrasados y pendientes para el aviso de ADI al abrir el asistente. Solo administración; solo lectura.
                 if user['role']!='administrador':return self.reply(403,{'error':'Solo administración puede usar la asistente administrativa.'})
                 import adi_admin
-                return self.reply(200,adi_admin.alerts(c,reception_now()))
+                import adi_cards,adi_modes
+                found=adi_admin.alerts(c,reception_now())
+                # ADI 8.0: el mismo aviso en forma de tarjeta inteligente (resumen superior y una tarjeta por orden).
+                found['card']=adi_cards.enrich(c,adi_modes.alert_card(found),reception_now().date())
+                return self.reply(200,found)
             if path == '/api/adi/admin':
                 if user['role']!='administrador':return self.reply(403,{'error':'Solo administración puede usar la asistente administrativa.'})
                 import adi_ai
@@ -6098,6 +6113,11 @@ class Handler(BaseHTTPRequestHandler):
                         return self.reply(201,{'id':did})
                     except adi_lab.LabError as error:
                         return self.reply(error.status,{'error':str(error)})
+                if path == '/api/adi/assistant/prefs':
+                    if user['role']!='administrador':return self.reply(403,{'error':'Solo administración puede usar la asistente administrativa.'})
+                    import adi_prefs
+                    saved=adi_prefs.reset(c,user['id']) if data.get('reset') is True else adi_prefs.save(c,user['id'],data)
+                    return self.reply(200,{'ok':True,'prefs':saved})
                 if path == '/api/adi/admin':
                     if user['role']!='administrador':return self.reply(403,{'error':'Solo administración puede usar la asistente administrativa.'})
                     import adi_exec
@@ -6118,9 +6138,13 @@ class Handler(BaseHTTPRequestHandler):
                     c.commit()  # la consulta a la IA puede tardar: no se deja abierta la transacción de la sesión
                     import adi_modes
                     mode=adi_modes.normalize(data.get('mode'))
-                    now_q=reception_now();result=adi.admin_reply(c,prompt,now_q,history,user,mode=mode);answer=result['answer']
+                    import adi_cards
+                    # ADI 8.0: «abre la segunda» se resuelve con las órdenes que la persona tiene en pantalla (ids validados; solo lectura).
+                    now_q=reception_now();result=(None if regenerate else adi_cards.resolve(c,prompt,data.get('shown',''))) or adi.admin_reply(c,prompt,now_q,history,user,mode=mode);answer=result['answer']
                     meta=adi_exec.meta(result.get('tools') or [],now_q)
                     if not meta['steps']:meta['steps']=['Revisando registros'];meta['sources']=['Órdenes y agenda (respuesta por datos)']
+                    if result.get('summary_sources'):meta['steps']=['Calculando el resumen gerencial'];meta['sources']=result['summary_sources']
+                    if result.get('source')=='contexto':meta['steps']=['Usando la lista mostrada'];meta['sources']=['Órdenes mostradas en esta conversación']
                     if result.get('source')=='documentacion':
                         meta['steps']=['Consultando documentación técnica'];meta['sources']=result['sources']
                     c.execute('INSERT INTO adi_actions(user_id,action,created_at,details) VALUES (?,?,?,?)',(user['id'],'admin_regenerate' if regenerate else 'admin_query',appointments.stamp(appointments.now()),prompt[:500]))
@@ -6133,10 +6157,12 @@ class Handler(BaseHTTPRequestHandler):
                     mid=c.execute("INSERT INTO adi_admin_messages(conversation_id,role,content,links,created_at) VALUES (?,'adi',?,?,?)",(conversation['id'],answer,json.dumps(result.get('links',[]),ensure_ascii=False),stamp)).lastrowid
                     if adi_exec.installed(c):c.execute('INSERT INTO adi_admin_meta(message_id,steps,sources,consulted_at,origin) VALUES (?,?,?,?,?)',(mid,json.dumps(meta['steps'],ensure_ascii=False),json.dumps(meta['sources'],ensure_ascii=False),meta['consulted_at'],result.get('source','datos')))
                     c.execute('UPDATE adi_admin_conversations SET updated_at=? WHERE id=?',(stamp,conversation['id']))
+                    # ADI 8.0: cada orden de las tarjetas con sus datos reales (cliente, equipo, entrega, atraso, responsable, saldo y prioridad).
+                    cards=[adi_cards.enrich(c,card,reception_now().date()) for card in (result.get('cards') or [])]
                     return self.reply(200,{'answer':answer,'links':result.get('links',[]),'source':result.get('source','datos'),'live':adi.snapshot(c,reception_now()),'ai_enabled':bool(os.getenv('OPENAI_API_KEY')),
                                            'conversation':{'id':conversation['id'],'title':conversation['title']},'created_at':stamp,'message_id':mid,'user_message_id':user_mid,'prompt':prompt,
                                            'steps':meta['steps'],'sources':meta['sources'],'consulted_at':meta['consulted_at'],'service':adi_exec.service(c,reception_now()),
-                                           'mode':mode,'cards':result.get('cards') or []})
+                                           'mode':mode,'cards':cards,'navigate':result.get('navigate',''),'draft':bool(result.get('draft'))})
                 if path == '/api/portal/settings':
                     if user['role']!='administrador':return self.reply(403,{'error':'Solo administración configura el portal del cliente.'})
                     import client_portal

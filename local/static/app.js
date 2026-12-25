@@ -3079,6 +3079,33 @@ async function renderReports(){
 function adiAudioUrl(data){return URL.createObjectURL(new Blob([Uint8Array.from(atob(data.audio),ch=>ch.charCodeAt(0))],{type:data.mime||'audio/mpeg'}));}
 // ADI Assistant Premium 7.0 — Personalización. Preferencias de este equipo (las guarda el widget de ADI); vista previa con la misma robot 3D.
 const ADI_LIVING_STATES=[['IDLE','Reposo atento'],['GREETING','Saludo'],['ATTENTIVE','Atenta'],['THINKING','Pensando'],['SPEAKING','Hablando'],['HAPPY','Feliz'],['SUCCESS','Éxito'],['NOTIFICATION','Notificación'],['WARNING','Advertencia'],['ERROR','Error'],['RESTING','Descansando'],['SLEEPING','Dormida'],['WAKING_UP','Despertando'],['OFFLINE','Sin conexión'],['SURPRISED','Sorprendida'],['LISTENING','Escuchando'],['WORKING','Trabajando']];
+// ADI 8.0 · fase 6: centro de configuración del asistente administrativo. Preferencias de este usuario guardadas en el servidor
+// (sirven en cualquier equipo). Solo presentación y comportamiento: no dan permisos, no activan el micrófono ni envían mensajes.
+function adiAssistantCard(){
+ const card=el('section',undefined,'adia');card.setAttribute('aria-labelledby','adia-title');const title=el('h3','ADI Assistant Premium — Centro de configuración');title.id='adia-title';
+ const status=el('p','','adlv-status');status.setAttribute('role','status');const form=el('div',undefined,'adlv-grid');
+ card.append(title,el('p','Cómo trabaja contigo el asistente de administración. Se guarda para tu usuario y se aplica en cualquier equipo. ADI sigue en solo lectura: no modifica registros ni envía mensajes.','adlv-lead'),form,status);
+ form.append(el('p','Cargando preferencias…','config-note'));
+ let current=null;
+ const push=async(patch,text)=>{try{const out=await api('/api/adi/assistant/prefs',patch);current=out.prefs;status.textContent=text||'Guardado para tu usuario.';document.dispatchEvent(new CustomEvent('adi:prefs',{detail:current}));}
+  catch(error){status.textContent='No se pudo guardar: '+error.message;}};
+ const check=(key,label,hint)=>{const row=el('label',undefined,'adlv-check'),box=el('input');box.type='checkbox';box.checked=!!current[key];box.dataset.key=key;box.addEventListener('change',()=>push({[key]:box.checked}));const txt=el('span');txt.append(el('strong',label));if(hint)txt.append(el('small',hint));row.append(box,txt);return row;};
+ const pick=(key,label,options)=>{const row=el('label',undefined,'adlv-field'),sel=el('select');sel.dataset.key=key;for(const[v,t]of options)sel.add(new Option(t,String(v)));sel.value=String(current[key]);sel.addEventListener('change',()=>push({[key]:sel.value}));row.append(el('span',label),sel);return row;};
+ function paint(info){current=info.prefs;form.replaceChildren(
+  pick('mode','Categoría predeterminada',info.modes.map(([k,l])=>[k,l.replace(/^ADI /,'')])),
+  check('auto','Modo automático','La categoría sigue al módulo abierto (por ejemplo, Finanzas en Facturación).'),
+  pick('layout','Tamaño de la ventana',[['compact','Compacto · 400 × 580'],['normal','Normal · 460 × 680'],['wide','Ampliado · 620 de ancho'],['full','Pantalla completa']]),
+  pick('card_limit','Tarjetas de órdenes visibles',info.card_limits.map(n=>[n,n+' tarjetas'])),
+  pick('summary_period','Período del resumen gerencial',[['hoy','Hoy'],['semana','Esta semana'],['mes','Este mes']]),
+  check('alerts_on_open','Mostrar avisos al abrir','Órdenes que requieren atención, al abrir el asistente.'),
+  check('alert_check','Contador de avisos nuevos','Con el chat cerrado revisa los avisos cada 10 minutos y los cuenta en el botón.'),
+  check('sound','Sonidos','Tonos breves al recibir respuestas.'),
+  check('voice_replies','Leer respuestas en voz alta','Nunca activa el micrófono: para hablarle a ADI siempre hay que pulsar el micrófono.'));}
+ const reset=button('Restablecer valores',async()=>{try{const out=await api('/api/adi/assistant/prefs',{reset:true});const info=await api('/api/adi/assistant/prefs');paint(info);status.textContent='Valores predeterminados restablecidos.';document.dispatchEvent(new CustomEvent('adi:prefs',{detail:out.prefs}));}catch(error){status.textContent='No se pudo restablecer: '+error.message;}},'secondary adlv-reset');
+ const actions=el('div',undefined,'adlv-actions');actions.append(reset);card.insertBefore(actions,status);
+ api('/api/adi/assistant/prefs').then(paint).catch(error=>{form.replaceChildren(el('p','No se pudieron cargar las preferencias: '+error.message,'config-note'));reset.disabled=true;});
+ return card;
+}
 function adiLivingCard(){
  const card=el('section',undefined,'adlv');card.setAttribute('aria-labelledby','adlv-title');const title=el('h3','ADI Assistant Premium — Personalización');title.id='adlv-title';
  card.append(title,el('p','Cómo se ve y se comporta la robot ADI en el botón flotante. Se guarda solo en este equipo y no cambia la conversación, la voz ni los permisos.','adlv-lead'));
@@ -3099,7 +3126,7 @@ function adiLivingCard(){
  const choose=el('label',undefined,'adlv-field'),sel=el('select'),fps=el('p','','adlv-fps');for(const[v,t]of ADI_LIVING_STATES)sel.add(new Option(t,v));choose.append(el('span','Emoción de la vista previa'),sel);
  const tour=button('Recorrer emociones',()=>{if(tourTimer){clearInterval(tourTimer);tourTimer=0;tour.textContent='Recorrer emociones';return;}tour.textContent='Detener recorrido';tourTimer=setInterval(()=>{sel.selectedIndex=(sel.selectedIndex+1)%sel.options.length;view?.wake();},2200);},'secondary adlv-tour');let tourTimer=0,view=null;
  sel.addEventListener('change',()=>view?.wake());stage.append(host,choose,tour,fps);
- import('/static/adi-crystal/living.js?v=7.0').then(m=>{if(!closed)view=m.preview(host,()=>sel.value,()=>api.prefs());}).catch(()=>{fps.textContent='No se pudo cargar la vista previa 3D.';});
+ import('/static/adi-crystal/living.js?v=8.0').then(m=>{if(!closed)view=m.preview(host,()=>sel.value,()=>api.prefs());}).catch(()=>{fps.textContent='No se pudo cargar la vista previa 3D.';});
  // Se libera la escena (memoria de la tarjeta gráfica) cuando la tarjeta deja de estar en pantalla al cambiar de apartado.
  let started=false,closed=false;const watch=setInterval(()=>{if(!card.isConnected){if(started){closed=true;clearInterval(watch);clearInterval(tourTimer);view?.destroy();view=null;}return;}started=true;const st=view?.stats();if(st)fps.textContent=st.mode==='3d'?'Vista previa: '+st.fps+' cuadros/s · lienzo '+st.side+' px':st.mode==='fallback'?'Este equipo usa la imagen fija (sin WebGL o movimiento reducido).':'Cargando la vista previa…';},1000);
  const body=el('div',undefined,'adlv-body');body.append(form,stage);card.append(body,el('div',undefined,'adlv-actions'),status);card.querySelector('.adlv-actions').append(reset);
@@ -3211,7 +3238,7 @@ function renderSettings(data){
   signForm.onsubmit=async event=>{event.preventDefault();signSave.disabled=true;try{card=(await api('/api/mail/signature',{card:JSON.stringify(card)})).card;if(currentUser)currentUser.mail_signature=card;fill();toast('Firma guardada.','success');}catch(error){toast(error.message,'error');}finally{signSave.disabled=false;}};mailBox.append(signForm);}
  services.append(mailBox);
  // Personalidad y Voz de ADI: voz natural de OpenAI (desde el servidor), estilo, saludo, conversación continua y tope diario de consumo.
- {const voicePane=pane('adi','Personalidad y Voz de ADI','Cómo suena y conversa ADI con los clientes. La clave de OpenAI vive en el servidor y nunca se muestra aquí.'),holder=el('div',undefined,'adiv');holder.append(el('p','Cargando la configuración de voz…','config-note'));voicePane.append(adiLivingCard(),holder);
+ {const voicePane=pane('adi','Personalidad y Voz de ADI','Cómo suena y conversa ADI con los clientes. La clave de OpenAI vive en el servidor y nunca se muestra aquí.'),holder=el('div',undefined,'adiv');holder.append(el('p','Cargando la configuración de voz…','config-note'));voicePane.append(adiLivingCard(),adiAssistantCard(),holder);
   api('/api/adi/voice').then(info=>{const cfg={...info.settings};holder.replaceChildren();
    const stateBar=el('div',undefined,'adiv-state'),usage=()=>{const used=Math.round((info.used_seconds||0)/60),cap=cfg.daily_minutes;return used+' de '+cap+' min usados hoy';};
    const paintState=()=>{stateBar.replaceChildren();for(const[label,value,ok]of [['OpenAI',info.configured?'Conectado (clave en el servidor)':'Sin clave configurada',info.configured],['Voz natural',info.available?'Disponible':cfg.premium?'Tope diario alcanzado o sin clave':'Desactivada',info.available],['Consumo',usage(),null],['Modelos',info.tts_model+' · '+info.stt_model+(info.chat_model?' · '+info.chat_model:''),null]]){const chip=el('span',undefined,'adiv-chip');chip.dataset.on=ok===null?'info':String(!!ok);chip.append(el('b',label),el('span',value));stateBar.append(chip);}};paintState();
