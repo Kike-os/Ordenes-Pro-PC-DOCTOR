@@ -375,6 +375,24 @@ def build(c, user, now, mail_access=False, hidden=False, limit=40):
             print('aviso de comprobantes', type(error).__name__, flush=True)
         chats = c.execute("SELECT COALESCE(SUM(last_seen_admin='' AND EXISTS(SELECT 1 FROM adi_messages m WHERE m.conversation_id=ac.id AND m.author='client')),0) FROM adi_conversations ac").fetchone()[0]
         alert('chats', chats, 'support', 'info', plural(chats, 'conversación nueva', 'conversaciones nuevas'), 'Clientes que esperan atención en vivo.', '#live')
+        # Campana 5.0: mensaje nuevo de un cliente en una conversación ya vista (las nunca vistas las cuenta «chats»). Sin el texto del mensaje.
+        try:
+            unseen = ("SELECT v.id, cl.name client, (SELECT MAX(m.id) FROM adi_messages m WHERE m.conversation_id=v.id AND m.author='client' AND m.visibility='public') last_id,"
+                      " (SELECT MAX(m.created_at) FROM adi_messages m WHERE m.conversation_id=v.id AND m.author='client' AND m.visibility='public') last_at,"
+                      " (SELECT COUNT(*) FROM adi_messages m WHERE m.conversation_id=v.id AND m.author='client' AND m.visibility='public' AND m.created_at>v.last_seen_admin) unread{wa}"
+                      " FROM adi_conversations v LEFT JOIN clients cl ON cl.id=v.client_id{join} WHERE v.mode!='closed' AND v.last_seen_admin!='' AND EXISTS"
+                      "(SELECT 1 FROM adi_messages m WHERE m.conversation_id=v.id AND m.author='client' AND m.visibility='public' AND m.created_at>v.last_seen_admin) ORDER BY last_at DESC LIMIT 10")
+            try:
+                rows = c.execute(unseen.format(wa=', w.wa_number IS NOT NULL wa', join=' LEFT JOIN whatsapp_conversations w ON w.conversation_id=v.id')).fetchall()
+            except Exception:
+                rows = c.execute(unseen.format(wa=', 0 wa', join='')).fetchall()
+            for row in rows:
+                items.append({'key': 'chat:msg:%d:%d' % (row['id'], row['last_id']), 'kind': 'info', 'icon': 'message',
+                              'title': 'Mensaje nuevo de cliente · ' + (row['client'] or 'Cliente sin registrar'),
+                              'detail': plural(row['unread'], 'mensaje sin leer', 'mensajes sin leer') + (' · WhatsApp' if row['wa'] else ' · Chat web'),
+                              'at': row['last_at'] or stamp, 'href': '#live?conversation=%d' % row['id'], 'action': 'Abrir conversación', 'group': 'event'})
+        except Exception as error:
+            print('aviso de mensajes de clientes', type(error).__name__, flush=True)
         waiting = c.execute("SELECT COUNT(*) FROM adi_conversations WHERE mode='human' AND assigned_to IS NULL").fetchone()[0]
         alert('advisor', waiting, 'support', 'warning', plural(waiting, 'cliente espera a un asesor', 'clientes esperan a un asesor'), 'Solicitaron atención humana en el chat.', '#live')
         try:

@@ -80,6 +80,50 @@ class SourcesTests(tap.Base):
             c.commit()
         self.assertNotIn('login-failures', self.keys(self.cookie))
 
+    def chat(self, seen, minutes_after=5, text='Mensaje ficticio de prueba'):
+        """Conversación ficticia con un mensaje del cliente; seen = última vez que el personal la vio ('' = nunca)."""
+        with app.connect() as c:
+            cid = c.execute("INSERT INTO adi_conversations(token_hash,mode,created_at,updated_at,last_seen_admin) VALUES (?,'adi','2026-01-01T10:00:00-05:00','2026-01-01T10:00:00-05:00',?)",
+                            ('ficticio-%s-%d' % (seen, minutes_after), seen)).lastrowid
+            mid = c.execute("INSERT INTO adi_messages(conversation_id,author,content,created_at) VALUES (?,'client',?,?)",
+                            (cid, text, '2026-01-01T10:%02d:00-05:00' % minutes_after)).lastrowid
+            c.commit()
+        return cid, mid
+
+    def chat_items(self):
+        r = self.request('/api/notifications', cookie=self.cookie)
+        self.assertEqual(r['status'], 200, r)
+        return [item for item in r['body']['items'] if item['key'].startswith('chat:msg:')]
+
+    def test_client_message_in_seen_conversation(self):
+        """Campana 5.0: un mensaje nuevo en una conversación ya vista avisa con acceso directo y sin el texto del mensaje."""
+        cid, mid = self.chat('2026-01-01T10:01:00-05:00', text='Texto privado ficticio')
+        self.chat('')                                                           # nunca vista: la cuenta «conversaciones nuevas»
+        items = self.chat_items()
+        self.assertEqual([i['key'] for i in items], ['chat:msg:%d:%d' % (cid, mid)])
+        item = items[0]
+        self.assertEqual(item['href'], '#live?conversation=%d' % cid)
+        self.assertEqual(item['category'], 'chat')
+        self.assertTrue(item['title'].startswith('Mensaje nuevo de cliente'))
+        self.assertNotIn('Texto privado ficticio', str(item))
+        with app.connect() as c:
+            c.execute("UPDATE adi_conversations SET last_seen_admin='2026-01-01T11:00:00-05:00' WHERE id=?", (cid,))
+            c.commit()
+        self.assertEqual(self.chat_items(), [])                                 # abrirla en Atención en vivo la retira
+
+    def test_pending_survive_logout(self):
+        """Campana 5.0: lo pendiente sigue pendiente al cerrar sesión y volver a entrar; lo leído sigue leído."""
+        cid, mid = self.chat('2026-01-01T10:01:00-05:00')
+        cid2, mid2 = self.chat('2026-01-01T10:01:00-05:00', minutes_after=7)
+        read_key = 'chat:msg:%d:%d' % (cid2, mid2)
+        r = self.request('/api/notifications/read', {'keys': read_key}, cookie=self.cookie, csrf=self.csrf)
+        self.assertEqual(r['status'], 200, r)
+        self.assertEqual(self.request('/api/logout', {}, cookie=self.cookie, csrf=self.csrf)['status'], 200)
+        self.assertNotEqual(self.request('/api/notifications', cookie=self.cookie)['status'], 200)   # la sesión cerrada ya no sirve
+        self.cookie, self.csrf = self.login()
+        state = {i['key']: i['read'] for i in self.chat_items()}
+        self.assertEqual(state, {'chat:msg:%d:%d' % (cid, mid): False, read_key: True})
+
     def test_prefs_are_validated(self):
         clean = notification_engine.clean_prefs({'live_min': True, 'volume': 250, 'mute': ['payment', 'otro'], 'sound': 'si'})
         self.assertEqual((clean['live_min'], clean['volume'], clean['mute'], clean['sound']), (True, 100, ['payment'], False))
@@ -206,6 +250,33 @@ class LiveBarTests(ap.AgendaNextTests):
             page.locator('.activity-tab', has_text='Todas').click()
             expect(page.locator('.activity-row', has_text=title)).to_be_visible()
             self.assertEqual(page.errors, [])
+            context.close()
+            browser.close()
+
+    def test_event_sounds_once_across_tabs(self):
+        """Campana 5.0: aunque dos pestañas reciban el mismo evento por separado, suena una sola vez."""
+        self.seed(2)
+        base = self.serve()
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch()
+            context = browser.new_context(viewport={'width': 1366, 'height': 768})
+            context.add_init_script("delete window.BroadcastChannel;window.tones=0;const _s=OscillatorNode.prototype.start;OscillatorNode.prototype.start=function(...a){window.tones++;return _s.apply(this,a);};")
+            _, a = self.page(browser, base, context=context)
+            _, b = self.page(browser, base, context=context)
+            for p in (a, b):
+                p.mouse.click(5, 300)                                           # gesto del usuario: el navegador permite el audio
+                p.wait_for_timeout(500)
+            self.assertEqual(a.evaluate('tones') + b.evaluate('tones'), 0)     # abrir no repite avisos antiguos
+            self.make(status='solicitada', hours=70, name='Cliente Sonido Ficticio')
+            a.evaluate("document.dispatchEvent(new CustomEvent('notices:changed'))")
+            a.wait_for_function('()=>window.tones>0', timeout=15000)
+            b.wait_for_timeout(7000)                                            # pasa el intervalo mínimo entre sonidos
+            b.evaluate("document.dispatchEvent(new CustomEvent('notices:changed'))")
+            b.wait_for_timeout(5000)
+            self.assertEqual(b.evaluate('tones'), 0)                            # la segunda pestaña no lo repite
+            user = a.evaluate("Object.keys(localStorage).find(k=>k.startsWith('ordenes-pro:avisos:sonados:'))")
+            self.assertTrue(user)
+            self.assertEqual(a.errors + b.errors, [])
             context.close()
             browser.close()
 

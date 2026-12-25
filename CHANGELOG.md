@@ -4,6 +4,19 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.30.30 — 2026-12-25 17:24 (UTC-05:00)
+
+Campana Inteligente Premium 5.0: color por evento, aviso de mensajes de clientes y un solo sonido por evento entre pestañas
+
+### Mejoras realizadas
+
+- Campana Inteligente Premium 5.0: la campana toma el color del evento pendiente de mayor prioridad (crítico rojo, advertencia o rechazo ámbar, confirmación o pago verde, mensaje o información azul, ADI violeta) y vuelve a gris cuando no hay pendientes.
+- Aviso «Mensaje nuevo de cliente» por cada conversación ya vista que recibe mensajes nuevos, con acceso directo a la conversación en Atención en vivo y sin mostrar el texto del mensaje. Se retira al abrir la conversación.
+
+### Errores corregidos
+
+- Cada evento suena una sola vez en todo el navegador, aunque haya varias pestañas abiertas o se recargue la página. Los avisos pendientes siguen pendientes al cerrar sesión y volver a entrar.
+
 ## v1.30.29 — 2026-12-25 16:47 (UTC-05:00)
 
 Notification Center Premium 6.0: campana inteligente, barra En vivo integrada, avisos de más módulos, historial compacto, sonidos por tipo y tiempo real sin duplicados

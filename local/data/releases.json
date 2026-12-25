@@ -8,6 +8,27 @@
   },
   "releases": [
     {
+      "version": "1.30.30",
+      "date": "2026-12-25T17:24:26-05:00",
+      "type": "patch",
+      "status": "publicada",
+      "summary": "Campana Inteligente Premium 5.0: color por evento, aviso de mensajes de clientes y un solo sonido por evento entre pestañas",
+      "changes": {
+        "features": [],
+        "improvements": [
+          "Campana Inteligente Premium 5.0: la campana toma el color del evento pendiente de mayor prioridad (crítico rojo, advertencia o rechazo ámbar, confirmación o pago verde, mensaje o información azul, ADI violeta) y vuelve a gris cuando no hay pendientes.",
+          "Aviso «Mensaje nuevo de cliente» por cada conversación ya vista que recibe mensajes nuevos, con acceso directo a la conversación en Atención en vivo y sin mostrar el texto del mensaje. Se retira al abrir la conversación."
+        ],
+        "fixes": [
+          "Cada evento suena una sola vez en todo el navegador, aunque haya varias pestañas abiertas o se recargue la página. Los avisos pendientes siguen pendientes al cerrar sesión y volver a entrar."
+        ],
+        "security": [],
+        "performance": []
+      },
+      "published_by": "Kike-os",
+      "authorized_by": "Kike-os"
+    },
+    {
       "version": "1.30.29",
       "date": "2026-12-25T16:47:44-05:00",
       "type": "patch",

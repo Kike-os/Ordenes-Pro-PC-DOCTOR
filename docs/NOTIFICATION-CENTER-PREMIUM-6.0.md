@@ -73,3 +73,11 @@ Licencias, respaldos, citas, presupuestos, WhatsApp, correo, órdenes, seguimien
 - Se actualizaron:
   - `test_notifications_3`: preferencias nuevas;
   - `test_notifications_3_ui`: las pestañas se llaman Activas y Resueltas.
+
+## Campana Inteligente Premium 5.0 (sobre 6.0)
+
+- **Color por evento:** crítico (rojo), advertencia o rechazo (ámbar), confirmación o pago (verde), mensaje o información (azul), ADI (violeta). La campana conserva el color del pendiente de mayor prioridad y vuelve a gris cuando no queda ninguno.
+- **Mensajes de clientes:** aviso «Mensaje nuevo de cliente» por cada conversación ya vista que recibe mensajes nuevos (las nunca vistas siguen en «conversaciones nuevas»). Abre `#live?conversation=ID`. No incluye el texto del mensaje. Desaparece al abrir la conversación en Atención en vivo.
+- **Un solo sonido por evento:** registro `ordenes-pro:avisos:sonados:<usuario>` en `localStorage` (claves de evento, 48 h, máximo 400). Aunque varias pestañas reciban el mismo evento por separado o se recargue la página, suena una vez.
+- **Pendientes tras cerrar sesión:** la lectura se guarda por usuario en el servidor y los avisos se derivan de datos reales, por eso siguen pendientes al volver a entrar.
+- Ya existentes desde 6.0: campana de 36 × 36 px, contador hasta 99+, balanceo suave (sin animación con movimiento reducido), volumen, silencio por tipo, prueba de sonido y panel lateral que reserva su espacio sin tapar las órdenes.

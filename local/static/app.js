@@ -400,7 +400,8 @@ function initNotifications(){
  liveHist.append(el('span','Historial','ncx-live-label'));liveTools.append(livePrev,liveCount,liveNext,liveHist,liveMin);live.append(liveDot,liveState,liveTrack,liveTools);
  (document.querySelector('#ani-col>header.command-bar')||$('ani-col').firstElementChild).after(live);
  let liveFeed=[],liveAt=0,liveTimer=0,liveHold=false,liveSign='',liveOnline=true;const liveReduce=matchMedia('(prefers-reduced-motion: reduce)');
- const liveTone=item=>item.category==='adi'?'adi':item.kind==='success'?'ok':({critica:'critical',alta:'warning',media:'info'})[item.priority]||'normal';
+ // Campana 5.0: color según el evento (crítico, advertencia, confirmación o pago, mensaje o información, ADI); gris sin pendientes.
+ const liveTone=item=>item.category==='adi'?'adi':item.priority==='critica'?'critical':item.kind==='success'||soundOf(item)==='payment'?'ok':item.priority==='alta'||item.kind==='warning'?'warning':item.priority==='media'||item.kind==='info'||soundOf(item)==='message'?'info':'normal';
  function liveItems(){return state.items.filter(i=>!i.read||(i.operational&&i.priority!=='baja')).sort((a,b)=>((ANI_RANK[a.priority]??3)-(ANI_RANK[b.priority]??3))||(new Date(b.at)-new Date(a.at))).slice(0,12);}
  function liveRow(item){const b=button('',()=>openItem(item),'ncx-live-item'),icon=el('span',undefined,'ncx-live-ico'),when=el('time',aniWhen(item),'ncx-live-when');b.dataset.tone=liveTone(item);b.dataset.key=item.key;icon.append(aniIcon(aniCat(item)));
   const text=el('span',undefined,'ncx-live-text');text.append(el('strong',item.title));if(item.detail)text.append(el('span',item.detail,'ncx-live-detail'));when.dateTime=item.at||'';b.append(icon,text,when);b.setAttribute('aria-label',item.title+(item.detail?'. '+item.detail:'')+'. '+aniWhen(item)+'. Abrir');b.title=item.title+(item.detail?' · '+item.detail:'');return b;}
@@ -427,6 +428,8 @@ function initNotifications(){
  const POLL=30000,chan='BroadcastChannel' in window?new BroadcastChannel('ordenes-pro:avisos:'+currentUser.username):null;let lastFetch=0,failures=0,fetching=false;
  const share=msg=>{try{chan?.postMessage(msg);}catch{}};
  chan?.addEventListener('message',event=>{const m=event.data||{};if(m.type==='state'&&m.data){lastFetch=Date.now();failures=0;absorb(m.data);}else if(m.type==='changed')load(true);});
+ function claimSound(keys){const sk='ordenes-pro:avisos:sonados:'+currentUser.username,now=Date.now();let m={};try{m=JSON.parse(localStorage.getItem(sk)||'{}')||{};}catch{}for(const k of Object.keys(m))if(!(now-m[k]<172800000))delete m[k];
+  const mine=keys.filter(k=>!m[k]);mine.forEach(k=>{m[k]=now;});const all=Object.keys(m);if(all.length>400)all.sort((a,b)=>m[a]-m[b]).slice(0,all.length-400).forEach(k=>delete m[k]);try{localStorage.setItem(sk,JSON.stringify(m));}catch{}return mine;}
  function absorb(data){state=data;liveOnline=true;known=new Set([...(known||[]),...data.items.map(item=>item.key)]);paint();}
  function due(){return failures?Math.min(60000,5000*2**(failures-1)):POLL;}
  setInterval(()=>{const wait=document.hidden?(prefs.desktop?60000:Infinity):due();if(Date.now()-lastFetch>=wait)load();},5000);
@@ -457,7 +460,8 @@ function initNotifications(){
     document.dispatchEvent(new CustomEvent('mail:new'));}
    // Escritorio (con permiso): solo si la pestaña no está activa; la etiqueta evita repetir el mismo aviso.
    if(loud.length&&prefs.desktop&&!document.hasFocus()&&window.Notification?.permission==='granted')for(const item of loud.slice(0,3))try{const n=new Notification('Órdenes Pro · '+(ANI_CATS[aniCat(item)]?.[0]||'Aviso'),{body:item.title+(item.detail?'\n'+item.detail:''),tag:'ordenes-pro:'+item.key,icon:'/static/favicon-48.png'});n.onclick=()=>{focus();openItem(item);n.close();};}catch{}
-   if(loud.length){chime(loud.map(soundOf).sort((a,b)=>SOUND_RANK[a]-SOUND_RANK[b])[0]);}if(fresh.some(item=>!item.quiet)){ring();badge.classList.remove('nc-pulse');void badge.offsetWidth;badge.classList.add('nc-pulse');}
+   // Campana 5.0: cada evento suena una sola vez en todo el navegador (varias pestañas, recargas o reconexiones).
+   const sonar=claimSound(loud.map(item=>item.key));if(sonar.length){chime(loud.filter(item=>sonar.includes(item.key)).map(soundOf).sort((a,b)=>SOUND_RANK[a]-SOUND_RANK[b])[0]);}if(fresh.some(item=>!item.quiet)){ring();badge.classList.remove('nc-pulse');void badge.offsetWidth;badge.classList.add('nc-pulse');}
    known=new Set([...(known||[]),...data.items.map(item=>item.key)]);paint();
   }catch{failures++;liveOnline=false;paintLive(true);if(!state.items.length&&!panel.hidden&&!body.childElementCount)body.replaceChildren(el('p','No se pudieron cargar las notificaciones.','ani-empty'));}
   finally{fetching=false;}
