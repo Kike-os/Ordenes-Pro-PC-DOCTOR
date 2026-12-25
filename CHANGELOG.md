@@ -4,6 +4,19 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.30.31 — 2026-12-25 18:38 (UTC-05:00)
+
+ADI Release Monitor Premium 5.0: ventana compacta, indicadores, diagnóstico de ADI y avisos en la campana
+
+### Mejoras realizadas
+
+- ADI Release Monitor Premium 5.0: ventana compacta con cronómetro digital, barra de 24 h, indicadores de seguimiento, verificaciones, pruebas y bloqueos, sincronización automática en la cabecera y secciones desplegables. En observación pasa a amarillo. Reglas de 24 h y 3 verificaciones sin cambios.
+- Diagnóstico de ADI en el monitor: explica cada problema con su gravedad, qué pasa y una posible solución en lenguaje sencillo, sin repetir las incidencias de AutoCare. La campana avisa cuando una verificación falla o hay una incidencia crítica, con sonidos diferenciados.
+
+### Errores corregidos
+
+- El cronómetro y la barra del monitor ya no se reinician a «--:--:--» y 0 % mientras se ejecuta una verificación: el seguimiento de 24 h sigue contando.
+
 ## v1.30.30 — 2026-12-25 17:24 (UTC-05:00)
 
 Campana Inteligente Premium 5.0: color por evento, aviso de mensajes de clientes y un solo sonido por evento entre pestañas
