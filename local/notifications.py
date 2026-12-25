@@ -345,6 +345,12 @@ def build(c, user, now, mail_access=False, hidden=False, limit=40):
             notification_engine.detect(c, user, now, alert, plural)
         except Exception as error:
             print('motor de avisos', type(error).__name__, flush=True)
+        # Notification Center Premium 6.0: inventario, caja, facturación electrónica, ventas y seguridad (solo administración, solo lectura).
+        try:
+            import notification_sources
+            notification_sources.detect(c, user, now, alert, plural)
+        except Exception as error:
+            print('fuentes de avisos', type(error).__name__, flush=True)
     if admin:
         # Protección de datos: dónde se guarda la información y si los respaldos de la base central están al día.
         import remote_db

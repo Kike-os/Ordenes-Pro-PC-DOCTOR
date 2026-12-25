@@ -11,7 +11,8 @@ import appointments
 
 CATEGORIES = {'orders': 'Órdenes de reparación', 'quotes': 'Presupuestos y aprobaciones', 'deliveries': 'Equipos pendientes de entrega', 'appointments': 'Citas', 'chat': 'Conversaciones',
               'whatsapp': 'WhatsApp Business', 'mail': 'Correo electrónico', 'payments': 'Facturación y pagos', 'licenses': 'Licencias', 'security': 'Seguridad', 'updates': 'Actualizaciones del sistema',
-              'adi': 'Avisos de ADI', 'followups': 'Seguimientos y repuestos', 'system': 'Sistema y respaldos', 'alerts': 'Otros avisos'}
+              'adi': 'Avisos de ADI', 'followups': 'Seguimientos y repuestos', 'system': 'Sistema y respaldos', 'inventory': 'Inventario', 'cash': 'Caja',
+              'invoicing': 'Facturación electrónica', 'sales': 'Ventas', 'alerts': 'Otros avisos'}
 PRIORITIES = ('critica', 'alta', 'media', 'baja')
 CONFIRM_SECONDS = 90     # una alerta debe faltar en dos revisiones separadas: un fallo momentáneo de un módulo no la da por resuelta
 HISTORY_DAYS = 90
@@ -40,6 +41,16 @@ def category(item):
         return 'deliveries'
     if name in ('waiting', 'quotes-waiting') or head in ('quote', 'proforma') or icon == 'budget':
         return 'quotes'
+    if name.startswith('inventory'):
+        return 'inventory'
+    if name.startswith('cash'):
+        return 'cash'
+    if name.startswith('invoice'):
+        return 'invoicing'
+    if name.startswith('sales'):
+        return 'sales'
+    if name in ('login-failures', 'privacy-alerts'):
+        return 'security'
     if name == 'whatsapp-failed':
         return 'whatsapp'
     if name in ('chats', 'advisor') or head == 'pqrs' or href.startswith('#live'):
