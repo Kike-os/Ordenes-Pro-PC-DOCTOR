@@ -647,6 +647,9 @@ def status(c, now):
     clean = bool(last) and not last['warnings'] and not last['critical_failures']
     if _running(c, now) and _running(c, now).get('version') == version:
         state = 'verifying'
+        # Release Monitor 5.0: durante una verificación el período sigue corriendo; se informa su fin para que el cronómetro no se reinicie.
+        if summary['window_start'] and summary['last_ok']:
+            end = datetime.fromisoformat(summary['window_start']) + timedelta(hours=OBSERVATION_HOURS)
     elif not summary['runs']:
         state = 'unverified'
     elif not summary['last_ok']:

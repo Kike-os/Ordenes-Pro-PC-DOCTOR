@@ -152,6 +152,67 @@ def laboratory_probe(c, user):
             'database': 'Turso' if isinstance(c, remote_db.Connection) else 'SQLite'}
 
 
+# ---- Release Monitor 5.0 · Diagnóstico de ADI -------------------------------------------------------------------------------------------
+# Reglas fijas (sin IA externa ni costo): qué significa cada fallo y qué hacer, en lenguaje sencillo. No incluye datos de clientes.
+
+ADVICE = {
+    'database': ('El sistema no pudo leer o escribir correctamente en la base de datos.', 'Revisa la conexión con la base en Sistema → Database Guardian. Si continúa, crea un respaldo y contacta a soporte técnico.'),
+    'auth': ('Falló la comprobación del inicio de sesión o de la seguridad de las cuentas.', 'Comprueba que puedes entrar con tu cuenta. Si nadie puede entrar, revisa Configuración → Seguridad.'),
+    'clients': ('No se pudo consultar la lista de clientes.', 'Abre Clientes y verifica que cargue. Si no carga, revisa Database Guardian.'),
+    'orders': ('No se pudieron consultar las órdenes de reparación.', 'Abre Órdenes y verifica que carguen. Si no cargan, revisa Database Guardian antes de registrar órdenes nuevas.'),
+    'quotes': ('Falló la consulta de presupuestos.', 'Abre una orden con presupuesto y verifica que se muestre. Si falla, revisa las migraciones pendientes en Sistema.'),
+    'licenses': ('Falló la consulta de licencias o inventario.', 'Abre Licencias e Inventario. Si alguna tabla falta, aplica la migración pendiente desde Sistema.'),
+    'sales': ('Falló la consulta de ventas o pagos.', 'Abre Ventas y Caja para comprobarlo. No registres pagos hasta que la verificación vuelva a ser correcta.'),
+    'agenda': ('Falló la consulta de la agenda de citas.', 'Abre Citas y verifica que carguen. Si falta una tabla, aplica la migración pendiente desde Sistema.'),
+    'mail': ('El correo electrónico no respondió o no está configurado.', 'Revisa la configuración de Mail Pro. Mientras tanto, los avisos por correo pueden no enviarse.'),
+    'notifications': ('Falló la comprobación del centro de notificaciones.', 'Abre la campana de notificaciones. Si no carga, recarga la página; si persiste, revisa las migraciones.'),
+    'integrations': ('Un servicio externo no respondió a tiempo.', 'Suele ser temporal. Espera la siguiente verificación; si se repite, revisa la conexión a internet del servidor.'),
+    'ai': ('ADI no respondió a tiempo o no está configurada.', 'El resto del sistema funciona. Revisa Configuración → ADI; si se repite, puede ser una demora del proveedor.'),
+    'internal': ('Una tarea interna o programada no se ejecutó como debía.', 'Revisa que las tareas programadas del servidor estén activas (Vercel Cron).'),
+    'backups': ('El respaldo automático está atrasado o falló.', 'Abre el Centro de Respaldos y crea un respaldo manual. Luego revisa la programación automática.'),
+    'errors': ('Se registraron errores recientes en el servidor.', 'Revisa el registro de errores en Sistema. Si se repiten, informa a soporte técnico con el informe copiado.'),
+    'migrations': ('Hay migraciones publicadas que aún no se aplicaron.', 'Crea un respaldo y aplica las migraciones pendientes desde Sistema → Migraciones.'),
+    'frontend': ('Falta o está vacío un archivo de la interfaz publicada.', 'Recarga la página. Si persiste, la publicación puede estar incompleta: vuelve a publicar la versión.'),
+    'invoicing': ('La facturación electrónica tiene comprobantes rechazados, en trámite demasiado tiempo o datos incompletos.', 'Abre Facturación y revisa los comprobantes señalados. No se emitió nada durante la verificación.'),
+    'whatsapp': ('WhatsApp Business no está configurado, tiene envíos fallidos o se acerca al límite del mes.', 'Revisa Configuración → Integraciones → WhatsApp. No se envió ningún mensaje durante la verificación.'),
+}
+LEVELS = {'crítica': 'Crítica', 'alta': 'Alta', 'media': 'Media', 'baja': 'Baja'}
+
+
+def diagnosis(tests, incidents):
+    """Explica cada comprobación con problemas y cada incidencia abierta: gravedad, qué pasa y posible solución."""
+    out = []
+    # Una incidencia abierta por la misma comprobación (clave check:<código>) es el mismo problema: se une a la prueba, no se repite.
+    linked = {i.get('key', ''): i for i in incidents if i['status'] != 'resuelta' and i.get('key', '').startswith('check:')}
+    reported = set()
+    for t in tests:
+        if t['status'] == 'ok':
+            continue
+        what, fix = ADVICE.get(t['code'], ('La comprobación «%s» no se superó.' % t['name'], 'Revisa el detalle técnico y vuelve a verificar.'))
+        if t['status'] in ('not_checked', 'unavailable'):
+            level, what = 'Baja', 'No se pudo comprobar «%s» en esta verificación.' % t['component']
+        elif t['critical'] and t['status'] == 'error':
+            level = 'Crítica'
+        else:
+            level = LEVELS.get(t['severity'], 'Media') if t['status'] == 'error' else 'Baja'
+        blocks = t['status'] == 'error'
+        incident = linked.get('check:' + t['code'])
+        if incident:
+            reported.add(incident['key'])
+        out.append({'source': 'prueba', 'code': t['code'], 'component': t['component'], 'level': level, 'blocks': blocks, 'explanation': what,
+                    'solution': fix, 'impact': ('Impide declarar estable la versión.' if blocks else 'No impide declarar estable la versión.')
+                    + (' Incidencia %s de ADI AutoCare.' % incident['code'] if incident else '')})
+    for i in incidents:
+        if i['status'] == 'resuelta' or i.get('key', '') in reported:
+            continue
+        code = i.get('key', '')[6:] if i.get('key', '').startswith('check:') else next((k for k, v in COMPONENTS.items() if v == i['component']), '')
+        what, fix = ADVICE.get(code, (i['description'], 'Revisa el detalle de la incidencia en ADI AutoCare.'))
+        out.append({'source': 'incidencia', 'code': i['code'], 'component': i['component'], 'level': LEVELS.get(i['severity'], 'Media'), 'blocks': False,
+                    'explanation': i['cause'] or what, 'solution': i['action'] or fix, 'impact': 'Registrada por ADI AutoCare (%s).' % i['status']})
+    rank = {'Crítica': 0, 'Alta': 1, 'Media': 2, 'Baja': 3}
+    return sorted(out, key=lambda d: (rank.get(d['level'], 9), not d['blocks']))
+
+
 def details(c, now):
     """Datos ampliados de la ventana para administración: cada comprobación con su detalle, incidencias con resolución y tareas programadas."""
     import stability
@@ -165,7 +226,7 @@ def details(c, now):
     incidents = []
     for item in autocare.incidents(c)[-25:][::-1]:
         note = next((h['note'] for h in reversed(item.get('history', [])) if h.get('status') == 'resuelta'), '')
-        incidents.append({'code': item['code'], 'at': item['first_at'], 'last_at': item['last_at'], 'component': item['service'], 'severity': item['severity'],
+        incidents.append({'code': item['code'], 'key': item.get('key', ''), 'at': item['first_at'], 'last_at': item['last_at'], 'component': item['service'], 'severity': item['severity'],
                           'description': item['description'], 'cause': item.get('cause', ''), 'action': item.get('action', ''), 'status': item['status'],
                           'resolution': note if item['status'] == 'resuelta' else '', 'resolved_at': item.get('resolved_at', ''), 'count': item['count'],
                           'version': item.get('version', '')})
@@ -175,6 +236,7 @@ def details(c, now):
              'critical': entry['critical_failures'], 'warnings': entry['warnings'], 'ms': entry.get('ms')} for entry in history[-12:][::-1]]
     lab = laboratory_readiness(c)
     return dict(info, lab=lab, comparison=compare_runs(history, info['version']), detail_tests=tests, detail_incidents=incidents, runs=runs, last_cron=last_cron, cron_missed=missed,
+                diagnosis=diagnosis(tests, incidents),
                 last_source=last.get('source', '') if last else '', last_by=last.get('by', '') if last else '', last_ms=last.get('ms') if last else None,
                 schedule='01:00, 09:00 y 17:00 (hora de Ecuador)', report=report(info, tests, incidents, last_cron, missed, lab))
 
@@ -182,7 +244,7 @@ def details(c, now):
 def report(info, tests, incidents, last_cron, missed, lab=()):
     """Informe técnico en texto plano para copiar. Sin credenciales ni datos de clientes."""
     mark = {'ok': 'OK', 'warning': 'ADVERTENCIA', 'error': 'ERROR', 'not_checked': 'NO COMPROBADO', 'unavailable': 'NO DISPONIBLE'}
-    lines = ['ADI Release Monitor 2.0 · Órdenes Pro · PC-DOCTOR S.A.', 'Versión: v%s · Estado: %s' % (info['version'], info['label']),
+    lines = ['ADI Release Monitor Premium 5.0 · Órdenes Pro · PC-DOCTOR S.A.', 'Versión: v%s · Estado: %s' % (info['version'], info['label']),
              'Hora del servidor: %s (America/Guayaquil)' % info['server_time'], 'Última verificación: %s' % (info['last_check'] or 'sin resultados'),
              'Próxima programada: %s' % (info['next_scheduled'] or '—'), 'Última tarea programada recibida: %s%s' % (last_cron or '—', ' · NO SE RECIBEN TAREAS PROGRAMADAS' if missed else ''),
              'Seguimiento: %s de %s verificaciones correctas · inicio %s · fin %s' % (info['window_passes'], info['min_passes'], info['window_start'] or '—', info['window_end'] or '—'), '',
@@ -194,6 +256,8 @@ def report(info, tests, incidents, last_cron, missed, lab=()):
         for item in lab:
             state = 'aplicada, tablas disponibles' if item['applied'] and item['storage'] else 'revisar en Sistema → Migraciones'
             lines.append('- %s · %s · %s' % (item['number'], item['label'], state))
+    advice = ['- [%s] %s: %s Solución: %s' % (d['level'], d['component'], d['explanation'], d['solution']) for d in diagnosis(tests, incidents)]
+    lines += ['', 'Diagnóstico de ADI:'] + (advice or ['- Sin problemas detectados.'])
     lines += ['', 'Incidencias registradas:']
     lines += ['- %s · %s · %s · %s · %s%s' % (i['code'], i['at'], i['component'], i['severity'], i['description'], (' · Resolución: ' + i['resolution']) if i['resolution'] else ' · ' + i['status'])
               for i in incidents[:15]] or ['- Ninguna.']
@@ -220,6 +284,17 @@ def notifications(c, now):
         items.append({'key': 'release:stable:' + version, 'kind': 'success', 'icon': 'check', 'title': 'Versión v%s estable' % version,
                       'detail': 'Superó %d verificaciones y %d h de seguimiento sin incidencias.' % (info['window_passes'], info['observation_hours']),
                       'at': info['window_end'] or info['last_check'], 'href': link, 'group': 'event'})
+    # Release Monitor 5.0: la última verificación de la versión falló (una clave por verificación: no se repite y desaparece al superarse).
+    history = stability._load(c, 'stability_runs', [])
+    last = next((entry for entry in reversed(history) if entry['version'] == version), None)
+    if last and last['critical_failures']:
+        items.append({'key': 'release:critical:%s:%s' % (version, last['at']), 'kind': 'error', 'icon': 'alert', 'title': 'Incidencia crítica en v%s' % version,
+                      'detail': 'Falló: %s. El seguimiento de %d h se reinicia. Abre el monitor para ver el diagnóstico de ADI.' % (', '.join(last['critical_failures'][:3]), info['observation_hours']),
+                      'at': last['at'], 'href': link, 'group': 'event'})
+    elif last and last['warnings']:
+        items.append({'key': 'release:failed:%s:%s' % (version, last['at']), 'kind': 'warning', 'icon': 'alert', 'title': 'Verificación con fallos en v%s' % version,
+                      'detail': 'No se superó: %s. La versión no se declara estable hasta que todas se superen.' % ', '.join(last['warnings'][:3]),
+                      'at': last['at'], 'href': link, 'group': 'event'})
     last_cron = stability.last_cron(c)
     if last_cron and last_cron < (now - timedelta(hours=stability.CRON_GRACE_HOURS)).isoformat(timespec='seconds'):
         items.append({'key': 'release:cron-missed:' + last_cron[:13], 'kind': 'warning', 'icon': 'alert', 'title': 'Verificación programada no recibida',

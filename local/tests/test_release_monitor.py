@@ -61,7 +61,7 @@ class ReleaseMonitorTests(unittest.TestCase):
         body = out['body']
         self.assertEqual(len(body['detail_tests']), 28)
         self.assertTrue(all('detail' in t and 'ms' in t for t in body['detail_tests']))
-        self.assertIn('ADI Release Monitor 2.0', body['report'])
+        self.assertIn('ADI Release Monitor Premium 5.0', body['report'])
         self.assertNotIn('token-ficticio-secreto', str(body))
         self.assertNotIn('MAIL_PASSWORD', str(body))
         with app.connect() as c:
@@ -94,7 +94,9 @@ class ReleaseMonitorTests(unittest.TestCase):
         with patch.dict(app.os.environ, MAIL), app.connect() as c:
             stability.run(c, now - timedelta(hours=2), 'programada')
             first = release_monitor.notifications(c, now)
-            self.assertEqual([i['key'] for i in first], ['release:observing:' + stability.status(c, now)['version']])
+            keys = [i['key'] for i in first]
+            self.assertEqual(keys[0], 'release:observing:' + stability.status(c, now)['version'])
+            self.assertTrue(all(k.startswith('release:failed:') for k in keys[1:]))                   # 5.0: el correo ficticio falla de verdad y se avisa
             self.assertEqual(first, release_monitor.notifications(c, now))                            # misma clave: no se duplica
             stability.cron_heartbeat(c, now - timedelta(hours=40), 'stability')
             c.execute("DELETE FROM system_state WHERE key='stability_runs'");c.execute("DELETE FROM system_state WHERE key='stability_versions'");c.commit()

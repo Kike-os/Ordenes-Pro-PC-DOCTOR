@@ -3831,24 +3831,29 @@ function rmPaint(dialog){const info=stabilityInfo,detail=rmIsAdmin()&&rmDetail&&
  // Cabecera: LED de estado, nombre, versión y fecha de publicación, cierre.
  const head=make('header','rm-head'),led=make('span','rm-led'),titles=make('div','rm-titles'),title=make('h2',undefined,'ADI Release Monitor'),sub=make('p','rm-sub');led.setAttribute('aria-hidden','true');title.id='rm-title';
  sub.textContent=info?'v'+info.version+' · '+T('Publicada')+' '+(info.date?new Intl.DateTimeFormat(I18N.locale(),{day:'2-digit',month:'short',year:'numeric'}).format(new Date(String(info.date).slice(0,10)+'T12:00:00')):'—'):T('Estado no disponible');
- const close=make('button','rm-close');close.type='button';close.setAttribute('aria-label',T('Cerrar'));close.append(icon('x'));close.addEventListener('click',()=>dialog.close());titles.append(title,sub);head.append(led,titles,close);dialog.append(head);
+ const close=make('button','rm-close');close.type='button';close.setAttribute('aria-label',T('Cerrar'));close.append(icon('x'));close.addEventListener('click',()=>dialog.close());titles.append(title,sub);
+ // Release Monitor 5.0: indicador de sincronización automática en la cabecera (sustituye la fila «Última sincronización»).
+ const syncChip=make('span','rm-sync-chip');syncChip.dataset.online=String(!!info);syncChip.setAttribute('role','status');syncChip.append(make('i'),make('span',undefined,info?'Sincronizado':'Sin conexión'));head.append(led,titles,syncChip,close);dialog.append(head);
  // Estado y cuenta regresiva.
  const hero=make('section','rm-hero'),badge=make('span','rm-state-icon'),text=make('div','rm-state-text');badge.append(stabilityIcon(stabilityGlyphs[info?info.state:'unverified']||stabilityGlyphs.unverified));
  text.append(make('strong',undefined,RM_TITLES[visual]),make('span',undefined,RM_HELP[visual]||(info?stabilityHelp[info.state]:'')));
  const timer=make('div','rm-timer'),count=make('strong','rm-count'),countLabel=make('small','rm-count-label');timer.append(count,countLabel);timer.setAttribute('role','timer');hero.append(badge,text,timer);dialog.append(hero);
  const bar=make('div','rm-bar'),fill=make('i'),pct=make('span','rm-pct'),barRow=make('div','rm-bar-row');bar.setAttribute('role','progressbar');bar.setAttribute('aria-valuemin','0');bar.setAttribute('aria-valuemax','100');bar.setAttribute('aria-label',T('Período de seguimiento'));bar.append(fill);barRow.append(bar,pct);
  const span=make('div','rm-span'),from=make('span'),to=make('span');span.append(from,to);dialog.append(barRow,span);
- // Requisitos de estabilidad: tiempo, verificaciones correctas y ausencia de incidencias. Cumplir uno solo nunca basta.
- const reqs=make('ul','rm-reqs');reqs.setAttribute('aria-label',T('Requisitos para declarar estable la versión'));
+ // Release Monitor 5.0: indicadores compactos. Son los mismos requisitos de estabilidad (tiempo, verificaciones correctas, sin bloqueos) más las pruebas.
+ const kpis=make('ul','rm-kpis');kpis.setAttribute('aria-label',T('Requisitos para declarar estable la versión'));
  if(info){const timeDone=info.state==='stable'||(info.window_end&&Date.now()+(new Date(info.server_time).getTime()-rmServerRef(info))>=new Date(info.window_end).getTime());
-  const req=(ok,label,extra)=>{const li=make('li');li.dataset.ok=String(!!ok);li.append(icon(ok?'ok':'clock'),make('span',undefined,label));if(extra)li.append(extra);reqs.append(li);};
-  req(timeDone,info.observation_hours+' h de seguimiento');const dots=make('span','rm-dots');for(let n=0;n<info.min_passes;n++){const d=make('i');if(n<info.window_passes)d.dataset.done='true';dots.append(d);}
-  req(info.window_passes>=info.min_passes,info.window_passes+' de '+info.min_passes+' verificaciones correctas',dots);req(info.last_check&&info.clean&&info.state!=='attention','Sin incidencias que lo impidan');dialog.append(reqs);}
- // Datos de seguimiento.
+  const blocks=info.tests.filter(t=>!t.ok).length;
+  const kpi=(key,ok,glyph,label,value,extra)=>{const li=make('li');li.dataset.kpi=key;li.dataset.ok=String(!!ok);const top=make('span','rm-kpi-top');top.append(icon(glyph),make('small',undefined,label));li.append(top,make('strong',undefined,value));if(extra)li.append(extra);kpis.append(li);};
+  kpi('time',timeDone,timeDone?'ok':'clock','Seguimiento',info.observation_hours+' h');
+  const dots=make('span','rm-dots');for(let n=0;n<info.min_passes;n++){const d=make('i');if(n<info.window_passes)d.dataset.done='true';dots.append(d);}
+  kpi('passes',info.window_passes>=info.min_passes,'shield','Verificaciones',Math.min(info.window_passes,info.min_passes)+'/'+info.min_passes,dots);
+  kpi('tests',info.last_check&&info.passed===info.total,'list','Pruebas',info.last_check?info.passed+'/'+info.total:'—');
+  kpi('blocks',info.last_check&&!blocks&&info.state!=='attention',blocks?'warn':'ok','Bloqueos',info.last_check?String(blocks):'—');
+  dialog.append(kpis);}
  const facts=make('dl','rm-facts'),fact=(key,label,value,cls)=>{const row=make('div',cls);row.append(icon(key),make('dt',undefined,label),make('dd',undefined,value));facts.append(row);return row;};
  if(info){fact('cal','Publicación',info.date?stabilityWhen(info.date.length>10?info.date:String(info.date).slice(0,10)+'T12:00:00-05:00'):'—');fact('ok','Última verificación',stabilityWhen(info.last_check));
-  fact('next','Próxima programada',stabilityWhen(info.next_scheduled));fact('sync','Última sincronización','—','rm-sync');fact('shield','Pruebas superadas',info.last_check?info.passed+' de '+info.total:'Sin resultados');
-  fact('history','Verificaciones de la versión',info.checks_run+' · '+info.checks_passed+' correctas');dialog.append(facts);}
+  fact('next','Próxima programada',stabilityWhen(info.next_scheduled));dialog.append(facts);}
  if(detail&&detail.cron_missed)dialog.append(make('p','rm-alert','No se reciben las verificaciones programadas desde '+stabilityWhen(detail.last_cron)+'. Revisa las tareas programadas del servidor.'));
  // Acciones: verificar ahora (protegido contra ejecuciones duplicadas) y copiar el informe técnico.
  const actions=make('div','rm-actions');
@@ -3857,7 +3862,12 @@ function rmPaint(dialog){const info=stabilityInfo,detail=rmIsAdmin()&&rmDetail&&
   const copy=make('button','rm-btn');copy.type='button';copy.append(icon('copy'),make('span',undefined,'Copiar informe técnico'));copy.disabled=!detail;copy.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(detail.report);toast('Informe técnico copiado.','success');}catch{toast('No se pudo copiar el informe.','error');}});actions.append(copy);}
  if(actions.childElementCount)dialog.append(actions);
  if(dialog._progress)dialog.append(dialog._progress);
- const block=(key,label,count,build)=>{const box=make('details','rm-block');box.dataset.key=key;box.open=opened.has(key);const sum=make('summary');sum.append(make('span',undefined,label));if(count!==undefined)sum.append(make('b','rm-count-badge',String(count)));box.append(sum);build(box);dialog.append(box);};
+ const block=(key,label,count,build,start)=>{const box=make('details','rm-block');box.dataset.key=key;dialog._auto=dialog._auto||new Set();box.open=opened.has(key)||(!!start&&!dialog._auto.has(key));if(start)dialog._auto.add(key);const sum=make('summary');sum.append(make('span',undefined,label));if(count!==undefined)sum.append(make('b','rm-count-badge',String(count)));box.append(sum);build(box);dialog.append(box);};
+ // Release Monitor 5.0: diagnóstico de ADI con gravedad, explicación y posible solución en lenguaje sencillo (reglas del servidor, solo administración).
+ if(detail?.diagnosis){const list=detail.diagnosis;block('adi','Diagnóstico de ADI',list.length,box=>{box.dataset.adi='true';
+   if(!list.length){box.append(make('p','rm-empty',info?.last_check?'ADI no detecta problemas en la última verificación.':'Sin resultados todavía.'));return;}
+   const ul=make('ul','rm-diag');for(const d of list){const li=make('li');li.dataset.level=d.level;const top=make('div','rm-diag-top');top.append(icon(d.level==='Crítica'?'err':d.level==='Baja'?'skip':'warn'),make('strong',undefined,d.component),make('span','rm-sev',d.level));
+    li.append(top,make('p',undefined,d.explanation),make('p','rm-action','Posible solución: '+d.solution),make('small','rm-check-meta',d.impact));ul.append(li);}box.append(ul);},list.some(d=>d.level!=='Baja'));}
  if(info&&info.tests.length){const tests=detail?detail.detail_tests:info.tests;
   block('tests','Resultados del diagnóstico',info.passed+'/'+info.total,box=>{const grid=make('ul','rm-checks');for(const t of tests){const li=make('li'),st=t.status||(t.ok?'ok':'error');li.dataset.status=st;
    const top=make('div','rm-check-top');top.append(icon(st==='ok'?'ok':st==='error'?'err':st==='warning'?'warn':'skip'),make('strong',undefined,t.name));if(t.ms!=null)top.append(make('small','rm-ms',(t.ms>=1000?(t.ms/1000).toFixed(1).replace('.',','):t.ms)+(t.ms>=1000?' s':' ms')));li.append(top);
@@ -3918,10 +3928,10 @@ function rmPaint(dialog){const info=stabilityInfo,detail=rmIsAdmin()&&rmDetail&&
  block('updates','Estado de actualizaciones',undefined,box=>{if(detail?.runs?.length){const list=make('ul','rm-runs');for(const r of detail.runs){const li=make('li');li.dataset.ok=String(!r.critical.length);li.append(make('strong',undefined,stabilityWhen(r.at)),make('span',undefined,'v'+r.version+' · '+r.source+(r.by?' ('+r.by+')':'')+' · '+r.passed+'/'+r.total));list.append(li);}box.append(list);}
   if(window.openReleasePanel){const open=make('button','rm-btn');open.type='button';open.append(icon('layers'),make('span',undefined,'Ver actualizaciones publicadas'));open.addEventListener('click',()=>{dialog.close();setTimeout(()=>window.openReleasePanel(),0);});box.append(open);}
   else if(!detail)box.append(make('p','rm-empty','Inicia sesión como administración para ver el historial de ejecuciones.'));});
- dialog.append(make('p','rm-rule','Estable exige '+(info?.min_passes||3)+' verificaciones correctas, '+(info?.observation_hours||24)+' h de seguimiento y ninguna incidencia que lo impida; el fin del temporizador por sí solo no basta. El servidor verifica a las 01:00, 09:00 y 17:00 (hora de Ecuador) aunque nadie tenga el sistema abierto. Las pruebas solo leen información.'));
+ block('rules','Reglas de estabilidad',undefined,box=>box.append(make('p','rm-rule','Estable exige '+(info?.min_passes||3)+' verificaciones correctas, '+(info?.observation_hours||24)+' h de seguimiento y ninguna incidencia que lo impida; el fin del temporizador por sí solo no basta. El servidor verifica a las 01:00, 09:00 y 17:00 (hora de Ecuador) aunque nadie tenga el sistema abierto. Las pruebas solo leen información.')));
  dialog._els={count,countLabel,fill,pct,bar,from,to};rmTick(dialog);}
 function rmServerRef(info){return info&&info._fetched?info._fetched:Date.now();}
-function rmTick(dialog){const info=stabilityInfo,els=dialog._els;if(!els)return;const sync=dialog.querySelector('.rm-sync dd');if(sync)sync.textContent=rmSync?T(rmAgo(Date.now()-rmSync)):'—';
+function rmTick(dialog){const info=stabilityInfo,els=dialog._els;if(!els)return;const sync=dialog.querySelector('.rm-sync-chip span');if(sync)sync.textContent=!info?T('Sin conexión'):rmSync?T('Sincronizado · '+rmAgo(Date.now()-rmSync)):T('Sincronizado');
  if(!info){els.count.textContent='--:--:--';els.countLabel.textContent=T('Sin conexión');els.fill.style.width='0%';els.pct.textContent='—';return;}
  const offset=info.server_time?new Date(info.server_time).getTime()-(info._fetched||Date.now()):0,now=Date.now()+offset,start=info.window_start?new Date(info.window_start).getTime():0,end=info.window_end?new Date(info.window_end).getTime():0;
  els.from.textContent=T(start?'Inicio · '+stabilityWhen(info.window_start):'Inicio · con la próxima verificación correcta');els.to.textContent=end?T('Fin · '+stabilityWhen(info.window_end)):'';

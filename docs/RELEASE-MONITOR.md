@@ -1,4 +1,4 @@
-# ADI Release Monitor 2.0
+# ADI Release Monitor Premium 5.0 · Enterprise Compact
 
 Ventana de estabilidad de la versión instalada de Órdenes Pro. Se abre desde el indicador de versión, en la barra superior o en la pantalla de acceso.
 
@@ -31,7 +31,7 @@ No dependen de que alguien tenga el navegador abierto.
 | Color | Estado |
 |---|---|
 | Verde | Versión estable |
-| Ámbar | En observación |
+| Amarillo | En observación |
 | Azul | Verificación en ejecución |
 | Naranja | Advertencia: en observación, pero la última verificación tuvo una prueba no crítica con fallos |
 | Rojo | Versión inestable (fallo crítico) |
@@ -92,3 +92,20 @@ Cada aviso usa una clave estable, así que no se duplica:
 - `release:cron-missed:<fecha>`: no llegan las verificaciones programadas (más de 18 h).
 
 Las incidencias relevantes las sigue avisando ADI AutoCare.
+
+
+## Premium 5.0 · Enterprise Compact
+
+Las reglas de estabilidad y los horarios del servidor no cambian.
+
+- **Ventana más compacta (1366 × 768):** el estado, el cronómetro digital, la barra de 24 h, los indicadores y los datos caben en unos 330 px; antes ocupaban unos 400 px. Tipografía de 13–14 px, bordes de 10 px e iconos de trazo tipo Lucide.
+- **Indicadores:** Seguimiento (24 h), Verificaciones (x/3 con puntos), Pruebas (superadas/total) y Bloqueos (comprobaciones fallidas en la última verificación). Reemplazan la lista de requisitos y las filas duplicadas «Pruebas superadas» y «Verificaciones de la versión».
+- **Sincronización automática:** indicador en la cabecera («Sincronizado · hace N s» o «Sin conexión»). Sustituye la fila «Última sincronización».
+- **Secciones desplegables:** resultados, laboratorio, cambios, incidencias, actualizaciones y, nueva, «Reglas de estabilidad».
+- **Cronómetro durante una verificación:** el período sigue corriendo y el servidor informa su fin (`window_end`). El cronómetro y la barra ya no se reinician a «--:--:--» y 0 % mientras se verifica.
+- **Diagnóstico de ADI** (solo administración, `diagnosis` en `GET /api/system/release-monitor` y en el informe copiable): por cada comprobación con problemas y cada incidencia abierta, indica la gravedad, qué pasa y una posible solución en lenguaje sencillo. Usa reglas fijas del servidor, sin IA externa ni costo. Si una incidencia de AutoCare nace de una comprobación (`check:<código>`), se une a esa prueba y no se repite.
+- **Campana de notificaciones:** dos avisos nuevos, con una clave por verificación, que desaparecen cuando una verificación posterior se supera:
+  - `release:failed:<versión>:<hora>`: verificación con fallos no críticos. Es una advertencia y suena con el tono de advertencia.
+  - `release:critical:<versión>:<hora>`: incidencia crítica. Tiene prioridad crítica y suena con el tono crítico.
+
+  Con `release:stable` (tono de actualización) y los anteriores, cada estado tiene su sonido.

@@ -17653,3 +17653,42 @@ button.ncx-live-btn[hidden]{display:none}
 .ani-settings .ani-sound>label{flex:1;min-width:0;padding:0;font-weight:500}
 .ani-settings .ani-sound>button.ani-link{flex:none;margin:0;min-height:0}
 .ani-settings .ani-volume>span{font-weight:600}
+
+/* ADI Release Monitor Premium 5.0 · Enterprise Compact (solo .rm-*): menos alto, indicadores, sincronización y diagnóstico de ADI. */
+.rm-dialog{width:min(640px,calc(100% - 24px));border-radius:12px;font-size:13px}
+.rm-dialog[data-tone=ambar]{--rm-c:#EAB308;--rm-bg:#EAB30814}
+.rm-head{gap:10px;padding:10px 16px}.rm-titles h2{font-size:15px}.rm-sub{margin-top:1px;font-size:12px}
+.rm-close{width:32px;height:32px;border-radius:10px}
+.rm-sync-chip{display:inline-flex;align-items:center;gap:6px;min-height:24px;padding:2px 9px;border:1px solid #22C55E44;border-radius:999px;background:#22C55E10;font-size:12px;color:#BBF7D0;white-space:nowrap}
+.rm-sync-chip i{width:7px;height:7px;border-radius:50%;background:#22C55E;box-shadow:0 0 0 3px #22C55E22}
+.rm-sync-chip[data-online=false]{border-color:#94A3B844;background:#94A3B810;color:#CBD5E1}.rm-sync-chip[data-online=false] i{background:#94A3B8;box-shadow:none}
+.rm-dialog>:not(.rm-head){margin-left:16px;margin-right:16px}
+.rm-hero{gap:10px;margin-top:10px;padding:9px 12px;border-radius:10px}
+.rm-state-icon{width:34px;height:34px;border-radius:10px}.rm-state-icon svg{width:18px;height:18px}
+.rm-state-text strong{font-size:14px}.rm-state-text span{font-size:12.5px;line-height:1.35}
+.rm-count{font-size:24px;letter-spacing:.06em;text-shadow:0 0 14px color-mix(in srgb,var(--rm-c) 45%,transparent)}
+.rm-bar-row{margin-top:8px}.rm-bar{height:6px}.rm-span{margin-top:4px;font-size:12px}
+.rm-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:10px;margin-bottom:0;padding:0;list-style:none}
+.rm-kpis li{display:grid;gap:2px;align-content:start;min-width:0;padding:7px 10px;border:1px solid #1e3254;border-radius:10px;background:#0b172b}
+.rm-kpi-top{display:flex;align-items:center;gap:6px;min-width:0;color:#8DA2C2}.rm-kpi-top small{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rm-kpis strong{font:700 16px/1.2 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#F1F5F9;font-variant-numeric:tabular-nums}
+.rm-kpis li[data-ok=true]{border-color:#22C55E4d}.rm-kpis li[data-ok=true] svg{color:#22C55E}.rm-kpis li[data-ok=false] svg{color:#EAB308}
+.rm-kpis li[data-kpi=blocks][data-ok=false]{border-color:#F9731666}.rm-kpis li[data-kpi=blocks][data-ok=false] svg{color:#F97316}
+.rm-kpis .rm-dots{grid-column:auto;margin-top:2px}
+.rm-facts{gap:8px;margin-top:8px}.rm-facts>div{padding:6px 10px;border-radius:10px}.rm-facts dt{font-size:12px}.rm-facts dd{font-size:13px}
+.rm-actions{margin-top:10px}.rm-btn{min-height:34px;padding:6px 12px;font-size:13px}
+.rm-block{margin-top:8px;border-radius:10px}.rm-block>summary{padding:8px 12px;font-size:13px}.rm-block>summary:focus-visible{border-radius:10px}
+.rm-dialog>.rm-block:last-child{margin-bottom:14px}
+.rm-block[data-adi=true]>summary{color:#DDD6FE}.rm-block[data-adi=true]>summary::before{border-color:#A78BFA}
+.rm-diag{display:grid;gap:6px;padding:0;list-style:none}
+.rm-diag li{display:grid;gap:3px;padding:8px 10px;border:1px solid #1e3254;border-left:3px solid #F97316;border-radius:10px;background:#0b172b;font-size:13px}
+.rm-diag li[data-level=Crítica]{border-left-color:#EF4444}.rm-diag li[data-level=Alta]{border-left-color:#F97316}.rm-diag li[data-level=Media]{border-left-color:#EAB308}.rm-diag li[data-level=Baja]{border-left-color:#64748B}
+.rm-diag p{margin:0;line-height:1.4;color:#CBD5E1;overflow-wrap:anywhere}.rm-diag .rm-action{color:#BFDBFE}
+.rm-diag-top{display:flex;align-items:center;gap:6px}.rm-diag-top strong{flex:1;min-width:0;font-size:13px}
+.rm-diag li[data-level=Crítica] .rm-diag-top svg{color:#EF4444}.rm-diag li:not([data-level=Crítica]) .rm-diag-top svg{color:#F59E0B}
+.rm-rule{margin:0 0 4px;font-size:12px}
+.rm-checks li,.rm-incidents li,.rm-versions li,.rm-runs li{border-radius:10px}
+.rm-checks li{transition:border-color .2s ease}
+@media (max-width:560px){.rm-dialog>:not(.rm-head){margin-left:12px;margin-right:12px}.rm-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.rm-facts{grid-template-columns:1fr}
+ .rm-head{flex-wrap:wrap}.rm-sync-chip{order:3;flex:1 1 100%;justify-content:flex-start;width:max-content;max-width:100%}.rm-count{font-size:22px}}
+@media (prefers-reduced-motion:reduce){.rm-checks li{transition:none}}
