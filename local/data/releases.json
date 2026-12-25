@@ -8,6 +8,26 @@
   },
   "releases": [
     {
+      "version": "1.30.27",
+      "date": "2026-12-25T12:42:11-05:00",
+      "type": "patch",
+      "status": "publicada",
+      "summary": "Agenda Premium 9.0 · Enterprise Compact",
+      "changes": {
+        "features": [],
+        "improvements": [
+          "Agenda Premium 9.0: franja superior compacta y dos columnas (tabla 70 % y panel lateral 30 %) que empiezan a la misma altura; Movimiento automático y configuración pasan al menú Opciones.",
+          "Tabla protagonista: encabezado fijo, filas de 56 px, iniciales, iconos de equipo, selección, menú contextual, paginación configurable y acciones Confirmar y WhatsApp (vista previa) según permisos; 6 filas a 1366x768 y 12 a 1920x1080.",
+          "Contadores solo en pestañas, iguales a las filas de la tabla (se retiró el Total de citas que excluía preventivos). Panel lateral: próxima cita o cita en curso, 6 horarios libres en 3 columnas, avisos de ADI sin duplicar y feriados compactos con panel lateral."
+        ],
+        "fixes": [],
+        "security": [],
+        "performance": []
+      },
+      "published_by": "Kike-os",
+      "authorized_by": "Kike-os"
+    },
+    {
       "version": "1.30.26",
       "date": "2026-12-25T10:58:55-05:00",
       "type": "patch",

@@ -4,6 +4,16 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.30.27 — 2026-12-25 12:42 (UTC-05:00)
+
+Agenda Premium 9.0 · Enterprise Compact
+
+### Mejoras realizadas
+
+- Agenda Premium 9.0: franja superior compacta y dos columnas (tabla 70 % y panel lateral 30 %) que empiezan a la misma altura; Movimiento automático y configuración pasan al menú Opciones.
+- Tabla protagonista: encabezado fijo, filas de 56 px, iniciales, iconos de equipo, selección, menú contextual, paginación configurable y acciones Confirmar y WhatsApp (vista previa) según permisos; 6 filas a 1366x768 y 12 a 1920x1080.
+- Contadores solo en pestañas, iguales a las filas de la tabla (se retiró el Total de citas que excluía preventivos). Panel lateral: próxima cita o cita en curso, 6 horarios libres en 3 columnas, avisos de ADI sin duplicar y feriados compactos con panel lateral.
+
 ## v1.30.26 — 2026-12-25 10:58 (UTC-05:00)
 
 Agenda de Citas Premium 8.0: portal público y Nueva cita renovados
