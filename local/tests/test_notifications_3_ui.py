@@ -297,12 +297,15 @@ class NotificationPanelTests(unittest.TestCase):
         self.start()
         page = self.page(1366)
         panel = page.locator('#ani-panel')
-        # Franja: está en el flujo (empuja el contenido, no lo tapa).
-        strip = page.locator('.ani-strip')
-        expect(strip).to_be_visible()
-        s = strip.bounding_box()
-        self.assertGreaterEqual(page.locator('.premium-header').bounding_box()['y'], s['y'] + s['height'] - 1)
-        strip.get_by_role('button', name='Ver notificaciones').click()
+        # Notification Center 6.0: la barra en vivo sustituye al resumen «Tienes N notificaciones» (sin duplicar) y está en el flujo,
+        # justo debajo de la cabecera: empuja el contenido, no lo tapa.
+        live = page.locator('.ncx-live')
+        expect(live).to_be_visible()
+        expect(page.locator('.ani-strip')).to_be_hidden()
+        s = live.bounding_box()
+        head = page.locator('.premium-header').bounding_box()
+        self.assertAlmostEqual(s['y'], head['y'] + head['height'], delta=1)
+        page.locator('#notify-toggle').click()
         expect(panel).to_be_visible()
         server = self.request('/api/notifications', cookie=self.cookie)['body']
         expect(panel.locator('.ani-pills')).to_contain_text('%d sin leer' % server['unread'])

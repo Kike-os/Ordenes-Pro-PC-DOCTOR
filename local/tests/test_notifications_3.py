@@ -148,7 +148,7 @@ class NotificationEngineTests(unittest.TestCase):
         save = lambda value: self.request('/api/notifications/prefs', {'prefs': value}, cookie=self.cookie, csrf=self.csrf)
         out = save(json.dumps({'sound': False, 'silent': True, 'pinned': True, 'collapsed': 'si', 'open': True, 'folded': ['orders', '<img>', 'x'], 'otro': '<script>'}))
         self.assertEqual(out['body']['prefs'], {'sound': False, 'silent': True, 'pinned': True, 'collapsed': False, 'open': True, 'folded': ['orders'],
-                                               'live_min': False, 'volume': 70, 'mute': []})   # 6.0: barra en vivo, volumen y sonidos silenciados
+                                               'live_min': False, 'desktop': False, 'volume': 70, 'mute': []})   # 6.0: barra en vivo, volumen y sonidos silenciados
         self.assertEqual(self.get()['prefs'], out['body']['prefs'])
         for bad in ('[]', '{', '1'):
             self.assertEqual(save(bad)['status'], 400)

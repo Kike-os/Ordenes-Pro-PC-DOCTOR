@@ -20,6 +20,7 @@ SNAPSHOT = re.compile(r':(?:\d{4}-\d{2}-\d{2})(?::\d+)?$')
 STAFF_ALERTS = {'alert:overdue', 'alert:waiting', 'alert:ready', 'alert:today', 'alert:requested', 'alert:quotes-waiting'}
 PREFS = {'sound': True, 'silent': False, 'pinned': False, 'collapsed': False, 'open': False}
 PREFS['live_min'] = False                       # Notification Center 6.0: barra en vivo minimizada
+PREFS['desktop'] = False                        # notificaciones de escritorio (además requiere el permiso del navegador)
 SOUNDS = ('info', 'payment', 'message', 'warning', 'critical', 'update')   # tipos de sonido que cada usuario puede silenciar
 
 

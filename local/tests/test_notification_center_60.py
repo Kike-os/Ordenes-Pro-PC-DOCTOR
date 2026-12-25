@@ -92,3 +92,151 @@ class SourcesTests(tap.Base):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+try:
+    from playwright.sync_api import sync_playwright, expect
+except ImportError:  # pragma: no cover
+    sync_playwright = None
+import os
+import re
+import test_agenda_pro_30 as ap
+
+
+@unittest.skipUnless(sync_playwright, 'Playwright no está instalado')
+class LiveBarTests(ap.AgendaNextTests):
+    test_next_appointment_countdown_and_highlight = test_states_in_progress_and_soon = test_empty_state_and_responsive = None
+    SHOTS = os.getenv('NOTIF_CAPTURE_DIR')
+
+    def page(self, browser, base, width=1366, height=768, context=None):
+        context = context or browser.new_context(viewport={'width': width, 'height': height})
+        name, value = self.cookie.split('=', 1)
+        context.add_cookies([{'name': name, 'value': value, 'url': base}])
+        page = context.new_page()
+        page.errors = []
+        page.on('pageerror', lambda e: page.errors.append(str(e)))
+        page.goto(base + '/#home')
+        expect(page.locator('.ncx-live')).to_be_visible(timeout=15000)
+        return context, page
+
+    def seed(self, n=4):
+        for i in range(n):
+            self.make(status='solicitada', hours=20 + i * 5, name='Cliente Ficticio %d' % i)
+
+    def test_live_bar_is_part_of_the_layout_and_rotates(self):
+        self.seed()
+        base = self.serve()
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch()
+            for width, height in ((1366, 768), (1920, 1080), (390, 844)):
+                with self.subTest(width=width):
+                    context, page = self.page(browser, base, width, height)
+                    geo = page.evaluate("""()=>{const l=document.querySelector('.ncx-live').getBoundingClientRect(),h=document.querySelector('#ani-col>header.command-bar').getBoundingClientRect(),
+                        next=document.querySelector('.ncx-live').nextElementSibling.getBoundingClientRect(),b=document.getElementById('notify-toggle').getBoundingClientRect();
+                        return {h:l.height,top:Math.round(l.top),headBottom:Math.round(h.bottom),nextTop:Math.round(next.top),bottom:Math.round(l.bottom),bell:[b.width,b.height],over:document.documentElement.scrollWidth>innerWidth}}""")
+                    self.assertTrue(32 <= geo['h'] <= 36, geo)
+                    self.assertEqual(geo['top'], geo['headBottom'])           # debajo de la cabecera, dentro del flujo
+                    self.assertGreaterEqual(geo['nextTop'], geo['bottom'])      # empuja el contenido: nada queda debajo
+                    self.assertEqual(geo['bell'], [36, 36])
+                    self.assertFalse(geo['over'])
+                    if self.SHOTS:
+                        page.screenshot(path=os.path.join(self.SHOTS, 'barra-%d.png' % width))
+                    self.assertEqual(page.errors, [])
+                    context.close()
+            context, page = self.page(browser, base)
+            count = page.locator('.ncx-live-count')
+            expect(count).to_have_text(re.compile(r'^1/\d+$'))
+            expect(count).to_have_text(re.compile(r'^2/\d+$'), timeout=8000)    # rota cada 5 s
+            page.locator('.ncx-live-track').hover()
+            held = count.inner_text()
+            page.wait_for_timeout(6000)
+            self.assertEqual(count.inner_text(), held)                          # pausada con el cursor encima
+            expect(page.locator('#notify-toggle')).to_have_attribute('data-tone', re.compile('critical|warning|info|normal|ok|adi'))
+            context.close()
+            browser.close()
+
+    def test_minimize_history_and_open(self):
+        self.seed()
+        base = self.serve()
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch()
+            context, page = self.page(browser, base)
+            live = page.locator('.ncx-live')
+            page.get_by_role('button', name='Minimizar la barra').click()
+            expect(live).to_have_attribute('data-min', 'true')
+            expect(live.locator('.ncx-live-mini')).to_contain_text('novedad')
+            page.wait_for_timeout(1200)                                          # se guarda en la cuenta
+            page.reload()
+            expect(page.locator('.ncx-live')).to_have_attribute('data-min', 'true', timeout=15000)
+            page.get_by_role('button', name='Expandir la barra de novedades').click()
+            expect(live).to_have_attribute('data-min', 'false')
+            page.get_by_role('button', name='Ver historial de notificaciones').click()
+            page.wait_for_function("()=>location.hash.startsWith('#notices?vista=notificaciones')")
+            expect(page.locator('.pc3-kpis')).to_be_hidden()
+            expect(page.locator('.activity-tab', has_text='Críticas')).to_be_visible()
+            page.evaluate("location.hash='home'")
+            item = page.locator('.ncx-live-item')
+            href_key = item.get_attribute('data-key')
+            item.click()
+            page.wait_for_function("()=>!location.hash.startsWith('#home')")
+            self.assertTrue(href_key)
+            self.assertEqual(page.errors, [])
+            context.close()
+            browser.close()
+
+    def test_archived_tab_restores(self):
+        self.seed(2)
+        base = self.serve()
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch()
+            context, page = self.page(browser, base)
+            page.evaluate("location.hash='notices?vista=notificaciones'")
+            row = page.locator('.activity-row').filter(has=page.locator('[aria-label^="Ocultar"]')).first
+            expect(row).to_be_visible(timeout=15000)
+            title = row.locator('.activity-open strong').inner_text()
+            row.locator('[aria-label^="Ocultar"]').click()
+            tab = page.locator('.activity-tab', has_text='Archivadas')
+            expect(tab.locator('b')).to_have_text('1')
+            tab.click()
+            archived = page.locator('.activity-row', has_text=title)
+            expect(archived).to_be_visible()
+            archived.get_by_role('button', name=re.compile('^Volver a mostrar')).click()
+            expect(page.locator('.activity-row', has_text=title)).to_have_count(0)
+            page.locator('.activity-tab', has_text='Todas').click()
+            expect(page.locator('.activity-row', has_text=title)).to_be_visible()
+            self.assertEqual(page.errors, [])
+            context.close()
+            browser.close()
+
+    def test_tabs_sync_reconnect_and_no_duplicates(self):
+        self.seed(3)
+        base = self.serve()
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch()
+            context, a = self.page(browser, base)
+            _, b = self.page(browser, base, context=context)
+            calls = []
+            b.on('request', lambda r: calls.append(r.url) if r.url.endswith('/api/notifications') else None)
+            badge_b = b.locator('#notify-badge')
+            expect(badge_b).to_be_visible()
+            before = badge_b.inner_text()
+            a.locator('#notify-toggle').click()
+            a.get_by_role('button', name=re.compile('Marcar todas como leídas')).click()
+            expect(badge_b).to_be_hidden(timeout=8000)                         # la otra pestaña se entera sin esperar su turno
+            self.assertNotEqual(before, '')
+            # Reconexión: sin servidor la barra lo indica y al volver se recupera sola.
+            a.route('**/api/notifications', lambda route: route.abort())
+            a.evaluate("window.dispatchEvent(new Event('offline'))")
+            expect(a.locator('.ncx-live, .ncx-live[hidden]').first).to_have_attribute('data-online', 'false', timeout=8000)
+            a.unroute('**/api/notifications')
+            a.evaluate("window.dispatchEvent(new Event('online'))")
+            expect(a.locator('.ncx-live').first).to_have_attribute('data-online', 'true', timeout=10000)
+            # Una cita nueva aparece una sola vez en la barra y no se repite en la franja superior.
+            self.make(status='solicitada', hours=60, name='Cliente Nuevo Ficticio')
+            a.evaluate("document.dispatchEvent(new CustomEvent('notices:changed'))")
+            expect(a.locator('.ncx-live')).to_be_visible(timeout=10000)
+            self.assertEqual(a.locator('.ani-strip:not([hidden])').count(), 0)
+            self.assertEqual([s for s in self.sent if '/messages' in str(s)], [])
+            self.assertEqual(a.errors + b.errors, [])
+            context.close()
+            browser.close()

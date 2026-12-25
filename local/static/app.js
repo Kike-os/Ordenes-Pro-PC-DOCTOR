@@ -326,23 +326,32 @@ function initNotifications(){
  const remember=()=>{try{localStorage.setItem(prefsKey,JSON.stringify(prefs));}catch{}clearTimeout(saving);saving=setTimeout(()=>{api('/api/notifications/prefs',{prefs:JSON.stringify(prefs)}).catch(()=>{});},700);};
  const roomy=()=>innerWidth-ANI.width>=ANI.room;
  // ---- Sonidos por prioridad: breves, generados en el navegador, tras una interacción y sin repetirse entre pestañas ni al recargar.
- const TONES={critica:[[880,0],[698.46,.16],[880,.32]],alta:[[880,0],[1174.66,.14]],media:[[1046.5,0]],baja:[[783.99,0]]};
- function chime(level='alta',test=false){if(!test&&(!prefs.sound||prefs.silent))return false;if(navigator.userActivation&&!navigator.userActivation.hasBeenActive)return false;
+ // Notification Center Premium 6.0 · Sonidos por tipo (breves y discretos, generados en el navegador): volumen y tipos silenciados por usuario.
+ const TONES={critical:[[880,0],[698.46,.16],[880,.32]],warning:[[880,0],[1174.66,.14]],info:[[1046.5,0]],payment:[[783.99,0],[1046.5,.1],[1318.5,.2]],message:[[1174.66,0],[1567.98,.09]],update:[[659.25,0],[880,.12]],
+  alta:[[880,0],[1174.66,.14]],media:[[1046.5,0]],baja:[[783.99,0]],critica:[[880,0],[698.46,.16],[880,.32]]};
+ const SOUND_TYPES=[['info','Información'],['payment','Pago confirmado'],['message','Mensaje recibido'],['warning','Advertencia'],['critical','Alerta crítica'],['update','Actualización del sistema']];
+ const soundOf=item=>item.priority==='critica'?'critical':['payments','cash'].includes(aniCat(item))||/payment|pago/.test(item.key)?'payment':['whatsapp','chat','mail'].includes(aniCat(item))?'message':aniCat(item)==='updates'?'update':(item.priority==='alta'||item.kind==='warning')?'warning':'info';
+ const SOUND_RANK={critical:0,warning:1,payment:2,message:3,update:4,info:5};
+ function chime(level='info',test=false){if(!test&&(!prefs.sound||prefs.silent||(prefs.mute||[]).includes(level)))return false;if(!test&&(!prefs.sound||prefs.silent))return false;if(navigator.userActivation&&!navigator.userActivation.hasBeenActive)return false;
   if(!test){const now=Date.now();let last=0;try{last=Number(localStorage.getItem('ordenes-pro:avisos:ultimo-sonido'))||0;}catch{}if(now-last<6000)return false;try{localStorage.setItem('ordenes-pro:avisos:ultimo-sonido',String(now));}catch{}}
-  try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();if(audio.state==='suspended')audio.resume();const now=audio.currentTime,volume=level==='baja'?.045:.08;for(const[frequency,at]of TONES[level]||TONES.alta){const o=audio.createOscillator(),g=audio.createGain();o.type='sine';o.frequency.value=frequency;g.gain.setValueAtTime(.0001,now+at);g.gain.linearRampToValueAtTime(volume,now+at+.02);g.gain.exponentialRampToValueAtTime(.0001,now+at+.36);o.connect(g);g.connect(audio.destination);o.start(now+at);o.stop(now+at+.4);}return true;}catch{return false;}}
+  try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();if(audio.state==='suspended')audio.resume();const gain=Math.max(0,Math.min(100,prefs.volume??70))/100,now=audio.currentTime,volume=(level==='baja'||level==='info'?.06:.11)*gain;if(volume<=0)return false;for(const[frequency,at]of TONES[level]||TONES.info){const o=audio.createOscillator(),g=audio.createGain();o.type='sine';o.frequency.value=frequency;g.gain.setValueAtTime(.0001,now+at);g.gain.linearRampToValueAtTime(volume,now+at+.02);g.gain.exponentialRampToValueAtTime(.0001,now+at+.36);o.connect(g);g.connect(audio.destination);o.start(now+at);o.stop(now+at+.4);}return true;}catch{return false;}}
  function ring(){toggle.classList.remove('notify-ring');void toggle.offsetWidth;toggle.classList.add('notify-ring');}
  // ---- Estructura del panel: encabezado, cuerpo con desplazamiento propio y pie ----
  const head=el('header',undefined,'ani-head'),mark=el('span',undefined,'ani-mark'),titles=el('div',undefined,'ani-titles'),title=el('strong','Notificaciones'),pills=el('small',undefined,'ani-pills'),tools=el('div',undefined,'ani-tools'),settings=el('section',undefined,'ani-settings'),body=el('div',undefined,'ani-body'),foot=el('footer',undefined,'ani-foot'),rail=el('button',undefined,'ani-rail');
  title.id='ani-title';title.tabIndex=-1;mark.append(systemIcon(ANI_ICON.bell));titles.append(title,pills);settings.hidden=true;settings.id='ani-settings';settings.setAttribute('aria-label','Configuración de notificaciones');
  const tool=(icon,label,run)=>{const b=button('',run,'ani-tool');b.append(systemIcon(icon));b.setAttribute('aria-label',label);b.title=label;tools.append(b);return b;};
- const soundTool=button('',()=>{prefs.sound=!prefs.sound;remember();paintTools();if(prefs.sound&&!prefs.silent)chime('alta',true);},'ani-tool'),pinTool=tool(ANI_ICON.pin,'Fijar el panel',()=>{prefs.pinned=!prefs.pinned;remember();paintTools();});tools.prepend(soundTool);
+ const soundTool=button('',()=>{prefs.sound=!prefs.sound;remember();paintTools();if(prefs.sound&&!prefs.silent)chime('warning',true);},'ani-tool'),pinTool=tool(ANI_ICON.pin,'Fijar el panel',()=>{prefs.pinned=!prefs.pinned;remember();paintTools();});tools.prepend(soundTool);
  tool(ANI_ICON.fold,'Contraer el panel',()=>{prefs.collapsed=true;remember();layout();rail.focus();});
  const gear=tool(ANI_ICON.gear,'Configuración de notificaciones',()=>{settings.hidden=!settings.hidden;gear.setAttribute('aria-expanded',String(!settings.hidden));if(!settings.hidden)settings.querySelector('input')?.focus();});gear.setAttribute('aria-expanded','false');gear.setAttribute('aria-controls','ani-settings');
  tool(ANI_ICON.close,'Cerrar el panel',()=>setOpen(false,true));
  head.append(mark,titles,tools);
  const option=(key,label,help)=>{const l=el('label',undefined,'ani-option'),i=el('input'),t=el('span');i.type='checkbox';asSwitch(i);i.checked=!!prefs[key];t.append(el('b',label),el('small',help));l.append(i,t);i.addEventListener('change',()=>{prefs[key]=i.checked;remember();paintTools();});settings.append(l);return i;};
- const optSound=option('sound','Sonido','Tono breve según la prioridad del aviso.'),optSilent=option('silent','Modo silencioso','Sin sonido ni franja de aviso; los contadores siguen.'),optPin=option('pinned','Panel fijo','Permanece abierto al navegar y al volver a entrar.');
- {const row=el('div',undefined,'ani-tests');row.append(el('small','Probar:'));for(const[k,label]of Object.entries(ANI_PRIORITY))row.append(button(label,()=>chime(k,true),'ani-link'));settings.append(row);}
+ const optSound=option('sound','Sonido','Tono breve y discreto según el tipo de aviso.'),optSilent=option('silent','Modo silencioso','Sin sonido ni franja de aviso; los contadores siguen.'),optPin=option('pinned','Panel fijo','Permanece abierto al navegar y al volver a entrar.'),optDesk=option('desktop','Notificaciones de escritorio','Avisos del sistema cuando la pestaña no está activa. Requiere tu permiso en el navegador.');
+ optDesk.addEventListener('change',async()=>{if(!optDesk.checked)return;if(!('Notification' in window)){optDesk.checked=prefs.desktop=false;remember();toast('Este navegador no admite notificaciones de escritorio.','error');return;}let ok=Notification.permission==='granted';if(!ok&&Notification.permission!=='denied')ok=(await Notification.requestPermission())==='granted';if(!ok){optDesk.checked=prefs.desktop=false;remember();toast('El navegador no autorizó las notificaciones de escritorio.','error');}});
+ {const vol=el('label',undefined,'ani-volume'),range=el('input'),out=el('output');range.type='range';range.min='0';range.max='100';range.step='5';range.value=String(prefs.volume??70);range.setAttribute('aria-label','Volumen de los sonidos');out.textContent=range.value+' %';
+  range.addEventListener('input',()=>{out.textContent=range.value+' %';});range.addEventListener('change',()=>{prefs.volume=Number(range.value);remember();chime('info',true);});vol.append(el('span','Volumen'),range,out);settings.append(vol);
+  const types=el('fieldset',undefined,'ani-sounds');types.append(el('legend','Sonidos por tipo'));for(const[k,label]of SOUND_TYPES){const row=el('div',undefined,'ani-sound'),l=el('label'),i=el('input');i.type='checkbox';i.checked=!(prefs.mute||[]).includes(k);i.setAttribute('aria-label','Sonido de '+label.toLowerCase());
+   i.addEventListener('change',()=>{const set=new Set(prefs.mute||[]);if(i.checked)set.delete(k);else set.add(k);prefs.mute=[...set];remember();});l.append(i,el('span',label));const play=button('',()=>chime(k,true),'ani-link');play.append(systemIcon('M6 4l14 8-14 8z'));play.setAttribute('aria-label','Probar sonido: '+label);play.title='Probar';row.append(l,play);types.append(row);}settings.append(types);}
  const readAll=button('',()=>markRead(null),'ani-foot-btn'),history=el('a',undefined,'ani-foot-btn ani-primary');readAll.append(systemIcon(NCP_ICONS.checks),el('span','Marcar todas como leídas'));history.href=ANI.page;history.append(systemIcon(NCP_ICONS.history),el('span','Ver historial'));history.addEventListener('click',()=>{if(!prefs.pinned)setOpen(false);});foot.append(readAll,history);
  rail.type='button';rail.addEventListener('click',()=>{prefs.collapsed=false;remember();layout();title.focus({preventScroll:true});});
  panel.append(rail,head,settings,body,foot);
@@ -378,7 +387,7 @@ function initNotifications(){
    body.append(box);}
   body.scrollTop=top;if(focused)body.querySelector('.ani-card[data-key="'+CSS.escape(focused)+'"]')?.focus({preventScroll:true});}
  function openItem(item,family=[item]){const keys=family.filter(x=>!x.read).map(x=>x.key);if(keys.length)markRead(keys);if(!prefs.pinned)setOpen(false);location.hash=item.href.slice(1);}
- async function markRead(keys){try{const out=await api('/api/notifications/read',keys?{keys:keys.join(',')}:{all:true});state={...state,...out};paint();}catch(error){toast(error.message,'error');}}
+ async function markRead(keys){try{const out=await api('/api/notifications/read',keys?{keys:keys.join(',')}:{all:true});state={...state,...out};paint();share({type:'changed'});}catch(error){toast(error.message,'error');}}
  // ---- Franja de novedades: dentro del flujo de la página (empuja el contenido, no lo tapa). Una a la vez. ----
  const strip=el('div',undefined,'ani-strip'),queue=[];strip.hidden=true;strip.setAttribute('role','status');$('ani-col').prepend(strip);let stripTimer=0;
  // ---- Notification Center Premium 6.0 · Barra en vivo: forma parte de la distribución (debajo de la cabecera, empuja el contenido y nunca lo
@@ -412,9 +421,19 @@ function initNotifications(){
  function announce(entry){if(prefs.silent&&!entry.force)return;if(shell.dataset.panel==='open'&&!entry.force)return;if(queue.some(e=>e.id===entry.id)||strip.dataset.id===entry.id)return;queue.push(entry);if(strip.hidden)nextStrip();}
  function nextStrip(){clearTimeout(stripTimer);const e=queue.shift();if(!e){strip.hidden=true;strip.replaceChildren();delete strip.dataset.id;return;}
   strip.dataset.id=e.id;strip.dataset.kind=e.kind||'info';const text=el('p'),go=button(e.action,()=>{nextStrip();e.run();},'ani-strip-go'),x=button('',()=>nextStrip(),'ani-tool');text.append(el('strong',e.title));if(e.text)text.append(document.createTextNode(' '+e.text));x.setAttribute('aria-label','Descartar aviso');x.append(systemIcon(ANI_ICON.close));strip.replaceChildren(systemIcon(ANI_ICON.bell),text,go,x);strip.hidden=false;document.dispatchEvent(new CustomEvent('ordenes:notice',{detail:{kind:e.kind||'info'}}));if(!e.keep)stripTimer=setTimeout(nextStrip,9000);}
- async function load(){
-  if(document.hidden&&!mailPrefs().desktop)return;
-  try{const data=await api('/api/notifications');const fresh=known===null?[]:data.items.filter(item=>!item.read&&!known.has(item.key));state=data;liveOnline=true;paintLive();
+ // ---- Notification Center Premium 6.0 · Tiempo real: consulta liviana con reintentos y un canal entre pestañas del mismo usuario. La pestaña que
+ // consulta comparte el resultado: las demás lo aplican sin repetir la consulta, el sonido ni el aviso (sin duplicados). Tras una desconexión,
+ // la siguiente consulta trae todo lo pendiente desde el servidor (fuente única) y las novedades se anuncian una sola vez.
+ const POLL=30000,chan='BroadcastChannel' in window?new BroadcastChannel('ordenes-pro:avisos:'+currentUser.username):null;let lastFetch=0,failures=0,fetching=false;
+ const share=msg=>{try{chan?.postMessage(msg);}catch{}};
+ chan?.addEventListener('message',event=>{const m=event.data||{};if(m.type==='state'&&m.data){lastFetch=Date.now();failures=0;absorb(m.data);}else if(m.type==='changed')load(true);});
+ function absorb(data){state=data;liveOnline=true;known=new Set([...(known||[]),...data.items.map(item=>item.key)]);paint();}
+ function due(){return failures?Math.min(60000,5000*2**(failures-1)):POLL;}
+ setInterval(()=>{const wait=document.hidden?(prefs.desktop?60000:Infinity):due();if(Date.now()-lastFetch>=wait)load();},5000);
+ addEventListener('online',()=>{failures=0;load(true);});addEventListener('offline',()=>{liveOnline=false;paintLive(true);});
+ async function load(force=false){
+  if(document.hidden&&!mailPrefs().desktop&&!prefs.desktop)return;if(fetching)return;if(!force&&Date.now()-lastFetch<3000)return;fetching=true;lastFetch=Date.now();
+  try{const data=await api('/api/notifications');failures=0;share({type:'state',data});const fresh=known===null?[]:data.items.filter(item=>!item.read&&!known.has(item.key));state=data;liveOnline=true;paintLive();
    // ADI 7.0: las notificaciones nuevas (las mismas que ya llegan aquí, sin otra consulta) se comparten con la robot del botón flotante.
    if(fresh.length)document.dispatchEvent(new CustomEvent('ordenes:adi-event',{detail:{items:fresh.map(item=>({key:item.key,kind:item.kind,icon:item.icon}))}}));
    // Preferencias de la cuenta: al entrar en otro equipo se aplican las guardadas en el servidor.
@@ -436,18 +455,21 @@ function initNotifications(){
    if(mails.length){const mp=mailPrefs();if(mp.popups&&!mp.mute)for(const item of mails.slice(0,3))announce({id:item.key,title:item.title+'.',text:item.detail||'(sin asunto)',action:'Abrir correo',run:visit(item)});if(!prefs.silent)mailSound('received');
     if(mp.desktop&&!mp.mute&&!document.hasFocus()&&window.Notification?.permission==='granted')try{new Notification('PC-DOCTOR Mail Pro',{body:mails.length===1?'Tienes un correo nuevo.':'Tienes '+mails.length+' correos nuevos.',tag:'pcdoctor-mail'});}catch{}
     document.dispatchEvent(new CustomEvent('mail:new'));}
-   if(loud.length){chime(loud.map(i=>i.priority||'baja').sort((a,b)=>ANI_RANK[a]-ANI_RANK[b])[0]);}if(fresh.some(item=>!item.quiet)){ring();badge.classList.remove('nc-pulse');void badge.offsetWidth;badge.classList.add('nc-pulse');}
+   // Escritorio (con permiso): solo si la pestaña no está activa; la etiqueta evita repetir el mismo aviso.
+   if(loud.length&&prefs.desktop&&!document.hasFocus()&&window.Notification?.permission==='granted')for(const item of loud.slice(0,3))try{const n=new Notification('Órdenes Pro · '+(ANI_CATS[aniCat(item)]?.[0]||'Aviso'),{body:item.title+(item.detail?'\n'+item.detail:''),tag:'ordenes-pro:'+item.key,icon:'/static/favicon-48.png'});n.onclick=()=>{focus();openItem(item);n.close();};}catch{}
+   if(loud.length){chime(loud.map(soundOf).sort((a,b)=>SOUND_RANK[a]-SOUND_RANK[b])[0]);}if(fresh.some(item=>!item.quiet)){ring();badge.classList.remove('nc-pulse');void badge.offsetWidth;badge.classList.add('nc-pulse');}
    known=new Set([...(known||[]),...data.items.map(item=>item.key)]);paint();
-  }catch{liveOnline=false;paintLive(true);if(!state.items.length&&!panel.hidden&&!body.childElementCount)body.replaceChildren(el('p','No se pudieron cargar las notificaciones.','ani-empty'));}
+  }catch{failures++;liveOnline=false;paintLive(true);if(!state.items.length&&!panel.hidden&&!body.childElementCount)body.replaceChildren(el('p','No se pudieron cargar las notificaciones.','ani-empty'));}
+  finally{fetching=false;}
  }
  // La novedad de versión se considera vista al abrir «Sistema y actualizaciones».
  function versionSeen(){if(routeState().name!=='system')return;const item=state.items.find(entry=>entry.key.startsWith('version:')&&!entry.read);if(item)markRead([item.key]);}
  toggle.addEventListener('click',()=>{const shown=!panel.hidden;if(shown&&prefs.collapsed){prefs.collapsed=false;remember();layout();title.focus({preventScroll:true});}else setOpen(!shown);});
  panel.addEventListener('keydown',event=>{if(event.key!=='Escape')return;event.preventDefault();event.stopPropagation();if(!settings.hidden){settings.hidden=true;gear.setAttribute('aria-expanded','false');gear.focus();}else setOpen(false,true);});
- document.addEventListener('notices:changed',()=>load());addEventListener('hashchange',versionSeen);
+ document.addEventListener('notices:changed',()=>{load(true);share({type:'changed'});});addEventListener('hashchange',versionSeen);
  let resizing=0;addEventListener('resize',()=>{cancelAnimationFrame(resizing);resizing=requestAnimationFrame(layout);});
- document.addEventListener('visibilitychange',()=>{if(!document.hidden)load();});
- if(!prefs.pinned)prefs.open=false;paintTools();counters();layout();load().then(versionSeen);setInterval(load,45000);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-lastFetch>=10000)load(true);});
+ if(!prefs.pinned)prefs.open=false;paintTools();counters();layout();load(true).then(versionSeen);
 }
 // Categorías del Centro de Notificaciones y agrupación de eventos reales (no se fusionan ni se borran: solo se presentan juntos).
 const noticeCategories={licenses:{label:'Licencias',icon:'M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z M16.5 7.5h.01',one:'aviso de licencias',many:'avisos de licencias'},appointments:{label:'Citas',icon:'M8 2v4 M16 2v4 M3 10h18 M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z',one:'aviso de citas',many:'avisos de citas'},mail:{label:'Correos electrónicos',icon:'M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z M22 7l-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7',one:'correo',many:'correos'},chat:{label:'Conversaciones y asesores',icon:'M14 9a2 2 0 0 1-2 2H6l-4 4V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2z M18 9h2a2 2 0 0 1 2 2v11l-4-4h-6a2 2 0 0 1-2-2v-1',one:'conversación',many:'conversaciones'},orders:{label:'Órdenes de Reparación',icon:'M15 2H9a1 1 0 0 0-1 1v2a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V3a1 1 0 0 0-1-1z M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2 M12 11h4 M12 16h4 M8 11h.01 M8 16h.01',one:'aviso de órdenes',many:'avisos de órdenes'},system:{label:'Actualizaciones del sistema',icon:'M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8 M21 3v5h-5 M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16 M8 16H3v5',one:'aviso del sistema',many:'avisos del sistema'},alerts:{label:'Alertas importantes',icon:'M21.73 18l-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3 M12 9v4 M12 17h.01',one:'alerta',many:'alertas'}};
