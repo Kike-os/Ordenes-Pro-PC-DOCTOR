@@ -17067,3 +17067,42 @@ body #adi-widget.adi-v2.adi-center[data-side=true] :is(#adi-messages,#adi-quick,
 @keyframes agenda-next-pulse{50%{box-shadow:0 0 0 4px #54cda433}}
 @media (max-width:900px){.agenda-pro .agenda-next{grid-template-columns:auto minmax(0,1fr)}.agenda-pro .agenda-next-count{grid-column:1/-1;justify-self:start}.agenda-pro .agenda-next-actions{grid-column:1/-1}}
 @media (max-width:480px){.agenda-pro .agenda-next{padding:10px;gap:10px}.agenda-pro .agenda-next-icon{width:36px;height:36px}.agenda-pro .agenda-next-actions button{flex:1 1 0;justify-content:center}}
+/* Agenda Pro 3.0 · F2: horarios libres y feriados en panel compacto */
+.agenda-pro .agenda-tools{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:12px;align-items:start;margin:0 0 12px}
+.agenda-pro .agenda-tools>.agenda-holidays[hidden]{display:none}
+.agenda-pro .agenda-tools:has(>.agenda-holidays[hidden]){grid-template-columns:minmax(0,1fr)}
+.agenda-pro .agenda-free,.agenda-pro .agenda-tools>.agenda-holidays{margin:0;padding:12px 14px;border:1px solid #223a5c;border-radius:14px;background:#0c1730;min-width:0}
+.agenda-pro .agenda-free{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 12px;align-items:center}
+.agenda-pro .agenda-free-head{display:flex;align-items:center;gap:10px;min-width:0}
+.agenda-pro .agenda-free-icon{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:10px;background:#54cda41f;color:#8ff0c9}.agenda-pro .agenda-free-icon svg{width:18px;height:18px}
+.agenda-pro .agenda-free-head h3{margin:0;font-size:14.5px;color:#fff}.agenda-pro .agenda-free-head p{margin:1px 0 0;font-size:12px;color:#93a7c6}
+.agenda-pro .agenda-free-tabs{display:inline-flex;gap:4px;padding:3px;border:1px solid #223a5c;border-radius:10px;background:#0a1322}
+.agenda-pro .agenda-free-tab{min-height:30px;height:30px;padding:0 12px;border:0;border-radius:8px;background:transparent;color:#a9bcd8;font-size:12.5px}
+.agenda-pro .agenda-free-tab[aria-pressed=true]{background:#1e4b8f;color:#fff}
+.agenda-pro .agenda-free-service{grid-column:1/-1;width:100%;min-width:0;margin:0}
+.agenda-pro .agenda-free-list{grid-column:1/-1;display:grid;gap:8px;min-width:0}
+.agenda-pro .agenda-free-note,.agenda-pro .agenda-free-count{margin:0;color:#93a7c6;font-size:12.5px}
+.agenda-pro .agenda-free-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:6px}
+.agenda-pro .agenda-free-slot{min-height:36px;height:36px;padding:0 6px;border:1px solid #2f6fd0;border-radius:10px;background:#0e2242;color:#dbe8fb;font-size:13px;font-variant-numeric:tabular-nums}
+.agenda-pro .agenda-free-slot[hidden]{display:none}
+.agenda-pro .agenda-free-slot:hover,.agenda-pro .agenda-free-slot:focus-visible{border-color:#54cda4;background:#103a33;color:#fff}
+.agenda-pro .agenda-free-more{justify-self:start}
+.agenda-pro .agenda-tools .feast-head p{display:none}
+.agenda-pro .agenda-tools .feast-head>div{flex:1 1 auto;min-width:0}
+.agenda-pro .agenda-tools .feast-head h3{font-size:14.5px}
+.agenda-pro .agenda-tools .feast-icon{width:36px;height:36px}
+.agenda-pro .feast-summary{display:block;margin-top:1px;font-size:12px;color:#ffd3e6;overflow-wrap:anywhere}
+.agenda-pro .feast-toggle{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:34px;height:34px;padding:0 10px;border:1px solid #ff9ecb66;border-radius:10px;background:#2a1530;color:#ffd3e6}
+.agenda-pro .feast-toggle b{font-variant-numeric:tabular-nums}
+.agenda-pro .feast-toggle svg{width:16px;height:16px;transition:transform .2s ease}
+.agenda-pro .agenda-holidays[data-open=true] .feast-toggle svg{transform:rotate(180deg)}
+.agenda-pro .agenda-tools .feast-list{grid-template-columns:minmax(0,1fr);gap:6px}
+.agenda-pro .agenda-tools .feast-date{padding:4px 2px}.agenda-pro .agenda-tools .feast-date b{font-size:16px}
+.agenda-pro .agenda-tools .feast-list[hidden]{display:none}
+@media (prefers-reduced-motion:reduce){.agenda-pro .feast-toggle svg{transition:none}}
+@media (max-width:900px){.agenda-pro .agenda-tools{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:480px){.agenda-pro .agenda-free{grid-template-columns:minmax(0,1fr)}.agenda-pro .agenda-free-tabs{justify-self:start}}
+.agenda-pro .agenda-tools .feast-card{display:grid;grid-template-columns:44px minmax(0,1fr)}
+.agenda-pro .agenda-tools .feast-card>.feast-date{grid-column:1;grid-row:1/span 2;align-self:center}
+.agenda-pro .agenda-tools .feast-card>.feast-info{grid-column:2;grid-row:1}
+.agenda-pro .agenda-tools .feast-card>.feast-state{grid-column:2;grid-row:2;justify-self:start;white-space:normal}

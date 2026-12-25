@@ -3,6 +3,7 @@ Chromium, base temporal y datos ficticios; WhatsApp de Meta simulado."""
 from http.server import ThreadingHTTPServer
 import os
 import re
+from datetime import timedelta
 from threading import Thread
 import unittest
 
@@ -127,6 +128,90 @@ class AgendaNextTests(unittest.TestCase):
                         self.assertGreaterEqual(b.bounding_box()['height'], 36)        # mismo alto que los demás botones del módulo
                     if SHOTS:
                         box.screenshot(path=os.path.join(SHOTS, 'agenda-proxima-%d.png' % width))
+                    self.assertEqual(errors, [])
+                    context.close()
+            browser.close()
+
+
+@unittest.skipUnless(sync_playwright, 'Playwright no está instalado')
+class AgendaFreeSlotsTests(AgendaNextTests):
+    test_next_appointment_countdown_and_highlight = test_states_in_progress_and_soon = test_empty_state_and_responsive = None
+
+    def open_days(self):
+        """Atención ficticia todo el día, hoy y mañana (aunque sean feriados), y un feriado ficticio dentro de 10 días."""
+        today = app.reception_now().date()
+        with app.connect() as c:
+            c.execute("UPDATE appointment_hours SET start_time='06:00',end_time='23:45',enabled=1")
+            for offset in (0, 1):
+                day = (today + timedelta(days=offset)).isoformat()
+                c.execute("INSERT INTO appointment_holidays(day,label,mode,open_time,close_time,scope) VALUES (?,?,'especial','06:00','23:45','otro') "
+                          "ON CONFLICT(day) DO UPDATE SET mode='especial',open_time='06:00',close_time='23:45',hidden=0", (day, 'Atención ficticia'))
+            c.execute("INSERT INTO appointment_holidays(day,label,mode,scope) VALUES (?,'Feriado Ficticio','cerrado','otro') ON CONFLICT(day) DO UPDATE SET label='Feriado Ficticio',mode='cerrado',hidden=0",
+                      ((today + timedelta(days=10)).isoformat(),))
+            c.commit()
+        return today
+
+    def test_free_slots_open_booking_with_time(self):
+        today = self.open_days()
+        tomorrow = (today + timedelta(days=1)).isoformat()
+        base = self.serve()
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch()
+            context, page, errors = self.open(browser, base, 1280, 800)
+            panel = page.locator('.agenda-free')
+            expect(panel.locator('h3')).to_have_text('Horarios libres')
+            expect(panel.locator('.agenda-free-tab[aria-pressed=true]')).to_have_text('Hoy')
+            expect(panel.locator('.agenda-free-list')).not_to_contain_text('Consultando')
+            panel.locator('.agenda-free-tab', has_text='Mañana').click()
+            expect(panel.locator('.agenda-free-tab[aria-pressed=true]')).to_have_text('Mañana')
+            expect(panel.locator('.agenda-free-count')).to_have_text(re.compile(r'^\d+ horarios libres$'))
+            expect(panel.locator('.agenda-free-slot:visible')).to_have_count(8)
+            total = int(panel.locator('.agenda-free-count').inner_text().split()[0])
+            panel.locator('.agenda-free-more').click()
+            expect(panel.locator('.agenda-free-slot:visible')).to_have_count(total)
+            first = panel.locator('.agenda-free-slot').first
+            self.assertEqual(first.inner_text(), '06:00')
+            first.click()
+            dialog = page.locator('dialog.booking-dialog')
+            expect(dialog).to_be_visible()
+            expect(dialog.locator('[name=date]')).to_have_value(tomorrow)
+            expect(dialog.locator('[name=time]')).to_have_value('06:00')
+            # Cerrar sin cambios no pide confirmación (los datos precargados no cuentan como cambios).
+            page.keyboard.press('Escape')
+            expect(dialog).to_have_count(0)
+            # El panel muestra exactamente la disponibilidad del servidor (misma regla que «Nueva cita»).
+            service = panel.locator('.agenda-free-service').input_value()
+            r = self.request('/api/appointments/availability?date=%s&service=%s' % (tomorrow, service), cookie=self.cookie)
+            self.assertEqual(r['status'], 200, r)
+            self.assertEqual(panel.locator('.agenda-free-slot').all_inner_texts(), [x['time'] for x in r['body']['slots']])
+            self.assertEqual(errors, [])
+            context.close()
+            browser.close()
+
+    def test_holidays_compact_panel_and_responsive(self):
+        self.open_days()
+        base = self.serve()
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch()
+            for width, height in ((1280, 800), (768, 1024), (390, 844), (320, 640)):
+                with self.subTest(width=width):
+                    context, page, errors = self.open(browser, base, width, height)
+                    feasts = page.locator('.agenda-tools .agenda-holidays')
+                    expect(feasts).to_be_visible()
+                    toggle = feasts.locator('.feast-toggle')
+                    expect(toggle).to_have_attribute('aria-expanded', 'true')      # hay un feriado en los próximos 14 días
+                    expect(feasts.locator('.feast-summary')).to_contain_text('Próximo:')
+                    expect(feasts.locator('.feast-list')).to_be_visible()
+                    toggle.click()
+                    expect(toggle).to_have_attribute('aria-expanded', 'false')
+                    expect(feasts.locator('.feast-list')).to_be_hidden()
+                    toggle.click()
+                    expect(feasts.locator('.feast-list')).to_be_visible()
+                    expect(page.locator('.agenda-free-list')).not_to_contain_text('Consultando')
+                    overflow = page.evaluate("()=>{const t=document.querySelector('.agenda-tools'),r=t.getBoundingClientRect();return [document.documentElement.scrollWidth>innerWidth,...[...t.querySelectorAll('*')].filter(x=>x.getClientRects().length&&x.getBoundingClientRect().right>r.right+1).map(x=>x.className)]}")
+                    self.assertEqual(overflow, [False])
+                    if SHOTS:
+                        page.locator('.agenda-tools').screenshot(path=os.path.join(SHOTS, 'agenda-herramientas-%d.png' % width))
                     self.assertEqual(errors, [])
                     context.close()
             browser.close()
