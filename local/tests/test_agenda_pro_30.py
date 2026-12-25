@@ -217,5 +217,62 @@ class AgendaFreeSlotsTests(AgendaNextTests):
             browser.close()
 
 
+@unittest.skipUnless(sync_playwright, 'Playwright no está instalado')
+class AgendaSideCalendarTests(AgendaNextTests):
+    test_next_appointment_countdown_and_highlight = test_states_in_progress_and_soon = test_empty_state_and_responsive = None
+
+    def test_side_calendar_and_views(self):
+        aid = self.make(status='confirmada', hours=48, name='Cliente Calendario Ficticio')
+        self.make(status='cancelada', hours=48, name='Cliente Cancelado Ficticio')
+        with app.connect() as c:
+            start = c.execute('SELECT starts_at FROM appointments WHERE id=?', (aid,)).fetchone()[0]
+        day = start[:10]
+        base = self.serve()
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch()
+            context, page, errors = self.open(browser, base, 1280, 800)
+            for view in ('list', 'day', 'week', 'month'):
+                self.assertEqual(page.locator('.agenda-view[data-view=%s] svg' % view).count(), 1)
+            toggle = page.locator('.agenda-side-toggle')
+            expect(toggle).to_have_attribute('aria-expanded', 'false')
+            expect(page.locator('#agenda-side')).to_be_hidden()                # desplegable: cerrado al entrar
+            toggle.click()
+            side = page.locator('#agenda-side')
+            expect(side).to_be_visible()
+            expect(toggle).to_have_attribute('aria-expanded', 'true')
+            if side.locator('.agenda-side-day[data-busy=true]').count() == 0:   # la cita puede caer el mes siguiente
+                side.get_by_role('button', name='Mes siguiente').click()
+            cell = side.locator('.agenda-side-day[data-busy=true]')
+            expect(cell).to_have_count(1)                                       # la cancelada no cuenta
+            expect(cell.locator('i')).to_have_text('1')
+            self.assertIn('1 cita', cell.get_attribute('aria-label'))
+            cell.click()
+            expect(page.locator('.agenda-view[data-view=day]')).to_have_attribute('aria-pressed', 'true')
+            expect(page.locator('.agenda-daycard', has_text='Cliente Calendario Ficticio')).to_be_visible()
+            expect(side.locator('.agenda-side-day[aria-pressed=true]')).to_be_focused()
+            box = page.locator('.agenda-body').bounding_box()
+            self.assertLess(box['x'] + box['width'], side.bounding_box()['x'])  # en escritorio queda al lado del listado
+            # Escape cierra el panel y devuelve el foco al botón; la preferencia se recuerda al volver.
+            page.keyboard.press('Escape')
+            expect(side).to_be_hidden()
+            expect(toggle).to_be_focused()
+            toggle.click()
+            page.reload()
+            expect(page.locator('#agenda-side')).to_be_visible(timeout=15000)
+            expect(page.locator('.agenda-side-day[aria-current=date]')).to_have_count(1)     # al volver, la agenda abre en hoy
+            for width, height in ((1024, 768), (768, 1024), (390, 844), (320, 640)):
+                page.set_viewport_size({'width': width, 'height': height})
+                with self.subTest(width=width):
+                    overflow = page.evaluate("()=>{const m=document.querySelector('.agenda-pro'),r=m.getBoundingClientRect();return [document.documentElement.scrollWidth>innerWidth,...[...document.querySelectorAll('.agenda-sub *,.agenda-side *')].filter(x=>x.getClientRects().length&&x.getBoundingClientRect().right>r.right+1).map(x=>x.className)]}")
+                    self.assertEqual(overflow, [False])
+                    if width <= 1100:                                        # en tableta y móvil va encima del listado
+                        self.assertLess(page.locator('#agenda-side').bounding_box()['y'], page.locator('.agenda-body').bounding_box()['y'])
+                    if SHOTS:
+                        page.screenshot(path=os.path.join(SHOTS, 'agenda-calendario-%d.png' % width), full_page=False)
+            self.assertEqual(errors, [])
+            context.close()
+            browser.close()
+
+
 if __name__ == '__main__':
     unittest.main()

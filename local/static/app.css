@@ -17106,3 +17106,38 @@ body #adi-widget.adi-v2.adi-center[data-side=true] :is(#adi-messages,#adi-quick,
 .agenda-pro .agenda-tools .feast-card>.feast-date{grid-column:1;grid-row:1/span 2;align-self:center}
 .agenda-pro .agenda-tools .feast-card>.feast-info{grid-column:2;grid-row:1}
 .agenda-pro .agenda-tools .feast-card>.feast-state{grid-column:2;grid-row:2;justify-self:start;white-space:normal}
+/* Agenda Pro 3.0 · F3: vistas con iconos, botones uniformes y calendario lateral desplegable */
+.agenda-pro .agenda-view{display:inline-flex;align-items:center;gap:6px;min-height:30px}
+.agenda-pro .agenda-view svg{width:15px;height:15px;flex:none}
+.agenda-pro .agenda-view[aria-pressed=true]{background:#1e4b8f;color:#fff;box-shadow:inset 0 0 0 1px #4d9bff66}
+.agenda-pro .agenda-sub>button.secondary{display:inline-flex;align-items:center;gap:6px}
+.agenda-pro .agenda-sub>button.secondary svg{width:15px;height:15px}
+.agenda-pro .agenda-side-toggle[aria-expanded=true]{border-color:#4d9bff;background:#13305e;color:#fff}
+.agenda-pro .agenda-main{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-items:start}
+.agenda-pro .agenda-main[data-side=true]{grid-template-columns:minmax(0,1fr) 260px}
+.agenda-pro .agenda-main>.agenda-body{min-width:0}
+.agenda-pro .agenda-side{position:sticky;top:12px;display:grid;gap:10px;padding:12px;border:1px solid #223a5c;border-radius:14px;background:#0c1730}
+.agenda-pro .agenda-side[hidden]{display:none}
+.agenda-pro .agenda-side-head{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:6px}
+.agenda-pro .agenda-side-month{text-align:center;color:#fff;font-size:14px}
+.agenda-pro .agenda-side-head button{display:grid;place-items:center;width:32px;min-width:32px;height:32px;min-height:32px;padding:0;border:1px solid #223a5c;border-radius:9px;background:#0a1322;color:#cfdcf2}
+.agenda-pro .agenda-side-head svg{width:15px;height:15px}
+.agenda-pro .agenda-side-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+.agenda-pro .agenda-side-dow{text-align:center;color:#7f95b6;font-size:11px;font-weight:700;padding:2px 0}
+.agenda-pro .agenda-side-day{position:relative;display:grid;place-items:center;aspect-ratio:1;min-width:0;min-height:32px;height:auto;padding:0;border:1px solid transparent;border-radius:9px;background:#0a1322;color:#dbe8fb;font-size:12.5px;font-variant-numeric:tabular-nums}
+.agenda-pro .agenda-side-day[data-out=true]{color:#5b6f8e;background:transparent}
+.agenda-pro .agenda-side-day[data-busy=true]{background:#13305e;border-color:#2f6fd0}
+.agenda-pro .agenda-side-day[data-feast=true]{box-shadow:inset 0 -3px 0 #ff9ecb}
+.agenda-pro .agenda-side-day[aria-current=date]{border-color:#54cda4;color:#fff;font-weight:700}
+.agenda-pro .agenda-side-day[aria-pressed=true]{background:#4d9bff;border-color:#4d9bff;color:#04122b;font-weight:700}
+.agenda-pro .agenda-side-day i{position:absolute;top:1px;right:3px;font-style:normal;font-size:9.5px;font-weight:700;color:#8ff0c9}
+.agenda-pro .agenda-side-day[aria-pressed=true] i{color:#04122b}
+.agenda-pro .agenda-side-day:focus-visible{outline:2px solid #ffd98a;outline-offset:1px}
+.agenda-pro .agenda-side-legend{display:flex;flex-wrap:wrap;gap:6px 12px;margin:0;font-size:11.5px;color:#93a7c6}
+.agenda-pro .agenda-side-key{display:inline-flex;align-items:center;gap:5px}
+.agenda-pro .agenda-side-key::before{content:"";width:10px;height:10px;border-radius:3px;border:1px solid #2f6fd0;background:#13305e}
+.agenda-pro .agenda-side-key.feast::before{background:#0a1322;border-color:transparent;box-shadow:inset 0 -3px 0 #ff9ecb}
+.agenda-pro .agenda-side-key.today::before{background:#0a1322;border-color:#54cda4}
+@media (max-width:1100px){.agenda-pro .agenda-main[data-side=true]{grid-template-columns:minmax(0,1fr)}.agenda-pro .agenda-side{position:static;order:-1;max-width:420px;width:100%;justify-self:center}}
+@media (max-width:560px){.agenda-pro .agenda-view span{display:inline}.agenda-pro .agenda-sub>button.secondary{flex:1 1 auto;justify-content:center}}
+@media (max-width:420px){.agenda-pro .agenda-view svg{display:none}.agenda-pro .agenda-views{max-width:100%;flex-wrap:wrap}}
