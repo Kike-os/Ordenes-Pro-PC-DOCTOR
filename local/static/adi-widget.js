@@ -14,7 +14,7 @@
  let staff=null,adminConv='',adminSeq=0,alertsShown=false;
  let lastId=0,busy=false,state='adi',transient='',started=false,loaded=false,typing=null,unread=0,lastDay='',failures=0,autoHidden=false,closing=null;
  let prefs={sound:true,motion:true};try{prefs=Object.assign(prefs,JSON.parse(localStorage.getItem(prefsKey)||'{}'));}catch{}// Solo se guardan preferencias (sonido, voz elegida, velocidad, animaciones). Nunca el estado de la conversación, la escucha ni la voz en curso.
- delete prefs.restore;let afterSave=null;const savePrefs=()=>{try{localStorage.setItem(prefsKey,JSON.stringify(prefs));}catch{}afterSave?.();};
+ delete prefs.restore;let afterSave=null,savedHook=null;const savePrefs=()=>{try{localStorage.setItem(prefsKey,JSON.stringify(prefs));}catch{}afterSave?.();savedHook?.();};
  // Idioma: el mismo módulo i18n.js de la interfaz (sin sistema propio). Sin él (Agenda de Citas pública, todavía solo en español) queda en español.
  const I18N=window.i18n||null,LANG=()=>I18N?.lang==='en-US'?'en-US':'es-EC',EN=()=>LANG()==='en-US',T=text=>I18N?I18N.tr(text):text;
  const tx=(node,text)=>{if(I18N)I18N.text(node,text);else node.textContent=text??'';return node;},ta=(node,name,text)=>{if(I18N)I18N.attr(node,name,text);else node.setAttribute(name,text);};
@@ -220,9 +220,14 @@
  // Elección de voz: la que la persona fijó; si no, una femenina (primero colombiana, luego latina, luego española). Nunca una masculina conocida
  // mientras exista otra. Los nombres dependen de las voces instaladas en cada equipo o teléfono.
  const femaleNames=/salom[eé]|ximena|soledad|paulina|helena|sabina|dalia|elena|laura|m[oó]nica|paloma|elvira|lupe|andrea|camila|marisol|esperanza|catalina|valentina|sof[ií]a|isabel|luc[ií]a|carmen|renata|beatriz|larissa|yolanda|abril|estrella|irene|lia|nuria|teresa|triana|vera|female|mujer|femenin|\b(samantha|zira|jenny|aria|ava|allison|susan|karen|victoria|emma|joanna|salli|kimberly|kendra|ivy|serena|moira|tessa|fiona|michelle|libby|sonia|natasha|nancy|amy|olivia)\b/i,maleNames=/pablo|ra[uú]l|jorge|diego|juan|carlos|[aá]lvaro|gonzalo|enrique|tom[aá]s|gerardo|jaime|luciano|pelayo|arnau|dar[ií]o|el[ií]as|nil|sa[uú]l|teo|alonso|cecilio|liberto|emilio|federico|manuel|rodrigo|sebasti[aá]n|\bmale\b|hombre|masculin|\b(david|mark|guy|alex|daniel|fred|aaron|james|ryan|eric|christopher|matthew|joey|justin|brian|george|andrew|roger|william|oliver|arthur|thomas)\b/i;
+ const voiceName=voice=>voice.name.replace(/^(Microsoft|Google|Apple)\s+/i,'').replace(/\s+Online\s*\(Natural\)/i,'').replace(/\s*[-–(]\s*(Spanish|English|Español|Ingl[eé]s)\b.*$/i,'').trim()||voice.name;
+ const langName=code=>{try{const n=new Intl.DisplayNames([EN()?'en':'es'],{type:'language'}).of(String(code||'').replace('_','-'));return n?n[0].toUpperCase()+n.slice(1):code;}catch{return code;}};
+ const volume=()=>Math.max(0,Math.min(1,Number.isFinite(Number(prefs.volume))?Number(prefs.volume):1));
+ // Frase de prueba: «Kike» solo para el gerente (nombre del usuario conectado en administración); a clientes y al resto, sin nombre.
+ const trySample=()=>EN()?"Hi! I'm ADI, your PC-DOCTOR smart assistant. How can I help you today?":(staff&&/\b(enrique|kike)\b/i.test(staff.name||'')?'Hola, Kike. ':'Hola. ')+'Soy ADI, tu asistente inteligente de PC-DOCTOR. ¿En qué puedo ayudarte hoy?';
  const voiceScore=voice=>(femaleNames.test(voice.name)?100:maleNames.test(voice.name)?-100:/google/i.test(voice.name)?40:0)+(EN()?(/en[-_]US/i.test(voice.lang)?30:/en[-_]/i.test(voice.lang)?15:0):/es[-_]CO/i.test(voice.lang)?30:/es[-_](419|MX|US|PE|EC|VE|CL|AR)/i.test(voice.lang)?15:0)+(/natural|neural|online|premium|enhanced/i.test(voice.name)?10:0);
  const pickVoice=()=>voices.find(voice=>voice.name===prefs.voiceName)||[...voices].sort((a,b)=>voiceScore(b)-voiceScore(a))[0]||null;
- const voiceLabel=voice=>voice.name.replace(/^Microsoft |^Google /,'').replace(/ Online \(Natural\)/,' (natural)')+' · '+voice.lang+(femaleNames.test(voice.name)?' · '+T('femenina'):maleNames.test(voice.name)?' · '+T('masculina'):'');
+ const voiceLabel=voice=>voiceName(voice)+' · '+langName(voice.lang);
  const GREETING='Bienvenido a Órdenes Pro. Soy Adi, tu asistente virtual. ¿En qué puedo ayudarte?',SAMPLE='Hola, bienvenido a PC-DOCTOR S.A. Soy ADI, tu asistente virtual de Órdenes Pro. Estoy aquí para ayudarte con tus órdenes de reparación, citas técnicas y consultas.';
  // Texto para la voz: representación fonética independiente del texto visible. El nombre oficial «PC-DOCTOR S.A.» no cambia en pantalla;
  // aquí se convierte en «Pe ce dóctor, ese a» para que el motor no lea guiones ni siglas raras. También se quitan símbolos que generan pausas.
@@ -235,7 +240,7 @@
  const RATE=1.12,rate=()=>Math.min(1.5,Math.max(.8,Number(prefs.rate)||RATE));let speech=0;
  function hush(){speech++;root.classList.remove('adi-beat');if(canSpeak)speechSynthesis.cancel();if(premium){premium.onended=premium.onerror=null;premium.pause();premium=null;}if(root.dataset.voice==='speaking')voiceState(talk.on?'listening':'');}
  function speak(text,force){if(!canSpeak||(!prefs.voice&&!force)||!text)return;hush();const turn=speech,voice=pickVoice(),parts=speechParts(speechText(text));if(!parts.length)return;
-  parts.forEach((part,index)=>{const say=new SpeechSynthesisUtterance(part);say.lang=voice?.lang||(EN()?'en-US':'es-CO');if(voice)say.voice=voice;say.rate=rate();say.pitch=1.06;say.volume=1;
+  parts.forEach((part,index)=>{const say=new SpeechSynthesisUtterance(part);say.lang=voice?.lang||(EN()?'en-US':'es-CO');if(voice)say.voice=voice;say.rate=rate();say.pitch=1.06;say.volume=volume();
    if(!index)say.onstart=()=>{if(turn===speech){voiceBeat=performance.now();voiceState('speaking');}};
    if(index===parts.length-1)say.onend=()=>{if(turn===speech&&root.dataset.voice==='speaking'){voiceState('');talkListen();}};
    say.onboundary=()=>{if(turn!==speech)return;voiceBeat=performance.now();root.classList.remove('adi-beat');void root.offsetWidth;root.classList.add('adi-beat');};
@@ -262,7 +267,7 @@
  // eco) y envía solo esa intervención al servidor para transcribirla. El micrófono se pide únicamente cuando la persona inicia la conversación.
  let voiceCfg=null,premium=null;const loadVoiceCfg=()=>voiceCfg?Promise.resolve(voiceCfg):request('/api/public/adi/voice').then(cfg=>voiceCfg=cfg).catch(()=>voiceCfg={premium:false,continuous:false,speed:1,vad:{threshold:.04,silence_ms:900}});loadVoiceCfg();
  async function playPremium(body){const turn=++speech;const data=staff?await staffRequest('/api/adi/speech',{text:body.text}):await request('/api/public/adi/speech',body);if(turn!==speech)return;
-  const bytes=Uint8Array.from(atob(data.audio),ch=>ch.charCodeAt(0)),url=URL.createObjectURL(new Blob([bytes],{type:data.mime})),sound2=new Audio(url);
+  const bytes=Uint8Array.from(atob(data.audio),ch=>ch.charCodeAt(0)),url=URL.createObjectURL(new Blob([bytes],{type:data.mime})),sound2=new Audio(url);sound2.volume=volume();
   envelopeOf(bytes).then(levels=>{if(levels)sound2.adiEnvelope=levels;}).catch(()=>{});sound2.addEventListener('ended',()=>URL.revokeObjectURL(url),{once:true});sound2.playbackRate=Math.min(1.25,Math.max(.8,Number(voiceCfg?.speed)||1));premium=sound2;
   sound2.onplay=()=>{if(turn===speech){voiceBeat=performance.now();voiceState('speaking');}};sound2.onended=()=>{if(premium===sound2)premium=null;if(turn===speech&&root.dataset.voice==='speaking'){voiceState('');talkListen();}};
   sound2.onerror=()=>{if(premium===sound2)premium=null;if(turn===speech){voiceState('');talkListen();}};await sound2.play();}
@@ -336,11 +341,11 @@
  const voiceBox=el('label',undefined,'adi-voice-pick'),voiceSelect=el('select');ta(voiceSelect,'aria-label','Voz de ADI');voiceBox.append(el('span','Voz de ADI'),voiceSelect);voiceBox.hidden=!canSpeak;menu.append(voiceBox);
  const speedBox=el('label',undefined,'adi-voice-pick adi-voice-speed'),speed=el('input'),speedValue=el('b');speed.type='range';speed.min='0.8';speed.max='1.5';speed.step='0.02';speed.value=String(rate());ta(speed,'aria-label','Velocidad de la voz de ADI');const speedLabel=raw('span');speedLabel.append(el('span','Velocidad de voz'),' ',speedValue);speedBox.append(speedLabel,speed);speedBox.hidden=!canSpeak;
  const paintSpeed=()=>{speedValue.textContent=(EN()?Number(speed.value).toFixed(2):Number(speed.value).toFixed(2).replace('.',','))+'×';speed.setAttribute('aria-valuetext',speedValue.textContent);};paintSpeed();speed.addEventListener('input',paintSpeed);speed.addEventListener('change',()=>{prefs.rate=Number(speed.value);savePrefs();if(voices.length)speak(T('Así sonaré a esta velocidad.'),true);});speed.addEventListener('click',event=>event.stopPropagation());menu.append(speedBox);
- const sample=el('button','Escuchar muestra de voz','adi-voice-sample');sample.type='button';sample.hidden=!canSpeak;sample.addEventListener('click',event=>{event.stopPropagation();if(!voices.length){note(EN()?'This device has no English voices installed.':'Este dispositivo no tiene voces en español instaladas.','error');return;}speak(T(SAMPLE),true);});menu.append(sample);
+ const sample=el('button','Escuchar muestra de voz','adi-voice-sample');sample.type='button';sample.hidden=!canSpeak;sample.addEventListener('click',event=>{event.stopPropagation();if(!voices.length){note(EN()?'This device has no English voices installed.':'Este dispositivo no tiene voces en español instaladas.','error');return;}speak(trySample(),true);});menu.append(sample);
  function fillVoices(){loadVoices();const chosen=pickVoice();voiceSelect.replaceChildren();if(!voices.length){voiceSelect.append(new Option(EN()?'This device has no English voices':'Este dispositivo no tiene voces en español',''));voiceSelect.disabled=true;return;}voiceSelect.disabled=false;for(const voice of [...voices].sort((a,b)=>voiceScore(b)-voiceScore(a)))voiceSelect.append(new Option(voiceLabel(voice),voice.name));if(chosen)voiceSelect.value=chosen.name;}
  voiceSelect.addEventListener('change',()=>{prefs.voiceName=voiceSelect.value;prefs.voice=true;savePrefs();paintVoice();speak(T(SAMPLE));});voiceSelect.addEventListener('click',event=>event.stopPropagation());
  if(canSpeak){fillVoices();speechSynthesis.addEventListener?.('voiceschanged',fillVoices);}
- function setMenu(open){menu.hidden=!open;more.setAttribute('aria-expanded',String(open));}
+ function setMenu(open){menu.hidden=!open;more.setAttribute('aria-expanded',String(open));if(open){menu.style.maxHeight='';const top=menu.getBoundingClientRect().top,limit=Math.min(innerHeight,panel.getBoundingClientRect().bottom)-top-8;menu.style.maxHeight=Math.max(240,Math.round(limit))+'px';}}
  function setOpen(open,focus=true){clearTimeout(closing);living?.pause(open);let refocus=false;if(!open){setMenu(false);endTalk();rt?.stop();hush();recognizer?.abort();}if(!open)closeHead();if(open){panel.hidden=false;panel.classList.remove('adi-leaving');openHead();pinned=true;autoHidden=false;unread=0;showBadge();root.classList.remove('adi-pulse');poll();if(staff&&!alertsShown)staffAlerts();else if(root.dataset.mode==='team'&&!alertsShown){alertsShown=true;note('Este es el chat de atención a clientes. La consulta de órdenes, presupuestos, citas y licencias con ADI está disponible para administración.');}bottom();grow();if(focus)input.focus();}else if(!panel.hidden){panel.classList.add('adi-leaving');const done=()=>{panel.hidden=true;panel.classList.remove('adi-leaving');};matchMedia('(prefers-reduced-motion:reduce)').matches?done():closing=setTimeout(done,180);refocus=focus;}
   // El foco vuelve a la esfera después de quitar «adi-open»: acoplada al acceso, la esfera está oculta mientras el chat sigue abierto.
   toggle.setAttribute('aria-expanded',String(open));root.classList.toggle('adi-open',open);if(refocus)toggle.focus();}
@@ -367,6 +372,38 @@
  // La antigua opción «Abrir el chat al entrar» pasa a ser la preferencia de animaciones de la esfera.
  restore.checked=prefs.motion!==false;tx(restore.nextElementSibling,'Animaciones de la esfera');const applyMotion=()=>{root.classList.toggle('adi-still',prefs.motion===false);if(prefs.motion===false){closeHead();stopLiving();}else{if(isOpen())openHead();startLiving();}};applyMotion();
  sounds.addEventListener('change',()=>{prefs.sound=sounds.checked;savePrefs();if(prefs.sound)sound('message');});restore.addEventListener('change',()=>{prefs.motion=restore.checked;savePrefs();applyMotion();});
+ // ADI Settings Premium 10.0: panel de configuración compacto (360–400 px). Las opciones reutilizan las preferencias reales de siempre:
+ // sonido, animaciones, movimiento del personaje (robot 3D), respuestas habladas y voz del dispositivo. Nada es decorativo.
+ const SET_ICONS={gear:['M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z','M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z'],
+  close:['M18 6 6 18','M6 6l12 12'],check:['M20 6 9 17l-5-5'],sound:['M11 5 6 9H2v6h4l5 4V5z','M15.54 8.46a5 5 0 0 1 0 7.07','M19.07 4.93a10 10 0 0 1 0 14.14'],
+  sparkle:['M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2z'],move:['M5 9l-3 3 3 3','M9 5l3-3 3 3','M15 19l-3 3-3-3','M19 9l3 3-3 3','M2 12h20','M12 2v20'],
+  speech:['M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z','M7 9h10','M7 13h6'],silent:['M11 5 6 9H2v6h4l5 4V5z','M22 9l-6 6','M16 9l6 6'],
+  reset:['M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8','M3 3v5h5'],play:['M7 4l13 8-13 8z'],stop:['M6 6h12v12H6z'],voice:['M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z','M19 10v2a7 7 0 0 1-14 0v-2','M12 19v3']};
+ const setHead=el('header',undefined,'adi-set-head'),setIcon=el('span',undefined,'adi-set-icon'),setTitles=el('div',undefined,'adi-set-titles'),setSaved=el('span',undefined,'adi-set-saved'),setClose=el('button',undefined,'adi-set-close'),setBody=el('div',undefined,'adi-set-body'),sizeSlot=el('section',undefined,'adi-set-section adi-set-size');
+ setIcon.append(svg(SET_ICONS.gear));const setSub=el('small','Personaliza tu asistente');setTitles.append(el('strong','Configuración de ADI'),setSub,setSaved);setSaved.setAttribute('role','status');setSaved.setAttribute('aria-live','polite');setSaved.hidden=true;
+ setClose.type='button';setClose.append(svg(SET_ICONS.close));ta(setClose,'aria-label','Cerrar la configuración');ta(setClose,'title','Cerrar');setClose.addEventListener('click',event=>{event.stopPropagation();setMenu(false);more.focus();});
+ setHead.append(setIcon,setTitles,setClose);sizeSlot.hidden=true;
+ let savedTimer=0;savedHook=()=>{if(menu.hidden)return;setSaved.replaceChildren(svg(SET_ICONS.check),el('span','Cambios guardados'));setSaved.hidden=false;clearTimeout(savedTimer);setSub.hidden=true;savedTimer=setTimeout(()=>{setSaved.hidden=true;setSub.hidden=false;},1800);};
+ const section=(title)=>{const box=el('section',undefined,'adi-set-section');box.append(el('h3',title,'adi-set-title'));return box;};
+ const switchRow=(input,icon,label)=>{const row=el('label',undefined,'adi-set-switch'),ic=el('span',undefined,'adi-set-ico'),name=el('span',label,'adi-set-label'),knob=el('span',undefined,'adi-switch');input.type='checkbox';input.setAttribute('role','switch');input.className='adi-switch-input';ic.append(svg(icon));knob.setAttribute('aria-hidden','true');row.append(ic,name,input,knob);return row;};
+ const spokenSw=el('input'),silent=el('input'),moving=el('input');
+ const motionRow=switchRow(restore,SET_ICONS.sparkle,'Animaciones de ADI'),soundRow=switchRow(sounds,SET_ICONS.sound,'Efectos de sonido'),moveRow=switchRow(moving,SET_ICONS.move,'Movimiento del personaje'),spokenRow=switchRow(spokenSw,SET_ICONS.speech,'Respuestas habladas'),silentRow=switchRow(silent,SET_ICONS.silent,'Modo silencioso');
+ const paintSwitches=()=>{sounds.checked=!!prefs.sound;spokenSw.checked=!!prefs.voice;silent.checked=!prefs.sound&&!prefs.voice;spokenRow.hidden=voiceToggle.hidden;const live=window.adiLiving;moveRow.hidden=!dashboard||!live||prefs.motion===false||live.prefs().enabled===false;if(!moveRow.hidden)moving.checked=live.prefs().movements!==false;};
+ spokenSw.addEventListener('change',()=>{if(spokenSw.checked!==!!prefs.voice)voiceToggle.click();paintSwitches();});
+ silent.addEventListener('change',()=>{if(silent.checked){prefs.sound=false;if(prefs.voice)voiceToggle.click();hush();}else prefs.sound=true;savePrefs();paintSwitches();});
+ moving.addEventListener('change',()=>{window.adiLiving?.update({movements:moving.checked});savedHook();});
+ sounds.addEventListener('change',paintSwitches);restore.addEventListener('change',paintSwitches);new MutationObserver(paintSwitches).observe(voiceToggle,{attributes:true,attributeFilter:['aria-pressed','hidden']});
+ const effects=section('Sonido y animaciones');effects.append(soundRow,motionRow,moveRow,spokenRow,silentRow);
+ // Voz del dispositivo: nombre simplificado con idioma y región, velocidad, volumen, probar y detener.
+ const volBox=el('label',undefined,'adi-voice-pick adi-voice-volume'),vol=el('input'),volValue=el('b');vol.type='range';vol.min='0';vol.max='100';vol.step='5';vol.value=String(Math.round(volume()*100));ta(vol,'aria-label','Volumen de la voz de ADI');
+ const volLabel=raw('span');volLabel.append(el('span','Volumen'),volValue);volBox.append(volLabel,vol);const paintVol=()=>{volValue.textContent=vol.value+' %';vol.setAttribute('aria-valuetext',vol.value+' %');};paintVol();
+ vol.addEventListener('input',paintVol);vol.addEventListener('change',()=>{prefs.volume=Number(vol.value)/100;savePrefs();if(premium)premium.volume=volume();});vol.addEventListener('click',event=>event.stopPropagation());
+ const voiceMeta=el('small','','adi-voice-meta');const paintMeta=()=>{const v=pickVoice();tx(voiceMeta,v?(femaleNames.test(v.name)?'Voz femenina':maleNames.test(v.name)?'Voz masculina':'Voz del dispositivo')+(/natural|neural|online|premium|enhanced/i.test(v.name)?' · natural':''):'');voiceMeta.hidden=!v;};
+ voiceBox.append(voiceMeta);voiceSelect.addEventListener('change',paintMeta);if(canSpeak)speechSynthesis.addEventListener?.('voiceschanged',paintMeta);paintMeta();
+ tx(sample,'');sample.append(svg(SET_ICONS.play),el('span','Escuchar muestra de voz'));const stopBtn=el('button',undefined,'adi-voice-stop');stopBtn.type='button';stopBtn.append(svg(SET_ICONS.stop));stopBtn.title='Detener';stopBtn.hidden=!canSpeak;ta(stopBtn,'aria-label','Detener la reproducción de la voz');
+ stopBtn.addEventListener('click',event=>{event.stopPropagation();hush();});const voiceActions=el('div',undefined,'adi-voice-actions');voiceActions.append(sample,stopBtn);
+ const voiceSection=section('Voz de ADI');voiceSection.append(voiceBox,speedBox,volBox,voiceActions);voiceSection.hidden=!canSpeak;tx(voiceBox.querySelector('span'),'Voz');
+ setBody.append(sizeSlot,effects,voiceSection);menu.replaceChildren(setHead,setBody);menu.classList.add('adi-setpanel');menu.setAttribute('role','dialog');ta(menu,'aria-label','Configuración de ADI');paintSwitches();
  document.addEventListener('keydown',event=>{if(event.key!=='Escape'||!isOpen()||document.querySelector('dialog[open]'))return;
   // Dentro de la consulta de reparación, Escape la cancela sin cerrar el chat.
   if(check?.isConnected&&check.contains(event.target)){event.stopPropagation();check.querySelector('.adi-check-cancel').click();return;}
@@ -528,12 +565,10 @@
    head.addEventListener('pointermove',move);head.addEventListener('pointerup',up);head.addEventListener('pointercancel',up);});}
  function resetWindow(){delete prefs.size;delete prefs.pos;delete prefs.restore;prefs.layout='normal';savePrefs();centerLayout();bottom(true);note('Ventana restablecida: tamaño normal y posición original.');}
  // Menú de opciones: tamaño de la ventana, restablecer y (en ventanas estrechas) la voz, que sale de la cabecera.
- function centerMenu(){const box=el('div',undefined,'adi-size-pick');box.setAttribute('role','radiogroup');ta(box,'aria-label','Tamaño de la ventana');box.append(el('span','Tamaño de la ventana','adi-menu-title'));
+ function centerMenu(){const box=el('div',undefined,'adi-size-pick');box.setAttribute('role','radiogroup');ta(box,'aria-label','Tamaño de la ventana');
   for(const[key,label]of [['compact','Compacto'],['normal','Normal'],['wide','Ampliado']]){const b=el('button',label);b.type='button';b.dataset.layout=key;b.setAttribute('role','radio');b.addEventListener('click',event=>{event.stopPropagation();setLayout(key);});box.append(b);}
-  const reset=el('button','Restablecer ventana','adi-menu-action');reset.type='button';reset.addEventListener('click',event=>{event.stopPropagation();resetWindow();setMenu(false);more.focus();});
-  const voiceItem=el('button','','adi-menu-action adi-menu-voice');voiceItem.type='button';const paintVoiceItem=()=>{tx(voiceItem,voiceToggle.getAttribute('aria-label')||'Voz de ADI');voiceItem.hidden=voiceToggle.hidden;};paintVoiceItem();
-  new MutationObserver(paintVoiceItem).observe(voiceToggle,{attributes:true,attributeFilter:['aria-label','hidden']});voiceItem.addEventListener('click',event=>{event.stopPropagation();voiceToggle.click();});
-  menu.prepend(box,reset,voiceItem);}
+  const reset=el('button',undefined,'adi-menu-action adi-set-reset');reset.type='button';reset.append(svg(SET_ICONS.reset),el('span','Restablecer tamaño y posición'));reset.addEventListener('click',event=>{event.stopPropagation();resetWindow();setMenu(false);more.focus();});
+  sizeSlot.replaceChildren(el('h3','Tamaño de la ventana','adi-set-title adi-menu-title'),box,reset);sizeSlot.hidden=false;}
  // Tamaño manual (solo escritorio, modo compacto): asa en la esquina superior izquierda, con ratón, táctil o flechas del teclado.
  function centerGrip(){const grip=el('button',undefined,'adi-grip');grip.type='button';ta(grip,'aria-label','Cambiar el tamaño de la ventana (flechas). Doble clic para restablecer');ta(grip,'title','Arrastra para cambiar el tamaño · doble clic para restablecer');
   const clamp=(w,h)=>({w:Math.round(Math.max(360,Math.min(w,innerWidth-24))),h:Math.round(Math.max(480,Math.min(h,innerHeight-32)))});
@@ -790,7 +825,7 @@
   catch(error){console.debug('adi-prefs',error?.message);}
   afterSave=()=>{if(!staff)return;const snap=prefSnapshot(),json=JSON.stringify(snap);if(json===lastPushed)return;clearTimeout(pushTimer);pushTimer=setTimeout(()=>{lastPushed=json;staffRequest('/api/adi/assistant/prefs',snap).catch(()=>{lastPushed='';});},700);};}
  document.addEventListener('adi:prefs',event=>{if(staff&&event.detail)applyAssistant(event.detail);});
- function enterStaff(user){staff={csrf:user.csrf};root.dataset.mode='admin';list.replaceChildren();lastId=0;started=false;human.hidden=true;
+ function enterStaff(user){staff={csrf:user.csrf,name:user.name||''};root.dataset.mode='admin';list.replaceChildren();lastId=0;started=false;human.hidden=true;
   // Insignia compacta; el detalle va en el texto de ayuda (también para lectores de pantalla).
   const tag=el('p',undefined,'adi-staff-tag');tag.append(svg(['M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z']),el('span','Administración · Solo lectura'));const tagTip='Modo administración: ADI consulta datos reales del sistema (órdenes, estados, presupuestos, citas y licencias) y no modifica nada.';ta(tag,'title',tagTip);ta(tag,'aria-label',tagTip);tag.tabIndex=0;panel.querySelector('header')?.after(tag);
   labels.adi='Disponible';labels.consulting='Consultando información…';voiceLabels.processing='Pensando…';voiceLabels.speaking='Hablando…';

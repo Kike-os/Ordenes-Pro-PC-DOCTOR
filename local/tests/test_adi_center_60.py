@@ -160,7 +160,7 @@ class CenterBrowser(unittest.TestCase):
                         self.assertLess(moved['x'], box['x'] - 250)
                         self.assertIn('pos', page.evaluate("()=>JSON.parse(localStorage.getItem('ordenes-pro:adi-chat'))"))
                         panel.locator('#adi-more').click()
-                        panel.locator('.adi-menu-action', has_text='Restablecer ventana').click()
+                        panel.locator('.adi-menu-action', has_text='Restablecer tamaño y posición').click()
                         self.assertAlmostEqual(panel.bounding_box()['x'], box['x'], delta=2)
                         # Minimizar: vuelve el botón flotante.
                         panel.locator('#adi-minimize').click()
