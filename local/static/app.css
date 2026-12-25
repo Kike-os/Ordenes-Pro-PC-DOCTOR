@@ -17560,3 +17560,6 @@ dialog.agenda-drawer .feast-card{display:grid;grid-template-columns:auto minmax(
 dialog.agenda-drawer .feast-card .feast-state{grid-column:2;justify-self:start;white-space:normal}
 .agenda-v9 .agenda-holidays .feast-card{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;gap:4px 10px;padding:10px}
 .agenda-v9 .agenda-holidays .feast-card .feast-state{white-space:normal}
+/* v1.30.28: «Ver mantenimiento» como botón de icono (igual que «Ver cita»), sin recortes en la columna de acciones. */
+.agenda-v9 .agenda-row .agenda-act button.agenda-see{display:inline-grid;place-items:center;width:34px;height:34px;padding:0;border-radius:9px;gap:0}
+.agenda-v9 .agenda-row .agenda-act button.agenda-see svg{width:17px;height:17px}

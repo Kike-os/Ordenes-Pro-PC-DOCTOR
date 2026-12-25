@@ -8,6 +8,24 @@
   },
   "releases": [
     {
+      "version": "1.30.28",
+      "date": "2026-12-25T12:52:18-05:00",
+      "type": "patch",
+      "status": "publicada",
+      "summary": "Agenda: botón Ver mantenimiento completo",
+      "changes": {
+        "features": [],
+        "improvements": [],
+        "fixes": [
+          "Agenda de citas: el botón «Ver mantenimiento» de las filas de mantenimiento preventivo se recortaba en la columna de acciones; ahora es un botón de icono completo, igual que «Ver cita», con su nombre accesible."
+        ],
+        "security": [],
+        "performance": []
+      },
+      "published_by": "Kike-os",
+      "authorized_by": "Kike-os"
+    },
+    {
       "version": "1.30.27",
       "date": "2026-12-25T12:42:11-05:00",
       "type": "patch",

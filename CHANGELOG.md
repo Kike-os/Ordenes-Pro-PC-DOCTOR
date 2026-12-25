@@ -4,6 +4,14 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.30.28 — 2026-12-25 12:52 (UTC-05:00)
+
+Agenda: botón Ver mantenimiento completo
+
+### Errores corregidos
+
+- Agenda de citas: el botón «Ver mantenimiento» de las filas de mantenimiento preventivo se recortaba en la columna de acciones; ahora es un botón de icono completo, igual que «Ver cita», con su nombre accesible.
+
 ## v1.30.27 — 2026-12-25 12:42 (UTC-05:00)
 
 Agenda Premium 9.0 · Enterprise Compact

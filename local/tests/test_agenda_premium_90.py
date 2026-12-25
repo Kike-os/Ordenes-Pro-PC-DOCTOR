@@ -204,5 +204,38 @@ class AgendaCompactTests(ap.AgendaFreeSlotsTests):
             browser.close()
 
 
+    def test_preventive_row_view_button_fits(self):
+        """v1.30.28: «Ver mantenimiento» es un botón de icono completo dentro de la columna de acciones (antes se recortaba)."""
+        import secrets
+        import test_app
+        from datetime import timedelta
+        data = test_app.SecurityTests.order_data(self, {'client': 'Cliente Preventivo Ficticio', 'identification': '0100000017', 'brand': 'HP', 'model': 'ProBook',
+                                                        'problem': 'Falla ficticia'})
+        r = self.request('/api/orders', data, cookie=self.cookie, csrf=self.csrf)
+        self.assertEqual(r['status'], 201, r)
+        today = app.reception_now().date()
+        with app.connect() as c:
+            c.execute("INSERT INTO maintenance(order_id,delivered_at,due_date,updated_at,unsubscribe_token) VALUES (?,?,?,?,?)",
+                      (r['body']['id'], (today - timedelta(days=170)).isoformat() + 'T10:00:00-05:00', (today + timedelta(days=5)).isoformat(), today.isoformat(), secrets.token_hex(8)))
+            c.commit()
+        base = self.serve()
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch()
+            for width, height in ((1366, 768), (1920, 1080), (768, 1024), (390, 844)):
+                with self.subTest(width=width):
+                    context, page, errors = self.open(browser, base, width, height)
+                    see = page.locator('.agenda-row[data-kind=preventivo] .agenda-see').first
+                    expect(see).to_be_visible()
+                    expect(see).to_have_attribute('aria-label', re.compile('^Ver mantenimiento'))
+                    fit = see.evaluate("b=>{const r=b.getBoundingClientRect(),a=b.closest('.agenda-act').getBoundingClientRect(),row=b.closest('.agenda-row').getBoundingClientRect();return [Math.round(r.width),Math.round(r.height),r.left>=a.left-1&&r.right<=row.right+1,b.scrollWidth<=b.clientWidth+1]}")
+                    self.assertEqual(fit[2:], [True, True], fit)
+                    self.assertTrue(30 <= fit[0] <= 40 and 30 <= fit[1] <= 40, fit)
+                    see.click()
+                    expect(page.locator('dialog[open]')).to_be_visible()
+                    page.keyboard.press('Escape')
+                    self.assertEqual(errors, [])
+                    context.close()
+            browser.close()
+
 if __name__ == '__main__':
     unittest.main()
