@@ -4,6 +4,20 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.30.35 — 2026-12-26 14:55 (UTC-05:00)
+
+Historial y Auditoría de Cajas Premium 5.0 · Enterprise Compact
+
+### Mejoras realizadas
+
+- Historial y Auditoría de Cajas Premium 5.0: cinco indicadores compactos, barra de entradas por medio de pago sin duplicar cobros, búsqueda por cierre o responsable, rangos rápidos (hoy, ayer, 7 días, este mes, mes anterior) y filtros por caja, turno, estado y diferencia.
+- Tabla de cierres de ocho columnas sin desplazamiento horizontal, encabezado fijo, orden por columna, paginación de 10/20/50, estados con icono (cuadrada, faltante, sobrante, con ajustes, anulada) y acciones que no tapan datos; tarjetas en tableta y teléfono.
+- Panel lateral «Ver detalle» con información general, conciliación del efectivo, pagos electrónicos y auditoría (ajustes posteriores con diferencia original y ajustada). Nuevo informe PDF del historial filtrado con logo, RUC, período, totales, diferencias y ajustes.
+
+### Errores corregidos
+
+- Prueba de horarios de atención: usa la próxima Navidad en lugar de una fecha fija que caducó el 26/12/2026.
+
 ## v1.30.34 — 2026-12-25 23:14 (UTC-05:00)
 
 Botones Premium Soft 6.0 · Enterprise Compact
