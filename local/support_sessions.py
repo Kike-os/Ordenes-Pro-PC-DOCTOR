@@ -21,13 +21,23 @@ import json
 from datetime import datetime, timedelta
 
 KEY = 'live_support_settings'
-DEFAULTS = {'enabled': False, 'idle_seconds': 480, 'visual_warning_seconds': 300, 'client_warning_seconds': 420, 'processing_limit_seconds': 90,
-            'max_pause_minutes': 60, 'reopen_auto': True,
+# Valores para configuraciones NUEVAS (Live Support 6.0): 30 min de inactividad y aviso 5 min antes. Una instalación que ya guardó su
+# configuración conserva sus valores; si la guardó antes de 6.0, lo que falte se completa con LEGACY (los predeterminados anteriores).
+DEFAULTS = {'enabled': False, 'idle_seconds': 1800, 'visual_warning_seconds': 1200, 'client_warning_seconds': 1500, 'processing_limit_seconds': 90,
+            'max_pause_minutes': 60, 'reopen_auto': True, 'stuck_hours': 24,
             'channels': {'web': {'warning': True, 'close_message': True}, 'whatsapp': {'warning': False, 'close_message': False}},
-            'warning_text': ('Estimado cliente, seguimos a su disposición. Debido a la inactividad, nuestra sesión de atención está próxima a finalizar. '
-                             'Si necesita continuar, simplemente envíenos un mensaje.'),
-            'close_text': ('Hemos finalizado esta sesión de atención por inactividad. Gracias por comunicarse con PC-DOCTOR. '
-                           'Si necesita asistencia adicional, puede escribirnos nuevamente.')}
+            'warning_text': ('Estimado cliente, seguimos a su disposición. Por motivos de inactividad, nuestra sesión de atención finalizará en aproximadamente '
+                             '{minutos} minutos. Si desea continuar, simplemente envíenos un mensaje y con gusto seguiremos atendiéndole. '
+                             'PC-DOCTOR S.A. | Servicio Técnico Especializado'),
+            'close_text': ('Hemos finalizado nuestra sesión de atención por inactividad. Agradecemos su confianza en PC-DOCTOR S.A. Si necesita asistencia '
+                           'adicional, puede escribirnos nuevamente y con gusto le atenderemos. ¡Que tenga un excelente día!')}
+LEGACY = {'idle_seconds': 480, 'visual_warning_seconds': 300, 'client_warning_seconds': 420,
+          'warning_text': ('Estimado cliente, seguimos a su disposición. Debido a la inactividad, nuestra sesión de atención está próxima a finalizar. '
+                           'Si necesita continuar, simplemente envíenos un mensaje.'),
+          'close_text': ('Hemos finalizado esta sesión de atención por inactividad. Gracias por comunicarse con PC-DOCTOR. '
+                         'Si necesita asistencia adicional, puede escribirnos nuevamente.')}
+# Protecciones obligatorias (no se pueden desactivar): se muestran en la configuración como «siempre activas».
+LOCKED = {'pause_on_reply': True, 'protect_waiting': True, 'dedupe': True}
 SWEEP_KEY, SWEEP_GAP = 'live_support_sweep', 15          # segundos mínimos entre barridos completos
 NOT_INSTALLED = 'El cierre automático necesita la migración 123 (Sistema → Migraciones).'
 REASONS = {'inactividad': 'Inactividad', 'manual': 'Cierre manual', 'inactividad_previa_activacion': 'Inactiva antes de activar el cierre automático'}
@@ -61,20 +71,29 @@ def settings(c):
     except (TypeError, ValueError):
         stored = {}
     out = json.loads(json.dumps(DEFAULTS))
+    if row:  # configuración existente: lo no guardado conserva los predeterminados anteriores (nunca cambia un comportamiento ya vigente)
+        out.update(LEGACY)
     for k, v in stored.items():
         if k == 'channels' and isinstance(v, dict):
             for ch in out['channels']:
                 out['channels'][ch].update({kk: bool(vv) for kk, vv in (v.get(ch) or {}).items() if kk in out['channels'][ch]})
         elif k in out:
             out[k] = v
+    out.update(LOCKED)
+    out['warning_minutes'] = max(1, round((out['idle_seconds'] - out['client_warning_seconds']) / 60))
     return out
+
+
+def render(text, cfg):
+    """Mensaje automático con sus variables: {minutos} = minutos entre el aviso y el cierre según la configuración guardada."""
+    return str(text or '').replace('{minutos}', str(cfg.get('warning_minutes') or max(1, round((cfg['idle_seconds'] - cfg['client_warning_seconds']) / 60))))
 
 
 def save_settings(c, data, user, now):
     cur = settings(c)
     new = json.loads(json.dumps(cur))
     try:
-        for k in ('idle_seconds', 'visual_warning_seconds', 'client_warning_seconds', 'processing_limit_seconds', 'max_pause_minutes'):
+        for k in ('idle_seconds', 'visual_warning_seconds', 'client_warning_seconds', 'processing_limit_seconds', 'max_pause_minutes', 'stuck_hours'):
             if k in data:
                 new[k] = int(data[k])
     except (TypeError, ValueError):
@@ -85,11 +104,13 @@ def save_settings(c, data, user, now):
         raise SupportError('La advertencia visual debe ser anterior al aviso al cliente, y este anterior al cierre.')
     if not 10 <= new['processing_limit_seconds'] <= 300 or not 5 <= new['max_pause_minutes'] <= 240:
         raise SupportError('Procesamiento de ADI: 10 a 300 s; pausa máxima: 5 a 240 minutos.')
+    if not 1 <= new['stuck_hours'] <= 168:
+        raise SupportError('La detección de conversaciones bloqueadas va de 1 a 168 horas.')
     for k in ('warning_text', 'close_text'):
         if k in data:
             text = ' '.join(str(data[k] or '').split())
-            if not 20 <= len(text) <= 400:
-                raise SupportError('Los mensajes automáticos deben tener entre 20 y 400 caracteres.')
+            if not 20 <= len(text) <= 500:
+                raise SupportError('Los mensajes automáticos deben tener entre 20 y 500 caracteres.')
             new[k] = text
     if 'reopen_auto' in data:
         new['reopen_auto'] = data['reopen_auto'] in (True, '1', 'true', 'on')
@@ -98,8 +119,10 @@ def save_settings(c, data, user, now):
             key = '%s_%s' % (ch, kk)
             if key in data:
                 new['channels'][ch][kk] = data[key] in (True, '1', 'true', 'on')
+    for k in list(LOCKED) + ['warning_minutes']:
+        new.pop(k, None)
     c.execute('INSERT INTO system_state(key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value', (KEY, json.dumps(new, ensure_ascii=False)))
-    changes = [k for k in new if new[k] != cur[k] and k != 'enabled']
+    changes = [k for k in new if new[k] != cur.get(k) and k != 'enabled']
     if changes and installed(c):
         _event(c, 0, 'configuracion', 'Cambios: ' + ', '.join(changes), user['id'], now, 'config:%s' % _iso(now) + ':' + ','.join(changes))
     return new
@@ -251,7 +274,7 @@ def sweep_one(c, conv_id, now, cfg=None):
     if now < exp and now >= warn_at and not row['warned_at']:
         if channel.get('warning') and _event(c, conv_id, 'aviso_cierre', 'Aviso previo de cierre.', None, now, 'warn:%d:%s' % (conv_id, row['last_activity_at'])):
             if row['channel'] == 'web':
-                _post_public(c, conv_id, cfg['warning_text'], now)
+                _post_public(c, conv_id, render(cfg['warning_text'], cfg), now)
         c.execute('UPDATE support_sessions SET warned_at=? WHERE conversation_id=? AND version=?', (_iso(now), conv_id, row['version']))
         return 'aviso'
     if now < exp:
@@ -263,7 +286,7 @@ def sweep_one(c, conv_id, now, cfg=None):
         return 'activa'
     if _event(c, conv_id, 'cierre_automatico', 'Cerrada por inactividad (vencía %s).' % row['expires_at'], None, now, 'close:%d:%s' % (conv_id, row['expires_at'])):
         if channel.get('close_message') and row['channel'] == 'web':
-            _post_public(c, conv_id, cfg['close_text'], _dt(row['expires_at']) or now)
+            _post_public(c, conv_id, render(cfg['close_text'], cfg), _dt(row['expires_at']) or now)
     # La conversación se cierra; una solicitud de asesor pendiente (adi_handoffs) NO se toca: sigue pendiente para el personal.
     c.execute("UPDATE adi_conversations SET mode='closed' WHERE id=? AND mode!='closed'", (conv_id,))
     return 'cerrada'
@@ -338,6 +361,8 @@ def activate(c, user, now, confirm):
                    'activation-close:%d' % r['id'])
             closed += 1
     cfg['enabled'] = True
+    for k in list(LOCKED) + ['warning_minutes']:
+        cfg.pop(k, None)
     c.execute('INSERT INTO system_state(key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value', (KEY, json.dumps(cfg, ensure_ascii=False)))
     _event(c, 0, 'activacion', 'Cierre automático activado: %d cerradas en silencio, %d esperando al personal.' % (closed, sim['waiting_staff']), user['id'], now, 'activate:%s' % _iso(now))
     return {'closed_silently': closed, 'simulation': sim}
@@ -346,6 +371,8 @@ def activate(c, user, now, confirm):
 def deactivate(c, user, now):
     cfg = settings(c)
     cfg['enabled'] = False
+    for k in list(LOCKED) + ['warning_minutes']:
+        cfg.pop(k, None)
     c.execute('INSERT INTO system_state(key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value', (KEY, json.dumps(cfg, ensure_ascii=False)))
     if installed(c):
         _event(c, 0, 'desactivacion', 'Cierre automático desactivado.', user['id'], now, 'deactivate:%s' % _iso(now))
@@ -425,7 +452,7 @@ def reconcile(c, now, user=None, apply=False):
         raise SupportError(NOT_INSTALLED, 409)
     import whatsapp_handoff
     cfg = settings(c)
-    limit = _iso(now - timedelta(hours=STUCK_HOURS))
+    limit = _iso(now - timedelta(hours=cfg.get('stuck_hours') or STUCK_HOURS))
     waiting, closing = [], []
     for r in c.execute("SELECT s.conversation_id id,s.last_activity_at,s.last_activity_by,s.expires_at,v.mode FROM support_sessions s "
                        "JOIN adi_conversations v ON v.id=s.conversation_id WHERE s.status='activa' ORDER BY s.last_activity_at LIMIT 500").fetchall():
