@@ -49,11 +49,13 @@ class BusinessHoursTests(unittest.TestCase):
         self.assertEqual(self.request('/api/business-hours')['status'],401)
         cookie,csrf=self.login();current=self.request('/api/business-hours',cookie=cookie)['body']
         with app.connect() as c:agenda=[tuple(r) for r in c.execute('SELECT * FROM appointment_hours ORDER BY weekday')]
-        new=dict(current['config']);new['hours']=[dict(item,start='08:00',end='18:00') if item['weekday']<5 else dict(item,enabled=False) for item in new['hours']];new['closures']=[{'date':'2026-12-25','note':'Navidad'}];new['closed_message']='Estamos cerrados.'
+        # Próxima Navidad (hora de Ecuador): la página pública solo lista cierres desde hoy; una fecha fija caduca.
+        today=app.reception_now().date();xmas=today.replace(month=12,day=25);xmas=(xmas if xmas>=today else xmas.replace(year=today.year+1)).isoformat()
+        new=dict(current['config']);new['hours']=[dict(item,start='08:00',end='18:00') if item['weekday']<5 else dict(item,enabled=False) for item in new['hours']];new['closures']=[{'date':xmas,'note':'Navidad'}];new['closed_message']='Estamos cerrados.'
         self.assertEqual(self.request('/api/business-hours',new,cookie=cookie)['status'],403)  # sin CSRF
         self.assertEqual(self.request('/api/business-hours',new,cookie=cookie,csrf=csrf)['status'],200)
         after=self.request('/api/public/hours')['body']
-        self.assertEqual((after['presencial'],after['closed_message'],[item['date'] for item in after['closures']]),('lunes a viernes de 8:00 a. m. a 6:00 p. m.','Estamos cerrados.',['2026-12-25']))
+        self.assertEqual((after['presencial'],after['closed_message'],[item['date'] for item in after['closures']]),('lunes a viernes de 8:00 a. m. a 6:00 p. m.','Estamos cerrados.',[xmas]))
         with patch.dict(app.os.environ,{'OPENAI_API_KEY':''}),app.connect() as c:
             self.assertIn('8:00 a. m. a 6:00 p. m.',adi.reply(c,'¿a qué hora abren?'))
             self.assertEqual([tuple(r) for r in c.execute('SELECT * FROM appointment_hours ORDER BY weekday')],agenda)  # la agenda de citas no cambia
