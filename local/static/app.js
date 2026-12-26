@@ -10986,7 +10986,7 @@ const invoiceGlyph='M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2
 const invoiceIdTypes={'05':'Cédula','04':'RUC','06':'Pasaporte','08':'Identificación del exterior'};
 let invoiceState={status:'',q:'',tab:'panel'},invoiceProduction=false;  // invoiceProduction: emisión real activa (lo fija renderInvoicing con lo que dice el servidor)
 // Iconos Lucide del módulo (licencia ISC en static/lucide-LICENSE): trazos fijos del paquete oficial, sin cargar nada externo.
-const invIcons={'shield-check':'<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>','download':'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/>','file-spreadsheet':'<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M8 13h2"/><path d="M14 13h2"/><path d="M8 17h2"/><path d="M14 17h2"/>','wallet':'<path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/>','coins':'<circle cx="8" cy="8" r="6"/><path d="M18.09 10.37A6 6 0 1 1 10.34 18"/><path d="M7 6h1v4"/><path d="m16.71 13.88.7.71-2.82 2.82"/>','calendar':'<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/>','banknote':'<rect width="20" height="12" x="2" y="6" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/>','receipt-text':'<path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M14 8H8"/><path d="M16 12H8"/><path d="M13 16H8"/>',
+const invIcons={'file-down':'<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M12 18v-6"/><path d="m9 15 3 3 3-3"/>','shield-check':'<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>','download':'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/>','file-spreadsheet':'<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M8 13h2"/><path d="M14 13h2"/><path d="M8 17h2"/><path d="M14 17h2"/>','wallet':'<path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/>','coins':'<circle cx="8" cy="8" r="6"/><path d="M18.09 10.37A6 6 0 1 1 10.34 18"/><path d="M7 6h1v4"/><path d="m16.71 13.88.7.71-2.82 2.82"/>','calendar':'<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/>','banknote':'<rect width="20" height="12" x="2" y="6" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/>','receipt-text':'<path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M14 8H8"/><path d="M16 12H8"/><path d="M13 16H8"/>',
  package:'<path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/><path d="M12 22V12"/><path d="m3.3 7 7.703 4.734a2 2 0 0 0 1.994 0L20.7 7"/><path d="m7.5 4.27 9 5.15"/>',
  'shopping-cart':'<circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/>',
  truck:'<path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/>',
@@ -11575,6 +11575,18 @@ async function invoiceQuickAction(row,action){try{
 // abajo, se ajusta al borde horizontal, se cierra con clic fuera, Escape, desplazamiento o cambio de tamaño, y se recorre con flechas.
 // En pantallas estrechas se muestra como panel inferior. Los envíos piden confirmación explícita.
 let invoiceOpenMenu=null;
+// Facturación Premium 6.0: descarga del RIDE (PDF) y del XML (autorizado si existe) del mismo comprobante. Solo lectura: no emite ni envía nada.
+function invoiceDownloadBoth(row){const files=['/api/invoicing/'+row.id+'/ride.pdf',row.has_authorized_xml?'/api/invoicing/'+row.id+'/azur/xml_autorizado':'/api/invoicing/'+row.id+'/comprobante.xml'];
+ files.forEach((href,i)=>setTimeout(()=>{const a=el('a');a.href=href;a.setAttribute('download','');document.body.append(a);a.click();a.remove();},i*400));toast('Descargando el RIDE y el XML de '+row.number+'.','info');}
+// Nota de crédito desde la lista: abre el mismo formulario del detalle (con su confirmación); nunca emite sin que la persona lo confirme.
+async function invoiceCreditNote(row){try{const d=await api('/api/invoicing/'+row.id);creditNoteDialog(d.invoice,()=>renderInvoicing());}catch(error){toast(error.message,'error');}}
+// Descripción emergente propia (posición fija): no la recorta la tabla con desplazamiento y aparece también con el teclado.
+let invoiceTipNode=null;
+function invoiceTip(node,text){node.dataset.tip=text;const show=()=>{hide();const t=el('div',node.dataset.tip,'fx6-tip');t.setAttribute('role','tooltip');t.id='fx6-tip';document.body.append(t);invoiceTipNode=t;node.setAttribute('aria-describedby','fx6-tip');
+  const r=node.getBoundingClientRect(),w=t.offsetWidth,h=t.offsetHeight,vw=document.documentElement.clientWidth,up=r.top-h-8>=0;t.style.left=Math.max(6,Math.min(r.left+r.width/2-w/2,vw-w-6))+'px';t.style.top=(up?r.top-h-8:r.bottom+8)+'px';t.dataset.side=up?'top':'bottom';},
+  hide=()=>{if(invoiceTipNode){invoiceTipNode.remove();invoiceTipNode=null;}node.removeAttribute('aria-describedby');};
+ node.addEventListener('pointerenter',show);node.addEventListener('pointerleave',hide);node.addEventListener('focus',()=>{if(node.matches(':focus-visible'))show();});node.addEventListener('blur',hide);node.addEventListener('click',hide);
+ node.addEventListener('keydown',e=>{if(e.key==='Escape')hide();});}
 function invoiceCloseMenu(focusBack=true){const m=invoiceOpenMenu;if(!m)return;invoiceOpenMenu=null;m.panel.remove();m.backdrop?.remove();m.trigger.setAttribute('aria-expanded','false');
  document.removeEventListener('pointerdown',m.outside,true);document.removeEventListener('keydown',m.keys,true);window.removeEventListener('resize',m.close);window.removeEventListener('scroll',m.scroll,true);if(focusBack)m.trigger.focus();}
 function invoiceMenuGroups(row){const groups=[],add=(title,items)=>{const ok=items.filter(Boolean);if(ok.length)groups.push([title,ok]);};
@@ -11582,14 +11594,17 @@ function invoiceMenuGroups(row){const groups=[],add=(title,items)=>{const ok=ite
  add('Documentos e impresión',[['Visualizar','eye',()=>invoiceQuickAction(row,'ver')],
   ['Imprimir factura A4','printer',()=>printCenter(row.id,row.number,'a4'),row.has_xml?'':why],
   ['Imprimir ticket 80 mm','receipt-text',()=>printCenter(row.id,row.number,'80'),row.has_xml?'':why],
-  ['Descargar RIDE PDF','download',()=>{const a=el('a');a.href='/api/invoicing/'+row.id+'/ride.pdf';a.setAttribute('download','');document.body.append(a);a.click();a.remove();},row.has_xml?'':why],
+  ['Descargar RIDE y XML','download',()=>invoiceDownloadBoth(row),row.has_xml?'':why],
+  ['Descargar RIDE PDF','file-down',()=>{const a=el('a');a.href='/api/invoicing/'+row.id+'/ride.pdf';a.setAttribute('download','');document.body.append(a);a.click();a.remove();},row.has_xml?'':why],
   ['Descargar XML'+(row.has_authorized_xml?' autorizado':''),'file-code',()=>{const a=el('a');a.href=row.has_authorized_xml?'/api/invoicing/'+row.id+'/azur/xml_autorizado':'/api/invoicing/'+row.id+'/comprobante.xml';a.setAttribute('download','');document.body.append(a);a.click();a.remove();},row.has_xml?'':why]]);
  add('Comunicación',[['Enviar por WhatsApp…','message-circle',()=>invoiceQuickAction(row,'whatsapp'),!row.has_xml?why:!row.has_phone?'La factura no tiene un celular del comprador.':''],
   ['Enviar por correo electrónico…','mail',()=>invoiceQuickAction(row,'correo'),!row.has_xml?why:!row.has_email?'La factura no tiene correo del comprador.':'']]);
  add('Control tributario',[['Consultar autorización SRI','shield-check',()=>invoiceQuickAction(row,'consultar'),row.provider==='azur'&&['pendiente','enviado'].includes(row.status)?'':(row.status==='autorizado'?'Ya está autorizada por el SRI.':'Solo para facturas enviadas por AZUR y en espera.')],
   ['Copiar clave de acceso','copy',()=>invoiceQuickAction(row,'clave'),row.access_key?'':why],
   ['Historial y auditoría','history',()=>invoiceQuickAction(row,'historial')],
-  row.order_id?['Ver la orden '+row.reference,'file-text',()=>go('orders',new URLSearchParams({id:String(row.order_id)}))]:null]);
+  row.order_id?['Ver la orden '+row.reference,'file-text',()=>go('orders',new URLSearchParams({id:String(row.order_id)}))]:null,
+  row.source_kind==='proforma'&&row.source_id?['Ver la proforma '+row.reference,'file-spreadsheet',()=>go('invoicing',new URLSearchParams({proforma:String(row.source_id)}))]:null,
+  ['Nota de crédito…','file-x-2',()=>invoiceCreditNote(row),!row.access_key?why:['pendiente','enviado','autorizado'].includes(row.status)?'':'Solo para facturas emitidas que no estén rechazadas.']]);
  return groups;}
 function invoiceOpenActions(trigger,row){if(invoiceOpenMenu&&invoiceOpenMenu.trigger===trigger){invoiceCloseMenu();return;}invoiceCloseMenu(false);
  const sheet=matchMedia('(max-width: 640px)').matches,panel=el('div',undefined,'fxb-menu'+(sheet?' fxb-sheet':''));panel.setAttribute('role','menu');panel.setAttribute('aria-label','Acciones de '+(row.number||'la factura'));
@@ -11615,13 +11630,13 @@ function invoiceOpenActions(trigger,row){if(invoiceOpenMenu&&invoiceOpenMenu.tri
  invoiceOpenMenu={panel,backdrop,trigger,keys,outside,close,scroll};
  document.addEventListener('pointerdown',outside,true);document.addEventListener('keydown',keys,true);window.addEventListener('resize',close);window.addEventListener('scroll',scroll,true);
  focusAt(Math.max(0,items.findIndex(b=>!b.hasAttribute('aria-disabled'))));}
-function invoiceActionsMenu(row){const wrap=el('div',undefined,'fxb-acts'),why='Emite la factura para usar esta acción: un borrador no tiene número ni clave de acceso.';
- const quick=(label,icon,fn,enabled)=>{const b=invIconBtn(label,icon,fn);if(!enabled){b.disabled=true;b.title=why;}wrap.append(b);};
- quick('Visualizar '+(row.number||'la factura en borrador'),'eye',()=>invoiceQuickAction(row,'ver'),true);
- quick('Imprimir '+(row.number||'la factura'),'printer',()=>printCenter(row.id,row.number),row.has_xml);
- quick('Ticket térmico 80 mm de '+(row.number||'la factura'),'receipt-text',()=>printCenter(row.id,row.number,'80'),row.has_xml);
- quick('Descargar RIDE PDF de '+(row.number||'la factura'),'download',()=>{const a=el('a');a.href='/api/invoicing/'+row.id+'/ride.pdf';a.setAttribute('download','');document.body.append(a);a.click();a.remove();},row.has_xml);
- const more=button('',()=>invoiceOpenActions(more,row),'inv-icon-btn fxb-more-btn');more.setAttribute('aria-haspopup','menu');more.setAttribute('aria-expanded','false');more.setAttribute('aria-label','Más acciones de '+(row.number||'la factura'));more.title='Más acciones';more.append(invIcon('ellipsis-vertical'));
+function invoiceActionsMenu(row){const wrap=el('div',undefined,'fxb-acts fx6-acts'),why='Emite la factura para usar esta acción: un borrador no tiene número ni clave de acceso.',ref=row.number||'la factura en borrador';
+ // Facturación Premium 6.0: Ver (azul), Imprimir (violeta), Descargar RIDE y XML (verde) y Más opciones (gris), con descripción emergente.
+ const quick=(kind,label,tip,icon,fn,enabled)=>{const b=button('',fn,'inv-icon-btn fx6-btn');b.dataset.act=kind;b.setAttribute('aria-label',label);b.append(invIcon(icon));if(!enabled){b.disabled=true;tip=tip+' · '+why;}invoiceTip(b,tip);wrap.append(b);};
+ quick('ver','Ver '+ref,'Ver factura','eye',()=>invoiceQuickAction(row,'ver'),true);
+ quick('imprimir','Imprimir '+ref,'Imprimir comprobante','printer',()=>printCenter(row.id,row.number),row.has_xml);
+ quick('descargar','Descargar RIDE y XML de '+ref,'Descargar RIDE y XML','download',()=>invoiceDownloadBoth(row),row.has_xml);
+ const more=button('',()=>invoiceOpenActions(more,row),'inv-icon-btn fxb-more-btn fx6-btn');more.dataset.act='mas';more.setAttribute('aria-haspopup','menu');more.setAttribute('aria-expanded','false');more.setAttribute('aria-label','Más acciones de '+ref);more.append(invIcon('ellipsis'));invoiceTip(more,'Más opciones');
  more.addEventListener('keydown',event=>{if(event.key==='ArrowDown'){event.preventDefault();invoiceOpenActions(more,row);}});wrap.append(more);return wrap;}
 
 // Centro de impresión — PC-DOCTOR (Premium Billing Center 4.0). Vista previa real del PDF, formato, copias, preferencias del usuario e
@@ -11677,7 +11692,7 @@ function invoicesPanel(panel,data){const filtered=!!(invoiceState.q||invoiceStat
  if(data.settings.missing.length){const warn=el('div',undefined,'inv-warn inv-warn-action');warn.setAttribute('role','status');warn.append(invIcon('triangle-alert'),el('span','Faltan datos fiscales para emitir: '+data.settings.missing.join(', ')+'.'),button('Completar datos fiscales',()=>{invoiceGo('fiscal');},'secondary'));panel.append(warn);}
  const card=el('section',undefined,'inv-card fxb-card'),head=el('header',undefined,'inv-card-head'),title=el('div');
  title.append(el('h3','Comprobantes electrónicos'),el('small',(data.total===1?'1 documento':data.total+' documentos')+(filtered?' con estos filtros':'')));head.append(title);
- if(admin())head.append(invBtn('Nueva factura directa','plus',()=>invoiceComposer(null,()=>renderInvoicing()),'primary'));
+ if(admin()){const nb=invBtn('Nueva factura','plus',()=>invoiceComposer(null,()=>renderInvoicing()),'primary fx6-new');nb.setAttribute('aria-label','Nueva factura directa');invoiceTip(nb,'Crear una factura directa (sin orden ni venta)');head.append(nb);}
  const reload=()=>{invoiceState.page=0;renderInvoicing();};
  const clearFilters=()=>{Object.assign(invoiceState,{q:'',status:'',from:'',to:'',method:'',page:0});renderInvoicing();};
  // Filtros: texto, fechas y estado.

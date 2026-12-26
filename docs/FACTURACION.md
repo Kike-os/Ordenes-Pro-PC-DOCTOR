@@ -160,3 +160,33 @@ Sigue pendiente:
 - **Prueba:** solo a la dirección configurada. El asunto empieza por «[PRUEBA — SIN VALIDEZ TRIBUTARIA]».
 - **Cómo sale el correo:** por el correo institucional, con copia archivada y seguimiento de entrega.
 - **Enganche con el SRI:** `invoice_documents.on_authorized` deja preparado el envío automático. Se conectará cuando exista la autorización real del SRI; mientras la Facturación siga en modo de pruebas, no sale nada al cliente.
+
+## Facturación Premium 6.0 · Enterprise Compact (v1.30.32)
+
+La lógica contable, los secuenciales, los impuestos, los anticipos y la integración con AZUR y el SRI no cambian.
+
+- **Acciones de cada comprobante:** botones de 34 × 34 px, iconos de 17 px, bordes de 8 px y un color por función:
+  - Ver (azul): visualizar la factura;
+  - Imprimir (violeta): imprimir el comprobante;
+  - Descargar (verde): descarga el RIDE y el XML (el autorizado, si existe);
+  - Más opciones (gris).
+
+  Cada botón muestra una descripción emergente propia, también con el teclado, y Escape la cierra. El ticket de 80 mm pasa al menú «Más opciones».
+- **Nueva factura** (azul intenso): crea una factura directa.
+- **Menú «Más opciones»:**
+  - WhatsApp (chat manual con confirmación) y correo (con confirmación);
+  - descargas RIDE y XML, juntas o por separado;
+  - copiar la clave de acceso y consultar la autorización en el SRI;
+  - historial;
+  - ver la orden o la **proforma vinculada**;
+  - **Nota de crédito…**: abre el mismo formulario del detalle, con su confirmación. Solo se habilita en facturas emitidas que no estén rechazadas.
+
+  Las acciones que necesitan número o clave quedan deshabilitadas en los borradores, con el motivo.
+- **Estados sin cortes:** «Autorizado» y los demás estados se muestran siempre en una sola línea, en la tabla y en las tarjetas.
+- **1366 × 768:** filas más compactas, de unos 62 px (antes unos 82 px). Encabezados fijos dentro de la tabla con desplazamiento propio (desde 1181 px; por debajo, tarjetas). Paginación de 10, 25, 50 o 100.
+- **Panel financiero:** ya existía y se conserva:
+  - indicadores con iconos (facturado, cobrado, por cobrar, año y notas de crédito);
+  - resumen de efectivo, tarjeta y transferencia;
+  - filtros por fechas y forma de pago;
+  - exportación a Excel, CSV y PDF.
+- El listado incluye `source_id` (solo lectura) para abrir la proforma vinculada.

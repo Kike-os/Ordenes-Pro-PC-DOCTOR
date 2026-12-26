@@ -716,7 +716,7 @@ def listing(c, status='', q='', date_from='', date_to='', sort='', direction='',
                                       "WHEN i.source_kind='venta_inventario' THEN 'INV-'||i.source_id END other_code" + base + ' ORDER BY ' + order + ' LIMIT ? OFFSET ?',
                                       args + [per_page, page * per_page])]
     out = [{'id': r['id'], 'number': number(r), 'status': r['status'], 'status_label': STATUS[r['status']], 'buyer_name': r['buyer_name'], 'buyer_id': r['buyer_id'],
-            'consumer_final': bool(r['consumer_final']), 'total_cents': r['total_cents'], 'reference': r['other_code'] or r['order_code'] or r['sale_code'] or '', 'source_kind': r['source_kind'],
+            'consumer_final': bool(r['consumer_final']), 'total_cents': r['total_cents'], 'reference': r['other_code'] or r['order_code'] or r['sale_code'] or '', 'source_kind': r['source_kind'], 'source_id': r['source_id'],
             'order_id': r['order_id'], 'created_at': r['created_at'], 'issue_date': r['issue_date'], 'environment': r['environment'], 'has_xml': bool(r['access_key']),
             'access_key': r['access_key'] or '', 'has_authorized_xml': bool(r['xml_authorized']), 'provider': r['provider'] or '', 'has_email': bool((r['buyer_email'] or '').strip()),
             'has_phone': bool((r['buyer_phone'] or '').strip()), 'authorized_at': r['authorized_at'] or ''} for r in rows]

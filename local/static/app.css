@@ -17692,3 +17692,35 @@ button.ncx-live-btn[hidden]{display:none}
 @media (max-width:560px){.rm-dialog>:not(.rm-head){margin-left:12px;margin-right:12px}.rm-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.rm-facts{grid-template-columns:1fr}
  .rm-head{flex-wrap:wrap}.rm-sync-chip{order:3;flex:1 1 100%;justify-content:flex-start;width:max-content;max-width:100%}.rm-count{font-size:22px}}
 @media (prefers-reduced-motion:reduce){.rm-checks li{transition:none}}
+
+/* Facturación Premium 6.0 · Enterprise Compact (solo .fx6-* y la tabla de comprobantes .fxb-*). */
+body[data-page=dashboard] .fx6-acts{gap:6px}
+body[data-page=dashboard] .fx6-btn{--fx6:#94A3B8;width:34px;height:34px;min-height:34px;border-radius:8px;border:1px solid color-mix(in srgb,var(--fx6) 42%,transparent);background:color-mix(in srgb,var(--fx6) 12%,#0B1220);color:var(--fx6);
+ transition:background-color .18s ease,border-color .18s ease,transform .18s ease,box-shadow .18s ease}
+body[data-page=dashboard] .fx6-btn .inv-icon{width:17px;height:17px}
+body[data-page=dashboard] .fx6-btn[data-act=ver]{--fx6:#60A5FA}
+body[data-page=dashboard] .fx6-btn[data-act=imprimir]{--fx6:#A78BFA}
+body[data-page=dashboard] .fx6-btn[data-act=descargar]{--fx6:#34D399}
+body[data-page=dashboard] .fx6-btn[data-act=mas]{--fx6:#A5B4CB}
+body[data-page=dashboard] .fx6-btn:is(:hover,:focus-visible):not(:disabled){background:color-mix(in srgb,var(--fx6) 24%,#0B1220);border-color:var(--fx6);color:#fff;transform:translateY(-1px);box-shadow:0 6px 16px -8px var(--fx6);outline:0}
+body[data-page=dashboard] .fx6-btn:focus-visible{outline:2px solid var(--fx6);outline-offset:2px}
+body[data-page=dashboard] .fx6-btn:active:not(:disabled){transform:scale(.95);box-shadow:none}
+body[data-page=dashboard] .fx6-btn:disabled{opacity:.38;cursor:not-allowed}
+body[data-page=dashboard] .fx6-btn[aria-expanded=true]{background:color-mix(in srgb,var(--fx6) 24%,#0B1220);border-color:var(--fx6);color:#fff}
+body[data-page=dashboard] .inv-btn.fx6-new{min-height:36px;padding:7px 14px;border-radius:8px;border-color:#2563EB;background:linear-gradient(180deg,#1D4ED8,#1E40AF);color:#fff;transition:background .18s ease,transform .18s ease,box-shadow .18s ease}
+body[data-page=dashboard] .inv-btn.fx6-new:is(:hover,:focus-visible){background:linear-gradient(180deg,#2563EB,#1D4ED8);box-shadow:0 8px 20px -10px #2563EB;transform:translateY(-1px)}
+body[data-page=dashboard] .inv-btn.fx6-new:active{transform:scale(.97)}
+.fx6-tip{position:fixed;z-index:10000;max-width:260px;padding:5px 9px;border:1px solid #2b4370;border-radius:8px;background:#0b1628;color:#E6EEFC;font-size:12.5px;line-height:1.35;box-shadow:0 10px 24px #000a;pointer-events:none;animation:fx6-tip .18s ease-out}
+@keyframes fx6-tip{from{opacity:0;transform:translateY(2px)}to{opacity:1;transform:none}}
+/* «Autorizado» y los demás estados nunca se parten ni se cortan. */
+body[data-page=dashboard] .fxb-table .inv-chip{max-width:none;white-space:nowrap;overflow-wrap:normal;word-break:normal;flex-shrink:0}
+@media(min-width:1181px){
+ body[data-page=dashboard] .fxb-table td,body[data-page=dashboard] .fxb-table th{padding-top:8px;padding-bottom:8px}
+ body[data-page=dashboard] .fxb-table th:nth-child(6),body[data-page=dashboard] .fxb-table td:nth-child(6){min-width:118px}
+ body[data-page=dashboard] .fxb-table td:nth-child(2) strong{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+ /* Encabezados fijos: la tabla se desplaza dentro de su tarjeta y los títulos de las columnas quedan visibles. */
+ body[data-page=dashboard] .fxb-card .inv-table-wrap{max-height:max(360px,calc(100dvh - 190px));overflow:auto;overscroll-behavior:contain}
+ body[data-page=dashboard] .fxb-table thead th{position:sticky;top:0;z-index:2;background:#0d1a2e;box-shadow:0 1px 0 #1e3254}
+}
+@media(prefers-reduced-motion:reduce){body[data-page=dashboard] .fx6-btn,body[data-page=dashboard] .inv-btn.fx6-new{transition:none;transform:none!important}.fx6-tip{animation:none}}
+@media print{.fx6-tip{display:none}}
