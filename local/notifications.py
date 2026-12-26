@@ -485,7 +485,7 @@ def visible(c, user, full, limit=40):
     concealed = {row['key'] for row in c.execute('SELECT key FROM notification_hidden WHERE user_id=?', (user['id'],))}
     items = [item for item in full['items'] if item['key'] not in concealed]
     return {'items': items if limit is None else items[:limit], 'unread': sum(1 for item in items if not item['read']), 'total': len(items),
-            'active_alerts': sum(1 for item in items if item.get('operational')), 'hidden_count': full['hidden_count']}
+            'active_alerts': sum(1 for item in items if item.get('operational')), 'hidden_count': len(concealed)}  # ocultas al momento, no las de la lista en caché
 
 
 # Los riesgos de infraestructura (almacenamiento, respaldos) no se pueden ocultar: siguen visibles mientras exista la condición.

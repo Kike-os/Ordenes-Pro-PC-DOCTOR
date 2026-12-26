@@ -29,7 +29,20 @@ class MigrationError(Exception):
 
 
 def _statements(sql):
-    """Sentencias sin comentarios, separadas por «;» fuera de comillas. None si el texto no se puede leer de forma segura."""
+    """Sentencias sin comentarios, separadas por «;» fuera de comillas. None si el texto no se puede leer de forma segura.
+    El resultado depende solo del texto: se memoriza por contenido (las 149+ migraciones se analizaban en cada consulta de la campana,
+    1–3 s por consulta). Devuelve una copia para que nadie altere la memoria."""
+    cached = _statements_cached(sql)
+    return None if cached is None else list(cached)
+
+
+@__import__('functools').lru_cache(maxsize=1024)
+def _statements_cached(sql):
+    parts = _statements_raw(sql)
+    return None if parts is None else tuple(parts)
+
+
+def _statements_raw(sql):
     out, cur, quote, i = [], [], '', 0
     while i < len(sql):
         ch = sql[i]

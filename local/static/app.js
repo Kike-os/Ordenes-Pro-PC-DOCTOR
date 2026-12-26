@@ -1056,7 +1056,7 @@ function noticeHistory(root,onUnread){
  const iconOf=item=>NCP_CATS[ANI_CATS[aniCat(item)][2]]?.icon||ANI_CATS[aniCat(item)][2];
  const changed=()=>document.dispatchEvent(new CustomEvent('notices:changed'));
  async function mark(key){try{await api('/api/notifications/read',key?{keys:key}:{all:true});await reload();changed();}catch(error){toast(error.message,'error');}}
- async function hide(key){try{await api('/api/notifications/hide',{keys:key});await reload();changed();toast('Aviso oculto. Puedes recuperarlo en «Ver ocultas».','success',{label:'Deshacer',run:()=>restore(key)});}catch(error){toast(error.message,'error');}}
+ async function hide(key){try{await api('/api/notifications/hide',{keys:key});archived=null;await reload();changed();toast('Aviso oculto. Puedes recuperarlo en «Ver ocultas».','success',{label:'Deshacer',run:()=>restore(key)});}catch(error){toast(error.message,'error');}}
  async function restore(key){try{await api('/api/notifications/hide',{keys:key,restore:true});archived=null;if(state.tab==='archived')loadArchived();await reload();changed();}catch(error){toast(error.message,'error');}}
  const openModule=item=>{if(!item.href)return;if(!item.read)api('/api/notifications/read',{keys:item.key}).then(changed).catch(()=>{});location.hash=item.href.slice(1);};
  function showDetail(item){state.selected=item?item.key:'';list.querySelectorAll('.activity-row').forEach(row=>row.setAttribute('aria-current',String(row.dataset.key===state.selected)));layout.dataset.detail=String(!!item);detail.hidden=!item;if(!item){detail.replaceChildren();return;}
@@ -1104,8 +1104,8 @@ function noticeHistory(root,onUnread){
   const current=rows.find(item=>item.key===state.selected);if(state.selected&&!current)showDetail(null);else if(current)showDetail(current);}
  const refilter=()=>{state.page=1;paint();};search.oninput=()=>{state.q=search.value.trim().toLowerCase();refilter();};from.onchange=()=>{state.from=from.value;refilter();};to.onchange=()=>{state.to=to.value;refilter();};cat.onchange=()=>{state.category=cat.value;refilter();};prio.onchange=()=>{state.priority=prio.value;refilter();};order.onchange=()=>{state.sort=order.value;refilter();};
  const onKey=event=>{if(!root.isConnected){document.removeEventListener('keydown',onKey,true);return;}if(event.key==='Escape'&&state.selected&&!root.hidden&&!document.querySelector('dialog[open]')){event.stopPropagation();const key=state.selected;showDetail(null);list.querySelector('.activity-row[data-key="'+CSS.escape(key)+'"] .activity-open')?.focus();}};document.addEventListener('keydown',onKey,true);
- async function reload(){if(busy)return;if(known&&!root.isConnected)return;busy=true;try{const fresh=await api('/api/notifications?all=1');data=fresh;paint();if(known===null)known=new Set(fresh.items.map(i=>i.key));}
-  catch(error){if(!data)list.replaceChildren(el('p','No se pudieron cargar las notificaciones: '+error.message,'notify-empty'));}finally{busy=false;}}
+ let reloadAgain=false;async function reload(){if(busy){reloadAgain=true;return;}if(known&&!root.isConnected)return;busy=true;reloadAgain=false;try{const fresh=await api('/api/notifications?all=1');data=fresh;paint();if(known===null)known=new Set(fresh.items.map(i=>i.key));}
+  catch(error){if(!data)list.replaceChildren(el('p','No se pudieron cargar las notificaciones: '+error.message,'notify-empty'));}finally{busy=false;if(reloadAgain){reloadAgain=false;reload();}}}  // una acción durante una recarga en curso no se pierde
  // El contador de la pestaña se conoce desde el inicio, aunque la vista no esté abierta (una sola consulta).
  reload();
  return {reload};
