@@ -8,6 +8,27 @@
   },
   "releases": [
     {
+      "version": "1.30.34",
+      "date": "2026-12-25T23:14:58-05:00",
+      "type": "patch",
+      "status": "publicada",
+      "summary": "Botones Premium Soft 6.0 · Enterprise Compact",
+      "changes": {
+        "features": [],
+        "improvements": [
+          "Botones Premium Soft 6.0: todos los botones del sistema con el mismo diseño suave y nítido, color según su función (azul crear y guardar, celeste consultar, violeta historial, verde WhatsApp y pagos, ámbar editar, coral PDF y eliminar, plata cerrar e imprimir) e ícono propio. Las acciones principales muestran título y subtítulo.",
+          "Los botones conservan su tamaño y posición en cada ventana; muestran estado de carga, confirmación breve de éxito o error y foco visible. No cambia ninguna función, texto ni permiso."
+        ],
+        "fixes": [
+          "ADI recuerda la categoría y el modo automático elegidos aunque se cierre la ventana enseguida."
+        ],
+        "security": [],
+        "performance": []
+      },
+      "published_by": "Kike-os",
+      "authorized_by": "Kike-os"
+    },
+    {
       "version": "1.30.33",
       "date": "2026-12-25T20:54:23-05:00",
       "type": "patch",

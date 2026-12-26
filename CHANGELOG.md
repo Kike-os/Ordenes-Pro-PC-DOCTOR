@@ -4,6 +4,19 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.30.34 — 2026-12-25 23:14 (UTC-05:00)
+
+Botones Premium Soft 6.0 · Enterprise Compact
+
+### Mejoras realizadas
+
+- Botones Premium Soft 6.0: todos los botones del sistema con el mismo diseño suave y nítido, color según su función (azul crear y guardar, celeste consultar, violeta historial, verde WhatsApp y pagos, ámbar editar, coral PDF y eliminar, plata cerrar e imprimir) e ícono propio. Las acciones principales muestran título y subtítulo.
+- Los botones conservan su tamaño y posición en cada ventana; muestran estado de carga, confirmación breve de éxito o error y foco visible. No cambia ninguna función, texto ni permiso.
+
+### Errores corregidos
+
+- ADI recuerda la categoría y el modo automático elegidos aunque se cierre la ventana enseguida.
+
 ## v1.30.33 — 2026-12-25 20:54 (UTC-05:00)
 
 Órdenes de Reparación Premium 6.0 · Enterprise Compact
