@@ -4,6 +4,15 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.30.33 — 2026-12-25 20:54 (UTC-05:00)
+
+Órdenes de Reparación Premium 6.0 · Enterprise Compact
+
+### Mejoras realizadas
+
+- Órdenes de reparación Premium 6.0: 7 indicadores con cantidades reales que filtran con un clic, buscador y filtros en una sola fila con panel lateral, tabla más compacta con pago, ingreso, técnico e íconos modernos, botones Ver, Ticket, WhatsApp y Más opciones, movimiento automático al pie y actualización en vivo.
+- Permanencia en taller se conserva exactamente igual (diseño, barras segmentadas, plazo de 90 días y alertas). La marca repetida (HP HP) se muestra una sola vez sin cambiar los datos guardados.
+
 ## v1.30.32 — 2026-12-25 19:00 (UTC-05:00)
 
 Facturación Premium 6.0: botones de colores, menú ampliado, estado sin cortes y tabla compacta

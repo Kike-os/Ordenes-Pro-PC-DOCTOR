@@ -8,6 +8,25 @@
   },
   "releases": [
     {
+      "version": "1.30.33",
+      "date": "2026-12-25T20:54:23-05:00",
+      "type": "patch",
+      "status": "publicada",
+      "summary": "Órdenes de Reparación Premium 6.0 · Enterprise Compact",
+      "changes": {
+        "features": [],
+        "improvements": [
+          "Órdenes de reparación Premium 6.0: 7 indicadores con cantidades reales que filtran con un clic, buscador y filtros en una sola fila con panel lateral, tabla más compacta con pago, ingreso, técnico e íconos modernos, botones Ver, Ticket, WhatsApp y Más opciones, movimiento automático al pie y actualización en vivo.",
+          "Permanencia en taller se conserva exactamente igual (diseño, barras segmentadas, plazo de 90 días y alertas). La marca repetida (HP HP) se muestra una sola vez sin cambiar los datos guardados."
+        ],
+        "fixes": [],
+        "security": [],
+        "performance": []
+      },
+      "published_by": "Kike-os",
+      "authorized_by": "Kike-os"
+    },
+    {
       "version": "1.30.32",
       "date": "2026-12-25T19:00:12-05:00",
       "type": "patch",
