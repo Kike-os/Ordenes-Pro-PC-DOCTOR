@@ -219,6 +219,8 @@ class Cajas50UiTests(ap.AgendaNextTests):
             # Panel lateral: datos reales, Escape lo cierra y el foco vuelve.
             first = page.locator('.cjh5-table tbody tr').first
             code = first.locator('.cjh5-code').inner_text()
+            first.locator('.cjh5-icon-btn').first.scroll_into_view_if_needed()   # el clic no debe desplazar después de medir
+            page.wait_for_timeout(150)
             scroll_before = page.evaluate('scrollY')
             first.locator('.cjh5-icon-btn').first.click()
             drawer = page.locator('dialog.cjh5-drawer')
