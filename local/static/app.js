@@ -12854,10 +12854,10 @@ function cashCloseWizard(d,state,target){const dialog=invDialog('Cerrar Caja '+d
    dialog.close();toast(r.status==='cerrada'?'Caja cerrada correctamente (cuadrada).':r.status==='cerrada_diferencia'?'Caja cerrada con diferencia dentro del límite autorizado.':'Caja cerrada: pendiente de revisión por la diferencia.','success');cashSessionDialog(s.id,target);renderCash(target);}catch(error){next.disabled=false;msg.textContent=error.message;}});
  const scroll=el('div',undefined,'cj-wizard-scroll'),foot=el('div',undefined,'cj-open-foot');
  bar.append(back,next);scroll.append(list,pane);foot.append(msg,bar);body.append(scroll,foot);go(0);}
-function cashAdjustDialog(sid,target){const dialog=invDialog('Ajuste posterior al cierre'),{form,msg,field,fail,clear}=invForm('bank-form inv-sheet-form');dialog.append(form);form.append(el('p','El cierre original no cambia: el ajuste queda registrado aparte con su motivo y responsable.','inv-form-note'),invRequiredNote());
+function cashAdjustDialog(sid,target,after){const dialog=invDialog('Ajuste posterior al cierre'),{form,msg,field,fail,clear}=invForm('bank-form inv-sheet-form');dialog.append(form);form.append(el('p','El cierre original no cambia: el ajuste queda registrado aparte con su motivo y responsable.','inv-form-note'),invRequiredNote());
  field('sign','Tipo',{options:[['+','Aumenta el efectivo'],['-','Disminuye el efectivo']]});field('amount','Importe (USD)',{mode:'decimal',max:12,required:true});field('reason','Motivo',{area:true,max:300,required:true});
  const save=el('button',undefined,'primary inv-btn');save.type='submit';save.append(invIcon('circle-check'),el('span','Registrar ajuste'));form.append(msg,invDialogActions(dialog,save));
- form.addEventListener('submit',async event=>{event.preventDefault();clear();save.disabled=true;try{await api('/api/caja/adjust',{...Object.fromEntries(new FormData(form)),session_id:String(sid)});dialog.close();toast('Ajuste registrado.','success');renderCash(target);}catch(error){save.disabled=false;fail(error);}});}
+ form.addEventListener('submit',async event=>{event.preventDefault();clear();save.disabled=true;try{await api('/api/caja/adjust',{...Object.fromEntries(new FormData(form)),session_id:String(sid)});dialog.close();toast('Ajuste registrado.','success');if(after)after();else renderCash(target);}catch(error){save.disabled=false;fail(error);}});}
 // Iconos del historial de caja (Lucide); solo se añaden los que todavía no existen.
 for(const[k,v]of Object.entries({'ellipsis-vertical':'<circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/>',
  'eye':'<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/>',
@@ -12930,13 +12930,14 @@ function cjOpenPdf(url){const w=window.open(url,'_blank');if(w)w.opener=null;els
 function cjhDate(value){const d=new Date(value);if(Number.isNaN(d.getTime()))return '—';const p=Object.fromEntries(new Intl.DateTimeFormat('es-EC',{timeZone:'America/Guayaquil',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(d).map(x=>[x.type,x.value]));return p.day+'/'+p.month+'/'+p.year+' '+p.hour+':'+p.minute;}
 // Menú de acciones de un cierre (tres puntos). Se crea al abrirlo y se elimina al cerrarlo; usa el mismo aspecto que el menú de las órdenes.
 let cjMenuSeq=0;
-function cjhMenu(r){const trigger=button('',()=>menu?close():open(),'cjh-more');trigger.type='button';trigger.append(invIcon('ellipsis-vertical'));trigger.title='Acciones de '+r.code;
+function cjhMenu(r,opts={}){const trigger=button('',()=>menu?close():open(),'cjh-more');trigger.type='button';trigger.append(invIcon('ellipsis-vertical'));trigger.title='Acciones de '+r.code;
  trigger.setAttribute('aria-label','Acciones de '+r.code);trigger.setAttribute('aria-haspopup','menu');trigger.setAttribute('aria-expanded','false');let menu=null;
  const pdf='/api/caja/sessions/'+r.id+'/report.pdf';
  const items=[['Consultar'],['Ver resumen del cierre','eye',()=>cashSessionDialog(r.id)],['Consultar movimientos','scroll-text',async()=>{const d=await api('/api/caja/sessions/'+r.id);cashMovementsDialog(d,{methods:{}},()=>{});}],
   ['Consultar arqueo','coins',()=>cashSessionDialog(r.id,undefined,'arqueo')],['Consultar auditoría','shield-check',()=>cashSessionDialog(r.id,undefined,'auditoria')],
   ['Documentos'],['Descargar PDF A4','download',()=>downloadFile(pdf,'CIERRE-'+r.code+'.pdf')],['Descargar ticket 80 mm','download',()=>downloadFile(pdf+'?formato=termico','CIERRE-'+r.code+'-80MM.pdf')],
   ['Imprimir A4','printer',()=>cjOpenPdf(pdf)],['Imprimir ticket 80 mm','printer',()=>cjThermal(r.id)]];
+ if(opts.adjust)items.push(['Administración'],['Registrar ajuste','pen-line',opts.adjust]);
  function close(restore=false){const m=menu;if(!m)return;menu=null;removeEventListener('click',outside,true);removeEventListener('scroll',moved,true);removeEventListener('resize',moved);
   if(typeof m.hidePopover==='function'&&m.matches(':popover-open'))m.hidePopover();m.remove();trigger.setAttribute('aria-expanded','false');if(restore)trigger.focus();}
  // Cierre propio (no el general de los menús de órdenes): al enfocar el botón la tabla puede desplazarse sola; ese primer desplazamiento no cierra.
@@ -12952,52 +12953,163 @@ function cjhMenu(r){const trigger=button('',()=>menu?close():open(),'cjh-more');
    if(['ArrowDown','ArrowUp','Home','End'].includes(e.key)){e.preventDefault();list[e.key==='Home'?0:e.key==='End'?list.length-1:(i+(e.key==='ArrowDown'?1:-1)+list.length)%list.length].focus();}});
   openedAt=performance.now();addEventListener('click',outside,true);addEventListener('scroll',moved,true);addEventListener('resize',moved);m.querySelector('button').focus({preventScroll:true});}
  trigger.addEventListener('keydown',e=>{if(e.key==='ArrowDown'&&!menu){e.preventDefault();open();}});return trigger;}
-// Historial y auditoría de cajas. Las cifras salen del servidor (la foto de cada cierre); aquí solo se presentan. Los filtros se aplican con
-// «Buscar» y los indicadores usan las mismas filas filtradas. La tabla se desplaza dentro de su marco con la primera columna fija; en
-// tabletas oculta las columnas secundarias y en el teléfono cada cierre es una tarjeta.
-async function cashHistoryPanel(panel,state){panel.append(invSectionHead('Historial y auditoría de cajas','Cada cierre conserva sus cifras originales; las correcciones aparecen como ajustes posteriores. Las entradas separan el efectivo del cajón de los pagos electrónicos.'));
- const f=cashState2.hist||(cashState2.hist={from:'',to:'',status:'',difference:'',register:'',cashier:'',method:''});
- const wrap=el('div',undefined,'cjh'),kpis=el('div',undefined,'cjh-kpis'),filters=el('details',undefined,'cjh-filters'),summary=el('summary'),form=el('form',undefined,'cjh-form'),slot=el('div',undefined,'cjh-results');
- kpis.setAttribute('aria-live','polite');const badge=el('b','','cjh-filter-count');badge.hidden=true;
- summary.append(invIcon('filter'),el('span','Filtros'),badge,invIcon('chevron-down'));filters.append(summary,form);const inputs={};
- const field=(label,key,node)=>{const l=el('label',undefined,'inv-field');node.name=key;l.append(el('span',label),node);form.append(l);node.value=f[key];inputs[key]=node;};
+// HISTORIAL Y AUDITORÍA DE CAJAS PREMIUM 5.0. Las cifras salen del servidor (la foto inmutable de cada cierre); aquí solo se presentan,
+// se ordenan y se paginan. Indicadores, barra de medios de pago, informe y exportaciones usan las mismas filas filtradas. Ocho columnas en
+// escritorio (sin desplazamiento horizontal); en tabletas y teléfonos cada cierre es una tarjeta. «Ver detalle» abre un panel lateral y
+// conserva la posición de la tabla. Ninguna acción de esta pantalla modifica un cierre: las correcciones son ajustes posteriores auditables.
+const CJH5_PATHS={filter:'M22 3H2l8 9.46V19l4 2v-8.54L22 3z',download:'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4 M7 10l5 5 5-5 M12 15V3',
+ refresh:'M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8 M21 3v5h-5 M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16 M8 16H3v5'};
+for(const[k,v]of Object.entries({'scroll-text':'<path d="M15 12h-5"/><path d="M15 8h-5"/><path d="M19 17V5a2 2 0 0 0-2-2H4"/><path d="M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3"/>','circle-check':'<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>','circle-minus':'<circle cx="12" cy="12" r="10"/><path d="M8 12h8"/>',
+ 'circle-plus':'<circle cx="12" cy="12" r="10"/><path d="M8 12h8"/><path d="M12 8v8"/>','ban':'<circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/>',
+ 'pen-line':'<path d="M12 20h9"/><path d="M16.376 3.622a1 1 0 0 1 3.002 3.002L7.368 18.635a2 2 0 0 1-.855.506l-2.872.838a.5.5 0 0 1-.62-.62l.838-2.872a2 2 0 0 1 .506-.854z"/>',
+ 'arrow-up-down':'<path d="m21 16-4 4-4-4"/><path d="M17 20V4"/><path d="m3 8 4-4 4 4"/><path d="M7 4v16"/>','x':'<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+ 'calendar':'<rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/>','clock':'<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+ 'file-text':'<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>',
+ 'banknote':'<rect width="20" height="12" x="2" y="6" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/>','credit-card':'<rect width="20" height="14" x="2" y="5" rx="2"/><path d="M2 10h20"/>',
+ 'landmark':'<path d="M3 22h18"/><path d="M6 18v-7"/><path d="M10 18v-7"/><path d="M14 18v-7"/><path d="M18 18v-7"/><path d="m12 2 8 5H4z"/>','wallet':'<path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/>'}))invIcons[k]??=v;
+// Fecha de hoy en Ecuador (AAAA-MM-DD) y aritmética de días sobre esa fecha, sin depender de la zona horaria del equipo.
+function cjh5Today(){return new Intl.DateTimeFormat('en-CA',{timeZone:'America/Guayaquil',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());}
+function cjh5Shift(day,delta){const d=new Date(day+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+delta);return d.toISOString().slice(0,10);}
+function cjh5Range(key){const t=cjh5Today(),first=t.slice(0,8)+'01';if(key==='hoy')return[t,t];if(key==='ayer'){const y=cjh5Shift(t,-1);return[y,y];}if(key==='7d')return[cjh5Shift(t,-6),t];
+ if(key==='mes')return[first,t];if(key==='anterior'){const end=cjh5Shift(first,-1);return[end.slice(0,8)+'01',end];}return null;}
+// Estado de la diferencia: icono + texto + color. Anulada y «con ajustes» son estados propios; el signo es el del servidor (contado − esperado).
+function cjh5State(r){if(r.status==='anulada')return{tone:'void',icon:'ban',label:'Anulada'};if(r.difference_cents===null||r.difference_cents===undefined)return{tone:'info',icon:'clock',label:r.status_label};
+ if(r.difference_cents<0)return{tone:'short',icon:'circle-minus',label:'Faltante'};if(r.difference_cents>0)return{tone:'over',icon:'circle-plus',label:'Sobrante'};return{tone:'ok',icon:'circle-check',label:'Cuadrada'};}
+function cjh5Badge(st,extra){const b=el('span',undefined,'cjh5-badge');b.dataset.tone=st.tone;b.append(invIcon(st.icon),el('span',st.label));if(extra)b.title=extra;return b;}
+function cjh5Duration(a,b){const x=new Date(a),y=new Date(b);if(Number.isNaN(x.getTime())||Number.isNaN(y.getTime())||y<x)return '—';const m=Math.round((y-x)/60000),h=Math.floor(m/60);return(h?h+' h ':'')+(m%60)+' min';}
+function cjh5Signed(cents){return cents===null||cents===undefined?'—':(cents>0?'+':'')+cjMoney(cents);}
+// Grupos de la barra de medios de pago: cada método pertenece a un solo grupo (la suma de los grupos es el total de entradas).
+const CJH5_GROUPS=[['cash','Efectivo','banknote',['efectivo']],['transfer','Transferencias y depósitos','landmark',['transferencia','deposito']],['card','Tarjetas crédito y débito','credit-card',['credito','debito']],['other','Otros medios','wallet',['cheque','otro']]];
+
+async function cashHistoryPanel(panel,state){
+ const f=cashState2.hist5||(cashState2.hist5={q:'',range:'',from:'',to:'',status:'',difference:'',register:'',shift:'',cashier:'',method:''});
+ const ui=cashState2.hist5ui||(cashState2.hist5ui={sort:'date',dir:'desc',page:1,size:20,open:false});
+ const query=()=>new URLSearchParams(Object.entries(f).filter(([k,v])=>v&&k!=='range'));
+ const wrap=el('div',undefined,'cjh5'),kpis=el('div',undefined,'cjh5-kpis'),bar=el('div',undefined,'cjh5-methods'),tools=el('div',undefined,'cjh5-tools'),slot=el('div',undefined,'cjh5-results');
+ kpis.setAttribute('aria-live','polite');bar.setAttribute('aria-label','Entradas por medio de pago');let data=null,meta=null,lastFocus=null;
+ // Encabezado con las tres acciones Premium Soft.
+ const filtersBtn=smartAction({label:'Filtros',hint:'Refinar búsqueda',icon:CJH5_PATHS.filter,tone:'info',run:()=>toggleFilters()});filtersBtn.classList.add('cjh5-filters-btn');filtersBtn.setAttribute('aria-controls','cjh5-filter-panel');
+ const count=el('b','','cjh5-count');count.hidden=true;filtersBtn.append(count);
+ const exportBtn=smartAction({label:'Exportar',hint:'Descargar informe',icon:CJH5_PATHS.download,tone:'blue',run:()=>exportMenu()});exportBtn.setAttribute('aria-haspopup','menu');exportBtn.setAttribute('aria-expanded','false');
+ const refreshBtn=smartAction({label:'Actualizar',hint:'Sincronizar datos',icon:CJH5_PATHS.refresh,tone:'neutral',run:()=>load(true)});
+ panel.append(invSectionHead('Historial y auditoría de cajas','Cada cierre conserva sus cifras originales. Los ajustes se registran por separado.',filtersBtn,exportBtn,refreshBtn));
+ panel.querySelector('.inv-section-head')?.classList.add('cjh5-head');
+ // Búsqueda y rangos rápidos (siempre visibles), filtros avanzados plegables.
+ const searchBox=el('label',undefined,'cjh5-search'),q=el('input');q.type='search';q.placeholder='Buscar por número de cierre o responsable';q.setAttribute('aria-label','Buscar por número de cierre o responsable');q.value=f.q;q.maxLength=60;q.autocomplete='off';
+ searchBox.append(invIcon('search'),q);let timer=0;q.addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(()=>{f.q=q.value.trim();ui.page=1;load();},300);});
+ q.addEventListener('keydown',e=>{if(e.key==='Escape'&&q.value){e.stopPropagation();q.value='';f.q='';ui.page=1;load();}});
+ const ranges=el('div',undefined,'cjh5-ranges');ranges.setAttribute('role','group');ranges.setAttribute('aria-label','Período');
+ const rangeBtns=[];for(const[key,label]of [['hoy','Hoy'],['ayer','Ayer'],['7d','Últimos 7 días'],['mes','Este mes'],['anterior','Mes anterior'],['custom','Personalizado']]){
+  const b=button(label,()=>{if(f.range===key&&key!=='custom'){f.range='';f.from='';f.to='';}else{f.range=key;const r=cjh5Range(key);if(r){[f.from,f.to]=r;}else{ui.open=true;}}syncInputs();ui.page=1;paintRanges();paintFilters();if(key==='custom')inputs.from?.focus();else load();},'cjh5-range');
+  b.type='button';b.dataset.range=key;rangeBtns.push(b);ranges.append(b);}
+ const paintRanges=()=>{for(const b of rangeBtns)b.setAttribute('aria-pressed',String(f.range===b.dataset.range));};
+ const filterPanel=el('form',undefined,'cjh5-filter-panel');filterPanel.id='cjh5-filter-panel';const inputs={};
+ const field=(label,key,node)=>{const l=el('label',undefined,'inv-field cjh5-field');node.name=key;l.append(el('span',label),node);filterPanel.append(l);node.value=f[key];inputs[key]=node;
+  node.addEventListener('change',()=>{f[key]=node.value;if(key==='from'||key==='to')f.range=f.from||f.to?'custom':'';paintRanges();ui.page=1;load();});};
  const date=(label,key)=>{const i=el('input');i.type='date';field(label,key,i);};
  const select=(label,key,options)=>{const s=el('select');for(const[v,t]of options)s.add(new Option(t,v));field(label,key,s);};
- date('Desde','from');date('Hasta','to');
- const acts=el('div',undefined,'cjh-form-acts'),search=el('button',undefined,'primary inv-btn');search.type='submit';search.append(invIcon('search'),el('span','Buscar'));
- const clear=invBtn('Limpiar filtros','rotate-ccw',()=>{for(const key of Object.keys(f))f[key]='';for(const node of Object.values(inputs))node.value='';load();});
- const exp=invBtn('Exportar CSV','download',()=>cjBusy(exp,()=>downloadFile('/api/caja/history.csv?'+query(),'historial-caja.csv')));exp.title='Descarga en CSV los cierres filtrados';const xls=invBtn('Excel','file-spreadsheet',()=>cjBusy(xls,()=>downloadFile('/api/caja/history.xlsx?'+query(),'historial-caja.xlsx')));xls.title='Descarga en Excel (.xlsx) los cierres filtrados';acts.append(search,clear,exp,xls);
- form.addEventListener('submit',e=>{e.preventDefault();for(const[key,node]of Object.entries(inputs))f[key]=node.value;load();});
- const query=()=>new URLSearchParams(Object.entries(f).filter(([,v])=>v));let meta=null;
- const paintKpis=t=>kpis.replaceChildren(invoiceKpis([['scroll-text','Cierres registrados',String(t.count),t.open?t.open+' en curso':'Con los filtros aplicados','blue'],
-  ['badge-check','Cierres correctos',String(t.ok),'Cerrados sin diferencia','green'],['scale','Con diferencias',String(t.with_difference),t.review?t.review+(t.review===1?' pendiente de revisión':' pendientes de revisión'):'Ninguno pendiente de revisión',t.with_difference?'magenta':'teal'],
-  ['arrow-down-to-line','Total de entradas',cjMoney(t.income_cents),'Efectivo '+cjMoney(t.cash_in_cents)+' · electrónico '+cjMoney(t.electronic_in_cents),'teal'],['arrow-up-from-line','Total de salidas',cjMoney(t.outgo_cents),'Sin cajas anuladas','red']]));
- const cols=[['code','N.º de cierre'],['date','Fecha y hora'],['who','Responsable'],['reg','Caja'],['shift','Turno'],['open','Fondo inicial',1],['in','Entradas',1],['out','Salidas',1],['exp','Efectivo esperado',1],['count','Efectivo contado',1],['diff','Diferencia',1],['st','Estado'],['acts','Acciones']];
- const paintRows=data=>{if(!data.rows.length){slot.replaceChildren(invEmpty('scroll-text','Sin cierres con estos filtros','Cambia o limpia los filtros para ver otros cierres.'));return;}
-  const scroll=el('div',undefined,'cjh-scroll'),table=el('table',undefined,'cjh-table'),thead=el('thead'),hr=el('tr'),tbody=el('tbody');scroll.tabIndex=0;scroll.setAttribute('role','region');scroll.setAttribute('aria-label','Cierres de caja');
-  for(const[key,label,num]of cols){const th=el('th',label);th.scope='col';th.dataset.col=key;if(num)th.classList.add('num');hr.append(th);}thead.append(hr);
-  for(const r of data.rows){const tr=el('tr');tr.dataset.status=r.status;if(r.difference_type)tr.dataset.diff=r.difference_type;
+ const syncInputs=()=>{for(const[key,node]of Object.entries(inputs))node.value=f[key]||'';q.value=f.q;};
+ const clear=button('',()=>{for(const key of Object.keys(f))f[key]='';syncInputs();paintRanges();ui.page=1;load();},'secondary inv-btn cjh5-clear');clear.type='button';clear.append(invIcon('rotate-ccw'),el('span','Limpiar'));
+ tools.append(searchBox,ranges,filterPanel);
+ const toggleFilters=()=>{ui.open=!ui.open;paintFilters();if(ui.open)filterPanel.querySelector('input,select')?.focus();};
+ const paintFilters=()=>{filterPanel.hidden=!ui.open;filtersBtn.setAttribute('aria-expanded',String(ui.open));const n=Object.entries(f).filter(([k,v])=>v&&!['range','q'].includes(k)).length;count.textContent=String(n);count.hidden=!n;
+  filtersBtn.title=n?n+(n===1?' filtro aplicado':' filtros aplicados'):'Sin filtros aplicados';};
+ // Menú de exportación: PDF, Excel y CSV con los mismos filtros.
+ let menu=null;const closeMenu=(restore)=>{if(!menu)return;menu.remove();menu=null;exportBtn.setAttribute('aria-expanded','false');removeEventListener('click',outside,true);if(restore)exportBtn.focus();};
+ const outside=e=>{if(menu&&!menu.contains(e.target)&&!exportBtn.contains(e.target))closeMenu();};
+ const exportMenu=()=>{if(menu){closeMenu(true);return;}menu=el('div',undefined,'orders-action-menu cjh5-export');menu.setAttribute('role','menu');menu.setAttribute('aria-label','Formato del informe');
+  const day=cjh5Today();for(const[label,icon,ext,name]of [['Informe PDF','file-text','pdf','historial-cajas-'+day+'.pdf'],['Excel (.xlsx)','file-spreadsheet','xlsx','historial-cajas-'+day+'.xlsx'],['CSV','download','csv','historial-cajas-'+day+'.csv']]){
+   const b=button('',async()=>{closeMenu(true);try{await downloadFile('/api/caja/history.'+ext+'?'+query(),name);toast('Informe descargado con los filtros aplicados.','success');}catch(error){notify(error.message);}},'orders-menu-item');
+   b.type='button';b.setAttribute('role','menuitem');b.append(invIcon(icon),el('span',label));menu.append(b);}
+  exportBtn.after(menu);exportBtn.setAttribute('aria-expanded','true');menu.addEventListener('keydown',e=>{const list=[...menu.querySelectorAll('button')],i=list.indexOf(document.activeElement);
+   if(e.key==='Escape'||e.key==='Tab'){e.preventDefault();closeMenu(true);}if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();list[(i+(e.key==='ArrowDown'?1:-1)+list.length)%list.length].focus();}});
+  setTimeout(()=>addEventListener('click',outside,true));menu.querySelector('button').focus();};
+ // Indicadores y barra de medios de pago.
+ const paintKpis=t=>{kpis.replaceChildren();for(const[icon,label,value,hint,tone]of [['scroll-text','Cierres registrados',String(t.count),t.voided?t.voided+(t.voided===1?' anulada':' anuladas')+(t.open?' · '+t.open+' en curso':''):t.open?t.open+' en curso':'Con los filtros aplicados','blue'],
+   ['circle-check','Cierres sin diferencias',String(t.ok),'Cerrados y cuadrados','green'],['scale','Cierres con diferencias',String(t.with_difference),t.review?t.review+' pendiente(s) de revisión':'Ninguno pendiente de revisión',t.with_difference?'amber':'teal'],
+   ['arrow-down-to-line','Total de entradas',cjMoney(t.income_cents),'Efectivo '+cjMoney(t.cash_in_cents)+' · electrónico '+cjMoney(t.electronic_in_cents),'teal'],
+   ['arrow-up-from-line','Total de salidas',cjMoney(t.outgo_cents),t.adjusted?t.adjusted+' con ajustes ('+cjh5Signed(t.adjusted_total_cents)+')':'Sin cajas anuladas','red']]){
+   const card=el('article',undefined,'cjh5-kpi'),mark=el('span',undefined,'cjh5-kpi-icon'),body=el('div');card.dataset.tone=tone;mark.append(invIcon(icon));body.append(el('small',label),el('strong',value),el('em',hint));card.append(mark,body);kpis.append(card);}
+  bar.replaceChildren();const by=t.by_method_in||{},total=t.income_cents||0;
+  for(const[key,label,icon,methods]of CJH5_GROUPS){const v=methods.reduce((s,m)=>s+(by[m]||0),0),item=el('div',undefined,'cjh5-method');item.dataset.group=key;
+   const pct=total?Math.round(v*1000/total)/10:0,meter=el('span',undefined,'cjh5-meter'),fill=el('i');fill.style.width=pct+'%';meter.append(fill);meter.setAttribute('aria-hidden','true');
+   const txt=el('div');txt.append(el('small',label),el('strong',cjMoney(v)));item.append(invIcon(icon),txt,el('span',(pct+'').replace('.',',')+' %','cjh5-pct'),meter);item.title=label+': '+cjMoney(v)+' de '+cjMoney(total)+' en entradas';bar.append(item);}};
+ // Orden y paginación (en el navegador, sobre las filas que envió el servidor).
+ const SORTS={code:r=>r.id,date:r=>r.closed_at||r.opened_at,who:r=>r.cashier.toLocaleLowerCase('es'),reg:r=>(r.register+' '+(r.shift||'')).toLocaleLowerCase('es'),in:r=>r.income_cents,out:r=>r.outgo_cents,diff:r=>r.difference_cents??-Infinity};
+ const sorted=rows=>{const key=SORTS[ui.sort]||SORTS.date,dir=ui.dir==='asc'?1:-1;return[...rows].sort((a,b)=>{const x=key(a),y=key(b);return(x<y?-1:x>y?1:0)*dir||(b.id-a.id);});};
+ const cols=[['code','Número de cierre'],['date','Fecha y hora'],['who','Responsable'],['reg','Caja y turno'],['in','Entradas',1],['out','Salidas',1],['diff','Diferencia',1],['acts','Acciones']];
+ const paintRows=()=>{const rows=sorted(data.rows),pages=Math.max(1,Math.ceil(rows.length/ui.size));ui.page=Math.min(Math.max(1,ui.page),pages);
+  if(!rows.length){slot.replaceChildren(invEmpty('scroll-text','Sin cierres con estos filtros','Cambia el período o limpia los filtros para ver otros cierres.',clear.cloneNode(true)));slot.querySelector('.cjh5-clear')?.addEventListener('click',()=>clear.click());return;}
+  const view=rows.slice((ui.page-1)*ui.size,ui.page*ui.size),frame=el('div',undefined,'cjh5-frame'),table=el('table',undefined,'cjh5-table'),thead=el('thead'),hr=el('tr'),tbody=el('tbody');
+  frame.setAttribute('role','region');frame.setAttribute('aria-label','Cierres de caja');frame.tabIndex=0;
+  for(const[key,label,num]of cols){const th=el('th');th.scope='col';th.dataset.col=key;if(num)th.classList.add('num');
+   if(key==='acts'){th.append(el('span',label));}else{const sb=button('',()=>{if(ui.sort===key)ui.dir=ui.dir==='asc'?'desc':'asc';else{ui.sort=key;ui.dir=key==='who'||key==='reg'?'asc':'desc';}paintRows();slot.querySelector('th[data-col="'+key+'"] button')?.focus();},'cjh5-sort');sb.type='button';
+    sb.append(el('span',label),invIcon('arrow-up-down'));th.append(sb);if(ui.sort===key){th.setAttribute('aria-sort',ui.dir==='asc'?'ascending':'descending');sb.dataset.dir=ui.dir;}else th.setAttribute('aria-sort','none');sb.title='Ordenar por '+label.toLowerCase();}hr.append(th);}
+  thead.append(hr);
+  for(const r of view){const tr=el('tr'),st=cjh5State(r);tr.dataset.id=String(r.id);tr.dataset.tone=st.tone;
    const cell=(key,label,...nodes)=>{const td=el(key==='code'?'th':'td');if(key==='code')td.scope='row';td.dataset.col=key;td.dataset.label=label;td.append(...nodes);tr.append(td);return td;};
-   const amount=(key,label,cents,...lines)=>{const td=cell(key,label,el('span',cents===null||cents===undefined?'—':cjMoney(cents),'cjh-amt'));td.classList.add('num');for(const line of lines)if(line)td.append(el('small',line));return td;};
-   const code=button('',()=>cashSessionDialog(r.id),'cjh-code');code.type='button';code.textContent=r.code;code.title='Ver detalle de '+r.code;cell('code','N.º de cierre',code);
-   const when=el('span',undefined,'cjh-when');when.append(el('span',r.closed_at?cjhDate(r.closed_at):'En curso'),el('small','Apertura '+cjhDate(r.opened_at)));when.title='Apertura: '+formatOrderDate(r.opened_at)+(r.closed_at?' · Cierre: '+formatOrderDate(r.closed_at):'');cell('date','Fecha y hora',when);
-   const who=el('span',r.cashier,'cjh-ellipsis');who.title=r.cashier+(r.authorized_by?' · autorizó '+r.authorized_by:'');cell('who','Responsable',who);
-   cell('reg','Caja',r.register);cell('shift','Turno',r.shift||'—');amount('open','Fondo inicial',r.opening_cents);
-   amount('in','Entradas',r.income_cents,...(r.electronic_in_cents?['Efectivo '+cjMoney(r.cash_in_cents),'Electrónico '+cjMoney(r.electronic_in_cents)]:[]));
-   amount('out','Salidas',r.outgo_cents,r.electronic_out_cents?'Efectivo '+cjMoney(r.cash_out_cents):'');
-   amount('exp','Efectivo esperado',r.expected_cents);amount('count','Efectivo contado',r.counted_cents);amount('diff','Diferencia',r.difference_cents);
-   const st=el('div',undefined,'cjh-status');st.append(cjChip(r.status,r.status_label));if(r.adjustments){const a=cjChip('ajustada','Ajustada');a.title=r.adjustments+(r.adjustments===1?' ajuste':' ajustes')+' posteriores: '+cjMoney(r.adjusted_cents);st.append(a);}cell('st','Estado',st);
-   const more=el('div',undefined,'cjh-acts'),view=button('',()=>cashSessionDialog(r.id),'secondary inv-btn cjh-view');view.type='button';view.append(invIcon('eye'),el('span','Ver detalles'));more.append(view,cjhMenu(r));cell('acts','Acciones',more);
-   tbody.append(tr);}
-  table.append(thead,tbody);scroll.append(table);const foot=el('p',data.rows.length+(data.rows.length===1?' cierre':' cierres')+(data.rows.length>=data.limit?' (se muestran los '+data.limit+' más recientes: acota las fechas para ver otros)':''),'cjh-foot');slot.replaceChildren(scroll,foot);};
- const load=async()=>{search.disabled=true;slot.setAttribute('aria-busy','true');if(!slot.firstChild)slot.append(el('p','Cargando…','empty-module'));let data;
-  try{data=await api('/api/caja/history?'+query());}catch(error){slot.replaceChildren(el('p',error.message,'empty-module'));return;}finally{search.disabled=false;slot.removeAttribute('aria-busy');}
-  if(!meta){meta=data;select('Estado','status',[['','Todos'],...Object.entries(data.statuses)]);select('Diferencia','difference',[['','Todas'],['cuadrado','Sin diferencia'],['sobrante','Sobrante'],['faltante','Faltante']]);
-   select('Caja','register',[['','Todas'],...data.registers.map(r=>[String(r.id),r.name])]);if(data.cashiers.length)select('Cajero','cashier',[['','Todos'],...data.cashiers.map(u=>[String(u.id),u.name])]);
-   select('Método de pago','method',[['','Todos'],...Object.entries(data.methods)]);form.append(acts);}
-  const active=Object.values(f).filter(Boolean).length;badge.textContent=String(active);badge.hidden=!active;badge.title=active+(active===1?' filtro aplicado':' filtros aplicados');
-  paintKpis(data.totals);paintRows(data);};
- wrap.append(kpis,filters,slot);panel.append(wrap);load();}
+   const code=button('',()=>openDetail(r,code),'cjh5-code');code.type='button';code.textContent=r.code;code.title='Ver detalle de '+r.code;cell('code','Número de cierre',code);
+   const when=el('span',undefined,'cjh5-when');when.append(el('span',r.closed_at?cjhDate(r.closed_at):'En curso'),el('small','Apertura '+cjhDate(r.opened_at)));when.title='Apertura: '+formatOrderDate(r.opened_at)+(r.closed_at?' · Cierre: '+formatOrderDate(r.closed_at):'');cell('date','Fecha y hora',when);
+   const who=el('span',r.cashier,'cjh5-who');who.title=r.cashier+(r.authorized_by?' · autorizó '+r.authorized_by:'');cell('who','Responsable',who);
+   const reg=el('span',undefined,'cjh5-reg');reg.append(el('span',r.register),el('small',r.shift||'Sin turno'));reg.title=r.register+' · '+(r.shift||'Sin turno');cell('reg','Caja y turno',reg);
+   const money=(key,label,cents,sub,tip)=>{const td=cell(key,label,el('span',cents===null||cents===undefined?'—':cjMoney(cents),'cjh5-amt'));td.classList.add('num');if(sub)td.append(el('small',sub));if(tip)td.title=tip;return td;};
+   money('in','Entradas',r.income_cents,r.electronic_in_cents?'Electrónico '+cjMoney(r.electronic_in_cents):'','Efectivo '+cjMoney(r.cash_in_cents)+' · electrónico '+cjMoney(r.electronic_in_cents));
+   money('out','Salidas',r.outgo_cents,'','Efectivo '+cjMoney(r.cash_out_cents)+(r.electronic_out_cents?' · electrónico '+cjMoney(r.electronic_out_cents):''));
+   const dt=cell('diff','Diferencia');dt.classList.add('num');const amt=el('span',r.status==='anulada'?'—':cjh5Signed(r.difference_cents),'cjh5-amt cjh5-diff');amt.dataset.tone=st.tone;const chips=el('span',undefined,'cjh5-chips');
+   chips.append(cjh5Badge(st,r.status_label));if(r.adjustments)chips.append(cjh5Badge({tone:'adj',icon:'pen-line',label:'Con ajustes'},r.adjustments+(r.adjustments===1?' ajuste':' ajustes')+' posteriores: '+cjh5Signed(r.adjusted_cents)));dt.append(amt,chips);
+   const acts=el('div',undefined,'cjh5-acts'),see=button('',()=>openDetail(r,see),'cjh5-icon-btn');see.type='button';see.append(invIcon('eye'));see.setAttribute('aria-label','Ver detalle de '+r.code);see.dataset.tip='Ver detalle';see.title='Ver detalle';
+   const mov=button('',()=>cjBusy(mov,async()=>{const d=await api('/api/caja/sessions/'+r.id);cashMovementsDialog(d,{methods:{}},()=>{});}),'cjh5-icon-btn');mov.type='button';mov.append(invIcon('scroll-text'));mov.setAttribute('aria-label','Ver movimientos de '+r.code);mov.title='Ver movimientos';
+   const pdf=button('',()=>cjBusy(pdf,()=>downloadFile('/api/caja/sessions/'+r.id+'/report.pdf','CIERRE-'+r.code+'.pdf')),'cjh5-icon-btn');pdf.type='button';pdf.append(invIcon('download'));pdf.setAttribute('aria-label','Descargar PDF de '+r.code);pdf.title='Descargar PDF';
+   acts.append(see,mov,pdf,cjhMenu(r,{adjust:canAdjust(r)?()=>cashAdjustDialog(r.id,undefined,()=>load(true)):null}));cell('acts','Acciones',acts);tbody.append(tr);}
+  table.append(thead,tbody);frame.append(table);
+  // Pie: totales visibles de la página, paginación y tamaño de página.
+  const foot=el('div',undefined,'cjh5-foot'),info=el('p',undefined,'cjh5-range-info');info.textContent='Mostrando '+((ui.page-1)*ui.size+1)+'–'+Math.min(ui.page*ui.size,rows.length)+' de '+rows.length+(rows.length===1?' cierre':' cierres')+(rows.length>=data.limit?' · se muestran los '+data.limit+' más recientes: acota las fechas':'');
+  const pager=el('nav',undefined,'cjh5-pager');pager.setAttribute('aria-label','Paginación');const go=(p,label,icon,dis)=>{const b=button('',()=>{ui.page=p;paintRows();frame.scrollIntoView({block:'nearest'});slot.querySelector('.cjh5-pager [data-p="'+p+'"]')?.focus();},'cjh5-page');b.type='button';b.dataset.p=String(p);b.setAttribute('aria-label',label);b.title=label;b.disabled=dis;if(icon)b.append(invIcon(icon));else b.textContent=String(p);return b;};
+  pager.append(go(ui.page-1,'Página anterior','chevron-left',ui.page<=1));const status=el('span','Página '+ui.page+' de '+pages,'cjh5-page-label');status.setAttribute('aria-live','polite');pager.append(status,go(ui.page+1,'Página siguiente','chevron-right',ui.page>=pages));
+  const size=el('select');size.setAttribute('aria-label','Cierres por página');for(const n of [10,20,50])size.add(new Option(n+' por página',String(n)));size.value=String(ui.size);size.addEventListener('change',()=>{ui.size=+size.value;ui.page=1;paintRows();slot.querySelector('.cjh5-foot select')?.focus();});
+  const sizeBox=el('label',undefined,'cjh5-size');sizeBox.append(size);foot.append(info,pager,sizeBox);slot.replaceChildren(frame,foot);};
+ const canAdjust=r=>admin()&&['cerrada','cerrada_diferencia','revision'].includes(r.status);
+ // Panel lateral «Ver detalle»: datos reales del cierre (foto guardada); la tabla queda en su lugar y el foco vuelve al botón al cerrar.
+ const openDetail=async(r,from)=>{lastFocus=from||document.activeElement;document.querySelector('dialog.cjh5-drawer')?.remove();
+  const d=el('dialog',undefined,'cjh5-drawer'),head=el('header',undefined,'cjh5-drawer-head'),body=el('div',undefined,'cjh5-drawer-body');d.setAttribute('aria-labelledby','cjh5-drawer-title');
+  const title=el('h3','Cierre '+r.code);title.id='cjh5-drawer-title';const sub=el('p',r.cashier+' · '+r.register);const close=button('',()=>d.close(),'cjh5-icon-btn');close.type='button';close.append(invIcon('x'));close.setAttribute('aria-label','Cerrar detalle');close.title='Cerrar (Esc)';
+  const titles=el('div');titles.append(title,sub);head.append(titles,close);d.append(head,body);body.append(el('p','Cargando…','empty-module'));document.body.append(d);
+  d.addEventListener('close',()=>{d.remove();if(lastFocus&&lastFocus.isConnected)lastFocus.focus({preventScroll:true});else slot.querySelector('tr[data-id="'+r.id+'"] .cjh5-code')?.focus({preventScroll:true});});
+  d.addEventListener('click',e=>{if(e.target===d)d.close();});d.showModal();close.focus();
+  let v;try{v=await api('/api/caja/sessions/'+r.id);}catch(error){body.replaceChildren(el('p',error.message,'inv-warn'));return;}
+  const s=v.session,k=v.closing,snap=k&&k.summary&&k.summary.by_method?k.summary:v.summary,bm=snap.by_method||{},inOf=m=>(bm[m]&&bm[m].in_cents)||0;
+  const cashIn=snap.cash_in_cents??inOf('efectivo'),cashOut=snap.cash_out_cents??((bm.efectivo&&bm.efectivo.out_cents)||0),st=cjh5State(r);
+  const block=(icon,label,rows,note)=>{const sec=el('section',undefined,'cjh5-block'),h=el('h4');h.append(invIcon(icon),el('span',label));sec.append(h);if(note)sec.append(el('p',note,'cjh5-note'));const dl=el('dl');
+   for(const[term,value,cls]of rows){const row=el('div');if(cls)row.dataset.kind=cls;row.append(el('dt',term),el('dd',value));dl.append(row);}sec.append(dl);return sec;};
+  const top=el('div',undefined,'cjh5-drawer-state');top.append(cjh5Badge(st,s.status_label));if(v.summary.adjustments?.length)top.append(cjh5Badge({tone:'adj',icon:'pen-line',label:'Con ajustes'}));top.append(el('small',s.status_label));
+  body.replaceChildren(top,
+   block('info','Información general',[['Número',s.code],['Responsable',s.cashier],['Caja',s.register],['Turno',s.shift||'—'],['Apertura',formatOrderDate(s.opened_at)],['Cierre',k?formatOrderDate(k.closed_at):'Caja en curso'],
+    ['Duración',k?cjh5Duration(s.opened_at,k.closed_at):'—'],['Abrió la caja',s.opened_by_name||'—'],['Confirmó el cierre',k?k.confirmed_name:'—'],['Autorizó',s.reviewed_by_name||'—']]),
+   block('scale','Conciliación del efectivo',[['Fondo inicial',cjMoney(s.opening_cents)],['Entradas en efectivo',cjMoney(cashIn),'plus'],['Salidas en efectivo',cjMoney(cashOut),'minus'],
+    ['Efectivo esperado',cjMoney(k?k.expected_cash_cents:snap.expected_cash_cents),'total'],['Efectivo contado',k?cjMoney(k.counted_cash_cents):'—'],['Diferencia',k?cjh5Signed(k.difference_cents):'—','diff-'+st.tone]],'Cifras originales del cierre: no cambian con ajustes posteriores.'),
+   block('credit-card','Pagos electrónicos',[['Transferencias',cjMoney(inOf('transferencia'))],['Depósitos',cjMoney(inOf('deposito'))],['Tarjeta de crédito',cjMoney(inOf('credito'))],['Tarjeta de débito',cjMoney(inOf('debito'))],
+    ['Otros medios',cjMoney(inOf('cheque')+inOf('otro'))],['Total electrónico',cjMoney((snap.income_cents||0)-inOf('efectivo')),'total']],'No se mezclan con el efectivo del cajón.'));
+  const audit=el('section',undefined,'cjh5-block'),ah=el('h4');ah.append(invIcon('shield-check'),el('span','Auditoría'));audit.append(ah);
+  const live=(snap.rows||[]).filter(x=>!x.voided);const facts=el('dl');for(const[term,value]of [['Movimientos registrados',String(live.length)],['Movimientos anulados',String((snap.rows||[]).length-live.length)],
+   ['Observaciones',(k&&(k.difference_reason||k.note))||s.review_note||'Sin observaciones']]){const row=el('div');row.append(el('dt',term),el('dd',value));facts.append(row);}audit.append(facts);
+  const adj=v.summary.adjustments||[];audit.append(el('h5','Ajustes posteriores'));
+  if(!adj.length)audit.append(el('p','Sin ajustes posteriores.','cjh5-note'));else{const list=el('ul',undefined,'cjh5-adjust');let acc=k?k.difference_cents:0;
+   for(const a of adj){const li=el('li'),orig=acc;acc+=a.amount_cents;li.append(el('strong',cjh5Signed(a.amount_cents)+' · '+a.reason),el('small',(a.actor||'—')+' · '+formatOrderDate(a.created_at)),el('small','Diferencia original '+cjh5Signed(orig)+' → ajustada '+cjh5Signed(acc)));list.append(li);}audit.append(list);}
+  const ev=v.events||[];audit.append(el('h5','Registro de eventos'));if(!ev.length)audit.append(el('p','Sin eventos registrados.','cjh5-note'));else{const list=el('ul',undefined,'cjh5-events');for(const e of ev.slice(0,30)){const li=el('li');li.append(el('strong',e.detail),el('small',(e.actor||'Sistema')+' · '+formatOrderDate(e.created_at)));list.append(li);}audit.append(list);}
+  body.append(audit);
+  const acts=el('div',undefined,'cjh5-drawer-acts'),pdfUrl='/api/caja/sessions/'+r.id+'/report.pdf';
+  const b=(label,icon,run,cls='secondary')=>{const x=button('',()=>cjBusy(x,run),cls+' inv-btn');x.type='button';x.append(invIcon(icon),el('span',label));acts.append(x);return x;};
+  b('Ver movimientos','scroll-text',async()=>cashMovementsDialog(v,{methods:{}},()=>{}));b('Descargar PDF','download',()=>downloadFile(pdfUrl,'CIERRE-'+r.code+'.pdf'));b('Imprimir cierre','printer',async()=>cjOpenPdf(pdfUrl));
+  if(canAdjust(r))b('Registrar ajuste','pen-line',async()=>{d.close();cashAdjustDialog(r.id,undefined,()=>load(true));},'primary');d.append(acts);};
+ const load=async(manual)=>{slot.setAttribute('aria-busy','true');refreshBtn.setAttribute('aria-busy','true');if(!slot.firstChild)slot.append(el('p','Cargando…','empty-module'));
+  try{data=await api('/api/caja/history?'+query());}catch(error){slot.replaceChildren(el('p',error.message,'empty-module'));return;}finally{slot.removeAttribute('aria-busy');refreshBtn.removeAttribute('aria-busy');}
+  if(!meta){meta=data;date('Fecha inicial','from');date('Fecha final','to');select('Caja','register',[['','Todas'],...data.registers.map(r=>[String(r.id),r.name])]);select('Turno','shift',[['','Todos'],...(data.shifts||[]).map(x=>[x,x])]);
+   select('Estado','status',[['','Todos'],...Object.entries(data.statuses)]);select('Diferencia','difference',[['','Todas'],['con','Con diferencias'],['cuadrado','Sin diferencias'],['sobrante','Sobrante'],['faltante','Faltante']]);
+   if(data.cashiers.length)select('Responsable','cashier',[['','Todos'],...data.cashiers.map(u=>[String(u.id),u.name])]);select('Medio de pago','method',[['','Todos'],...Object.entries(data.methods)]);
+   const end=el('div',undefined,'cjh5-filter-acts');end.append(clear);filterPanel.append(end);syncInputs();}
+  paintFilters();paintKpis(data.totals);paintRows();if(manual===true)toast('Historial sincronizado.','success');};
+ filterPanel.addEventListener('submit',e=>e.preventDefault());
+ wrap.append(kpis,bar,tools,slot);panel.append(wrap);paintRanges();paintFilters();load();}
 // Configuración de caja: A) cajas y puntos de venta en tarjetas, B) denominaciones en dos grupos con interruptores, C) reglas de operación.
 // Solo administración (el servidor lo comprueba). Desactivar una caja o una denominación nunca altera los cierres anteriores.
 async function cashConfigPanel(panel,state,target){panel.append(invSectionHead('Configuración de caja','Cajas y puntos de venta, denominaciones de los arqueos y reglas de operación. Los cambios no alteran los cierres anteriores.'));

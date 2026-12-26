@@ -916,7 +916,14 @@ def _figures(c, session, closing_summary):
     cash = snap['by_method'].get('efectivo') or {}
     return {'income_cents': snap['income_cents'], 'outgo_cents': snap['outgo_cents'], 'cash_in_cents': cash.get('in_cents', 0), 'cash_out_cents': cash.get('out_cents', 0),
             'electronic_in_cents': snap['income_cents'] - cash.get('in_cents', 0), 'electronic_out_cents': snap['outgo_cents'] - cash.get('out_cents', 0),
-            'methods': [k for k, v in snap['by_method'].items() if v.get('count')]}
+            'methods': [k for k, v in snap['by_method'].items() if v.get('count')],
+            'by_in': {k: v.get('in_cents', 0) for k, v in snap['by_method'].items() if v.get('in_cents')}}
+
+
+def _fold(text):
+    """Minúsculas y sin tildes, para buscar «Pérez» escribiendo «perez»."""
+    import unicodedata
+    return ''.join(ch for ch in unicodedata.normalize('NFD', str(text or '').lower()) if unicodedata.category(ch) != 'Mn')
 
 
 def history(c, user, f):
@@ -941,13 +948,19 @@ def history(c, user, f):
         if re.fullmatch(r'\d{4}-\d{2}-\d{2}', str(f.get(key, ''))):
             where.append('substr(s.opened_at,1,10)' + op + '?')
             args.append(f[key])
-    if f.get('difference') in ('cuadrado', 'sobrante', 'faltante'):
-        where.append({'cuadrado': 'k.difference_cents=0', 'sobrante': 'k.difference_cents>0', 'faltante': 'k.difference_cents<0'}[f['difference']])
+    if f.get('difference') in ('cuadrado', 'sobrante', 'faltante', 'con'):
+        where.append({'cuadrado': 'k.difference_cents=0', 'sobrante': 'k.difference_cents>0', 'faltante': 'k.difference_cents<0', 'con': 'k.difference_cents!=0'}[f['difference']])
+    if f.get('shift') in SHIFTS:
+        where.append('s.shift=?')
+        args.append(f['shift'])
+    needle = _fold(str(f.get('q', ''))[:60].strip())
     adjusted = {r[0]: (r[1], r[2]) for r in c.execute('SELECT session_id,COUNT(*),SUM(amount_cents) FROM cash_adjustments GROUP BY session_id')}
     rows = []
     for r in c.execute("SELECT s.*,g.name register,u.name cashier,COALESCE(v.name,'') reviewer,k.closed_at,k.expected_cash_cents,k.counted_cash_cents,k.difference_cents,k.summary closing_summary "
                        "FROM cash_sessions s JOIN cash_registers g ON g.id=s.register_id JOIN users u ON u.id=s.cashier_id LEFT JOIN users v ON v.id=s.reviewed_by "
                        "LEFT JOIN cash_session_closings k ON k.session_id=s.id WHERE " + ' AND '.join(where) + ' ORDER BY s.id DESC LIMIT 300', args):
+        if needle and needle not in _fold(code_of(r)) and needle not in _fold(r['cashier']):
+            continue
         d = _figures(c, r, r['closing_summary'])
         if f.get('method') in METHODS and f['method'] not in d['methods']:
             continue
@@ -957,13 +970,17 @@ def history(c, user, f):
                      'cash_out_cents': d['cash_out_cents'], 'electronic_in_cents': d['electronic_in_cents'], 'electronic_out_cents': d['electronic_out_cents'],
                      'expected_cents': r['expected_cash_cents'] if r['expected_cash_cents'] is not None else summary(c, r)['expected_cash_cents'], 'counted_cents': r['counted_cash_cents'],
                      'difference_cents': r['difference_cents'], 'difference_type': difference_type(r['difference_cents']) if r['difference_cents'] is not None else '',
-                     'status': r['status'], 'status_label': STATUS[r['status']], 'authorized_by': r['reviewer'], 'adjustments': count, 'adjusted_cents': cents or 0})
+                     'status': r['status'], 'status_label': STATUS[r['status']], 'authorized_by': r['reviewer'], 'adjustments': count, 'adjusted_cents': cents or 0,
+                     'by_method_in': d['by_in']})
     live = [r for r in rows if r['status'] != 'anulada']
     totals = {'count': len(rows), 'ok': sum(1 for r in rows if r['status'] == 'cerrada'), 'with_difference': sum(1 for r in live if r['difference_cents']),
               'review': sum(1 for r in rows if r['status'] == 'revision'), 'adjusted': sum(1 for r in rows if r['adjustments']), 'open': sum(1 for r in rows if r['status'] in OPEN),
               'income_cents': sum(r['income_cents'] for r in live), 'outgo_cents': sum(r['outgo_cents'] for r in live),
-              'cash_in_cents': sum(r['cash_in_cents'] for r in live), 'electronic_in_cents': sum(r['electronic_in_cents'] for r in live)}
-    return {'rows': rows, 'totals': totals, 'limit': 300, 'statuses': {**STATUS, 'ajustada': 'Con ajustes posteriores'}, 'registers': registers(c, False), 'methods': METHODS,
+              'cash_in_cents': sum(r['cash_in_cents'] for r in live), 'electronic_in_cents': sum(r['electronic_in_cents'] for r in live),
+              'voided': sum(1 for r in rows if r['status'] == 'anulada'), 'adjusted_total_cents': sum(r['adjusted_cents'] for r in rows),
+              # Desglose de entradas por método (mismas filas vivas; cada cobro cuenta una sola vez: la suma coincide con el total de entradas).
+              'by_method_in': {m: sum(r['by_method_in'].get(m, 0) for r in live) for m in METHODS}}
+    return {'rows': rows, 'totals': totals, 'limit': 300, 'statuses': {**STATUS, 'ajustada': 'Con ajustes posteriores'}, 'registers': registers(c, False), 'methods': METHODS, 'shifts': list(SHIFTS),
             'cashiers': [dict(u) for u in c.execute("SELECT id,name FROM users WHERE role IN ('administrador','tecnico') ORDER BY name")] if is_admin(user) else []}
 
 

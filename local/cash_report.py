@@ -8,6 +8,7 @@ Tres cifras que no se mezclan:
 - Saldo de caja: lo contado en el arqueo frente a lo esperado (diferencia), lo entregado y el fondo reservado.
 
 El QR abre el mismo reporte en una ruta que exige sesión y permisos: no expone información financiera en un enlace público."""
+import re
 from datetime import datetime
 
 import segno
@@ -662,3 +663,209 @@ def thermal(c, user, session_id, link, now, *, opening=False):
 def render(c, user, session_id, link, thermal_format=False, now=None):
     now = now or datetime.now(ECUADOR_TZ)
     return thermal(c, user, session_id, link, now) if thermal_format else a4(c, user, session_id, link, now)
+
+
+# ---- Historial y auditoría de cajas (A4 horizontal) -------------------------------------------------------------------------------
+
+_METHOD_GROUPS = (('Efectivo', ('efectivo',)), ('Transferencias y depósitos', ('transferencia', 'deposito')), ('Tarjetas crédito y débito', ('credito', 'debito')),
+                  ('Otros medios', ('cheque', 'otro')))
+
+
+def method_groups(by_in):
+    """Entradas agrupadas por medio de pago. Cada método está en un solo grupo: la suma de los grupos es el total de entradas."""
+    return [(label, sum((by_in or {}).get(m, 0) for m in keys)) for label, keys in _METHOD_GROUPS]
+
+
+def _company(c):
+    try:
+        import invoicing
+        fiscal = invoicing.settings(c)
+    except Exception:  # sin datos fiscales todavía
+        fiscal = {}
+    corp = corporate_settings()
+    return {'name': fiscal.get('trade_name') or corp.get('name') or 'PC-DOCTOR S.A.', 'legal': fiscal.get('legal_name') or corp.get('name') or 'PC-DOCTOR S.A.',
+            'ruc': fiscal.get('ruc') or '', 'address': fiscal.get('head_office_address') or ''}
+
+
+def _row_state(r):
+    if r['status'] == 'anulada':
+        return 'Anulada', GRAY
+    if r['difference_cents'] is None:
+        return r['status_label'], BLUE
+    label, tone = _state(r['difference_cents']), _tone(r['difference_cents'])
+    return label + (' · con ajustes' if r['adjustments'] else ''), tone
+
+
+def history_pdf(c, user, f, data, now=None):
+    """Informe del historial filtrado: logo original, identificación de la empresa, período, quién lo generó, resumen, desglose de entradas por
+    medio, cierres, diferencias, ajustes posteriores y totales. Solo lee: las cifras vienen de cs.history (fotos inmutables de cada cierre)."""
+    now = now or datetime.now(ECUADOR_TZ)
+    rows, t = data['rows'], data['totals']
+    W, H, L = 842, 595, 32
+    R = W - L
+    CW = R - L
+    f_ = Flow(W, 84, H - 50)
+    co = _company(c)
+
+    def text(value, x, y, size=8.5, bold=False, color=INK):
+        f_.op('text', value, x, y, size, bold, color)
+
+    def right(value, x, y, size=8.5, bold=False, color=INK):
+        f_.op('text', value, x - f_.width_of(value, size, bold), y, size, bold, color)
+
+    def section(title, note=''):
+        f_.need(44)
+        f_.y += 6
+        f_.op('box', L, f_.y, 3, 13, NAVY)
+        text(title.upper(), L + 9, f_.y + 1, 10, True, NAVY)
+        if note:
+            right(note, R, f_.y + 2.5, 7.5, False, GRAY)
+        f_.y += 18
+
+    def table(columns, items, total=None, empty='Sin registros.'):
+        scale = CW / sum(w for _, w, _ in columns)
+        ws = [w * scale for _, w, _ in columns]
+        size, lead = 7.6, 9.4
+
+        def header():
+            f_.op('box', L, f_.y, CW, 16, SOFT)
+            x = L
+            for (title, _, align), w in zip(columns, ws):
+                (right(title, x + w - 5, f_.y + 4.5, 7, True, NAVY) if align == 'r' else text(title, x + 5, f_.y + 4.5, 7, True, NAVY))
+                x += w
+            f_.y += 16
+        if not items:
+            f_.need(22)
+            text(empty, L + 5, f_.y + 2, 8, False, GRAY)
+            f_.y += 16
+            return
+        f_.need(16 + 20)
+        header()
+        for n, item in enumerate(items):
+            cells = [f_.wrap(str(v), w - 10, size, 2) for v, w in zip(item['cells'], ws)]
+            height = 7 + lead * max(len(x) for x in cells)
+            if f_.need(height):
+                header()
+            if n % 2:
+                f_.op('box', L, f_.y, CW, height, (.975, .98, .99))
+            x = L
+            for i, ((title, _, align), w, pieces) in enumerate(zip(columns, ws, cells)):
+                color = (item.get('tones') or {}).get(i) or (GRAY if item.get('muted') else INK)
+                for j, piece in enumerate(pieces):
+                    (right(piece, x + w - 5, f_.y + 3.5 + j * lead, size, False, color) if align == 'r' else text(piece, x + 5, f_.y + 3.5 + j * lead, size, False, color))
+                x += w
+            f_.y += height
+            f_.op('box', L, f_.y, CW, .5, (.88, .91, .95))
+        if total:
+            f_.need(18)
+            f_.op('box', L, f_.y, CW, .8, NAVY)
+            x = L
+            for (title, _, align), w, value in zip(columns, ws, total):
+                if value:
+                    (right(value, x + w - 5, f_.y + 5, 8, True, NAVY) if align == 'r' else text(value, x + 5, f_.y + 5, 8, True, NAVY))
+                x += w
+            f_.y += 19
+
+    # Encabezado: logo original, empresa, título, período y autor.
+    f_.y = 30
+    f_.op('logo', L, 24, 82)
+    text(co['legal'], L + 96, 30, 12, True, NAVY)
+    y = 46
+    if co['ruc']:
+        text('RUC ' + co['ruc'], L + 96, y, 8.2)
+        y += 11
+    if co['address']:
+        text(f_.wrap(co['address'], 330, 7.4, 1)[0], L + 96, y, 7.4, False, GRAY)
+    right('HISTORIAL Y AUDITORÍA DE CAJAS', R, 30, 13, True, NAVY)
+    start, end = f.get('from') or '', f.get('to') or ''
+    fmt = lambda d: '%s/%s/%s' % (d[8:10], d[5:7], d[:4]) if re.fullmatch(r'\d{4}-\d{2}-\d{2}', d) else ''
+    period = ('Del %s al %s' % (fmt(start), fmt(end)) if start and end else 'Desde el %s' % fmt(start) if start else 'Hasta el %s' % fmt(end) if end else 'Todo el historial disponible')
+    right('Período: ' + period, R, 48, 8.4, True, INK)
+    right('Generado por %s · %s (hora de Ecuador)' % (dict(user).get('name') or dict(user).get('username') or '', now.strftime('%d/%m/%Y %H:%M')), R, 60, 7.6, False, GRAY)
+    active = []
+    labels = {'register': ('Caja', {str(r['id']): r['name'] for r in data.get('registers') or []}), 'cashier': ('Responsable', {str(u['id']): u['name'] for u in data.get('cashiers') or []}),
+              'status': ('Estado', data.get('statuses') or {}), 'difference': ('Diferencia', {'con': 'Con diferencias', 'cuadrado': 'Cuadradas', 'sobrante': 'Sobrantes', 'faltante': 'Faltantes'}),
+              'shift': ('Turno', {s: s for s in data.get('shifts') or []}), 'method': ('Medio', data.get('methods') or {})}
+    for key, (label, options) in labels.items():
+        value = str(f.get(key) or '')
+        if value and value in options:
+            active.append('%s: %s' % (label, options[value]))
+    if str(f.get('q') or '').strip():
+        active.append('Búsqueda: «%s»' % str(f['q']).strip()[:40])
+    if active:
+        right(f_.wrap('Filtros: ' + ' · '.join(active), 380, 7.2, 1)[0], R, 71, 7.2, False, GRAY)
+    f_.y = 90
+    f_.op('box', L, f_.y, CW, 1.2, NAVY)
+    f_.y += 10
+    # Resumen: indicadores y desglose de entradas.
+    section('Resumen financiero', 'Valores en USD · las cajas anuladas no suman')
+    kpis = [('Cierres registrados', str(t['count'])), ('Sin diferencias', str(t['ok'])), ('Con diferencias', str(t['with_difference'])),
+            ('Anuladas', str(t['voided'])), ('Total de entradas', _money(t['income_cents'])), ('Total de salidas', _money(t['outgo_cents']))]
+    bw = CW / len(kpis)
+    f_.need(40)
+    f_.op('box', L, f_.y, CW, 34, SOFT)
+    for i, (label, value) in enumerate(kpis):
+        x = L + 10 + i * bw
+        text(label.upper(), x, f_.y + 6, 6.6, True, GRAY)
+        text(value, x, f_.y + 16, 11, True, NAVY)
+    f_.y += 42
+    groups = method_groups(t.get('by_method_in'))
+    table([('Entradas por medio de pago', 4, 'l'), ('Importe', 2, 'r'), ('Participación', 1.4, 'r')],
+          [{'cells': [label, _money(v), ('%.1f %%' % (v * 100.0 / t['income_cents'])).replace('.', ',') if t['income_cents'] else '—']} for label, v in groups],
+          total=['Total de entradas', _money(sum(v for _, v in groups)), ''])
+    # Cierres.
+    section('Cierres del período', '%d registro(s)%s' % (len(rows), ' · límite de %d' % data['limit'] if len(rows) >= data['limit'] else ''))
+    items = []
+    for r in rows:
+        state, tone = _row_state(r)
+        diff = '' if r['difference_cents'] is None else _signed(r['difference_cents'])
+        items.append({'cells': [r['code'], _dt(r['opened_at']) + ('\n' + _dt(r['closed_at']) if r['closed_at'] else ''), r['cashier'], '%s · %s' % (r['register'], r['shift'] or '—'),
+                                _money(r['opening_cents']), _money(r['cash_in_cents']), _money(r['electronic_in_cents']), _money(r['outgo_cents']),
+                                '' if r['counted_cents'] is None else _money(r['counted_cents']), diff, state],
+                      'muted': r['status'] == 'anulada', 'tones': {9: tone, 10: tone}})
+    live = [r for r in rows if r['status'] != 'anulada']
+    table([('Cierre', 1.5, 'l'), ('Apertura / cierre', 1.9, 'l'), ('Responsable', 2.3, 'l'), ('Caja y turno', 2, 'l'), ('Fondo', 1.2, 'r'), ('Efectivo', 1.3, 'r'),
+           ('Electrónicos', 1.4, 'r'), ('Salidas', 1.2, 'r'), ('Contado', 1.2, 'r'), ('Diferencia', 1.2, 'r'), ('Estado', 1.7, 'l')], items,
+          total=['Totales', '', '', '', '', _money(t['cash_in_cents']), _money(t['electronic_in_cents']), _money(t['outgo_cents']), '',
+                 _signed(sum(r['difference_cents'] or 0 for r in live)), ''], empty='No hay cierres con los filtros seleccionados.')
+    # Diferencias.
+    diffs = [r for r in live if r['difference_cents']]
+    section('Diferencias de arqueo', 'Contado - esperado, según la foto del cierre')
+    table([('Cierre', 1.5, 'l'), ('Responsable', 2.5, 'l'), ('Esperado', 1.4, 'r'), ('Contado', 1.4, 'r'), ('Diferencia', 1.4, 'r'), ('Tipo', 1.2, 'l'), ('Autorizó', 2, 'l')],
+          [{'cells': [r['code'], r['cashier'], _money(r['expected_cents']), _money(r['counted_cents']), _signed(r['difference_cents']), _state(r['difference_cents']), r['authorized_by'] or '—'],
+            'tones': {4: _tone(r['difference_cents']), 5: _tone(r['difference_cents'])}} for r in diffs], empty='Ningún cierre del período tiene diferencias.')
+    # Ajustes posteriores (no modifican el cierre original).
+    ids = [r['id'] for r in rows]
+    adjustments = []
+    for chunk in [ids[i:i + 200] for i in range(0, len(ids), 200)]:
+        adjustments += [dict(a) for a in c.execute("SELECT a.session_id,a.amount_cents,a.reason,a.created_at,COALESCE(u.name,'') actor FROM cash_adjustments a LEFT JOIN users u ON u.id=a.created_by "
+                                                   "WHERE a.session_id IN (%s) ORDER BY a.id" % ','.join('?' * len(chunk)), chunk)]
+    codes = {r['id']: r for r in rows}
+    section('Ajustes posteriores', 'Registrados aparte · el cierre original no cambia')
+    table([('Cierre', 1.4, 'l'), ('Fecha y hora', 1.6, 'l'), ('Registró', 2, 'l'), ('Motivo', 4.4, 'l'), ('Diferencia original', 1.6, 'r'), ('Ajuste', 1.3, 'r'), ('Resultado', 1.4, 'r')],
+          [{'cells': [codes[a['session_id']]['code'], _dt(a['created_at']), a['actor'] or '—', a['reason'],
+                      '' if codes[a['session_id']]['difference_cents'] is None else _signed(codes[a['session_id']]['difference_cents']), _signed(a['amount_cents']),
+                      '' if codes[a['session_id']]['difference_cents'] is None else _signed(codes[a['session_id']]['difference_cents'] + a['amount_cents'])]} for a in adjustments],
+          total=['Total de ajustes', '', '', '', '', _signed(sum(a['amount_cents'] for a in adjustments)), ''] if adjustments else None,
+          empty='No hay ajustes posteriores en los cierres listados.')
+    pdf = Canvas(W, H, 'Historial y auditoría de cajas')
+    total_pages = len(f_.pages)
+    for number, ops in enumerate(f_.pages, 1):
+        pdf.page()
+        if number > 1:
+            pdf.logo(L, 22, 64)
+            pdf.text('Historial y auditoría de cajas · ' + period + ' (continuación)', L + 78, 36, 10, True, NAVY)
+            pdf.box(L, 66, CW, 1, NAVY)
+        for op in ops:
+            kind, args = op[0], op[1:]
+            if kind == 'text':
+                pdf.text(*args)
+            elif kind == 'box':
+                pdf.box(*args)
+            elif kind == 'logo':
+                pdf.logo(*args)
+        pdf.box(L, H - 36, CW, .6, LINE)
+        pdf.text('%s · Historial y auditoría de cajas · Generado el %s (hora de Ecuador)' % (co['name'], now.strftime('%d/%m/%Y %H:%M')), L, H - 28, 7, False, GRAY)
+        label = 'Página %d de %d' % (number, total_pages)
+        pdf.text(label, R - pdf.width_of(label, 7), H - 28, 7, False, GRAY)
+    return pdf.finish()
