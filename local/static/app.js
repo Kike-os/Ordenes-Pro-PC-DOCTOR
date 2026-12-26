@@ -240,14 +240,69 @@ const moduleInfo={pqrs:['PQRS','Peticiones, quejas, reclamos y sugerencias de cl
 function el(tag,text,className){const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(className)node.className=className;return node;}
 // Smart Action Buttons 4.0 · capa global: button() conserva la acción y el evento; si la acción devuelve una promesa, ignora
 // clics repetidos hasta que termine (evita envíos duplicados). El error sigue llegando al registro global (no se silencia).
-function button(text,action,className='secondary'){const b=el('button',text,className);b.type='button'; if(action)b.addEventListener('click',function(event){if(b.dataset.sabBusy){event.preventDefault();event.stopImmediatePropagation();return;}const result=action.call(this,event); if(result&&typeof result.then==='function'){b.dataset.sabBusy='1';b.setAttribute('aria-busy','true');result.finally(()=>{delete b.dataset.sabBusy;b.removeAttribute('aria-busy');});}});return b;}
+function button(text,action,className='secondary'){const b=el('button',text,className);b.type='button'; if(action)b.addEventListener('click',function(event){if(b.dataset.sabBusy){event.preventDefault();event.stopImmediatePropagation();return;}const result=action.call(this,event); if(result&&typeof result.then==='function'){b.dataset.sabBusy='1';b.setAttribute('aria-busy','true');result.finally(()=>{delete b.dataset.sabBusy;b.removeAttribute('aria-busy');});result.then(()=>psFlash(b,'ok'),()=>psFlash(b,'error'));}});return b;}
 // Tono semántico por acción (solo agrega data-sab para el estilo; no cambia texto, eventos ni permisos).
 const SAB_TONES=[[/whatsapp/i,'whatsapp'],[/\bpdf\b/i,'pdf'],[/^(eliminar|borrar|anular|quitar|retirar|descartar|revocar|rechazar)\b/i,'danger'],[/^(cancelar|cerrar|volver|imprimir|reimprimir|salir)\b/i,'neutral'],
  [/^(guardar|confirmar|cobrar|registrar (el )?(pago|cobro|abono|anticipo)|aprobar|aceptar)\b/i,'success'],[/historial|bitácora/i,'violet'],[/\badi\b/i,'adi'],[/^(recordar|reenviar)\b/i,'warning']];
-function smartTone(node){if(node.dataset.sab||node.classList.contains('sab'))return;if(node.classList.contains('danger')){node.dataset.sab='danger';return;}
- const text=(node.getAttribute('aria-label')||node.textContent||'').replace(/\s+/g,' ').trim();if(!text)return;for(const[re,tone]of SAB_TONES)if(re.test(text)){node.dataset.sab=tone;return;}node.dataset.sab='base';}
+// Premium Soft Button System 6.0 · un solo diccionario de función → color e ícono (Lucide). Solo cambia la apariencia:
+// no toca el texto, los eventos, los permisos ni las solicitudes. Paleta: azul crear/guardar, celeste consultar/actualizar,
+// violeta historial/licencias, verde WhatsApp/pagos/confirmar, ámbar editar/recordar, coral PDF/eliminar/anular, plata cerrar/imprimir.
+const PS_ICONS={plus:'M12 5v14 M5 12h14',save:'M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7 M7 3v4a1 1 0 0 0 1 1h7',
+ x:'M18 6 6 18 M6 6l12 12',check:'M20 6 9 17l-5-5',back:'m12 19-7-7 7-7 M19 12H5',printer:'M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2 M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6 M7 14h10a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1z',
+ download:'M12 15V3 M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4 M7 10l5 5 5-5',upload:'M12 3v12 M17 8l-5-5-5 5 M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4',
+ edit:'M12 20h9 M16.376 3.622a1 1 0 0 1 3.002 3.002L7.368 18.635a2 2 0 0 1-.855.506l-2.872.838a.5.5 0 0 1-.62-.62l.838-2.872a2 2 0 0 1 .506-.854z',
+ trash:'M3 6h18 M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6 M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2 M10 11v6 M14 11v6',ban:'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z M4.9 4.9l14.2 14.2',
+ eye:'M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0 M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
+ refresh:'M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8 M3 3v5h5 M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16 M16 16h5v5',
+ link:'M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71 M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71',
+ history:'M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8 M3 3v5h5 M12 7v5l4 2',bell:'M10.268 21a2 2 0 0 0 3.464 0 M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326',
+ mail:'M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z M22 7l-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7',
+ phone:'M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z',
+ send:'M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z M21.854 2.147l-10.94 10.939',
+ calendar:'M8 2v4 M16 2v4 M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z M3 10h18',user:'M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2 M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
+ userplus:'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M19 8v6 M22 11h-6',money:'M12 2v20 M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6',
+ file:'M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z M14 2v4a2 2 0 0 0 2 2h4 M16 13H8 M16 17H8',shield:'M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z',
+ sparkles:'M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z',
+ settings:'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z',
+ qr:'M3 3h5v5H3z M16 3h5v5h-5z M3 16h5v5H3z M21 16h-3a2 2 0 0 0-2 2v3 M21 21v.01 M12 7v3a2 2 0 0 1-2 2H7 M3 12h.01 M12 3h.01 M12 16v.01 M16 12h1 M21 12v.01 M12 21v-1',
+ search:'M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16z M21 21l-4.3-4.3',filter:'M22 3H2l8 9.46V19l4 2v-8.54L22 3z',package:'M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z M12 22V12 M3.3 7 12 12l8.7-5'};
+// Orden de evaluación: lo más específico primero. [expresión, tono, ícono]
+const PS_RULES=[[/whatsapp/i,'whatsapp','whatsapp'],[/\bpdf\b/i,'pdf','file'],
+ [/^(eliminar|borrar|quitar|retirar|descartar)\b/i,'danger','trash'],[/^(anular|revocar|rechazar|bloquear)\b|^cancelar (la |el )?(reparaci|orden|factura|venta|cita|suscrip|licencia)/i,'danger','ban'],
+ [/^(cancelar|cerrar|salir|ocultar)\b/i,'neutral','x'],[/^(volver|regresar)\b/i,'neutral','back'],[/^(imprimir|reimprimir)\b/i,'neutral','printer'],[/^(descargar|exportar)\b/i,'neutral','download'],
+ [/^(registrar|agregar|añadir) (el |un )?(pago|cobro|abono|anticipo)|^(cobrar|pagar|abonar)\b/i,'success','money'],
+ [/^(confirmar|aprobar|aceptar|marcar como (entregad|listo|resuelt|le[ií]d))/i,'success','check'],
+ [/^(guardar|aplicar)\b/i,'blue','save'],[/^(añadir fotos?|subir|adjuntar|importar|cargar)\b/i,'blue','upload'],[/^(agendar|reagendar|reprogramar)\b/i,'blue','calendar'],
+ [/^(\+\s*)?(nueva|nuevo|crear|agregar|añadir|registrar|emitir|generar|vincular)\b/i,'blue','plus'],[/presupuesto|factur|proforma/i,'blue','file'],
+ [/historial|bitácora|auditor[ií]a|aprobaciones/i,'violet','history'],[/licencia/i,'violet','shield'],[/\badi\b/i,'adi','sparkles'],
+ [/^(editar|modificar|cambiar|ajustar)\b/i,'warning','edit'],[/^(recordar|reenviar|programar|definir)\b|recordatorio/i,'warning','bell'],[/inventario|stock/i,'warning','package'],
+ [/^(ver|consultar|abrir|mostrar|detalles?)\b/i,'info','eye'],[/^(actualizar|sincronizar|reintentar|recargar|comprobar|verificar|ejecutar|probar)\b/i,'info','refresh'],
+ [/^(copiar|compartir)\b/i,'info','link'],[/^(enviar|responder)\b/i,'info','send'],[/correo|e-?mail/i,'info','mail'],[/^llamar\b/i,'info','phone'],[/^(buscar|filtrar)\b/i,'info','search'],
+ [/configura|preferencias/i,'neutral','settings'],[/^etiqueta|\bqr\b/i,'neutral','qr'],[/^(tarjeta|ficha)\b/i,'neutral','file'],[/^(seguridad|accesos?)\b/i,'violet','shield']];
+function psRule(text){for(const rule of PS_RULES)if(rule[0].test(text))return rule;return null;}
+function psText(node){return (node.getAttribute('aria-label')||node.textContent||'').replace(/\s+/g,' ').trim();}
+function smartTone(node){if(node.dataset.sab||node.classList.contains('sab'))return;if(node.classList.contains('danger')||node.classList.contains('catalog-danger')){node.dataset.sab='danger';return;}
+ const text=psText(node);if(!text)return;const rule=psRule(text);node.dataset.sab=rule?rule[1]:node.classList.contains('primary')?'blue':'base';}
+// Variante B (compacta): ícono en recuadro antes del título, solo en botones de texto simple cuya función se reconoce.
+function psIcon(name){if(name==='whatsapp')return smartActionIcon('whatsapp');return systemIcon(PS_ICONS[name]||name);}
+function psDecorate(node){if(node.dataset.psIcon||node.querySelector('svg,img,.ps-ico')||[...node.childNodes].some(n=>n.nodeType===1))return;const text=(node.textContent||'').replace(/\s+/g,' ').trim();
+ if(!text||text.length>34)return;const rule=psRule(text);if(!rule)return;if(text.startsWith('+')){const t=[...node.childNodes].find(n=>n.nodeType===3&&n.nodeValue.trim());if(!t)return;if(!node.getAttribute('aria-label'))node.setAttribute('aria-label',text);t.nodeValue=t.nodeValue.replace(/^\s*\+\s*/,'');}const box=el('span',undefined,'ps-ico');box.setAttribute('aria-hidden','true');box.append(psIcon(rule[2]));if(/flex|grid/.test(getComputedStyle(node).display))node.dataset.psFlex='1';node.prepend(box);node.dataset.psIcon=rule[2];}
+// Variante A (completa): ícono en recuadro, título y subtítulo, para las acciones principales de cada pantalla.
+const PS_HEROES={'quick-client':['Registrar cliente','Crear ficha nueva','userplus','blue'],'quick-order':['Nueva orden','Registrar equipo','plus','blue'],'quick-appointment':['Agendar cita','Reservar horario','calendar','info']};
+const PS_HERO_HINTS={'Nueva orden':'Registrar equipo','Nuevo cliente':'Crear ficha nueva','Registrar equipo':'Ingresar datos del equipo','Nueva venta':'Registrar venta','Nueva factura':'Emitir factura','Nueva cita':'Agendar visita','Nueva licencia':'Registrar licencia','Nuevo producto':'Agregar al catálogo'};
+function psHero(node){const preset=PS_HEROES[node.id],raw=(node.querySelector('.ps-label')?.textContent||node.textContent||'').replace(/\s+/g,' ').replace(/^\+\s*/,'').trim(),label=preset?preset[0]:raw;
+ if(!label||node.dataset.psHero===label&&node.children.length===2&&node.firstElementChild.classList.contains('ps-ico')&&node.lastElementChild.classList.contains('ps-text'))return;const hint=preset?preset[1]:PS_HERO_HINTS[label]||'',rule=psRule(label),icon=preset?preset[2]:rule&&rule[2]!=='file'?rule[2]:'plus';
+ const box=el('span',undefined,'ps-ico');box.setAttribute('aria-hidden','true');box.append(psIcon(icon));const text=el('span',undefined,'ps-text');text.append(el('span',label,'ps-label'));if(hint)text.append(el('span',hint,'ps-hint'));
+ node.dataset.psHero=label;node.dataset.ps='hero';node.dataset.sab=preset?preset[3]:'blue';if(!node.getAttribute('aria-label')||node.dataset.psAria)node.dataset.psAria='1',node.setAttribute('aria-label',label);node.replaceChildren(box,text);}
+// Confirmación visual breve al terminar una acción asíncrona (éxito o error), sin mover otros elementos.
+function psFlash(node,state){if(!node.isConnected)return;node.dataset.psState=state;clearTimeout(node._psFlash);node._psFlash=setTimeout(()=>{delete node.dataset.psState;},state==='ok'?900:1600);}
+const PS_SKIP='.stay-pro,.order-stay,.ord6-table,.battery-widget,.bw,.site-header,.app-header,.main-nav,[data-ps-skip]';
+const PS_ICON_ONLY='.icon-button,.inv-icon-btn,.dv-icon-btn,.pc2-icon-btn';
 if(typeof document!=='undefined'&&typeof MutationObserver!=='undefined')document.addEventListener('DOMContentLoaded',()=>{if(document.body?.dataset.page!=='dashboard')return;let queued=false;
- const sweep=()=>{queued=false;for(const node of document.body.querySelectorAll(':is(button,a):is(.primary,.secondary):not([data-sab])'))smartTone(node);};
+ const sweep=()=>{queued=false;
+  for(const node of document.body.querySelectorAll(':is(button,a):is(.primary,.secondary,.danger):not([data-sab])')){if(node.closest(PS_SKIP))continue;smartTone(node);if(node.classList.contains('sab')||!node.dataset.sab)continue;if(PS_HEROES[node.id]||node.id==='module-add')psHero(node);else psDecorate(node);}
+  for(const node of document.body.querySelectorAll(':is(#module-add,#quick-client,#quick-order,#quick-appointment)[data-sab]'))psHero(node);
+  for(const node of document.body.querySelectorAll(':is('+PS_ICON_ONLY+'):not([data-ps])')){if(node.closest(PS_SKIP))continue;node.dataset.ps='icon';const rule=psRule(psText(node));node.dataset.sab=node.dataset.sab||(rule?rule[1]:'base');}};
  new MutationObserver(()=>{if(!queued){queued=true;requestAnimationFrame(sweep);}}).observe(document.body,{childList:true,subtree:true});sweep();});
 // Smart Action Buttons 4.0 (componente reutilizable): icono Lucide u oficial, texto, descripción breve, tono semántico, tooltip,
 // estado de carga (evita clics repetidos mientras la acción está en curso), foco visible y deshabilitado. No cambia la acción que recibe.

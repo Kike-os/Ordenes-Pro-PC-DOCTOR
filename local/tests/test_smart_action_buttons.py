@@ -70,7 +70,8 @@ class SmartActionButtons(unittest.TestCase):
                       slow.click();slow.click();slow.click();const busy=slow.getAttribute('aria-busy');release();await new Promise(r=>setTimeout(r,20));
                       const out={tones:Object.fromEntries(Object.entries(made).map(([k,b])=>[k,b.dataset.sab])),calls,busy,after:slow.getAttribute('aria-busy'),slow:slow.dataset.sab,
                         h:Math.round(made['Cancelar'].getBoundingClientRect().height)};for(const b of [...Object.values(made),slow])b.remove();return out;}""")
-                    self.assertEqual(result['tones'], {'Guardar cambios': 'success', 'Eliminar partida': 'danger', 'Cancelar': 'neutral', 'Ver historial': 'violet', 'Enviar por WhatsApp': 'whatsapp', 'Abrir equipo': 'base'})
+                    # Premium Soft 6.0: Guardar va en azul (crear/guardar) y Abrir/Ver en celeste (consultar).
+                    self.assertEqual(result['tones'], {'Guardar cambios': 'blue', 'Eliminar partida': 'danger', 'Cancelar': 'neutral', 'Ver historial': 'violet', 'Enviar por WhatsApp': 'whatsapp', 'Abrir equipo': 'info'})
                     self.assertEqual((result['calls'], result['busy'], result['after'], result['slow']), (1, 'true', None, 'success'))
                     self.assertTrue(36 <= result['h'] <= 42, result)
                     self.assertEqual(page.evaluate('document.documentElement.scrollWidth-innerWidth'), 0)
