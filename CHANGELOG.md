@@ -4,6 +4,19 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.30.32 — 2026-12-25 19:00 (UTC-05:00)
+
+Facturación Premium 6.0: botones de colores, menú ampliado, estado sin cortes y tabla compacta
+
+### Mejoras realizadas
+
+- Facturación Premium 6.0: acciones de cada comprobante con botones de colores de 34 px (Ver azul, Imprimir violeta, Descargar RIDE y XML verde, Más opciones gris), descripción emergente también con el teclado y botón Nueva factura en azul intenso. Filas más compactas y encabezados fijos en 1366 × 768.
+- Menú «Más opciones» de facturas con descarga conjunta del RIDE y el XML, acceso a la proforma vinculada y nota de crédito (con su confirmación) además de WhatsApp, correo, clave de acceso y consulta al SRI. Sin cambios en la lógica contable ni en AZUR/SRI.
+
+### Errores corregidos
+
+- El estado «Autorizado» (y los demás estados del SRI) ya no se parte ni se corta en la lista de facturas, en la tabla ni en las tarjetas.
+
 ## v1.30.31 — 2026-12-25 18:38 (UTC-05:00)
 
 ADI Release Monitor Premium 5.0: ventana compacta, indicadores, diagnóstico de ADI y avisos en la campana
