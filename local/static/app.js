@@ -1178,7 +1178,7 @@ async function renderRoute(){
  $('view-home').hidden=name!=='home';$('view-module').hidden=name==='home';
  document.querySelectorAll('[data-nav]').forEach(a=>{if(a.dataset.nav===name)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});
  if(name==='home'){await refresh();return;}
- document.querySelectorAll('.lic5-adi-badge,.lic5-head-icon').forEach(n=>n.remove());$('module-title').closest('.module-heading')?.classList.remove('lic5-head');$('module-title').textContent=moduleInfo[name][0];$('module-description').textContent=moduleInfo[name][1];$('module-add').hidden=true;
+ document.querySelectorAll('.lic5-adi-badge,.lic5-head-icon').forEach(n=>n.remove());$('module-title').closest('.module-heading')?.classList.remove('lic5-head');$('view-module').classList.remove('ord6-view');$('module-content').classList.remove('ord6');$('module-add').classList.remove('ord6-new');$('module-add').removeAttribute('aria-label');$('module-title').textContent=moduleInfo[name][0];$('module-description').textContent=moduleInfo[name][1];$('module-add').hidden=true;
  if(moduleGlyphs[name]){const mark=el('span',undefined,'system-title-icon module-title-icon');mark.dataset.module=name;mark.append(systemIcon(moduleGlyphs[name]));$('module-title').prepend(mark);}
  $('module-content').replaceChildren(el('p','Cargando información…','empty-module'));$('module-content').classList.remove('pqrs-admin');
  if(name==='settings'&&!admin()){ $('module-content').replaceChildren(el('p','Solo administración puede acceder a la configuración.','empty-module'));return; }
@@ -3533,7 +3533,7 @@ function initReception(){const form=$('order-form');newRequestKey(form);identifi
  $('order-dialog').addEventListener('cancel',event=>{event.preventDefault();requestCloseOrder();});
 }
 async function showOrderDetail(id){
- $('view-home').hidden=true;$('view-module').hidden=false;currentModule='orders';$('module-title').textContent='Detalle de la Orden';$('module-description').textContent='Consulta completa de la recepción, estado, presupuesto y comunicaciones de la orden';$('module-add').hidden=true;
+ $('view-home').hidden=true;$('view-module').hidden=false;currentModule='orders';$('view-module').classList.remove('ord6-view');$('module-content').classList.remove('ord6');$('module-add').classList.remove('ord6-new');$('module-add').removeAttribute('aria-label');$('module-title').textContent='Detalle de la Orden';$('module-description').textContent='Consulta completa de la recepción, estado, presupuesto y comunicaciones de la orden';$('module-add').hidden=true;
  const root=$('module-content'),request=Symbol();
  root.orderRequest=request;
  if(root.querySelector('.workspace-header')?.dataset.orderId!==String(id)){
@@ -4030,10 +4030,76 @@ function orderActionIcon(kind){
  /* 1.5.308: mismos trazados, ahora con el componente común (accesibilidad, pulsación y movimiento reducido). */
  const svg=animatedIcon(paths[kind],{motion:'none'});svg.classList.add('order-action-icon');return svg;/* hover: conserva su realce propio (.order-document-action:hover svg); recibe la pulsación común */
 }
+// Órdenes de Reparación Premium 6.0 · Enterprise Compact. La celda de Permanencia en taller usa EXACTAMENTE el componente original
+// (stayMeter con los mismos argumentos): ni su HTML ni sus estilos cambian. Los estilos nuevos usan solo clases .ord6-*.
+const ORD6_ICON={eye:'M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0 M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
+ printer:'M6 9V2h12v7 M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2 M6 14h12v8H6z',chat:'M7.9 20A9 9 0 1 0 4 16.1L2 22z',
+ more:'M12 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2z M12 6a1 1 0 1 0 0-2 1 1 0 0 0 0 2z M12 20a1 1 0 1 0 0-2 1 1 0 0 0 0 2z',
+ layers:'M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12 M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17',
+ search:'M21 21l-4.3-4.3 M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16z',clock:'M12 6v6l4 2 M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z',
+ wrench:'M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z',
+ package:'M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z M12 22V12 M3.3 7l7.7 4.73a2 2 0 0 0 2 0L20.7 7 M7.5 4.27l9 5.15',
+ alert:'M21.73 18l-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3 M12 9v4 M12 17h.01',check:'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z M9 12l2 2 4-4',
+ filter:'M3 6h18 M7 12h10 M10 18h4',refresh:'M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8 M21 3v5h-5 M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16 M8 16H3v5',
+ x:'M18 6 6 18 M6 6l12 12',plus:'M5 12h14 M12 5v14'};
+// «HP HP Pavilion» → «HP Pavilion»: solo en pantalla; los datos guardados no cambian.
+function ord6Equip(brand,model){const b=String(brand||'').trim(),m=String(model||'').trim();if(!b)return m;if(!m)return b;const lb=b.toLowerCase(),lm=m.toLowerCase();return lm===lb||lm.startsWith(lb+' ')?m:b+' '+m;}
+function ord6Initials(name){const parts=String(name||'').trim().split(/\s+/).filter(Boolean);return parts.length?(parts[0][0]+(parts.length>1?parts[parts.length-1][0]:'')).toUpperCase():'—';}
+function ord6Pay(m){const state=m&&m.state||'sin_cargos',chip=el('span',undefined,'ord6-pay');chip.dataset.pay=state;
+ const text={pagado:'Pagado',parcial:'Parcial',pendiente:'Pendiente',credito:'A favor',sin_cargos:'Sin cargos'}[state]||'Sin cargos';chip.append(el('b',text));
+ if(state==='parcial'||state==='pendiente')chip.append(el('small','Debe '+equipmentMoney(m.balance_cents)));else if(state==='credito')chip.append(el('small',equipmentMoney(m.credit_cents)));
+ chip.title={pagado:'Pagado por completo',parcial:'Abonó una parte',pendiente:'Sin pagos registrados',credito:'Saldo a favor del cliente',sin_cargos:'Todavía no hay cargos'}[state]||'';return chip;}
+// Descripción emergente propia (posición fija) para las acciones de la tabla.
+let ord6TipNode=null;
+function ord6Tip(node,text){const hide=()=>{if(ord6TipNode){ord6TipNode.remove();ord6TipNode=null;}},show=()=>{hide();const t=el('div',text,'ord6-tip');t.setAttribute('role','tooltip');document.body.append(t);ord6TipNode=t;
+  const r=node.getBoundingClientRect(),w=t.offsetWidth,h=t.offsetHeight,vw=document.documentElement.clientWidth,up=r.top-h-8>=0;t.style.left=Math.max(6,Math.min(r.left+r.width/2-w/2,vw-w-6))+'px';t.style.top=(up?r.top-h-8:r.bottom+8)+'px';};
+ node.addEventListener('pointerenter',show);node.addEventListener('pointerleave',hide);node.addEventListener('focus',()=>{if(node.matches(':focus-visible'))show();});node.addEventListener('blur',hide);node.addEventListener('click',hide);}
+// Botón de acción con protección contra doble clic y estado de carga mientras la acción termina.
+function ord6Action(kind,icon,label,tip,run){const b=button('',async()=>{if(b.dataset.busy)return;b.dataset.busy='1';b.setAttribute('aria-busy','true');try{await run();}catch(error){notify(error.message);}finally{setTimeout(()=>{delete b.dataset.busy;b.removeAttribute('aria-busy');},700);}},'ord6-act');
+ b.dataset.act=kind;b.setAttribute('aria-label',label);b.append(systemIcon(icon));ord6Tip(b,tip);return b;}
+// Íconos modernos del listado (Lucide, trazo uniforme). Solo en Órdenes 6.0; los demás módulos conservan los suyos.
+const ORD6_DEVICE={laptop:'M5 4h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z M2 20h20',gaming:'M5 4h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z M2 20h20 M10 10h4 M12 8v4',
+ phone:'M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z M12 18h.01',tablet:'M6 2h12a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z M12 18h.01',
+ printer:'M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2 M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6 M7 14h10a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1z',
+ monitor:'M4 3h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z M8 21h8 M12 17v4',desktop:'M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z M15 14h.01 M9 6h6 M9 10h6',
+ mini:'M6 4h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z M9 9h6v6H9z M15 2v2 M15 20v2 M2 15h2 M2 9h2 M20 15h2 M20 9h2 M9 2v2 M9 20v2',
+ gamepad:'M6 11h4 M8 9v4 M15 12h.01 M18 10h.01 M17.32 5H6.68a4 4 0 0 0-3.978 3.59c-.006.052-.01.101-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258-.007-.05-.011-.1-.017-.151A4 4 0 0 0 17.32 5z',
+ router:'M4 14h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2z M6.01 18H6 M10.01 18H10 M15 10v4 M17.84 7.17a4 4 0 0 0-5.66 0 M20.66 4.34a8 8 0 0 0-11.31 0',
+ server:'M4 2h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z M4 14h16a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2z M6 6h.01 M6 18h.01',
+ drive:'M22 12H2 M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z M6 16h.01 M10 16h.01',
+ generic:'M6 4h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z M9 9h6v6H9z M15 2v2 M15 20v2 M2 15h2 M2 9h2 M20 15h2 M20 9h2 M9 2v2 M9 20v2'};
+const ORD6_STATUS={pendiente:'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z M12 6v6h4.5',
+ diagnostico:'M3 7V5a2 2 0 0 1 2-2h2 M17 3h2a2 2 0 0 1 2 2v2 M21 17v2a2 2 0 0 1-2 2h-2 M7 21H5a2 2 0 0 1-2-2v-2 M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M16 16l-1.9-1.9',
+ revision_recurrente:'M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8 M3 3v5h5 M12 7v5l4 2',
+ presupuesto:'M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z M14 2v4a2 2 0 0 0 2 2h4 M10 9H8 M16 13H8 M16 17H8',
+ esperando_cliente:'M5 22h14 M5 2h14 M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22 M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2',
+ reparacion:'M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z',
+ esperando_repuesto:'M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z M12 22V12 M3.3 7 12 12l8.7-5 M7.5 4.27l9 5.15',
+ pruebas:'M14 2v6a2 2 0 0 0 .245.96l5.51 10.08A2 2 0 0 1 18 22H6a2 2 0 0 1-1.755-2.96l5.51-10.08A2 2 0 0 0 10 8V2 M6.453 15h11.094 M8.5 2h7',
+ listo:'M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76z M9 12l2 2 4-4',
+ espera_entrega:'M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2 M15 18H9 M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14 M17 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4z M7 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
+ entregado:'M21.801 10A10 10 0 1 1 17 3.335 M9 11l3 3L22 4'};
+function ord6Device(type){const node=deviceIcon(type,'device-icon ord6-device'),kind=node.dataset.device,path=ORD6_DEVICE[kind]||deviceGlyphs[kind];if(path)node.replaceChildren(systemIcon(path));return node;}
+function ord6RowNode(row){const tr=el('tr');tr.dataset.id=String(row.id);tr.dataset.status=row.status_code;const code=displayCode(row),open=()=>{ord6RememberPosition();go('orders',new URLSearchParams({id:String(row.id)}));};
+ const identity=el('td',undefined,'order-identity ord6-identity'),view=button(code,open,'order-code-link'),who=el('span',undefined,'order-identity-text');who.append(view,el('small',ord6Equip(row.brand,row.model)||'Equipo sin especificar'));identity.append(ord6Device(row.type),who);
+ const client=el('td',undefined,'ord6-client');client.append(el('span',row.client||'Cliente sin nombre'));client.title=row.client||'';
+ const status=el('td',undefined,'ord6-status'),badge=orderBadge(row.status_code,row.status,row.id),glyph=ORD6_STATUS[row.status_code]||statusGlyphs[row.status_code];if(glyph){badge.classList.add('status-icon','ord6-chip-icon');badge.querySelectorAll(':scope>svg').forEach(n=>n.remove());badge.prepend(systemIcon(glyph));}status.append(badge);
+ const pay=el('td',undefined,'ord6-paycell');pay.append(ord6Pay(row.finance));
+ const ms=row.created_at*1000,date=el('td',undefined,'ord6-date');date.append(el('span',new Intl.DateTimeFormat('es-EC',{timeZone:'America/Guayaquil',day:'2-digit',month:'short',year:'numeric'}).format(new Date(ms)).replace('.','')),el('small',new Intl.DateTimeFormat('es-EC',{timeZone:'America/Guayaquil',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(ms))));date.title=formatOrderDate(ms);
+ const stayed=el('td',undefined,'order-stay-cell');stayed.append(stayMeter(row.stay,'compact',{id:row.id,code}));
+ const tech=el('td',undefined,'ord6-tech'),avatar=el('span',ord6Initials(row.responsible==='Sin asignar'?'':row.responsible),'ord6-avatar');avatar.setAttribute('aria-hidden','true');if(row.responsible==='Sin asignar')avatar.dataset.empty='true';tech.append(avatar,el('span',row.responsible||'Sin asignar'));
+ const actions=el('td',undefined,'ord6-actions'),group=el('div',undefined,'order-row-actions ord6-row-actions');
+ group.append(ord6Action('ver',ORD6_ICON.eye,'Ver orden '+code,'Ver orden',open),
+  ord6Action('ticket',ORD6_ICON.printer,'Imprimir ticket de '+code,'Imprimir ticket',()=>showDocumentPreview(row.id,'thermal',false)),
+  ord6Action('whatsapp',ORD6_ICON.chat,'WhatsApp de '+code,'WhatsApp Business (con confirmación)',()=>waCenter('orden',row.id)));
+ const more=orderActionsMenu(row);more.classList.add('ord6-act');more.dataset.act='mas';more.removeAttribute('title');ord6Tip(more,'Más opciones');group.append(more);actions.append(group);
+ tr.append(identity,client,status,pay,date,stayed,tech,actions);ORD6_TITLES.forEach((label,index)=>tr.children[index].dataset.label=label);
+ tr.dataset.sig=JSON.stringify([row.status_code,row.finance&&row.finance.state,row.finance&&row.finance.balance_cents,row.responsible,row.stay&&row.stay.level,row.stay&&row.stay.closed]);return tr;}
+const ORD6_TITLES=['Orden / Equipo','Cliente','Estado','Pago','Ingreso','Permanencia en taller','Técnico','Acciones'];
 function renderOrderCards(root,rows){
- root.className='order-table-wrap';const table=el('table',undefined,'order-table');table.setAttribute('aria-label','Órdenes de Reparación');const head=el('thead'),heading=el('tr');const titles=['Orden','Cliente','Estado','Ingreso','Permanencia en taller','Técnico responsable','Acciones'];for(const title of titles){const th=el('th',title);th.scope='col';heading.append(th);}head.append(heading);table.append(head);const body=el('tbody');
- for(const row of rows){const tr=el('tr');const identity=el('td');const view=button(displayCode(row),()=>go('orders',new URLSearchParams({id:String(row.id)})),'order-code-link');{const who=el('span',undefined,'order-identity-text');who.append(view,el('small',[row.brand,row.model].filter(Boolean).join(' ')||'Equipo sin especificar'));identity.classList.add('order-identity');identity.append(deviceIcon(row.type),who);}const status=el('td'),badge=orderBadge(row.status_code,row.status,row.id);if(statusGlyphs[row.status_code]){badge.classList.add('status-icon');badge.prepend(systemIcon(statusGlyphs[row.status_code]));}status.append(badge);{const money=financeBadge(row.finance);if(money)status.append(money);}const date=el('td',formatOrderDate(row.created_at*1000));const actions=el('td'),group=el('div',undefined,'order-row-actions');const see=button('',()=>go('orders',new URLSearchParams({id:String(row.id)})),'primary order-view-action');see.append(systemIcon('M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0 M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z'),el('span','Ver orden'));see.setAttribute('aria-label','Ver orden '+displayCode(row));const ticket=documentAction('Ticket','print','/api/orders/'+row.id+'/thermal.pdf');ticket.title='Imprimir ticket';ticket.setAttribute('aria-label','Imprimir ticket de '+displayCode(row));group.append(see,ticket,orderActionsMenu(row));actions.append(group);const stayed=el('td',undefined,'order-stay-cell');stayed.append(stayMeter(row.stay,'compact',{id:row.id,code:displayCode(row)}));tr.append(identity,el('td',row.client),status,date,stayed,el('td',row.responsible||'Sin asignar'),actions);titles.forEach((label,index)=>tr.children[index].dataset.label=label);body.append(tr);}
- table.append(body);root.append(table);
+ root.className='order-table-wrap';const table=el('table',undefined,'order-table ord6-table');table.setAttribute('aria-label','Órdenes de reparación');const head=el('thead'),heading=el('tr');
+ for(const title of ORD6_TITLES){const th=el('th',title);th.scope='col';heading.append(th);}head.append(heading);table.append(head);const body=el('tbody');
+ for(const row of rows)body.append(ord6RowNode(row));table.append(body);root.append(table);
 }
 // Permanencia en taller: el servidor envía la fecha de ingreso, el plazo y el nivel; los días se recalculan cada minuto
 // con esa misma fecha, sin contadores propios. Una orden entregada queda fija en su tiempo total.
@@ -10914,14 +10980,18 @@ async function openAccessAuthorization(order){
 // suavidad. Se detiene con el cursor encima, foco o texto seleccionado dentro, menús o ventanas abiertos, pestaña oculta o movimiento
 // reducido, y tras cualquier interacción espera 8 s antes de seguir. Se activa o desactiva (preferencia guardada en este navegador; en
 // pantallas táctiles empieza apagado) y tiene Pausar/Reanudar. Se apaga solo cuando el panel deja de estar en la página.
-function cascadePanel(scroller,{key,label,bar}){
- const SPEED=18,START=5000,END=4500,IDLE=8000,store='ordenes-pro:cascada:'+key,reduce=matchMedia('(prefers-reduced-motion: reduce)'),coarse=matchMedia('(pointer: coarse)');
+function cascadePanel(scroller,{key,label,bar,speeds=false,restore=null}){
+ let SPEED=18;const START=5000,END=4500,IDLE=8000,store='ordenes-pro:cascada:'+key,reduce=matchMedia('(prefers-reduced-motion: reduce)'),coarse=matchMedia('(pointer: coarse)');
  const saved=(()=>{try{return localStorage.getItem(store);}catch{return null;}})();
  const st={on:saved===null?!coarse.matches:saved==='1',paused:false,hold:Date.now()+START,top:false,last:0,acc:0,hover:false,raf:0,seen:false,born:Date.now()};
  scroller.classList.add('cascade-scroll');if(!scroller.hasAttribute('tabindex'))scroller.tabIndex=0;scroller.setAttribute('role',scroller.getAttribute('role')||'region');
  scroller.setAttribute('aria-label',label+': se recorre con la rueda, el teclado o el dedo; el movimiento automático se detiene mientras lo usas');
  const ctl=el('div',undefined,'cascade-ctl'),sw=el('label',undefined,'inv-cf cascade-switch'),cb=el('input');asSwitch(cb).type='checkbox';cb.checked=st.on;sw.append(cb,el('span','Movimiento automático'));
- const pp=button('',()=>{st.paused=!st.paused;st.hold=Date.now()+(st.paused?0:1200);paint();},'secondary cascade-pp'),state=el('small','','cascade-state');state.setAttribute('aria-live','polite');ctl.append(sw,pp,state);bar.append(ctl);
+ const pp=button('',()=>{st.paused=!st.paused;st.hold=Date.now()+(st.paused?0:1200);paint();},'secondary cascade-pp'),state=el('small','','cascade-state');state.setAttribute('aria-live','polite');ctl.append(sw,pp);
+ // Órdenes 6.0: velocidad configurable (se recuerda en este navegador).
+ if(speeds){const vel=el('select',undefined,'cascade-speed'),vkey=store+':velocidad';vel.setAttribute('aria-label','Velocidad del movimiento automático');for(const[v,t]of [['10','Lenta'],['18','Normal'],['30','Rápida']])vel.add(new Option(t,v));
+  try{vel.value=localStorage.getItem(vkey)||'18';}catch{vel.value='18';}SPEED=Number(vel.value)||18;vel.addEventListener('change',()=>{SPEED=Number(vel.value)||18;try{localStorage.setItem(vkey,vel.value);}catch{}});ctl.append(vel);}
+ ctl.append(state);bar.append(ctl);
  cb.addEventListener('change',()=>{st.on=cb.checked;st.paused=false;st.hold=Date.now()+2500;try{localStorage.setItem(store,st.on?'1':'0');}catch{}paint();});
  const touch=()=>{st.hold=Date.now()+IDLE;};
  for(const name of ['pointerdown','wheel','touchstart','keydown','input','click'])scroller.addEventListener(name,touch,{passive:true});
@@ -10938,23 +11008,94 @@ function cascadePanel(scroller,{key,label,bar}){
    else{st.acc+=dt*SPEED/1000;const step=Math.floor(st.acc);if(step){scroller.scrollTop=Math.min(max,scroller.scrollTop+step);st.acc-=step;}}}
   else if(reason())st.acc=0;
   paint();st.raf=requestAnimationFrame(frame);}
- scroller.scrollTop=0;paint();st.raf=requestAnimationFrame(frame);return st;}
+ scroller.scrollTop=restore!=null?restore:0;if(restore!=null)st.hold=Date.now()+IDLE;paint();st.raf=requestAnimationFrame(frame);return st;}
+// Posición del listado al abrir una orden: al volver, la tabla regresa al mismo punto (misma búsqueda y filtros).
+function ord6RememberPosition(){const wrap=document.querySelector('.ord6 .order-table-wrap');if(!wrap)return;try{sessionStorage.setItem('ordenes-pro:ord6-pos',JSON.stringify({q:location.hash,top:wrap.scrollTop}));}catch{}}
+function ord6SavedPosition(){try{const p=JSON.parse(sessionStorage.getItem('ordenes-pro:ord6-pos')||'null');sessionStorage.removeItem('ordenes-pro:ord6-pos');return p&&p.q===location.hash?p.top:null;}catch{return null;}}
+const ORD6_KPIS=[['total','Total de órdenes',ORD6_ICON.layers,'azul'],['diagnostico','En diagnóstico',ORD6_ICON.search,'celeste'],['aprobar','Por aprobar',ORD6_ICON.clock,'amarillo'],
+ ['reparacion','En reparación',ORD6_ICON.wrench,'naranja'],['retirar','Para retirar',ORD6_ICON.package,'morado'],['vencidas','Vencidas',ORD6_ICON.alert,'rojo'],['entregadas','Entregadas',ORD6_ICON.check,'verde']];
+let ord6Live=null;
 function renderOrdersList(data,params){
- const root=$('module-content');root.replaceChildren();const add=$('module-add');add.hidden=false;add.textContent='+ Nueva orden';add.onclick=()=>showOrder();
- const search=el('form',undefined,'orders-search');search.setAttribute('role','search');search.setAttribute('aria-label','Buscar órdenes');const box=el('div',undefined,'orders-search-box'),input=el('input'),clear=button('',()=>{input.value='';clear.hidden=true;input.focus();live(0);},'orders-search-clear');input.type='search';input.name='q';input.maxLength=150;input.value=params.get('q')||'';input.placeholder='Número de orden, cliente, identificación, teléfono, marca, modelo o serie';input.setAttribute('aria-label','Buscar por orden, cliente, identificación, teléfono, marca, modelo o serie');input.autocomplete='off';
- clear.setAttribute('aria-label','Limpiar búsqueda');clear.title='Limpiar búsqueda';clear.append(systemIcon('M18 6 6 18 M6 6l12 12'));clear.hidden=!input.value;box.append(systemIcon('M21 21l-4.3-4.3 M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16z'),input,clear);const submit=el('button','Buscar','primary');submit.type='submit';search.append(box,submit);
- search.onsubmit=async e=>{e.preventDefault();if(submit.disabled)return;submit.disabled=true;clearTimeout(timer);const value=input.value.trim();try{if(/^(?:PCD-\d{8}-\d{4,}|OP-\d+)$/i.test(value)){try{const match=await api('/api/order-by-code/'+encodeURIComponent(value.toUpperCase()));go('orders',new URLSearchParams({id:String(match.id)}));return;}catch(error){if(error.status!==404)throw error;}}await refresh(withQuery(value));}catch(error){notify(error.message);}finally{submit.disabled=false;}};root.append(search);appendOrderFilters(root,params);
- const results=el('section',undefined,'data-panel orders-results');results.setAttribute('aria-label','Resultados de órdenes');root.append(results);
- // Los resultados se repintan solos (búsqueda mientras se escribe): el resto del módulo, el foco y lo escrito no se tocan.
- function paint(list){results.replaceChildren();const bar=el('div',undefined,'orders-results-heading');const count=el('p',list.total+(list.total===1?' registro':' registros'),'result-count');count.setAttribute('role','status');bar.append(count,el('small',list.total?'Mostrando '+((list.page-1)*50+1)+'–'+Math.min(list.page*50,list.total)+' de '+list.total:'Sin resultados'));results.append(bar);const wrap=el('div');if(list.rows.length){renderOrderCards(wrap,list.rows);wrap.classList.add('orders-cascade');queueMicrotask(()=>cascadePanel(wrap,{key:'orders',label:'Órdenes de reparación',bar}));}else{wrap.className='orders-empty';wrap.append(operationIcon('order'),el('h3',params.get('active')==='1'?'No hay órdenes activas.':params.size?'No hay órdenes para esta búsqueda.':'Todavía no hay órdenes registradas.'),el('p',params.get('active')==='1'?'Todas las órdenes que cumplen estos filtros ya fueron entregadas. Desmarca «Solo activas» para verlas.':params.size?'Ajusta la búsqueda o los filtros para encontrar otras órdenes.':'Registra una orden para iniciar el seguimiento del equipo.'));}results.append(wrap);
-  const pager=el('nav',undefined,'pager orders-pagination');pager.setAttribute('aria-label','Paginación de órdenes');const move=offset=>{const next=new URLSearchParams(params);next.set('page',String(list.page+offset));go('orders',next);},previous=button('',()=>move(-1)),next=button('',()=>move(1));previous.append(systemIcon('m15 18-6-6 6-6'),el('span','Anterior'));next.append(el('span','Siguiente'),systemIcon('m9 18 6-6-6-6'));previous.disabled=list.page<=1;next.disabled=list.page>=list.pages;const indicator=el('span',`Página ${list.page} de ${list.pages}`);indicator.setAttribute('aria-current','page');const perPage=el('select');perPage.setAttribute('aria-label','Órdenes por página');for(const value of ['10','20','50'])perPage.add(new Option(value+' por página',value));perPage.value=String(list.size||50);perPage.onchange=()=>{const next=new URLSearchParams(params);next.delete('page');if(perPage.value==='50')next.delete('size');else next.set('size',perPage.value);go('orders',next);};perPage.className='orders-page-size';const first=list.total?(list.page-1)*(list.size||50)+1:0;pager.append(el('small',list.total?first+'–'+Math.min(list.total,list.page*(list.size||50))+' de '+list.total+(list.total===1?' orden':' órdenes'):'0 órdenes','orders-pagination-total'),perPage,previous,indicator,next);results.append(pager);}
+ const root=$('module-content');root.replaceChildren();root.classList.add('ord6');$('view-module').classList.add('ord6-view');clearInterval(ord6Live);
+ {const title=$('module-title'),text=[...title.childNodes].find(n=>n.nodeType===3);if(text)text.textContent='Órdenes de reparación';}
+ const add=$('module-add');add.hidden=false;add.classList.add('ord6-new');add.replaceChildren(systemIcon(ORD6_ICON.plus),el('span','Nueva orden'));add.setAttribute('aria-label','Nueva orden');add.onclick=()=>showOrder();
+ const routeTo=next=>{next.delete('page');go('orders',next);};
+ const activeKpi=()=>params.get('stay')==='overdue'?'vencidas':params.get('group')||'';
+ // 1) Indicadores: cantidades reales de TODAS las órdenes; clic filtra, segundo clic retira el filtro.
+ const kpis=el('div',undefined,'ord6-kpis');kpis.setAttribute('role','group');kpis.setAttribute('aria-label','Indicadores de órdenes');
+ for(const[key,label,icon,tone]of ORD6_KPIS){const b=button('',()=>{const next=new URLSearchParams(params);next.delete('group');next.delete('stay');next.delete('status');
+   if(key!=='total'&&activeKpi()!==key){if(key==='vencidas')next.set('stay','overdue');else next.set('group',key);}routeTo(next);},'ord6-kpi');
+  b.dataset.kpi=key;b.dataset.tone=tone;const ic=el('span',undefined,'ord6-kpi-icon');ic.append(systemIcon(icon));const tx=el('span',undefined,'ord6-kpi-text');tx.append(el('small',label),el('strong','—'));b.append(ic,tx);kpis.append(b);}
+ const paintKpis=summary=>{const on=activeKpi();kpis.querySelectorAll('.ord6-kpi').forEach(b=>{const key=b.dataset.kpi,n=summary?summary[key]:null,strong=b.querySelector('strong'),label=b.querySelector('small').textContent;
+   const text=n==null?'—':String(n);if(strong.textContent!==text){strong.textContent=text;}const pressed=key==='total'?!on&&!params.get('status'):on===key;b.setAttribute('aria-pressed',String(pressed));
+   b.setAttribute('aria-label',label+': '+text+(pressed&&key!=='total'?'. Filtro activo; vuelve a pulsar para quitarlo.':''));});};
+ // 2) Buscador y filtros en una sola fila.
+ const bar=el('form',undefined,'ord6-bar orders-search');bar.setAttribute('role','search');bar.setAttribute('aria-label','Buscar y filtrar órdenes');
+ const box=el('div',undefined,'ord6-search orders-search-box'),input=el('input'),clear=button('',()=>{input.value='';clear.hidden=true;input.focus();live(0);},'ord6-search-clear');
+ input.type='search';input.name='q';input.maxLength=150;input.value=params.get('q')||'';input.placeholder='Orden, cliente, cédula/RUC, teléfono, marca, modelo o serie';input.setAttribute('aria-label','Buscar por número de orden, cliente, cédula o RUC, teléfono, marca, modelo o serie');input.autocomplete='off';
+ clear.setAttribute('aria-label','Borrar búsqueda');clear.append(systemIcon(ORD6_ICON.x));clear.hidden=!input.value;box.append(systemIcon(ORD6_ICON.search),input,clear);
+ const statusSel=el('select',undefined,'ord6-select');statusSel.setAttribute('aria-label','Estado');statusSel.add(new Option('Todos los estados',''));for(const[code,label]of Object.entries(statusNames))statusSel.add(new Option(label,code));statusSel.value=params.get('status')||'';
+ statusSel.onchange=()=>{const next=new URLSearchParams(params);next.delete('group');if(statusSel.value)next.set('status',statusSel.value);else next.delete('status');routeTo(next);};
+ const sw=el('label',undefined,'ord6-switch'),check=el('input');asSwitch(check).type='checkbox';check.checked=params.get('active')==='1';sw.append(check,el('span','Solo activas'));sw.title='Muestra solo las órdenes que aún no se han entregado';
+ check.onchange=()=>{const next=new URLSearchParams(params);if(check.checked)next.set('active','1');else next.delete('active');routeTo(next);};
+ const used=['from','to','client','equipment'].filter(k=>params.get(k)).length,filtersBtn=button('',()=>ord6FilterDrawer(params,routeTo),'ord6-tool ord6-filters-btn');filtersBtn.append(systemIcon(ORD6_ICON.filter),el('span','Filtros'));if(used)filtersBtn.append(el('b',String(used),'ord6-count'));filtersBtn.setAttribute('aria-haspopup','dialog');
+ const reload=button('',()=>update(true),'ord6-tool ord6-icon-tool ord6-refresh');reload.setAttribute('aria-label','Actualizar ahora');reload.append(systemIcon(ORD6_ICON.refresh));ord6Tip(reload,'Actualizar ahora');
+ const filtered=['q','status','group','stay','active','from','to','client','equipment'].some(k=>params.get(k));
+ const wipe=button('',()=>go('orders',new URLSearchParams()),'ord6-tool ord6-clear');wipe.append(systemIcon(ORD6_ICON.x),el('span','Limpiar'));wipe.hidden=!filtered;wipe.setAttribute('aria-label','Limpiar búsqueda y filtros');
+ bar.append(box,statusSel,sw,filtersBtn,reload,wipe);
+ bar.onsubmit=async e=>{e.preventDefault();clearTimeout(timer);const value=input.value.trim();try{if(/^(?:PCD-\d{8}-\d{4,}|OP-\d+)$/i.test(value)){try{const match=await api('/api/order-by-code/'+encodeURIComponent(value.toUpperCase()));go('orders',new URLSearchParams({id:String(match.id)}));return;}catch(error){if(error.status!==404)throw error;}}await refresh(withQuery(value));}catch(error){notify(error.message);}};
+ // Filtros activos, retirables uno a uno (fila compacta, solo si hay alguno).
+ const names={status:'Estado',group:'Indicador',from:'Desde',to:'Hasta',client:'Cliente',equipment:'Equipo',active:'Solo activas',stay:'Plazo de permanencia vencido'},groupNames=Object.fromEntries(ORD6_KPIS.map(k=>[k[0],k[1]])),chips=el('div',undefined,'ord6-chips orders-filter-chips');chips.setAttribute('aria-label','Filtros activos');
+ for(const[key,label]of Object.entries(names)){const value=params.get(key);if(!value)continue;const chip=button('',()=>{const next=new URLSearchParams(params);next.delete(key);routeTo(next);},'orders-filter-chip ord6-chip');
+  chip.append(el('span',key==='active'||key==='stay'?label:label+': '+(key==='status'?statusNames[value]||value:key==='group'?groupNames[value]||value:value)),systemIcon(ORD6_ICON.x));chip.setAttribute('aria-label','Quitar filtro '+label);chips.append(chip);}
+ root.append(kpis,bar);if(chips.childElementCount)root.append(chips);
+ // 3) Resultados: tabla con encabezado fijo y pie con paginación y movimiento automático.
+ const results=el('section',undefined,'data-panel orders-results ord6-results');results.setAttribute('aria-label','Resultados de órdenes');root.append(results);
+ let cascade=null,current=data;
+ function paint(list){current=list;results.replaceChildren();paintKpis(list.summary);
+  const wrap=el('div');
+  if(list.rows.length){renderOrderCards(wrap,list.rows);wrap.classList.add('orders-cascade');}
+  else{wrap.className='orders-empty';wrap.append(operationIcon('order'),el('h3',params.get('active')==='1'?'No hay órdenes activas.':filtered?'No hay órdenes para esta búsqueda.':'Todavía no hay órdenes registradas.'),el('p',filtered?'Prueba con otra búsqueda o limpia los filtros.':'Registra la primera orden con «Nueva orden».'));}
+  const foot=el('footer',undefined,'ord6-foot'),count=el('p',undefined,'ord6-range result-count');count.setAttribute('role','status');count.textContent=list.total?((list.page-1)*(list.size||50)+1)+'–'+Math.min(list.page*(list.size||50),list.total)+' de '+list.total+(list.total===1?' orden':' órdenes'):'Sin resultados';
+  const pager=el('nav',undefined,'pager orders-pagination ord6-pager');pager.setAttribute('aria-label','Paginación de órdenes');const move=offset=>{const next=new URLSearchParams(params);next.set('page',String(list.page+offset));go('orders',next);};
+  const prev=button('',()=>move(-1),'ord6-tool ord6-icon-tool'),nextB=button('',()=>move(1),'ord6-tool ord6-icon-tool');prev.append(systemIcon('m15 18-6-6 6-6'));nextB.append(systemIcon('m9 18 6-6-6-6'));prev.setAttribute('aria-label','Página anterior');nextB.setAttribute('aria-label','Página siguiente');prev.disabled=list.page<=1;nextB.disabled=list.page>=list.pages;
+  const indicator=el('span','Página '+list.page+' de '+list.pages,'ord6-page');indicator.setAttribute('aria-current','page');
+  const per=el('select',undefined,'ord6-select ord6-per');per.setAttribute('aria-label','Órdenes por página');for(const v of ['10','20','50'])per.add(new Option(v+' por página',v));per.value=String(list.size||50);per.onchange=()=>{const next=new URLSearchParams(params);next.delete('page');next.set('size',per.value);go('orders',next);};
+  pager.append(prev,indicator,nextB);const left=el('div',undefined,'ord6-foot-left');left.append(count,per,pager);const motion=el('div',undefined,'ord6-motion');foot.append(left,motion);
+  results.append(wrap,foot);
+  if(list.rows.length){const restore=ord6SavedPosition();queueMicrotask(()=>{cascade=cascadePanel(wrap,{key:'orders',label:'Órdenes de reparación',bar:motion,speeds:true,restore});});}}
  const withQuery=value=>{const next=new URLSearchParams(params);next.delete('page');if(value)next.set('q',value);else next.delete('q');return next;};
  let version=0,timer=null;
- async function refresh(next){const token=++version;results.dataset.loading='true';try{const list=await api('/api/orders?'+next.toString());if(token!==version||!results.isConnected)return;params=next;history.replaceState(null,'','/#orders'+(next.size?'?'+next.toString():''));paint(list);}catch(error){if(token===version)notify(error.message);}finally{if(token===version)delete results.dataset.loading;}}
- function live(delay=320){clear.hidden=!input.value;clearTimeout(timer);timer=setTimeout(()=>{const value=input.value.trim();if(value===(params.get('q')||''))return;refresh(withQuery(value));},delay);}
+ async function refresh(next){const token=++version;results.dataset.loading='true';try{const list=await api('/api/orders?'+next.toString());if(token!==version||!results.isConnected)return;params=next;history.replaceState(null,'','/#orders'+(next.size?'?'+next.toString():''));wipe.hidden=!['q','status','group','stay','active','from','to','client','equipment'].some(k=>params.get(k));paint(list);}catch(error){if(token===version)notify(error.message);}finally{if(token===version)delete results.dataset.loading;}}
+ function live(delay=300){clear.hidden=!input.value;clearTimeout(timer);timer=setTimeout(()=>{const value=input.value.trim();if(value===(params.get('q')||''))return;refresh(withQuery(value));},delay);}
  input.addEventListener('input',()=>live());
+ // 4) Actualización en vivo: la misma consulta del listado (una cada 30 s con la pestaña visible, o al llegar una notificación nueva).
+ // Se actualizan las filas en su lugar, sin mover la posición ni el movimiento automático; las filas que cambian se resaltan 2 s.
+ let updating=false;
+ async function update(manual=false){if(updating||!results.isConnected)return;const busy=!!document.querySelector('dialog[open]')||!!document.querySelector(':popover-open')||!!document.querySelector('.stay-pro-pop');if(busy&&!manual)return;
+  updating=true;if(manual){reload.disabled=true;reload.dataset.loading='true';}
+  try{const list=await api('/api/orders?'+params.toString());if(!results.isConnected)return;paintKpis(list.summary);const body=results.querySelector('.ord6-table tbody'),wrap=results.querySelector('.order-table-wrap');
+   const sameSet=body&&list.rows.length===current.rows.length&&list.rows.every((r,k)=>current.rows[k]&&current.rows[k].id===r.id)&&list.total===current.total;
+   if(!body||!list.rows.length){paint(list);return;}
+   const top=wrap.scrollTop,old=new Map([...body.children].map(tr=>[tr.dataset.id,tr.dataset.sig]));
+   if(sameSet||list.rows.length){const rows=list.rows.map(ord6RowNode);body.replaceChildren(...rows);wrap.scrollTop=top;current=list;
+    for(const tr of rows){if(old.get(tr.dataset.id)!==tr.dataset.sig){tr.classList.add('ord6-flash');setTimeout(()=>tr.classList.remove('ord6-flash'),2000);}}
+    const count=results.querySelector('.ord6-range');if(count)count.textContent=list.total?((list.page-1)*(list.size||50)+1)+'–'+Math.min(list.page*(list.size||50),list.total)+' de '+list.total+(list.total===1?' orden':' órdenes'):'Sin resultados';}}
+  catch(error){if(manual)notify(error.message);}finally{updating=false;if(manual){reload.disabled=false;delete reload.dataset.loading;}}}
+ ord6Live=setInterval(()=>{if(!results.isConnected){clearInterval(ord6Live);return;}if(!document.hidden)update();},30000);
+ const onEvent=()=>{if(!results.isConnected){document.removeEventListener('ordenes:adi-event',onEvent);return;}clearTimeout(onEvent.t);onEvent.t=setTimeout(()=>update(),1200);};document.addEventListener('ordenes:adi-event',onEvent);
  paint(data);
 }
+// Filtros avanzados en un panel lateral (fechas, cliente y equipo). Mientras está abierto, el movimiento automático se detiene.
+function ord6FilterDrawer(params,routeTo){
+ const dialog=document.createElement('dialog');dialog.className='ord6-drawer';dialog.setAttribute('aria-labelledby','ord6-drawer-title');const form=el('form',undefined,'ord6-drawer-form');
+ const head=el('header',undefined,'ord6-drawer-head'),h=el('h2','Filtros avanzados');h.id='ord6-drawer-title';const x=button('',()=>dialog.close(),'ord6-tool ord6-icon-tool');x.setAttribute('aria-label','Cerrar filtros');x.append(systemIcon(ORD6_ICON.x));head.append(h,x);
+ const fields={};for(const[name,label,type,ph]of[['from','Ingreso desde','date',''],['to','Ingreso hasta','date',''],['client','Cliente','search','Nombre del cliente'],['equipment','Equipo','search','Marca, modelo o serie']]){
+  const l=el('label',undefined,'ord6-field'),i=el('input');i.type=type;i.name=name;i.value=params.get(name)||'';if(ph)i.placeholder=ph;if(type==='search')i.maxLength=150;l.append(el('span',label),i);fields[name]=i;form.append(l);}
+ const sync=()=>{fields.to.min=fields.from.value;fields.from.max=fields.to.value;};fields.from.onchange=fields.to.onchange=sync;sync();
+ const acts=el('div',undefined,'ord6-drawer-acts'),apply=el('button','Aplicar filtros','primary');apply.type='submit';const reset=button('Quitar estos filtros',()=>{for(const k in fields)fields[k].value='';form.requestSubmit();},'secondary');acts.append(reset,apply);
+ form.onsubmit=e=>{e.preventDefault();const next=new URLSearchParams(params);for(const k in fields){const v=fields[k].value.trim();if(v)next.set(k,v);else next.delete(k);}dialog.close();routeTo(next);};
+ dialog.append(head,form);form.append(acts);dialog.addEventListener('close',()=>dialog.remove());dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close();});document.body.append(dialog);dialog.showModal();fields.from.focus();}
 function orderActionsMenu(row){
  const trigger=button('',toggle,'orders-more-trigger');trigger.append(systemIcon('M12 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2z M12 6a1 1 0 1 0 0-2 1 1 0 0 0 0 2z M12 20a1 1 0 1 0 0-2 1 1 0 0 0 0 2z'));trigger.title='Más acciones';trigger.setAttribute('aria-haspopup','menu');trigger.setAttribute('aria-expanded','false');trigger.setAttribute('aria-label','Más acciones de '+displayCode(row));const menu=el('div',undefined,'orders-action-menu');menu.id='orders-actions-'+row.id;menu.dataset.orderActionPopover='true';menu.setAttribute('role','menu');menu.setAttribute('aria-label','Acciones de '+displayCode(row));trigger.setAttribute('aria-controls',menu.id);const native=typeof menu.showPopover==='function';if(native)menu.setAttribute('popover','auto');else menu.hidden=true;document.body.append(menu);
  function isOpen(){return native?menu.matches(':popover-open'):!menu.hidden;}

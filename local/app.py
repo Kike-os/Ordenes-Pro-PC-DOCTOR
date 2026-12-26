@@ -1145,6 +1145,10 @@ def send_reset(email, token):
     send_security_mail(email,'Restablecer contraseña — PC-DOCTOR S.A.',text,markup)
 
 
+# Órdenes de Reparación Premium 6.0: grupos de estados de los indicadores. Todos los estados existentes pertenecen a un solo grupo.
+ORDER_GROUPS = {'diagnostico': ('pendiente', 'diagnostico', 'revision_recurrente'), 'aprobar': ('presupuesto', 'esperando_cliente'),
+                'reparacion': ('reparacion', 'esperando_repuesto', 'pruebas'), 'retirar': ('listo', 'espera_entrega'), 'entregadas': ('entregado',)}
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         # No registrar URL de recuperación, contraseñas, tokens ni datos personales.
@@ -2998,6 +3002,11 @@ class Handler(BaseHTTPRequestHandler):
                     if status:
                         if status not in order_workspace.STATUSES:return self.reply(400,{'error':'Estado inválido.'})
                         where+=' AND o.status=?';args.append(status)
+                    # Órdenes Premium 6.0: grupo de estados de los indicadores (solo lectura; los estados guardados no cambian).
+                    group=query.get('group',[''])[0]
+                    if group:
+                        if group not in ORDER_GROUPS:return self.reply(400,{'error':'Grupo inválido.'})
+                        where+=' AND o.status IN ('+','.join('?' for _ in ORDER_GROUPS[group])+')';args.extend(ORDER_GROUPS[group])
                     for name,expression in [('client','c.name'),('equipment',"COALESCE(d.brand,'')||' '||COALESCE(d.model,'')||' '||COALESCE(d.serial,'')")]:
                         value=query.get(name,[''])[0][:150]
                         if value:where+=' AND instr(lower('+expression+'),lower(?))>0';args.append(value)
@@ -3045,6 +3054,14 @@ class Handler(BaseHTTPRequestHandler):
                     except Exception as error:print('stay-annotate',type(error).__name__,flush=True)
                     # Estado financiero de cada equipo, con la misma fuente que la tarjeta del detalle (equipment.summary).
                     for item in rows:item['finance']=equipment.summary(item.pop('budget_cents'),item.pop('paid_cents'))
+                    # Órdenes Premium 6.0: contadores de los indicadores sobre TODAS las órdenes (no dependen del filtro ni de la página).
+                    # «Vencidas» es una condición adicional (plazo de permanencia superado en órdenes no entregadas): no cambia el estado técnico.
+                    by_status=dict(c.execute('SELECT status,COUNT(*) FROM orders GROUP BY status').fetchall())
+                    overdue_moment=reception_now()-appointments.timedelta(days=stay_config['limit'])
+                    overdue=c.execute("SELECT COUNT(*) FROM orders o WHERE o.status!='entregado' AND ((COALESCE(o.received_at,'')!='' AND o.received_at<=?) OR (COALESCE(o.received_at,'')='' AND o.created_at<=?))",
+                                      (overdue_moment.isoformat(timespec='microseconds'),int(overdue_moment.timestamp()))).fetchone()[0]
+                    summary={'total':sum(by_status.values()),'vencidas':overdue,**{key:sum(by_status.get(code,0) for code in codes) for key,codes in ORDER_GROUPS.items()}}
+                    return self.reply(200, {'rows':rows,'total':total,'page':page,'pages':max(1,(total+size-1)//size),'size':size,'summary':summary})
                 if path == '/api/clients':
                     # Indicadores reales del directorio y, en cada ficha por completar, qué datos obligatorios faltan exactamente.
                     counts=c.execute('SELECT COUNT(*) total,COALESCE(SUM(needs_review),0) review FROM clients').fetchone()
