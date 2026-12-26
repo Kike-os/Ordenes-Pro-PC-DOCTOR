@@ -2375,6 +2375,18 @@ class Handler(BaseHTTPRequestHandler):
                 result=live_support.rows(c,arg_live('scope','active'),arg_live('filter'),arg_live('channel'))
                 return self.reply(200,{'rows':result,'server_time':appointments.stamp(appointments.now()),'filters':live_support.FILTERS,'metrics':live_support.metrics(c),
                                        'support':{'installed':support_sessions.installed(c),'settings':support_sessions.settings(c)},'missed':__import__('whatsapp_adi').missed(c) if user['role']=='administrador' else 0})
+            if path == '/api/adi/live/stats':
+                if user['role'] not in ('administrador','tecnico'):return self.reply(403,{'error':'Acceso no permitido.'})
+                q_st=parse_qs(urlsplit(self.path).query);today=reception_now().date()
+                def pick(k,d):
+                    v=q_st.get(k,[''])[0].strip()
+                    if not v:return d
+                    try:return appointments.date.fromisoformat(v).isoformat() if re.fullmatch(r'\d{4}-\d{2}-\d{2}',v) else None
+                    except ValueError:return None
+                start,end=pick("from",(today-appointments.timedelta(days=6)).isoformat()),pick("to",today.isoformat())
+                if not start or not end:return self.reply(400,{'error':'Rango de fechas no válido.'})
+                if start>end:start,end=end,start
+                return self.reply(200,live_support.stats(c,start,end))
             if path == '/api/adi/live/settings':
                 import support_sessions
                 if user['role']!='administrador':return self.reply(403,{'error':'Solo administración configura el centro de atención.'})
@@ -2388,7 +2400,7 @@ class Handler(BaseHTTPRequestHandler):
                 if not conv:return self.reply(404,{'error':'Conversación no disponible.'})
                 try:after=max(0,int(parse_qs(urlsplit(self.path).query).get('after',['0'])[0]))
                 except ValueError:after=0
-                return self.reply(200,live_support.detail(c,conv,after,appointments.stamp(appointments.now())))
+                return self.reply(200,live_support.detail(c,conv,after,appointments.stamp(appointments.now()),user))
             # 1.5.278 · PQRS en el panel: administración, todas; técnicos, solo las asignadas (lo decide pqrs.py, no la interfaz).
             if path=='/api/pqrs' or path.startswith('/api/pqrs/'):
                 import pqrs

@@ -3,7 +3,7 @@ import re
 
 import reception
 ORDER_CODE=re.compile(r'\b(?:PCD-\d{8}-\d{4}|OP-\d{4,})\b',re.I)
-LIST_SQL="""SELECT v.id,v.mode,v.assigned_to,v.created_at,v.updated_at,v.last_seen_admin,v.client_id,v.order_id,u.name operator,cl.name client,o.code order_code,o.status order_status,
+LIST_SQL="""SELECT v.id,v.mode,v.assigned_to,v.created_at,v.updated_at,v.last_seen_admin,v.client_id,v.order_id,u.name operator,cl.name client,cl.phone client_phone,o.code order_code,o.status order_status,
  (SELECT content FROM adi_messages m WHERE m.conversation_id=v.id AND m.visibility='public' ORDER BY m.id DESC LIMIT 1) last_message,
  (SELECT author FROM adi_messages m WHERE m.conversation_id=v.id AND m.visibility='public' ORDER BY m.id DESC LIMIT 1) last_author,
  (SELECT created_at FROM adi_messages m WHERE m.conversation_id=v.id AND m.visibility='public' ORDER BY m.id DESC LIMIT 1) last_at,
@@ -82,7 +82,7 @@ def rows(c,scope='active',filt='',channel=''):
     return out
 
 
-def detail(c,conv,after,now):
+def detail(c,conv,after,now,user=None):
     """Mensajes posteriores a «after» y el contexto real de la conversación. Consultarla la marca como vista por el personal."""
     messages=[dict(r) for r in c.execute('SELECT m.id,m.author,m.visibility,m.content,m.created_at,u.name operator FROM adi_messages m LEFT JOIN users u ON u.id=m.author_id WHERE m.conversation_id=? AND m.id>? ORDER BY m.id',(conv['id'],after))]
     c.execute('UPDATE adi_conversations SET last_seen_admin=? WHERE id=?',(now,conv['id']))
@@ -108,7 +108,25 @@ def detail(c,conv,after,now):
     import support_sessions as ss
     try:ss.sweep_one(c,conv['id'],reception.reception_now());timer=ss.timer(c,conv['id'],reception.reception_now());history=ss.events(c,conv['id'],20)
     except Exception as error:print('support-session',type(error).__name__,flush=True);timer,history={'status':'sin_sesion'},[]
-    return {'conversation':info,'messages':messages,'client':dict(client) if client else None,'order':dict(order) if order else None,'actions':actions,'mentioned':mentioned[:3],
+    # Live Support 6.0 · ficha comercial de la orden vinculada: presupuesto vigente, aprobación, saldo (solo administración) y enlace de seguimiento activo.
+    commerce=None
+    if order:
+        commerce={'quote':None,'money':None,'tracking':None}
+        try:
+            q=c.execute("SELECT id,code,status,version,sent_at,decided_at FROM quotes WHERE order_id=? AND status!='cancelado' ORDER BY version DESC LIMIT 1",(order['id'],)).fetchone()
+            if q:commerce['quote']=dict(q,status_label={'borrador':'Borrador','enviado':'Pendiente de aprobación','aprobado':'Aprobado','parcial':'Aprobado parcialmente','rechazado':'Rechazado','modificacion':'Modificación solicitada'}.get(q['status'],q['status']))
+        except Exception as error:print('live-quote',type(error).__name__,flush=True)
+        if user is not None and user['role']=='administrador':
+            try:
+                import equipment
+                m=equipment.money(c,order['id']);commerce['money']={'total_cents':m['budget_cents'],'paid_cents':m['paid_cents'],'balance_cents':m['balance_cents']}
+            except Exception as error:print('live-money',type(error).__name__,flush=True)
+        try:
+            import order_tracking
+            t=order_tracking.active(c,order['id']);commerce['tracking']={'active':t['active'],'url':t['url']} if t['active'] else {'active':False,'url':''}
+        except Exception as error:print('live-tracking',type(error).__name__,flush=True)
+    history_count=c.execute('SELECT COUNT(*) FROM adi_conversations WHERE client_id=? AND id!=?',(conv['client_id'],conv['id'])).fetchone()[0] if conv['client_id'] else 0
+    return {'commerce':commerce,'client_history':history_count,'conversation':info,'messages':messages,'client':dict(client) if client else None,'order':dict(order) if order else None,'actions':actions,'mentioned':mentioned[:3],
             'attention':attention,'staff':staff,'session':timer,'session_events':history,'receipts':_receipt(lambda ms:ms.recent(c,conv['id']))}
 
 
@@ -223,3 +241,91 @@ def _receipt(fn):
     except Exception as error:
         print('message-status',type(error).__name__,flush=True)
         return None
+
+
+def duration_text(seconds):
+    """1969 min → «1 día, 8 horas y 49 minutos» (lo usa también la interfaz con la misma regla)."""
+    if seconds is None:
+        return '—'
+    seconds = max(0, int(round(seconds)))
+    if seconds < 60:
+        return '%d s' % seconds
+    minutes = seconds // 60
+    d, h, m = minutes // 1440, minutes % 1440 // 60, minutes % 60
+    parts = [p for p in (('%d día' % d + ('s' if d != 1 else '')) if d else '', ('%d hora' % h + ('s' if h != 1 else '')) if h else '',
+                         ('%d minuto' % m + ('s' if m != 1 else '')) if m else '') if p]
+    return parts[0] if len(parts) == 1 else ', '.join(parts[:-1]) + ' y ' + parts[-1]
+
+
+def stats(c, start, end):
+    """ADI Live Support 6.0 · estadísticas del período [start, end] (fechas AAAA-MM-DD, hora de Ecuador). Solo lee registros reales:
+    conversaciones creadas en el período, sus mensajes públicos, sesiones de atención y eventos de cierre/reapertura."""
+    import support_sessions as ss
+    from datetime import datetime
+    lo, hi = start + 'T00:00:00', end + 'T23:59:59'
+    convs = c.execute("SELECT id,mode,created_at FROM adi_conversations WHERE substr(created_at,1,19)>=? AND substr(created_at,1,19)<=?", (lo, hi)).fetchall()
+    ids = [r['id'] for r in convs]
+    msgs = {}
+    for chunk in [ids[i:i + 400] for i in range(0, len(ids), 400)]:
+        for m in c.execute("SELECT conversation_id,author,author_id,created_at FROM adi_messages WHERE visibility='public' AND conversation_id IN (%s) ORDER BY id"
+                           % ','.join('?' * len(chunk)), chunk):
+            msgs.setdefault(m['conversation_id'], []).append(m)
+    parse = lambda v: datetime.fromisoformat(v) if v else None
+    by_adi = by_staff = 0
+    first, per_staff, days, hours = [], {}, {}, [0] * 24
+    for r in convs:
+        items = msgs.get(r['id'], [])
+        if not items:
+            continue
+        staff = [m for m in items if m['author'] == 'operator']
+        if staff:
+            by_staff += 1
+        elif any(m['author'] == 'adi' for m in items):
+            by_adi += 1
+        day = r['created_at'][:10]
+        days[day] = days.get(day, 0) + 1
+        try:
+            hours[int(r['created_at'][11:13])] += 1
+        except ValueError:
+            pass
+        # Primera respuesta: del primer mensaje del cliente a la primera respuesta posterior (ADI o personal).
+        client_at = next((parse(m['created_at']) for m in items if m['author'] == 'client'), None)
+        if client_at:
+            reply = next((m for m in items if m['author'] in ('adi', 'operator') and parse(m['created_at']) >= client_at), None)
+            if reply:
+                first.append((parse(reply['created_at']) - client_at).total_seconds())
+        for uid in {m['author_id'] for m in staff if m['author_id']}:
+            row = per_staff.setdefault(uid, {'conversations': 0, 'messages': 0, 'first': []})
+            row['conversations'] += 1
+            row['messages'] += sum(1 for m in staff if m['author_id'] == uid)
+            # Primera respuesta del asesor: desde el primer mensaje del cliente que quedó esperando hasta su primera respuesta.
+            mine = next((m for m in staff if m['author_id'] == uid), None)
+            prev = [m for m in items if m['author'] == 'client' and parse(m['created_at']) <= parse(mine['created_at'])]
+            if prev:
+                row['first'].append((parse(mine['created_at']) - parse(prev[-1]['created_at'])).total_seconds())
+    names = {u['id']: u['name'] for u in c.execute('SELECT id,name FROM users')}
+    advisors = sorted(({'name': names.get(uid, 'Usuario %d' % uid), 'conversations': v['conversations'], 'messages': v['messages'],
+                        'avg_first_response_s': round(sum(v['first']) / len(v['first'])) if v['first'] else None} for uid, v in per_staff.items()),
+                      key=lambda x: -x['conversations'])
+    out = {'from': start, 'to': end, 'received': len([r for r in convs if msgs.get(r['id'])]), 'by_adi': by_adi, 'by_staff': by_staff,
+           'avg_first_response_s': round(sum(first) / len(first)) if first else None, 'avg_resolution_s': None, 'closed_manual': 0, 'closed_auto': 0, 'reopened': 0,
+           'pending_staff': 0, 'auto_resolution_pct': None, 'by_day': sorted(days.items()), 'by_hour': hours, 'advisors': advisors}
+    for r in c.execute(LIST_SQL + "WHERE v.mode='human'"):
+        if r['total'] and r['last_author'] == 'client':
+            out['pending_staff'] += 1
+    if ss.installed(c):
+        ev = dict(c.execute("SELECT kind,COUNT(*) FROM support_events WHERE substr(created_at,1,19)>=? AND substr(created_at,1,19)<=? GROUP BY kind", (lo, hi)).fetchall())
+        out.update(closed_manual=ev.get('cierre_manual', 0), closed_auto=ev.get('cierre_automatico', 0), reopened=ev.get('reapertura', 0) + ev.get('reapertura_manual', 0))
+        spans = []
+        for r in c.execute("SELECT opened_at,effective_close_at FROM support_sessions WHERE status='cerrada' AND substr(effective_close_at,1,19)>=? AND substr(effective_close_at,1,19)<=?", (lo, hi)):
+            a, z = parse(r['opened_at']), parse(r['effective_close_at'])
+            if a and z and z >= a:
+                spans.append((z - a).total_seconds())
+        out['avg_resolution_s'] = round(sum(spans) / len(spans)) if spans else None
+    resolved = by_adi + by_staff
+    out['auto_resolution_pct'] = round(by_adi * 100.0 / resolved, 1) if resolved else None
+    for k in ('avg_first_response_s', 'avg_resolution_s'):
+        out[k.replace('_s', '_text')] = duration_text(out[k])
+    for a in advisors:
+        a['avg_first_response_text'] = duration_text(a['avg_first_response_s'])
+    return out

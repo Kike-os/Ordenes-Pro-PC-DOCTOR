@@ -30,8 +30,13 @@ class LiveSupportTimeoutTests(unittest.TestCase):
             c.commit()
         return cid
 
+    def legacy(self, c):
+        """Instalación existente (configuración guardada antes de 6.0): conserva los tiempos de 8 minutos de esta batería."""
+        c.execute("INSERT INTO system_state(key,value) VALUES ('live_support_settings','{}') ON CONFLICT(key) DO NOTHING")
+
     def enable(self):
         with app.connect() as c:
+            self.legacy(c)
             ss.activate(c, self.admin(), at(0), 'ACTIVAR');c.commit()
 
     def msg(self, cid, who, seconds, mid=None):
@@ -178,6 +183,8 @@ class LiveSupportTimeoutTests(unittest.TestCase):
 
     def test_routes_settings_and_only_admin(self):
         cookie, csrf = self.login()
+        with app.connect() as c:
+            self.legacy(c);c.commit()
         got = self.request('/api/adi/live/settings', cookie=cookie)
         self.assertEqual(got['status'], 200, got['body'])
         self.assertEqual(got['body']['settings']['idle_seconds'], 480)
@@ -191,6 +198,25 @@ class LiveSupportTimeoutTests(unittest.TestCase):
         with app.connect() as c:
             c.execute("UPDATE users SET role='tecnico' WHERE id=?", (self.uid,));c.commit()
         self.assertEqual(self.request('/api/adi/live/settings', cookie=cookie)['status'], 403)
+
+
+    def test_defaults_new_vs_existing_and_minutes_variable(self):
+        """Live Support 6.0: una instalación nueva usa 30 min / aviso 5 min antes; una existente conserva lo que tenía. {minutos} sale de la configuración."""
+        with app.connect() as c:
+            fresh = ss.settings(c)
+            self.assertEqual((fresh['idle_seconds'], fresh['client_warning_seconds'], fresh['warning_minutes']), (1800, 1500, 5))
+            self.assertIn('5 minutos', ss.render(fresh['warning_text'], fresh))
+            self.assertTrue(fresh['pause_on_reply'] and fresh['protect_waiting'] and fresh['dedupe'])
+            self.legacy(c)
+            old = ss.settings(c)
+            self.assertEqual((old['idle_seconds'], old['client_warning_seconds']), (480, 420))
+            saved = ss.save_settings(c, {'idle_seconds': '1200', 'client_warning_seconds': '900', 'visual_warning_seconds': '600', 'stuck_hours': '12',
+                                         'pause_on_reply': 'false'}, self.admin(), at(0))
+            self.assertEqual((saved['idle_seconds'], saved['warning_minutes'], saved['stuck_hours'], saved['pause_on_reply']), (1200, 5, 12, True))  # la protección no se apaga
+            stored = __import__('json').loads(c.execute("SELECT value FROM system_state WHERE key='live_support_settings'").fetchone()['value'])
+            self.assertNotIn('pause_on_reply', stored)
+            with self.assertRaises(ss.SupportError):
+                ss.save_settings(c, {'stuck_hours': '500'}, self.admin(), at(0))
 
 
 if __name__ == '__main__':

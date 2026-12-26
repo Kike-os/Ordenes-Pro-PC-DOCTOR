@@ -136,6 +136,7 @@ class MessageStatusTests(unittest.TestCase):
         out = self.msg(cid, 'adi')
         with app.connect() as c:
             c.execute("SELECT 1").fetchone()
+            c.execute("INSERT INTO system_state(key,value) VALUES ('live_support_settings','{}') ON CONFLICT(key) DO NOTHING")  # instalación existente: 8 min
             ss.activate(c, c.execute('SELECT * FROM users WHERE id=?', (self.uid,)).fetchone(), at(0), 'ACTIVAR')
             ss.activity(c, cid, 'adi', at(0))
             ms.record_out(c, out, cid, 'web', at(0));ms.web_delivered(c, cid, out, at(100));ms.web_read(c, cid, out, at(200));c.commit()

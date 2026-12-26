@@ -125,7 +125,7 @@ def save_settings(c, data, user, now):
     changes = [k for k in new if new[k] != cur.get(k) and k != 'enabled']
     if changes and installed(c):
         _event(c, 0, 'configuracion', 'Cambios: ' + ', '.join(changes), user['id'], now, 'config:%s' % _iso(now) + ':' + ','.join(changes))
-    return new
+    return settings(c)
 
 
 def _event(c, conv_id, kind, detail, user_id, now, idem):
