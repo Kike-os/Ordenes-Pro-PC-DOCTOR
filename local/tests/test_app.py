@@ -55,7 +55,16 @@ class SecurityTests(unittest.TestCase):
         self.jobs.stop()
         self.env.stop()
         self.paths.stop()
-        self.temp.cleanup()
+        # Un hilo de fondo del servidor de prueba (p. ej. la tarea de estabilidad) puede estar cerrando un archivo de la base
+        # temporal justo ahora: se reintenta el borrado unas veces antes de dar error (no afecta a ninguna comprobación).
+        for attempt in range(10):
+            try:
+                self.temp.cleanup()
+                break
+            except OSError:
+                if attempt == 9:
+                    raise
+                time.sleep(0.2)
 
     def request(self,path,body=None,cookie='',origin='http://127.0.0.1:8010',csrf=''):
         handler = object.__new__(app.Handler)

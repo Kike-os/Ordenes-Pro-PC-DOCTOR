@@ -296,7 +296,8 @@ function psHero(node){const preset=PS_HEROES[node.id],raw=(node.querySelector('.
  node.dataset.psHero=label;node.dataset.ps='hero';node.dataset.sab=preset?preset[3]:'blue';if(!node.getAttribute('aria-label')||node.dataset.psAria)node.dataset.psAria='1',node.setAttribute('aria-label',label);node.replaceChildren(box,text);}
 // Confirmación visual breve al terminar una acción asíncrona (éxito o error), sin mover otros elementos.
 function psFlash(node,state){if(!node.isConnected)return;node.dataset.psState=state;clearTimeout(node._psFlash);node._psFlash=setTimeout(()=>{delete node.dataset.psState;},state==='ok'?900:1600);}
-const PS_SKIP='.stay-pro,.order-stay,.ord6-table,.battery-widget,.bw,.site-header,.app-header,.main-nav,[data-ps-skip]';
+// Componentes especializados y botones con color propio por función (data-act: Órdenes 6.0, Facturación 6.0…) conservan su identidad.
+const PS_SKIP='.stay-pro,.order-stay,.ord6-table,.battery-widget,.bw,.site-header,.app-header,.main-nav,.fx6-btn,[data-act],[data-ps-skip]';
 const PS_ICON_ONLY='.icon-button,.inv-icon-btn,.dv-icon-btn,.pc2-icon-btn';
 if(typeof document!=='undefined'&&typeof MutationObserver!=='undefined')document.addEventListener('DOMContentLoaded',()=>{if(document.body?.dataset.page!=='dashboard')return;let queued=false;
  const sweep=()=>{queued=false;

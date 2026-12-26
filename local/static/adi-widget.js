@@ -823,7 +823,12 @@
   root.dataset.adiPrefs='server';quick.dataset.mode='';paintModes();if(root.classList.contains('adi-center'))centerLayout();paintVoice();if(sounds)sounds.checked=prefs.sound!==false;staffQuick();}
  async function loadAssistant(){try{const data=await staffRequest('/api/adi/assistant/prefs');if(data.stored)applyAssistant(data.prefs);else{assistant={alerts_on_open:true,alert_check:true,card_limit:4,summary_period:'hoy'};lastPushed=JSON.stringify(prefSnapshot());}root.dataset.adiPrefsReady='true';}
   catch(error){console.debug('adi-prefs',error?.message);}
-  afterSave=()=>{if(!staff)return;const snap=prefSnapshot(),json=JSON.stringify(snap);if(json===lastPushed)return;clearTimeout(pushTimer);pushTimer=setTimeout(()=>{lastPushed=json;staffRequest('/api/adi/assistant/prefs',snap).catch(()=>{lastPushed='';});},700);};}
+  // Preferencias: se guardan casi al instante (60 ms agrupan clics seguidos); si la página se oculta o se cierra antes, el cambio pendiente se envía en ese momento
+  // (keepalive, mismo token CSRF) para que el último cambio no se pierda.
+  let pendingPrefs=null;const pushPrefs=(leaving=false)=>{clearTimeout(pushTimer);if(!pendingPrefs||!staff)return;const snap=pendingPrefs,json=JSON.stringify(snap);pendingPrefs=null;if(json===lastPushed)return;lastPushed=json;
+   fetch('/api/adi/assistant/prefs',{method:'POST',credentials:'same-origin',keepalive:leaving,headers:{'Content-Type':'application/json','X-CSRF-Token':staff.csrf},body:json}).then(r=>{if(!r.ok)lastPushed='';}).catch(()=>{lastPushed='';});};
+  afterSave=()=>{if(!staff)return;const snap=prefSnapshot(),json=JSON.stringify(snap);if(json===lastPushed){pendingPrefs=null;clearTimeout(pushTimer);return;}pendingPrefs=snap;clearTimeout(pushTimer);pushTimer=setTimeout(()=>pushPrefs(false),60);};
+  window.__adiFlushPrefs=pushPrefs;if(!window.__adiPrefsFlush){window.__adiPrefsFlush=true;addEventListener('pagehide',()=>window.__adiFlushPrefs?.(true));document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')window.__adiFlushPrefs?.(true);});}}
  document.addEventListener('adi:prefs',event=>{if(staff&&event.detail)applyAssistant(event.detail);});
  function enterStaff(user){staff={csrf:user.csrf,name:user.name||''};root.dataset.mode='admin';list.replaceChildren();lastId=0;started=false;human.hidden=true;
   // Insignia compacta; el detalle va en el texto de ayuda (también para lectores de pantalla).

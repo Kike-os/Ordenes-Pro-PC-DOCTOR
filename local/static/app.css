@@ -17871,13 +17871,14 @@ body[data-page=dashboard] :is(button,a):is(.primary,.secondary,.danger)[data-sab
 body[data-page=dashboard] :is(button,a):is(.primary,.secondary,.danger)[data-sab]:not(.sab):is(:disabled,[aria-disabled=true]){opacity:.5;cursor:not-allowed;box-shadow:none;transform:none}
 /* Variante B: ícono en recuadro antes del título (se respeta la forma de mostrarse de cada botón: no cambia su tamaño ni posición). */
 body[data-page=dashboard] :is(button,a)[data-ps-icon] .ps-ico{display:inline-grid;place-items:center;flex:none;width:var(--ps-ico);height:var(--ps-ico);border-radius:6px;background:rgba(var(--sabg-rgb),.2);color:color-mix(in srgb,rgb(var(--sabg-rgb)) 70%,#fff);vertical-align:middle;position:relative}
-body[data-page=dashboard] :is(button,a)[data-ps-icon]:not([data-ps-flex]) .ps-ico{margin:-3px 8px -3px -4px}
-body[data-page=dashboard] :is(button,a)[data-ps-icon][data-ps-flex] .ps-ico{margin-left:-4px}
+/* Márgenes negativos arriba y abajo: el recuadro nunca ocupa más alto que una línea de texto (el botón conserva su altura). */
+body[data-page=dashboard] :is(button,a)[data-ps-icon]:not([data-ps-flex]) .ps-ico{margin:-5px 8px -5px -4px}
+body[data-page=dashboard] :is(button,a)[data-ps-icon][data-ps-flex] .ps-ico{margin:-5px 0 -5px -4px}
 body[data-page=dashboard] :is(button,a) .ps-ico svg{width:15px;height:15px;margin:0;stroke-width:2}
-body[data-page=dashboard] :is(td,th,.compact) :is(button,a)[data-ps-icon] .ps-ico{width:18px;height:18px;border-radius:5px}
+body[data-page=dashboard] :is(td,th,.compact) :is(button,a)[data-ps-icon] .ps-ico{width:18px;height:18px;border-radius:5px;margin-top:-3px;margin-bottom:-3px}
 body[data-page=dashboard] :is(td,th,.compact) :is(button,a) .ps-ico svg{width:13px;height:13px}
 /* Variante A: ícono en recuadro, título y subtítulo (acciones principales). */
-body[data-page=dashboard] :is(button,a)[data-ps=hero]{display:inline-flex;align-items:center;gap:10px;min-height:var(--ps-h-hero);padding:6px 14px 6px 7px;text-align:left;white-space:nowrap}
+body[data-page=dashboard] :is(button,a):is(.primary,.secondary,.danger)[data-ps=hero],body[data-page=dashboard] #view-module #module-add[data-ps=hero]{display:inline-flex;align-items:center;gap:10px;min-height:var(--ps-h-hero);height:auto;padding:6px 14px 6px 7px;text-align:left;white-space:nowrap}
 body[data-page=dashboard] :is(button,a)[data-ps=hero] .ps-ico{display:grid;place-items:center;flex:none;width:var(--ps-ico-hero);height:var(--ps-ico-hero);border-radius:7px;background:rgba(var(--sabg-rgb),.22);color:color-mix(in srgb,rgb(var(--sabg-rgb)) 65%,#fff);position:relative}
 body[data-page=dashboard] :is(button,a)[data-ps=hero] .ps-ico svg{width:17px;height:17px}
 body[data-page=dashboard] :is(button,a)[data-ps=hero] .ps-text{display:grid;gap:1px;min-width:0}
@@ -17898,5 +17899,5 @@ body[data-page=dashboard] :is(button,a)[data-ps-state=error]{border-color:rgba(v
 :root[data-theme=light]{--ps-base:#ffffff}
 :root[data-theme=light] body[data-page=dashboard] :is(button,a):is(.primary,.secondary,.danger)[data-sab]:not(.sab){--sabg-fg:#0f172a;color:#0f172a}
 :root[data-theme=light] body[data-page=dashboard] :is(button,a).primary[data-sab]:not(.sab){color:#0f172a}
-@media(max-width:520px){body[data-page=dashboard] :is(button,a)[data-ps=hero]{min-height:44px}}
+@media(max-width:520px){body[data-page=dashboard] :is(button,a):is(.primary,.secondary,.danger)[data-ps=hero],body[data-page=dashboard] #view-module #module-add[data-ps=hero]{min-height:44px}}
 @media(prefers-reduced-motion:reduce){body[data-page=dashboard] :is(button,a):is(.primary,.secondary,.danger,[data-ps])[data-sab]{transition:none}body[data-page=dashboard] :is(button,a)[data-sab]:active{transform:none!important}body[data-page=dashboard] :is(button,a)[aria-busy=true] .ps-ico::after{animation-duration:2.4s}}
