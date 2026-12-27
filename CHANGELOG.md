@@ -4,6 +4,15 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.30.41 — 2026-12-27 18:58 (UTC-05:00)
+
+Tamaños de etiqueta para órdenes e inventario
+
+### Mejoras realizadas
+
+- Tamaños de etiqueta: la etiqueta del equipo y la de inventario comparten la misma lista: 100×60 (servicio técnico), 100×50 (servicio compacto), 80×50 (equipos y accesorios), 60×40 (inventario), 50×30 (repuestos), 40×30 mm (componentes) y personalizado de 40–120 × 30–120 mm.
+- La etiqueta del equipo usa un diseño compacto en tamaños menores de 80×50 mm, con el código de la orden en una línea, el QR original y los datos que quepan completos. 100×80 mm se conserva como tamaño anterior. Inventario guarda en cada equipo el tamaño y la medida personalizada.
+
 ## v1.30.40 — 2026-12-27 17:32 (UTC-05:00)
 
 Corporate Footer Premium 4.0

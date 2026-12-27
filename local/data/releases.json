@@ -8,6 +8,25 @@
   },
   "releases": [
     {
+      "version": "1.30.41",
+      "date": "2026-12-27T18:58:37-05:00",
+      "type": "patch",
+      "status": "publicada",
+      "summary": "Tamaños de etiqueta para órdenes e inventario",
+      "changes": {
+        "features": [],
+        "improvements": [
+          "Tamaños de etiqueta: la etiqueta del equipo y la de inventario comparten la misma lista: 100×60 (servicio técnico), 100×50 (servicio compacto), 80×50 (equipos y accesorios), 60×40 (inventario), 50×30 (repuestos), 40×30 mm (componentes) y personalizado de 40–120 × 30–120 mm.",
+          "La etiqueta del equipo usa un diseño compacto en tamaños menores de 80×50 mm, con el código de la orden en una línea, el QR original y los datos que quepan completos. 100×80 mm se conserva como tamaño anterior. Inventario guarda en cada equipo el tamaño y la medida personalizada."
+        ],
+        "fixes": [],
+        "security": [],
+        "performance": []
+      },
+      "published_by": "Kike-os",
+      "authorized_by": "Kike-os"
+    },
+    {
       "version": "1.30.40",
       "date": "2026-12-27T17:32:12-05:00",
       "type": "patch",
