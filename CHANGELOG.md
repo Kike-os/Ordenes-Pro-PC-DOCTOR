@@ -4,6 +4,20 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.30.36 — 2026-12-26 20:23 (UTC-05:00)
+
+ADI Live Support Premium 6.0 y campana más rápida
+
+### Mejoras realizadas
+
+- ADI Live Support Premium 6.0: Centro de Atención en tres columnas (bandeja, chat y ficha del cliente) con 4 indicadores que filtran, búsqueda por cliente, teléfono, orden o mensaje, tarjetas con espera, canal y estado, y ficha plegable con la orden, el presupuesto y el saldo (solo administración).
+- Control humano: «ADI en pausa · Estás atendiendo este chat» con Reanudar ADI, Atender ahora, Transferir, Nota interna y respuestas rápidas que solo insertan el texto. La pausa es por conversación y se mantiene al recargar.
+- Configuración en dos columnas: tiempos de cierre, protecciones obligatorias, mensajes con {minutos}, Mejorar con ADI, vista previa y simulación sin efectos. Una instalación existente conserva sus tiempos. Nuevas estadísticas de atención con duraciones legibles.
+
+### Errores corregidos
+
+- Campana y notificaciones más rápidas (de 1-3 s a 0,3 s por consulta): el análisis de migraciones se guarda en memoria. Al abrir la campana se piden los avisos actuales, el contador de ocultas queda al día y una acción durante una recarga ya no se pierde.
+
 ## v1.30.35 — 2026-12-26 14:55 (UTC-05:00)
 
 Historial y Auditoría de Cajas Premium 5.0 · Enterprise Compact
