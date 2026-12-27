@@ -204,7 +204,7 @@ class Capture(Base):
             acts = row(ids['diagnostico']).locator('.tracking-actions')
             for name in ('ver', 'historial', 'qr', 'ticket'):
                 expect(acts.locator('[data-action=%s]' % name)).to_have_attribute('aria-label', __import__('re').compile('.+'))
-            acts.locator('[data-action=historial]').click();expect(p.locator('dialog.tracking-dialog .tracking-history li').first).to_be_visible(timeout=10000);p.keyboard.press('Escape')
+            acts.locator('[data-action=historial]').click();expect(p.locator('dialog.hx6-drawer .hx6-item').first).to_be_visible(timeout=10000);p.keyboard.press('Escape')
             # Sin desplazamiento horizontal en ningún ancho.
             for w, h in ((1920, 1080), (1366, 768), (1024, 768), (768, 1024), (390, 844), (320, 700)):
                 p.set_viewport_size({'width': w, 'height': h});p.wait_for_timeout(500)

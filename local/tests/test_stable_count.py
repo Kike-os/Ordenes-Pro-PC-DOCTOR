@@ -23,7 +23,7 @@ class StableCountTests(unittest.TestCase):
         pill=re.search(r'^\.stable-count\{([^}]*)\}',css,re.M).group(1)
         for rule in ('width:35px','min-width:35px','max-width:35px','height:23px','box-sizing:border-box','white-space:nowrap','font-variant-numeric:tabular-nums','flex:0 0 35px'):self.assertIn(rule,pill)
         self.assertRegex(css,r'button\[data-action=historial\]\{flex:0 0 146px;width:146px;min-width:146px;max-width:146px;')
-        self.assertIn("stableCount(total,{className:'tracking-history-count'",(ROOT/'static'/'app.js').read_text(encoding='utf-8'))
+        self.assertIn("stableCount(unread,{className:'tracking-history-count",(ROOT/'static'/'app.js').read_text(encoding='utf-8'))
 
 
 if __name__=='__main__':unittest.main()

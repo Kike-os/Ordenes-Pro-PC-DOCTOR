@@ -8650,7 +8650,7 @@ function trackingFilterStatus(code){const view=trackingView;if(!view)return;view
 const countText=(value,max=999)=>{const n=Math.max(0,Math.trunc(Number(value)||0));return n>max?max+'+':String(n);};
 function stableCount(value,{max=999,title,className=''}={}){const n=Math.max(0,Math.trunc(Number(value)||0)),node=el('b',countText(n,max),('stable-count '+className).trim());node.dataset.count=String(n);if(title)node.title=title;return node;}
 // Firma de una fila: lo que, al cambiar, obliga a repintarla (movimiento, estado, técnico, saldo y estado general de la orden).
-const trackingSign=row=>JSON.stringify([row.event_id,row.status_code,row.responsible,row.priority,row.events,row.client,row.phone,row.finance?.state,row.finance?.balance_cents,row.group?.overall.code,row.group?.units,row.recurrences,row.quote?.status]);
+const trackingSign=row=>JSON.stringify([row.unread,row.event_id,row.status_code,row.responsible,row.priority,row.events,row.client,row.phone,row.finance?.state,row.finance?.balance_cents,row.group?.overall.code,row.group?.units,row.recurrences,row.quote?.status]);
 let trackingMenuOpen=null;
 function trackingMenu(anchor,items){if(trackingMenuOpen){const same=trackingMenuOpen.anchor===anchor;trackingMenuOpen.close();if(same)return;}
  const box=el('div',undefined,'tracking-menu');box.setAttribute('role','menu');box.setAttribute('aria-label',anchor.getAttribute('aria-label')||'Más acciones');
@@ -8741,6 +8741,55 @@ async function quoteDrawer(row,done){document.querySelector('dialog.qp7-drawer')
   if(quote){foot.append(link('Ver PDF',QP7_ICON.eye,'/api/quotes/'+quote.id+'/pdf'),link('Descargar PDF',QP7_ICON.down,'/api/quotes/'+quote.id+'/pdf',true),act(quote.editable?'Editar presupuesto':'Abrir presupuesto',QP7_ICON.edit,()=>{changed=true;d.close();openQuoteEditor(order,quote.id);},'primary','Abre el presupuesto completo: partidas, envío, decisión del cliente y versiones.'));}
  }
  load();}
+// ---- Historial Inteligente Premium 6.0 -----------------------------------------------------------------------------------------------
+// Botón: solo los movimientos pendientes de leer de este usuario (contador rosado, oculto en cero) y color neutro en órdenes entregadas.
+function hx6Paint(btn,row,view){const n=Math.max(0,Number(row.unread)||0),total=Number(row.events)||0,delivered=row.status_code==='entregado',count=btn.querySelector('.hx6-count');
+ btn.dataset.unread=String(n>0);btn.dataset.delivered=String(delivered);if(count){count.textContent=countText(n);count.dataset.count=String(n);count.hidden=n===0;}
+ const text='Historial de la orden '+row.code+': '+total+(total===1?' movimiento':' movimientos')+(n?' · '+n+(n===1?' sin leer':' sin leer'):delivered?' · orden entregada, sin pendientes':' · todo leído');btn.title=text;btn.setAttribute('aria-label',text);
+ // Animación suave solo cuando llegan novedades reales (el número sube respecto a lo ya visto en esta pantalla).
+ if(view){view.unreadSeen=view.unreadSeen||new Map();const before=view.unreadSeen.get(row.id);if(before!==undefined&&n>before){btn.classList.remove('hx6-bump');void btn.offsetWidth;btn.classList.add('hx6-bump');setTimeout(()=>btn.classList.remove('hx6-bump'),1300);}view.unreadSeen.set(row.id,n);}}
+const HX6_CATS=[['todos','Todos'],['estados','Estados'],['seguimiento','Seguimiento'],['presupuestos','Presupuestos'],['pagos','Pagos'],['incidencias','Incidencias'],['otros','Otros']];
+function hx6Cat(r){if(r.event==='payment')return 'pagos';if(r.event==='proforma'||/presupuesto|proforma/i.test(r.event||''))return 'presupuestos';const g=activityKind(r).group;return g==='status'?'estados':g==='note'?(r.event==='maintenance'?'otros':'seguimiento'):g==='incident'?'incidencias':g==='autorizacion'?'presupuestos':'otros';}
+const HX6_ICON={x:'M18 6 6 18 M6 6l12 12',read:'M18 6 7 17l-5-5 M22 10l-7.5 7.5L13 16',search:'M21 21l-4.34-4.34 M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16z',pdf:'M6 9V3h12v6 M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2 M6 14h12v7H6z',
+ user:'M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2 M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',bot:'M12 8V4H8 M4 8h16v12H4z M2 14h2 M20 14h2 M15 13v2 M9 13v2',hist:'M3 12a9 9 0 1 0 3-6.7L3 8 M3 3v5h5 M12 7v5l3 2'};
+async function historyDrawer(row,onRead){document.querySelector('dialog.hx6-drawer')?.remove();
+ const d=el('dialog',undefined,'hx6-drawer'),head=el('header',undefined,'hx6-head'),bar=el('div',undefined,'hx6-bar'),tools=el('div',undefined,'hx6-tools'),body=el('div',undefined,'hx6-body'),foot=el('footer',undefined,'hx6-foot');d.setAttribute('aria-labelledby','hx6-title');
+ const tile=el('span',undefined,'hx6-tile'),titles=el('div',undefined,'hx6-titles'),h=el('h2','Historial');h.id='hx6-title';tile.append(systemIcon(HX6_ICON.hist));titles.append(h,el('p',row.code+' · '+(row.client||''),'hx6-sub'));
+ const close=button('',()=>d.close(),'hx6-close');close.append(systemIcon(HX6_ICON.x));close.setAttribute('aria-label','Cerrar el historial');close.title='Cerrar (Esc)';head.append(tile,titles,close);
+ const total=el('strong','—','hx6-total'),chip=el('span',undefined,'hx6-read');chip.setAttribute('aria-live','polite');bar.append(total,chip);
+ const find=el('label',undefined,'hx6-search'),search=el('input');search.type='search';search.placeholder='Buscar en el historial';search.setAttribute('aria-label','Buscar en el historial');search.maxLength=80;find.append(systemIcon(HX6_ICON.search),search);
+ const cats=el('div',undefined,'hx6-cats');cats.setAttribute('role','group');cats.setAttribute('aria-label','Filtrar por categoría');tools.append(find,cats);
+ d.append(head,bar,tools,body,foot);document.body.append(d);d.showModal();d.addEventListener('close',()=>d.remove());d.addEventListener('click',event=>{if(event.target===d)d.close();});
+ body.append(el('p','Cargando historial…','hx6-note'));
+ let data;try{data=await api('/api/tracking/'+row.id);}catch(error){body.replaceChildren(el('p',error.message,'hx6-note'));return;}if(!d.isConnected)return;
+ const rows=[...data.rows].sort((a,b)=>b.id-a.id),reads=data.reads||{},unread=new Set(reads.unread_ids||[]);let cat='todos';
+ total.textContent=rows.length+(rows.length===1?' movimiento':' movimientos');
+ const setChip=(state,text)=>{chip.dataset.state=state;chip.replaceChildren();if(state==='read'||state==='delivered')chip.append(systemIcon(HX6_ICON.read));chip.append(el('span',text));chip.hidden=!text;};
+ if(reads.delivered)setChip('delivered','Orden entregada · sin pendientes');else if(!reads.available)setChip('','');else if(reads.unread)setChip('new',reads.unread+(reads.unread===1?' nuevo':' nuevos'));else setChip('read','Leído · Todo leído');
+ const counts={todos:rows.length};for(const r of rows){const k=hx6Cat(r);counts[k]=(counts[k]||0)+1;}
+ const chipButtons=[];for(const[key,label]of HX6_CATS){if(key!=='todos'&&!counts[key])continue;const b=button('',()=>{cat=key;for(const x of chipButtons)x.setAttribute('aria-pressed',String(x.dataset.cat===key));paint();},'hx6-cat');b.dataset.cat=key;b.append(el('span',label),el('b',String(counts[key]||0)));b.setAttribute('aria-pressed',String(key==='todos'));chipButtons.push(b);cats.append(b);}
+ const dayKey=v=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Guayaquil'}).format(new Date(v)),today=dayKey(Date.now()+clockOffset),yesterday=dayKey(Date.now()+clockOffset-864e5);
+ const dayLabel=k=>k===today?'Hoy':k===yesterday?'Ayer':new Intl.DateTimeFormat('es-EC',{timeZone:'America/Guayaquil',weekday:'long',day:'numeric',month:'short',year:'numeric'}).format(new Date(k+'T12:00:00-05:00'));
+ const hour=v=>new Intl.DateTimeFormat('es-EC',{timeZone:'America/Guayaquil',hour:'2-digit',minute:'2-digit'}).format(new Date(v));
+ function paint(){const q=search.value.trim().toLowerCase(),list=rows.filter(r=>{if(cat!=='todos'&&hx6Cat(r)!==cat)return false;if(!q)return true;const info=activityInfo(r);return [info.title,info.detail,info.comment,r.actor,r.status_label].join(' ').toLowerCase().includes(q);});
+  if(!list.length){body.replaceChildren(el('p',rows.length?'Ningún movimiento coincide con la búsqueda o el filtro.':'Esta orden todavía no tiene movimientos registrados.','hx6-note'));return;}
+  const out=[];let current='',ol=null;
+  for(const r of list){const k=dayKey(r.occurred_at);if(k!==current){current=k;const group=el('section',undefined,'hx6-day');group.append(el('h3',dayLabel(k)));ol=el('ol',undefined,'hx6-line');group.append(ol);out.push(group);}
+   const info=activityInfo(r),li=el('li',undefined,'hx6-item'),icon=el('span',undefined,'track-icon hx6-icon'),text=el('div',undefined,'hx6-text');applyLook(li,icon,r);li.dataset.cat=hx6Cat(r);
+   const top=el('div',undefined,'hx6-top');top.append(el('strong',r.event==='payment'?'Pago registrado':info.title));if(unread.has(r.id)){li.dataset.unread='true';top.append(el('span','Nuevo','hx6-new'));}text.append(top);
+   if(info.detail)text.append(el('span',info.detail,'hx6-detail'));if(info.comment)text.append(el('q',info.comment,'hx6-comment'));
+   const meta=el('small',undefined,'hx6-meta'),auto=!r.actor_id,tag=el('span',auto?'Automático':'Manual','hx6-tag');tag.dataset.kind=auto?'auto':'manual';const who=el('span',undefined,'hx6-who');who.append(systemIcon(auto?HX6_ICON.bot:HX6_ICON.user),el('span',auto?'Sistema':(r.actor||'Usuario')));
+   const when=el('time',hour(r.occurred_at));when.dateTime=new Date(r.occurred_at).toISOString();when.title=formatOrderDate(r.occurred_at);meta.append(when,who,tag);text.append(meta);li.append(icon,text);ol.append(li);}
+  body.replaceChildren(...out);}
+ let typing=null;search.addEventListener('input',()=>{clearTimeout(typing);typing=setTimeout(paint,180);});paint();
+ if(data.can_print){const a=el('a',undefined,'secondary hx6-btn');a.href='/api/tracking/'+row.id+'/history.pdf';a.target='_blank';a.rel='noopener';a.append(systemIcon(HX6_ICON.pdf),el('span','Imprimir / PDF'));a.title='Abre el historial completo en PDF para imprimirlo o guardarlo.';foot.append(a);}
+ foot.append(el('span',reads.available===false?'La lectura automática se activa al aplicar la migración 154 desde Sistema.':'El historial es inmutable: se consulta completo, no se borra.','hx6-foot-note'));
+ // Lectura automática: con el historial cargado y mostrado, se marca leído hasta el último movimiento cargado (nunca uno posterior).
+ const last=rows.length?rows[0].id:0;
+ if(reads.available&&last&&(reads.unread>0||(reads.last_read_id||0)<last)){try{const r=await api('/api/tracking/'+row.id+'/read',{last_event_id:String(last)});if(!d.isConnected&&!r)return;const st=r.reads||{};
+   if(st.delivered)setChip('delivered','Orden entregada · sin pendientes');else if(st.unread)setChip('new',st.unread+(st.unread===1?' nuevo':' nuevos'));else setChip('read','Leído · Todo leído');onRead?.(st);}
+  catch(error){setChip('new','No se pudo marcar como leído');}}
+ else if(reads.available&&!reads.unread)onRead?.(reads);}
 let trackingWake=null;
 function renderTracking(){
  const root=$('operations-activity'),status=$('tracking-status');if(!root)return;
@@ -8777,9 +8826,6 @@ function renderTracking(){
  const clock=value=>new Intl.DateTimeFormat('es-EC',{timeZone:'America/Guayaquil',hour:'2-digit',minute:'2-digit'}).format(value);
  const paintStatus=state=>{if(!status)return;status.dataset.state=state;status.textContent=state==='ok'?'En vivo · sincronizado '+clock(new Date(trackingStamp+clockOffset)):state==='loading'?'Sincronizando…':'Sin conexión · último dato '+(trackingStamp?clock(new Date(trackingStamp+clockOffset)):'no disponible');};
  const fill=(node,first,items,value)=>{node.replaceChildren(new Option(first,''));for(const[code,label]of items)node.add(new Option(label,code));node.value=value;};
- async function history(row,holder){holder.replaceChildren(el('p','Cargando historial…','tracking-note'));try{const data=await api('/api/tracking/'+row.id),steps=el('ol',undefined,'tracking-history');
-   for(const event of data.rows){const info=activityInfo(event),item=el('li'),icon=el('span',undefined,'track-icon'),text=el('div');applyLook(item,icon,event);text.append(el('strong',info.title),el('span',info.detail));if(info.comment)text.append(el('q',info.comment));text.append(el('small',info.actor+' · '+formatOrderDate(event.occurred_at)));item.append(icon,text);steps.append(item);}
-   holder.replaceChildren(data.rows.length?steps:el('p','Esta orden todavía no tiene movimientos registrados.','tracking-note'));}catch(error){holder.replaceChildren(el('p',error.message,'tracking-note'));}}
  function rows(row){
   const tr=el('tr',undefined,'tracking-row');tr.dataset.order=row.id;tr.dataset.sign=trackingSign(row);if(row.group)tr.dataset.group=row.group.overall.code;if(row.priority==='urgente'||row.priority==='alta')tr.dataset.priority=row.priority;
   const event=row.event_id?{id:row.event_id,event:row.event,comment:row.comment,status_label:row.status_label,previous_label:row.previous_label,actor:row.actor,occurred_at:row.occurred_at,order_id:row.id,code:row.code}:null;
@@ -8812,11 +8858,12 @@ function renderTracking(){
   // con su nombre en la descripción emergente; nunca se cortan ni se montan.
   const actions=el('div',undefined,'tracking-actions'),act=(label,glyph,run,name,title)=>{const b=button('',run,name==='ver'?'primary':'secondary');b.dataset.action=name;b.append(systemIcon(glyph),el('span',label));b.title=title;b.setAttribute('aria-label',title+' '+row.code);actions.append(b);return b;};
   act('Ver','M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0 M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',()=>go('orders',new URLSearchParams({id:String(row.id)})),'ver','Ver detalles de la orden');
-  const toggle=act('Historial','M3 12a9 9 0 1 0 3-6.7L3 8 M3 3v5h5 M12 7v5l3 2',()=>{const dialog=smallDialog('Historial · '+row.code),holder=el('div',undefined,'tracking-history-dialog');dialog.classList.add('tracking-dialog');dialog.append(holder);history(row,holder);},'historial','Historial de movimientos ('+row.events+') de la orden');toggle.setAttribute('aria-haspopup','dialog');{const total=Number(row.events)||0;toggle.append(stableCount(total,{className:'tracking-history-count',title:total===1?'1 movimiento registrado':total+' movimientos registrados'}));}
+  // Historial Inteligente 6.0: el botón muestra solo los movimientos pendientes de leer (contador rosado; oculto en cero). El total está en el panel.
+  const toggle=act('Historial','M3 12a9 9 0 1 0 3-6.7L3 8 M3 3v5h5 M12 7v5l3 2',()=>historyDrawer(row,()=>{row.unread=0;hx6Paint(toggle,row,view);view.refresh?.();}),'historial','Historial de movimientos de la orden');toggle.setAttribute('aria-haspopup','dialog');{const unread=Number(row.unread)||0;toggle.append(stableCount(unread,{className:'tracking-history-count hx6-count'}));hx6Paint(toggle,row,view);}
   act('QR','M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h3v3h-3z M20 14v.01 M14 20v.01 M17 17h4v4h-4z',()=>openTrackingCard(row.id),'qr','Código QR y tarjeta de seguimiento de la orden').setAttribute('aria-haspopup','dialog');
   act('Imprimir','M6 9V3h12v6 M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2 M6 14h12v7H6z',()=>showDocumentPreview(row.id,'thermal'),'ticket','Imprimir el ticket de la orden').setAttribute('aria-haspopup','dialog');
   // Pantallas pequeñas: «Ver» queda a la vista y las demás acciones pasan a un menú, sin perder ninguna función.
-  const menu=button('',()=>trackingMenu(menu,[['Historial ('+countText(row.events)+')','M12 6v6l4 2 M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z',()=>toggle.click(),!row.events],['Código QR y tarjeta','M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h3v3h-3z M17 17h4v4h-4z',()=>openTrackingCard(row.id)],['Imprimir ticket','M6 9V3h12v6 M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2 M6 14h12v7H6z',()=>showDocumentPreview(row.id,'thermal')],['Presupuesto y pago','M12 2v20 M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6',()=>quoteDrawer(row,()=>refresh())]]),'secondary tracking-more-actions');
+  const menu=button('',()=>trackingMenu(menu,[['Historial'+(Number(row.unread)>0?' ('+countText(row.unread)+' sin leer)':''),'M12 6v6l4 2 M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z',()=>toggle.click(),!row.events],['Código QR y tarjeta','M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h3v3h-3z M17 17h4v4h-4z',()=>openTrackingCard(row.id)],['Imprimir ticket','M6 9V3h12v6 M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2 M6 14h12v7H6z',()=>showDocumentPreview(row.id,'thermal')],['Presupuesto y pago','M12 2v20 M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6',()=>quoteDrawer(row,()=>refresh())]]),'secondary tracking-more-actions');
   menu.dataset.action='mas';menu.append(systemIcon('M5 12h.01 M12 12h.01 M19 12h.01'),el('span','Más'));menu.title='Más acciones';menu.setAttribute('aria-label','Más acciones de la orden '+row.code);menu.setAttribute('aria-haspopup','menu');menu.setAttribute('aria-expanded','false');actions.append(menu);
   cell('Acciones',actions);
   return tr;}

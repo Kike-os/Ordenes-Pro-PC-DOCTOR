@@ -23,7 +23,7 @@ class AppointmentPillTests(unittest.TestCase):
 class CompactTrackingTests(unittest.TestCase):
     def test_rows_keep_every_action_and_a_stable_counter(self):
         for action in ("'ver'","'historial'","'qr'","'ticket'"):self.assertIn(action,JS)
-        self.assertIn("menu.dataset.action='mas'",JS);self.assertIn("stableCount(total,{className:'tracking-history-count'",JS)
+        self.assertIn("menu.dataset.action='mas'",JS);self.assertIn("stableCount(unread,{className:'tracking-history-count",JS)
         self.assertRegex(CSS,r'button\[data-action=historial\] \.tracking-history-count\{flex:0 0 34px;width:34px;min-width:34px')
 
     def test_group_rows_show_order_unit_and_overall_state(self):

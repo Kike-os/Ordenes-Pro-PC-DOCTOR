@@ -4053,13 +4053,27 @@ class Handler(BaseHTTPRequestHandler):
             if path == '/api/tracking':
                 # Seguimiento de Órdenes: una tarjeta por orden con su último movimiento; solo lectura, para cualquier usuario con sesión.
                 import tracking_board
-                try:return self.reply(200,dict(tracking_board.build(c,tracking_board.parse(parse_qs(urlsplit(self.path).query))),server_time=reception_now().isoformat(timespec='seconds')))
+                try:board=tracking_board.build(c,tracking_board.parse(parse_qs(urlsplit(self.path).query)))
                 except tracking_board.TrackingError as error:return self.reply(400,{'error':str(error)})
-            tracking_history=re.fullmatch(r'/api/tracking/([0-9]+)',path)
+                # Historial Inteligente 6.0: movimientos pendientes de leer de cada fila para este usuario (None sin la migración 154).
+                import history_reads
+                unread=history_reads.counts(c,user['id'],[row['id'] for row in board['rows']])
+                for row in board['rows']:row['unread']=None if unread is None else unread.get(row['id'],0)
+                return self.reply(200,dict(board,history_reads=unread is not None,server_time=reception_now().isoformat(timespec='seconds')))
+            tracking_history=re.fullmatch(r'/api/tracking/([0-9]+)(/history\.pdf)?',path)
             if tracking_history:
-                import tracking_board
-                if not c.execute('SELECT 1 FROM orders WHERE id=?',(int(tracking_history[1]),)).fetchone():return self.reply(404,{'error':'Orden no disponible.'})
-                return self.reply(200,{'rows':tracking_board.history(c,int(tracking_history[1]))})
+                import tracking_board,history_reads
+                oid=int(tracking_history[1])
+                order_row=c.execute("SELECT o.id,COALESCE(o.code,'OP-'||printf('%05d',o.id)) code,cl.name client FROM orders o JOIN devices d ON d.id=o.device_id JOIN clients cl ON cl.id=d.client_id WHERE o.id=?",(oid,)).fetchone()
+                if not order_row:return self.reply(404,{'error':'Orden no disponible.'})
+                rows=tracking_board.history(c,oid)
+                if tracking_history[2]:
+                    # Impresión / PDF del historial completo: administración y técnicos (los mismos permisos que el presupuesto y el ticket).
+                    if user['role'] not in ('administrador','tecnico'):return self.reply(403,{'error':'Acceso no permitido.'})
+                    import history_report
+                    now=reception_now();audit(c,user['id'],'order_history_pdf',oid)
+                    return self.reply(200,history_report.pdf(dict(order_row),rows,now,user['name']),'application/pdf',filename='historial-'+order_row['code']+'.pdf')
+                return self.reply(200,{'rows':rows,'reads':history_reads.state(c,user['id'],oid),'order':{'code':order_row['code'],'client':order_row['client']},'can_print':user['role'] in ('administrador','tecnico')})
             if path in ('/api/dashboard','/api/activity','/api/maintenance'):
                 now=reception_now();today=now.date().isoformat()
                 if path=='/api/maintenance':
@@ -7677,6 +7691,12 @@ class Handler(BaseHTTPRequestHandler):
                     status,payload=send_receipt_mail(c,int(receipt_route[1]),user,mode)
                     if status==200:payload['receipt_mail']=receipt_mail_status(c,int(receipt_route[1]))
                     return self.reply(status,payload)
+                read_route=re.fullmatch(r'/api/tracking/([0-9]+)/read',path)
+                if read_route:
+                    # Historial Inteligente 6.0: al cargar el panel se marca leído hasta el último movimiento mostrado (por usuario y orden).
+                    import history_reads
+                    try:return self.reply(200,{'reads':history_reads.mark(c,user['id'],int(read_route[1]),data.get('last_event_id'),reception_now())})
+                    except history_reads.ReadError as error:return self.reply(error.status,{'error':str(error)})
                 tracking_route=re.fullmatch(r'/api/orders/([0-9]+)/tracking',path)
                 if tracking_route:
                     import order_tracking
