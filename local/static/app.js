@@ -418,7 +418,7 @@ function initNotifications(){
   toggle.setAttribute('aria-expanded',String(shown&&!prefs.collapsed));aniMedia(px);if(px&&!prefs.collapsed)paint(true);placeToasts();dispatchEvent(new Event('ani:layout'));}
  function setOpen(value,focus=false){if(value&&!roomy()){if(strip.dataset.id&&strip.dataset.id!=='version'){queue.splice(0);nextStrip();}location.hash=ANI.page.slice(1);return;}
   if(value&&$('account-toggle').getAttribute('aria-expanded')==='true')$('account-toggle').click();
-  const was=prefs.open;prefs.open=value;if(value)prefs.collapsed=false;remember();layout();if(value&&!was){panel.classList.remove('ani-in');void panel.offsetWidth;panel.classList.add('ani-in');}if(value){if(strip.dataset.id&&!['version'].includes(strip.dataset.id)){queue.splice(0);nextStrip();}title.focus({preventScroll:true});}else if(focus)toggle.focus();}
+  const was=prefs.open;prefs.open=value;if(value)prefs.collapsed=false;remember();layout();if(value&&!was){panel.classList.remove('ani-in');void panel.offsetWidth;panel.classList.add('ani-in');load(true);}  /* al abrir la campana se piden los avisos actuales, no los de la última consulta */if(value){if(strip.dataset.id&&!['version'].includes(strip.dataset.id)){queue.splice(0);nextStrip();}title.focus({preventScroll:true});}else if(focus)toggle.focus();}
  // ---- Lista por categorías: solo las que tienen avisos; plegables; avisos equivalentes agrupados ----
  function counters(){const n=state.unread;bellTone();paintLive();badge.hidden=!n;badge.textContent=n>99?'99+':String(n);document.title=(n?'('+(n>99?'99+':n)+') ':'')+pageTitle;toggle.setAttribute('aria-label',n?'Notificaciones: '+n+' sin leer':'Notificaciones');
   const total=state.total??state.items.length,active=state.active_alerts??0;pills.replaceChildren(el('span',n+' sin leer',n?'ani-pill ani-pill-on':'ani-pill'),el('span',total+' en total','ani-pill'));if(active){const a=el('span',active+(active===1?' alerta activa':' alertas activas'),'ani-pill ani-pill-alert');a.title='Problemas que siguen sin resolverse: leerlos no los cierra.';pills.append(a);}
@@ -481,7 +481,7 @@ function initNotifications(){
  // ---- Notification Center Premium 6.0 · Tiempo real: consulta liviana con reintentos y un canal entre pestañas del mismo usuario. La pestaña que
  // consulta comparte el resultado: las demás lo aplican sin repetir la consulta, el sonido ni el aviso (sin duplicados). Tras una desconexión,
  // la siguiente consulta trae todo lo pendiente desde el servidor (fuente única) y las novedades se anuncian una sola vez.
- const POLL=30000,chan='BroadcastChannel' in window?new BroadcastChannel('ordenes-pro:avisos:'+currentUser.username):null;let lastFetch=0,failures=0,fetching=false;
+ const POLL=30000,chan='BroadcastChannel' in window?new BroadcastChannel('ordenes-pro:avisos:'+currentUser.username):null;let lastFetch=0,failures=0,fetching=false,fetchAgain=false;
  const share=msg=>{try{chan?.postMessage(msg);}catch{}};
  chan?.addEventListener('message',event=>{const m=event.data||{};if(m.type==='state'&&m.data){lastFetch=Date.now();failures=0;absorb(m.data);}else if(m.type==='changed')load(true);});
  function claimSound(keys){const sk='ordenes-pro:avisos:sonados:'+currentUser.username,now=Date.now();let m={};try{m=JSON.parse(localStorage.getItem(sk)||'{}')||{};}catch{}for(const k of Object.keys(m))if(!(now-m[k]<172800000))delete m[k];
@@ -491,7 +491,7 @@ function initNotifications(){
  setInterval(()=>{const wait=document.hidden?(prefs.desktop?60000:Infinity):due();if(Date.now()-lastFetch>=wait)load();},5000);
  addEventListener('online',()=>{failures=0;load(true);});addEventListener('offline',()=>{liveOnline=false;paintLive(true);});
  async function load(force=false){
-  if(document.hidden&&!mailPrefs().desktop&&!prefs.desktop)return;if(fetching)return;if(!force&&Date.now()-lastFetch<3000)return;fetching=true;lastFetch=Date.now();
+  if(document.hidden&&!mailPrefs().desktop&&!prefs.desktop)return;if(fetching){if(force)fetchAgain=true;return;}if(!force&&Date.now()-lastFetch<3000)return;fetching=true;fetchAgain=false;lastFetch=Date.now();
   try{const data=await api('/api/notifications');failures=0;share({type:'state',data});const fresh=known===null?[]:data.items.filter(item=>!item.read&&!known.has(item.key));state=data;liveOnline=true;paintLive();
    // ADI 7.0: las notificaciones nuevas (las mismas que ya llegan aquí, sin otra consulta) se comparten con la robot del botón flotante.
    if(fresh.length)document.dispatchEvent(new CustomEvent('ordenes:adi-event',{detail:{items:fresh.map(item=>({key:item.key,kind:item.kind,icon:item.icon}))}}));
@@ -520,7 +520,7 @@ function initNotifications(){
    const sonar=claimSound(loud.map(item=>item.key));if(sonar.length){chime(loud.filter(item=>sonar.includes(item.key)).map(soundOf).sort((a,b)=>SOUND_RANK[a]-SOUND_RANK[b])[0]);}if(fresh.some(item=>!item.quiet)){ring();badge.classList.remove('nc-pulse');void badge.offsetWidth;badge.classList.add('nc-pulse');}
    known=new Set([...(known||[]),...data.items.map(item=>item.key)]);paint();
   }catch{failures++;liveOnline=false;paintLive(true);if(!state.items.length&&!panel.hidden&&!body.childElementCount)body.replaceChildren(el('p','No se pudieron cargar las notificaciones.','ani-empty'));}
-  finally{fetching=false;}
+  finally{fetching=false;if(fetchAgain){fetchAgain=false;load(true);}}
  }
  // La novedad de versión se considera vista al abrir «Sistema y actualizaciones».
  function versionSeen(){if(routeState().name!=='system')return;const item=state.items.find(entry=>entry.key.startsWith('version:')&&!entry.read);if(item)markRead([item.key]);}
