@@ -11602,46 +11602,169 @@ function invoiceCard(title,icon,note,...actions){const card=el('section',undefin
  if(actions.length){const acts=el('div',undefined,'fx-card-acts');acts.append(...actions);head.append(acts);}card.append(head);return card;}
 function invoiceShowStatus(status,range){invoiceState.status=status;invoiceState.q='';invoiceState.page=0;invoiceState.from=range?range.from:'';invoiceState.to=range?range.to:'';if(invoiceState.tab==='facturas')renderInvoicing();else invoiceGo('facturas');}
 function invoiceEnvTag(env){const t=el('span',env==='2'?'Real':'Prueba','fx-env');t.dataset.env=env==='2'?'real':'prueba';return t;}
-// Panel general: todo sale de lo registrado; los documentos de prueba se separan de los reales.
-async function invoiceDashboard(panel,data){const s=data.summary,test=data.environments['1'],real=data.environments['2'];panel.replaceChildren();
- panel.append(invSectionHead('Panel financiero',data.settings.test_mode===false?'Indicadores con lo registrado, sin estimaciones. La emisión real está activa: los documentos de producción tienen validez tributaria.':'Indicadores con lo registrado, sin estimaciones. Mientras la emisión real esté desactivada, todos los documentos son de prueba y no tienen validez tributaria.',invBtn('Ver comprobantes','receipt-text',()=>invoiceShowStatus(''))));
- invoicePeriodBlock(panel,data.settings);
- if(data.settings.missing.length){const warn=el('div',undefined,'inv-warn inv-warn-action');warn.setAttribute('role','status');warn.append(invIcon('triangle-alert'),el('span','Faltan datos fiscales para emitir: '+data.settings.missing.join(', ')+'.'),button('Completar datos fiscales',()=>invoiceGo('fiscal'),'secondary'));panel.append(warn);}
- const envs=el('div',undefined,'fx-envs');envs.setAttribute('aria-label','Documentos por ambiente');
- for(const[env,info,note]of [['1',test,'Ambiente de pruebas del SRI · sin validez tributaria'],['2',real,data.settings.test_mode?'Emisión real desactivada':'Ambiente de producción del SRI']].filter(([e,i])=>e==='2'||data.settings.test_mode!==false||i.documents)){const box=el('div',undefined,'fx-env-box');box.dataset.env=env==='2'?'real':'prueba';
-  box.append(invoiceEnvTag(env),el('strong',info.documents===1?'1 documento':info.documents+' documentos'),el('span',quoteMoney(info.billed_cents)+' facturado'),el('small',note));envs.append(box);}
- panel.append(envs);
- panel.append(invoiceKpis([['receipt-text','Facturas emitidas',String(s.emitted),'Con número y clave de acceso','blue',()=>invoiceShowStatus('pendiente')],
-  ['file-pen-line','Borradores',String(s.drafts),'Sin número asignado','amber',()=>invoiceShowStatus('borrador')],
-  ['hourglass','Pendientes de autorización',String(s.to_send),'Por firmar y enviar al SRI','amber',()=>invoiceShowStatus('pendiente')],
-  ['badge-check','Autorizadas',String(s.authorized),data.settings.test_mode?'El envío al SRI está en desarrollo':'Autorizadas por el SRI','green',()=>invoiceShowStatus('autorizado')],
-  ['circle-x','Rechazadas',String(s.rejected),s.rejected?'Revisa y corrige los datos':'Ningún rechazo','red',()=>invoiceShowStatus('rechazado')],
-  ['circle-dollar-sign','Total facturado',quoteMoney(s.billed_cents),'Emitidas sin rechazo','teal'],
-  ['wallet','Pagos pendientes',quoteMoney(s.unpaid_cents),s.unpaid_count?(s.unpaid_count===1?'1 operación facturada con saldo':s.unpaid_count+' operaciones con saldo'):'Sin saldos en lo facturado','magenta']]));
- const grid=el('div',undefined,'fx-grid');
- // Facturación mensual: solo con datos; barras separadas para pruebas y documentos reales.
- const chart=invoiceCard('Facturación mensual','chart-column','Últimos 12 meses · emitidas sin rechazo');chart.classList.add('fx-chart-card');
- if(data.has_monthly){const plot=el('div',undefined,'fx-plot');plot.setAttribute('role','img');const months=data.monthly.map(m=>{const[y,mo]=m.month.split('-');return ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'][Number(mo)-1]+' '+y.slice(2);});
-  plot.setAttribute('aria-label','Facturación mensual: '+data.monthly.filter(m=>m.test_cents||m.real_cents).map((m,i)=>m.month+' '+quoteMoney(m.test_cents+m.real_cents)).join(', '));chart.append(plot);
-  loadChartLibrary().then(ok=>{if(!ok||!plot.isConnected)return;const css=getComputedStyle(panel.closest('.inv-module')),c=n=>css.getPropertyValue(n).trim();const instance=window.echarts.init(plot);new ResizeObserver(()=>instance.resize()).observe(plot);
-   const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
-   instance.setOption({animation:!reduce,grid:{left:8,right:8,top:28,bottom:4,containLabel:true},legend:{top:0,right:0,itemWidth:10,itemHeight:10,textStyle:{color:c('--inv-muted')||'#94A3B8',fontSize:11}},
-    tooltip:{trigger:'axis',valueFormatter:v=>quoteMoney(Math.round(v*100))},xAxis:{type:'category',data:months,axisLabel:{color:c('--inv-soft')||'#64748B',fontSize:10},axisLine:{lineStyle:{color:'#1E2A3D'}},axisTick:{show:false}},
-    yAxis:{type:'value',axisLabel:{color:c('--inv-soft')||'#64748B',fontSize:10,formatter:v=>'$'+v},splitLine:{lineStyle:{color:'#1A2436'}}},
-    series:[...(data.settings.test_mode===false&&!data.monthly.some(m=>m.test_cents)?[]:[{name:'Pruebas',type:'bar',stack:'t',barMaxWidth:22,itemStyle:{color:'#D9A441',borderRadius:[3,3,0,0]},data:data.monthly.map(m=>m.test_cents/100)}]),{name:'Reales',type:'bar',stack:'t',barMaxWidth:22,itemStyle:{color:'#3B82F6',borderRadius:[3,3,0,0]},data:data.monthly.map(m=>m.real_cents/100)}]});});}
- else chart.append(invEmpty('chart-column','Sin facturación en los últimos 12 meses','El gráfico aparece cuando se emitan facturas.'));
- // Documentos que requieren atención.
- const att=invoiceCard('Requieren atención','circle-alert',data.attention_total?(data.attention_total===1?'1 documento':data.attention_total+' documentos'):'Nada pendiente');
- if(data.attention.length){const ul=el('ul',undefined,'fx-list');for(const a of data.attention){const li=el('li'),b=button('',()=>openInvoice(a.id),'fx-row');const top=el('span',undefined,'fx-row-top');
-   top.append(el('strong',a.number||'Borrador'),invoiceChip(a.status,a.status_label),invoiceEnvTag(a.environment));b.append(top,el('span',(a.buyer_name||'Comprador sin definir')+' · '+quoteMoney(a.total_cents),'fx-row-sub'),el('small',a.reason));
-   b.setAttribute('aria-label','Abrir '+(a.number||'borrador')+': '+a.reason);li.append(b);ul.append(li);}att.append(ul);}
- else att.append(invEmpty('circle-check','Todo al día','No hay borradores, emisiones pendientes ni rechazos por revisar.'));
- // Actividad reciente (historial inmutable de las facturas).
- const act=invoiceCard('Actividad reciente','activity','Últimos movimientos del historial');
- if(data.recent.length){const ul=el('ul',undefined,'fx-list fx-timeline');for(const r of data.recent){const li=el('li'),b=button('',()=>openInvoice(r.invoice_id),'fx-row');const top=el('span',undefined,'fx-row-top');
-   top.append(el('strong',r.label),invoiceEnvTag(r.environment));b.append(top,el('span',(r.number||'Borrador')+(r.buyer_name?' · '+r.buyer_name:''),'fx-row-sub'),el('small',formatOrderDate(r.at)+(r.actor?' · '+r.actor:'')));li.append(b);ul.append(li);}act.append(ul);}
- else act.append(invEmpty('activity','Sin actividad todavía','Aquí aparecerán los borradores, emisiones y cambios de las facturas.'));
- grid.append(chart,att,act);panel.append(grid);}
+// Panel Financiero Premium 5.0 · Enterprise Compact. Pestañas Resumen/Facturación/Anticipos/Caja sobre los MISMOS datos y cálculos del servidor
+// (/api/invoicing/dashboard, /financial, /stats y la integración AZUR sin secretos). Cada indicador indica si es del período o acumulado y abre sus
+// movimientos. Los anticipos se muestran aparte de las ventas: nunca se suman (se aplican al facturar). Nada aquí emite, cobra ni modifica registros.
+const FX5_TABS=[['resumen','Resumen','layout-dashboard'],['facturacion','Facturación','receipt-text'],['anticipos','Anticipos','coins'],['caja','Caja','wallet']];
+const FX5_PERIODS=[['hoy','Hoy'],['ayer','Ayer'],['semana','Esta semana'],['mes','Este mes'],['anterior','Mes anterior'],['anio','Este año'],['rango','Personalizado']];
+const FX5_AUTO_MS=60000;
+function fx5Month(m){const[y,mo]=m.split('-');return ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'][Number(mo)-1]+' '+y.slice(2);}
+function fx5Kpi(o){const card=o.run?button('',o.run,'fx5-kpi'):el('article',undefined,'fx5-kpi');card.dataset.tone=o.tone||'blue';if(o.na)card.dataset.na='true';
+ const top=el('div',undefined,'fx5-kpi-top'),ic=el('span',undefined,'fx5-kpi-icon');ic.append(invIcon(o.icon));top.append(ic,el('small',o.label,'fx5-kpi-label'));
+ if(o.scope){const sc=el('span',o.scope,'fx5-scope');sc.dataset.scope=o.scope==='Período'?'period':'total';sc.title=o.scope==='Período'?'Corresponde al período elegido':'Saldo acumulado a la fecha: no depende del período';top.append(sc);}
+ card.append(top,el('strong',o.value,'fx5-kpi-value'));if(o.hint)card.append(el('em',o.hint,'fx5-kpi-hint'));
+ if(o.run){card.type='button';card.title='Ver movimientos';card.setAttribute('aria-label',o.label+(o.scope?' ('+o.scope.toLowerCase()+')':'')+': '+o.value+'. Ver movimientos');}
+ return card;}
+function fx5Kpis(cls,items){const g=el('div',undefined,'fx5-kpis'+(cls?' '+cls:''));for(const o of items)g.append(fx5Kpi(o));return g;}
+function fx5Card(title,icon,note,...actions){const card=el('section',undefined,'fx5-card'),head=el('header',undefined,'fx5-card-head'),h=el('h3');h.append(invIcon(icon),el('span',title));const copy=el('div');copy.append(h);if(note)copy.append(el('small',note));head.append(copy);
+ if(actions.length){const a=el('div',undefined,'fx5-card-acts');a.append(...actions);head.append(a);}card.append(head);return card;}
+function fx5Link(label,run){const b=button('',run,'fx5-link');b.type='button';b.append(el('span',label),invIcon('arrow-up-right'));return b;}
+// Gráfico interactivo (ECharts): detalle al pasar el cursor o con el teclado; sin datos, un aviso en lugar de un gráfico vacío.
+function fx5Chart(card,option,label){const plot=el('div',undefined,'fx5-plot');plot.setAttribute('role','img');plot.setAttribute('aria-label',label);card.append(plot);
+ loadChartLibrary().then(ok=>{if(!plot.isConnected)return;if(!ok){plot.replaceChildren(el('p','No se pudo cargar el gráfico.','fx5-muted'));return;}
+  const css=getComputedStyle(plot),reduce=matchMedia('(prefers-reduced-motion: reduce)').matches,inst=window.echarts.init(plot);new ResizeObserver(()=>inst.resize()).observe(plot);
+  inst.setOption({animation:!reduce,animationDuration:280,textStyle:{fontFamily:css.fontFamily},grid:{left:6,right:8,top:30,bottom:2,containLabel:true},
+   legend:{top:0,right:0,itemWidth:10,itemHeight:10,icon:'roundRect',textStyle:{color:'#94A3B8',fontSize:11}},
+   tooltip:{trigger:'axis',axisPointer:{type:'shadow',shadowStyle:{color:'rgba(59,130,246,.08)'}},backgroundColor:'#0E1828',borderColor:'#2A3D5E',textStyle:{color:'#F1F5F9',fontSize:12},
+    formatter:ps=>{const box=document.createElement('div');box.className='fx5-tip';const t=document.createElement('b');t.textContent=ps[0]?.axisValueLabel||'';box.append(t);
+     for(const x of ps){const r=document.createElement('span'),m=document.createElement('i'),n=document.createElement('em'),v=document.createElement('strong');m.style.background=x.color;n.textContent=x.seriesName;v.textContent=x.value==null?'—':quoteMoney(Math.round(x.value*100));r.append(m,n,v);box.append(r);}return box;}},
+   xAxis:{type:'category',axisLabel:{color:'#7D8DA6',fontSize:11},axisLine:{lineStyle:{color:'#1E2D47'}},axisTick:{show:false}},
+   yAxis:{type:'value',axisLabel:{color:'#7D8DA6',fontSize:10,formatter:v=>'$'+v},splitLine:{lineStyle:{color:'#18243A'}}},...option});
+  plot.dataset.ready='true';});
+ return plot;}
+async function invoiceDashboard(panel,data){
+ const st={tab:invoicePref('fx5-tab','resumen'),period:invoicePref('fx5-period','mes'),auto:invoicePref('fx5-auto',true)};if(!FX5_TABS.some(t=>t[0]===st.tab))st.tab='resumen';if(!FX5_PERIODS.some(p=>p[0]===st.period))st.period='mes';
+ const save=(k,v)=>{try{localStorage.setItem('fx-fx5-'+k,JSON.stringify(v));}catch{}};
+ panel.replaceChildren();const root=el('section',undefined,'fx5');root.dataset.tab=st.tab;
+ // Cabecera: título, ambiente, última actualización, período, actualización automática, actualizar y exportar.
+ const head=el('header',undefined,'fx5-head'),title=el('div',undefined,'fx5-title'),h=el('h2');h.append(invIcon('layout-dashboard'),el('span','Panel financiero'));
+ const stamp=el('small','Cargando…','fx5-stamp');stamp.setAttribute('aria-live','polite');title.append(h,invoiceEnvTag(data.settings.test_mode===false?'2':'1'),stamp);
+ const tools=el('div',undefined,'fx5-tools'),periodSel=el('select');periodSel.className='fx5-period';periodSel.setAttribute('aria-label','Período');for(const[k,l]of FX5_PERIODS)periodSel.add(new Option(l,k));periodSel.value=st.period;
+ const dates=el('div',undefined,'fx5-dates'),fromI=el('input'),toI=el('input');fromI.type=toI.type='date';fromI.setAttribute('aria-label','Desde');toI.setAttribute('aria-label','Hasta');dates.append(fromI,el('span','–'),toI);dates.hidden=st.period!=='rango';
+ const iconBtn=(label,icon,fn,cls)=>{const b=button('',fn,'fx5-icon-btn'+(cls?' '+cls:''));b.type='button';b.setAttribute('aria-label',label);b.title=label;b.append(invIcon(icon));return b;};
+ const autoB=button('',()=>{st.auto=!st.auto;save('auto',st.auto);paintAuto();schedule();toast(st.auto?'Actualización automática activada (cada minuto).':'Actualización automática detenida.','info');},'fx5-auto');autoB.type='button';
+ const paintAuto=()=>{autoB.replaceChildren(invIcon('clock'),el('span',st.auto?'Auto':'Manual'));autoB.setAttribute('aria-pressed',String(st.auto));autoB.title=st.auto?'Se actualiza cada minuto. Pulsa para detener.':'Pulsa para actualizar cada minuto.';};paintAuto();
+ const refreshB=iconBtn('Actualizar ahora','refresh-cw',()=>load(true),'fx5-refresh');
+ const exp=el('div',undefined,'fx5-export');exp.setAttribute('role','group');exp.setAttribute('aria-label','Exportar');
+ const download=fmt=>{if(!fin)return;const a=el('a');a.href='/api/invoicing/financial.'+fmt+'?'+new URLSearchParams(query());a.download='';document.body.append(a);a.click();a.remove();toast(fmt==='pdf'?'Generando el PDF del panel…':'Generando el Excel del panel…','info');};
+ for(const[fmt,label,icon]of [['pdf','PDF','file-text'],['xlsx','Excel','file-spreadsheet']]){const b=invBtn(label,icon,()=>download(fmt),'secondary fx5-exp');b.type='button';b.setAttribute('aria-label','Exportar el panel a '+label);exp.append(b);}
+ tools.append(periodSel,dates,autoB,refreshB,exp);head.append(title,tools);
+ // Pestañas y accesos directos.
+ const nav=el('div',undefined,'fx5-nav'),tabs=el('div',undefined,'fx5-tabs');tabs.setAttribute('role','tablist');tabs.setAttribute('aria-label','Secciones del panel financiero');
+ for(const[key,label,icon]of FX5_TABS){const t=button('',()=>{st.tab=key;save('tab',key);paintTab();},'fx5-tab');t.type='button';t.dataset.tab=key;t.setAttribute('role','tab');t.id='fx5-tab-'+key;t.append(invIcon(icon),el('span',label));tabs.append(t);}
+ tabs.addEventListener('keydown',e=>{if(!['ArrowRight','ArrowLeft','Home','End'].includes(e.key))return;const all=[...tabs.children],i=all.indexOf(document.activeElement);if(i<0)return;e.preventDefault();
+  const n=e.key==='Home'?0:e.key==='End'?all.length-1:(i+(e.key==='ArrowRight'?1:-1)+all.length)%all.length;all[n].focus();all[n].click();});
+ const quick=el('div',undefined,'fx5-quick');
+ if(admin()){const nb=invBtn('Nueva factura','plus',()=>invoiceComposer(null,()=>renderInvoicing()),'primary fx5-q');nb.type='button';quick.append(nb);}
+ const vc=invBtn('Ver comprobantes','receipt-text',()=>invoiceShowStatus(''),'secondary fx5-q'),gc=invBtn('Gestionar cobros','banknote',()=>invoiceGo('cartera'),'secondary fx5-q');vc.type=gc.type='button';quick.append(vc,gc);
+ nav.append(tabs,quick);
+ const alerts=el('div',undefined,'fx5-alerts');alerts.hidden=true;alerts.setAttribute('role','status');
+ const body=el('div',undefined,'fx5-body');body.setAttribute('role','tabpanel');
+ root.append(head,nav,alerts,body);panel.append(root);
+ let fin=null,counts={},dash=data,azur=null,timer=0,busy=false;
+ const query=()=>st.period==='rango'?{period:'rango',from:fromI.value,to:toI.value}:{period:st.period};
+ const range=()=>fin?{from:fin.period.from,to:fin.period.to}:null;
+ periodSel.addEventListener('change',()=>{st.period=periodSel.value;save('period',st.period);dates.hidden=st.period!=='rango';if(st.period!=='rango'||(fromI.value&&toI.value))load(false);else fromI.focus();});
+ for(const i of [fromI,toI])i.addEventListener('change',()=>{if(fromI.value&&toI.value)load(false);});
+ function schedule(){clearTimeout(timer);if(!st.auto)return;timer=setTimeout(()=>{if(!root.isConnected)return;if(document.hidden){schedule();return;}load(true);},FX5_AUTO_MS);}
+ async function load(full){if(busy)return;busy=true;root.setAttribute('aria-busy','true');refreshB.disabled=true;
+  try{const[f,dd,az]=await Promise.all([api('/api/invoicing/financial?'+new URLSearchParams(query())),full?api('/api/invoicing/dashboard').catch(()=>null):null,azur===null||full?api('/api/invoicing/azur').catch(()=>null):azur]);
+   if(!root.isConnected)return;fin=f;if(dd)dash=dd;azur=az||{problems:[]};
+   try{const s=await api('/api/invoicing/stats?'+new URLSearchParams({from:f.period.from,to:f.period.to}));counts=s.range.counts||{};}catch{counts={};}
+   if(st.period!=='rango'){fromI.value=f.period.from;toI.value=f.period.to;}
+   const hm=new Intl.DateTimeFormat('es-EC',{timeZone:'America/Guayaquil',hour:'2-digit',minute:'2-digit'}).format(new Date());
+   stamp.textContent='Actualizado '+hm+' · '+f.period.label+': '+dashboardDate(f.period.from)+(f.period.to!==f.period.from?' – '+dashboardDate(f.period.to):'');
+   paintAlerts();paintTab();}
+  catch(error){if(root.isConnected)body.replaceChildren(el('p',error.message,'inv-warn'));}
+  finally{busy=false;root.removeAttribute('aria-busy');refreshB.disabled=false;if(root.isConnected)schedule();}}
+ // Alertas: documentos rechazados, autorizaciones pendientes y problemas de la integración AZUR (sin secretos). Solo aparecen si existen.
+ function paintAlerts(){const s=dash.summary,list=[],n=(x,one,many)=>x===1?one:x+' '+many;
+  if(s.rejected)list.push(['red','circle-x',n(s.rejected,'1 documento rechazado por el SRI','documentos rechazados por el SRI'),'Revisar',()=>invoiceShowStatus('rechazado')]);
+  if(s.to_send)list.push(['amber','hourglass',n(s.to_send,'1 documento pendiente de autorización','documentos pendientes de autorización'),'Ver pendientes',()=>invoiceShowStatus('pendiente')]);
+  const probs=(azur&&azur.problems)||[];
+  if(probs.length||fin.fiscal.level==='rojo')list.push(['violet','plug-zap','AZUR: '+(probs[0]||fin.fiscal.reason||'revisa la integración')+(probs.length>1?' (y '+(probs.length-1)+' aviso'+(probs.length>2?'s':'')+' más)':''),'Integración SRI',()=>invoiceGo('sri')]);
+  if(dash.settings.missing.length&&!probs.some(p=>p.startsWith('Faltan datos fiscales')))list.push(['amber','triangle-alert','Faltan datos fiscales: '+dash.settings.missing.join(', ')+'.','Completar',()=>invoiceGo('fiscal')]);
+  alerts.replaceChildren();alerts.hidden=!list.length;
+  for(const[tone,icon,text,label,run]of list){const row=el('div',undefined,'fx5-alert');row.dataset.tone=tone;const t=el('span',text,'fx5-alert-text');t.title=text;const b=button(label,run,'fx5-alert-btn');b.type='button';row.append(invIcon(icon),t,b);alerts.append(row);}}
+ const money=c=>quoteMoney(c),cnt=(x,one,many)=>x===1?'1 '+one:(x||0)+' '+many;
+ function paintTab(){root.dataset.tab=st.tab;tabs.querySelectorAll('.fx5-tab').forEach(t=>{const on=t.dataset.tab===st.tab;t.setAttribute('aria-selected',String(on));t.tabIndex=on?0:-1;});body.setAttribute('aria-labelledby','fx5-tab-'+st.tab);
+  if(!fin)return;body.replaceChildren();({resumen,facturacion,anticipos,caja})[st.tab]();}
+ const ip=()=>fin.in_period,td=()=>fin.to_date;
+ const naK=(o,reason)=>({...o,value:'No disponible',hint:reason,na:true,run:undefined});
+ function resumen(){const i=ip(),t=td(),r=range();
+  body.append(fx5Kpis('fx5-kpis-main',[
+   {icon:'scale',label:'Ventas netas',value:money(i.net_sales_cents),hint:cnt(i.documents,'factura emitida','facturas emitidas'),tone:'blue',scope:'Período',run:()=>invoiceShowStatus('',r)},
+   i.advances_received?{icon:'coins',label:'Anticipos recibidos',value:money(i.advances_received.cents),hint:cnt(i.advances_received.count,'anticipo · no suma a ventas','anticipos · no suman a ventas'),tone:'magenta',scope:'Período',run:()=>invoiceGo('pagos')}:naK({icon:'coins',label:'Anticipos recibidos',tone:'magenta',scope:'Período'},'Tabla de anticipos sin aplicar en esta base.'),
+   t.receivable_cents!=null?{icon:'receipt-text',label:'Cuentas por cobrar',value:money(t.receivable_cents),hint:'Saldo pendiente de las órdenes',tone:'amber',scope:'Acumulado',run:()=>invoiceGo('cartera')}:naK({icon:'receipt-text',label:'Cuentas por cobrar',tone:'amber',scope:'Acumulado'},'Sin datos de órdenes.'),
+   t.cash_available_cents!=null?{icon:'banknote',label:'Efectivo disponible',value:money(t.cash_available_cents),hint:t.open_registers?cnt(t.open_registers,'caja abierta','cajas abiertas'):'Ninguna caja abierta',tone:'teal',scope:'Acumulado',run:()=>invoiceGo('caja')}:naK({icon:'banknote',label:'Efectivo disponible',tone:'teal',scope:'Acumulado'},'Caja sin aplicar en esta base.')]));
+  const grid=el('div',undefined,'fx5-grid');
+  const chart=fx5Card('Ventas y anticipos','chart-column','Últimos 6 meses · los anticipos se muestran aparte, no se suman');chart.classList.add('fx5-chart');
+  if(fin.monthly.some(m=>m.sales_cents||m.advances_cents))fx5Chart(chart,{xAxis:{type:'category',data:fin.monthly.map(m=>fx5Month(m.month)),axisLabel:{color:'#7D8DA6',fontSize:11},axisLine:{lineStyle:{color:'#1E2D47'}},axisTick:{show:false}},
+   series:[{name:'Ventas emitidas',type:'bar',barMaxWidth:18,itemStyle:{color:'#3B82F6',borderRadius:[4,4,0,0]},data:fin.monthly.map(m=>m.sales_cents/100)},{name:'Anticipos recibidos',type:'bar',barMaxWidth:18,itemStyle:{color:'#D946A8',borderRadius:[4,4,0,0]},data:fin.monthly.map(m=>m.advances_cents==null?null:m.advances_cents/100)}]},
+   'Ventas y anticipos por mes: '+fin.monthly.map(m=>fx5Month(m.month)+' ventas '+money(m.sales_cents)+', anticipos '+money(m.advances_cents||0)).join('; '));
+  else chart.append(invEmpty('chart-column','Sin movimientos en los últimos 6 meses','El gráfico aparece cuando haya ventas o anticipos.'));
+  grid.append(chart,attention(4));body.append(grid);}
+ function attention(max){const items=dash.attention||[],card=fx5Card('Requieren atención','circle-alert',dash.attention_total?cnt(dash.attention_total,'documento','documentos'):'Nada pendiente',...(dash.attention_total>max?[fx5Link('Ver todos',()=>invoiceShowStatus(''))]:[]));card.classList.add('fx5-att');
+  if(items.length){const ul=el('ul',undefined,'fx5-list');for(const a of items.slice(0,max)){const li=el('li'),b=button('',()=>openInvoice(a.id),'fx5-row');b.type='button';const top=el('span',undefined,'fx5-row-top');top.append(el('strong',a.number||'Borrador'),invoiceChip(a.status,a.status_label),el('b',money(a.total_cents),'fx5-row-amt'));
+    b.append(top,el('small',(a.buyer_name||'Comprador sin definir')+' · '+a.reason,'fx5-row-sub'));b.setAttribute('aria-label','Abrir '+(a.number||'borrador')+': '+a.reason);li.append(b);ul.append(li);}card.append(ul);}
+  else card.append(invEmpty('circle-check','Todo al día','No hay borradores, emisiones pendientes ni rechazos por revisar.'));return card;}
+ function facturacion(){const i=ip(),s=dash.summary,r=range(),c=counts;
+  body.append(fx5Kpis('fx5-kpis-status',[
+   {icon:'badge-check',label:'Autorizadas',value:String(c.autorizado||0),hint:'Autorizadas por el SRI',tone:'green',scope:'Período',run:()=>invoiceShowStatus('autorizado',r)},
+   {icon:'clock',label:'Pendientes',value:String((c.pendiente||0)+(c.enviado||0)),hint:'Por enviar o en espera del SRI',tone:'amber',scope:'Período',run:()=>invoiceShowStatus('pendiente',r)},
+   {icon:'circle-x',label:'Rechazadas',value:String(c.rechazado||0),hint:c.rechazado?'Revisa y corrige los datos':'Ningún rechazo',tone:'red',scope:'Período',run:()=>invoiceShowStatus('rechazado',r)},
+   {icon:'file-pen-line',label:'Borradores',value:String(c.borrador||0),hint:'Sin número asignado',tone:'slate',scope:'Período',run:()=>invoiceShowStatus('borrador',r)}]));
+  body.append(fx5Kpis('fx5-kpis-money',[
+   {icon:'trending-up',label:'Ventas brutas',value:money(i.gross_sales_cents),hint:cnt(i.documents,'factura emitida','facturas emitidas'),tone:'blue',scope:'Período',run:()=>invoiceShowStatus('',r)},
+   i.credit_notes.available?{icon:'file-x-2',label:'Notas de crédito autorizadas',value:money(i.credit_notes.cents),hint:'Autorizadas por el SRI',tone:'amber',scope:'Período',run:()=>invoiceGo('notas')}:naK({icon:'file-x-2',label:'Notas de crédito autorizadas',tone:'amber',scope:'Período'},i.credit_notes.reason),
+   {icon:'circle-dollar-sign',label:'Total facturado',value:money(s.billed_cents),hint:'Emitidas sin rechazo',tone:'teal',scope:'Acumulado',run:()=>invoiceShowStatus('')},
+   {icon:'wallet',label:'Pagos pendientes',value:money(s.unpaid_cents),hint:s.unpaid_count?cnt(s.unpaid_count,'operación facturada con saldo','operaciones con saldo'):'Sin saldos en lo facturado',tone:'magenta',scope:'Acumulado',run:()=>invoiceGo('cartera')}]));
+  // Totales acumulados por estado (los del período están arriba): una franja compacta, sin repetir tarjetas.
+  const tot=el('div',undefined,'fx5-totals');tot.setAttribute('aria-label','Totales acumulados por estado');tot.append(el('span','Acumulado','fx5-scope'));tot.lastChild.dataset.scope='total';
+  for(const[label,val,status]of [['Emitidas',s.emitted,''],['Pendientes de autorización',s.to_send,'pendiente'],['Autorizadas',s.authorized,'autorizado'],['Rechazadas',s.rejected,'rechazado'],['Borradores',s.drafts,'borrador']]){const b=button('',()=>invoiceShowStatus(status),'fx5-total');b.type='button';b.append(el('b',String(val)),el('span',label));b.setAttribute('aria-label',label+' acumuladas: '+val+'. Ver');tot.append(b);}
+  const envs=el('span',undefined,'fx5-envs');for(const[env,info]of [['1',dash.environments['1']],['2',dash.environments['2']]]){if(env==='1'&&dash.settings.test_mode===false&&!info.documents)continue;const e=el('span',undefined,'fx5-env');e.append(invoiceEnvTag(env),el('span',cnt(info.documents,'documento','documentos')+' · '+money(info.billed_cents)));envs.append(e);}tot.append(envs);
+  body.append(tot);
+  const grid=el('div',undefined,'fx5-grid');const chart=fx5Card('Facturación mensual','chart-column','Últimos 12 meses · emitidas sin rechazo');chart.classList.add('fx5-chart');
+  if(dash.has_monthly){const showTest=!(dash.settings.test_mode===false&&!dash.monthly.some(m=>m.test_cents));
+   fx5Chart(chart,{xAxis:{type:'category',data:dash.monthly.map(m=>fx5Month(m.month)),axisLabel:{color:'#7D8DA6',fontSize:10},axisLine:{lineStyle:{color:'#1E2D47'}},axisTick:{show:false}},
+    series:[...(showTest?[{name:'Pruebas',type:'bar',stack:'t',barMaxWidth:18,itemStyle:{color:'#D9A441',borderRadius:[3,3,0,0]},data:dash.monthly.map(m=>m.test_cents/100)}]:[]),{name:'Reales',type:'bar',stack:'t',barMaxWidth:18,itemStyle:{color:'#3B82F6',borderRadius:[3,3,0,0]},data:dash.monthly.map(m=>m.real_cents/100)}]},
+    'Facturación mensual: '+dash.monthly.filter(m=>m.test_cents||m.real_cents).map(m=>fx5Month(m.month)+' '+money(m.test_cents+m.real_cents)).join(', '));}
+  else chart.append(invEmpty('chart-column','Sin facturación en los últimos 12 meses','El gráfico aparece cuando se emitan facturas.'));
+  const act=fx5Card('Actividad reciente','activity','Últimos movimientos del historial');act.classList.add('fx5-act');
+  if(dash.recent.length){const ul=el('ul',undefined,'fx5-list');for(const x of dash.recent.slice(0,6)){const li=el('li'),b=button('',()=>openInvoice(x.invoice_id),'fx5-row');b.type='button';const top=el('span',undefined,'fx5-row-top');top.append(el('strong',x.label),invoiceEnvTag(x.environment));
+    b.append(top,el('small',(x.number||'Borrador')+(x.buyer_name?' · '+x.buyer_name:'')+' · '+formatOrderDate(x.at)+(x.actor?' · '+x.actor:''),'fx5-row-sub'));li.append(b);ul.append(li);}act.append(ul);}
+  else act.append(invEmpty('activity','Sin actividad todavía','Aquí aparecerán los borradores, emisiones y cambios de las facturas.'));
+  grid.append(chart,el('div',undefined,'fx5-stack'));grid.lastChild.append(attention(3),act);body.append(grid);
+  const f=fin.fiscal,line=el('p',undefined,'fx5-fiscal');line.dataset.level=f.level;line.append(invIcon('plug-zap'),el('span','Ambiente tributario: '+fin.environment_label+' · '+(f.configured?'AZUR · '+(f.reason||'Sin novedades'):'AZUR no está configurado en el servidor')+' · '+(f.checked_at?'última verificación '+formatOrderDate(f.checked_at):'sin verificación registrada')));body.append(line);}
+ function anticipos(){const i=ip(),adv=td().advances,ar=i.advances_received;
+  body.append(fx5Kpis('fx5-kpis-adv',[
+   ar?{icon:'coins',label:'Anticipos recibidos',value:money(ar.cents),hint:cnt(ar.count,'anticipo','anticipos'),tone:'magenta',scope:'Período',run:()=>invoiceGo('pagos')}:naK({icon:'coins',label:'Anticipos recibidos',tone:'magenta',scope:'Período'},'Tabla de anticipos sin aplicar en esta base.'),
+   adv?{icon:'wallet',label:'Anticipos disponibles',value:money(adv.available.cents),hint:cnt(adv.available.count,'anticipo sin aplicar','anticipos sin aplicar'),tone:'blue',scope:'Acumulado',run:()=>invoiceGo('pagos')}:naK({icon:'wallet',label:'Anticipos disponibles',tone:'blue',scope:'Acumulado'},'Sin datos de anticipos.'),
+   adv?{icon:'badge-check',label:'Anticipos aplicados',value:money(adv.applied.cents),hint:'Aplicados a una factura emitida',tone:'green',scope:'Acumulado',run:()=>invoiceGo('pagos')}:naK({icon:'badge-check',label:'Anticipos aplicados',tone:'green',scope:'Acumulado'},'Sin datos de anticipos.')]));
+  const grid=el('div',undefined,'fx5-grid');const chart=fx5Card('Anticipos recibidos por mes','chart-column','Últimos 6 meses · sin anulados');chart.classList.add('fx5-chart');
+  if(fin.monthly.some(m=>m.advances_cents))fx5Chart(chart,{legend:{show:false},xAxis:{type:'category',data:fin.monthly.map(m=>fx5Month(m.month)),axisLabel:{color:'#7D8DA6',fontSize:11},axisLine:{lineStyle:{color:'#1E2D47'}},axisTick:{show:false}},
+   series:[{name:'Anticipos recibidos',type:'bar',barMaxWidth:22,itemStyle:{color:'#D946A8',borderRadius:[4,4,0,0]},data:fin.monthly.map(m=>m.advances_cents==null?null:m.advances_cents/100)}]},'Anticipos por mes: '+fin.monthly.map(m=>fx5Month(m.month)+' '+money(m.advances_cents||0)).join(', '));
+  else chart.append(invEmpty('coins','Sin anticipos en los últimos 6 meses','El gráfico aparece cuando se registren anticipos.'));
+  const how=fx5Card('Cómo se cuentan','info','Para no contar dos veces el mismo dinero',fx5Link('Gestionar anticipos',()=>invoiceGo('pagos')));how.classList.add('fx5-how');const ul=el('ul',undefined,'fx5-how-list');
+  for(const t of ['El anticipo no es una venta: se entrega un recibo interno y no se factura al recibirlo.','Al completar el pago se emite la factura por el total y el anticipo se aplica en ella.','Por eso las ventas y los anticipos se muestran por separado y nunca se suman.','Los anticipos anulados no cuentan.'])ul.append(el('li',t));how.append(ul);
+  grid.append(chart,how);body.append(grid);}
+ function caja(){const i=ip(),t=td(),cf=i.cash_flow,pt=t.pending_transfers,pv=t.pending_vouchers;
+  body.append(fx5Kpis('fx5-kpis-cash',[
+   cf?{icon:'arrow-down-left',label:'Ingresos de caja',value:money(cf.income_cents),hint:cnt(cf.income_count,'movimiento','movimientos'),tone:'green',scope:'Período',run:()=>invoiceGo('caja')}:naK({icon:'arrow-down-left',label:'Ingresos de caja',tone:'green',scope:'Período'},'Caja sin aplicar en esta base.'),
+   cf?{icon:'arrow-up-right',label:'Egresos de caja',value:money(cf.outgo_cents),hint:cnt(cf.outgo_count,'movimiento','movimientos'),tone:'red',scope:'Período',run:()=>invoiceGo('caja')}:naK({icon:'arrow-up-right',label:'Egresos de caja',tone:'red',scope:'Período'},'Caja sin aplicar en esta base.'),
+   t.cash_available_cents!=null?{icon:'banknote',label:'Efectivo disponible',value:money(t.cash_available_cents),hint:t.open_registers?cnt(t.open_registers,'caja abierta','cajas abiertas'):'Ninguna caja abierta',tone:'teal',scope:'Acumulado',run:()=>invoiceGo('caja')}:naK({icon:'banknote',label:'Efectivo disponible',tone:'teal',scope:'Acumulado'},'Caja sin aplicar en esta base.'),
+   pt?{icon:'landmark',label:'Por conciliar',value:String(pt.count+(pv?.count||0)),hint:money(pt.cents)+' en transferencias'+(pv?.count?' · '+cnt(pv.count,'voucher','vouchers'):''),tone:'blue',scope:'Acumulado',run:()=>invoiceGo('conciliacion')}:naK({icon:'landmark',label:'Por conciliar',tone:'blue',scope:'Acumulado'},'Sin datos bancarios.'),
+   naK({icon:'file-minus',label:'Cuentas por pagar',tone:'slate',scope:'Acumulado'},t.payable.reason)]));
+  const grid=el('div',undefined,'fx5-grid');const chart=fx5Card('Ingresos y egresos del período','chart-column',fin.period.label);chart.classList.add('fx5-chart');
+  if(cf&&(cf.income_cents||cf.outgo_cents))fx5Chart(chart,{legend:{show:false},tooltip:{trigger:'item',backgroundColor:'#0E1828',borderColor:'#2A3D5E',textStyle:{color:'#F1F5F9',fontSize:12},formatter:p=>p.name+': '+quoteMoney(Math.round(p.value*100))},
+   xAxis:{type:'category',data:['Ingresos','Egresos'],axisLabel:{color:'#94A3B8',fontSize:12},axisLine:{lineStyle:{color:'#1E2D47'}},axisTick:{show:false}},
+   series:[{name:'Caja',type:'bar',barMaxWidth:56,data:[{value:cf.income_cents/100,itemStyle:{color:'#34D399',borderRadius:[4,4,0,0]}},{value:cf.outgo_cents/100,itemStyle:{color:'#F87171',borderRadius:[4,4,0,0]}}]}]},
+   'Caja del período: ingresos '+money(cf.income_cents)+', egresos '+money(cf.outgo_cents));
+  else chart.append(invEmpty('wallet','Sin movimientos de caja en el período','Elige otro período o registra movimientos en Caja.'));
+  const go_=fx5Card('Tesorería','landmark','Accesos de caja y bancos');go_.classList.add('fx5-how');const acts=el('div',undefined,'fx5-go');
+  for(const[label,icon,key]of [['Caja y cierres','wallet','caja'],['Conciliación y DATAFAST','scale','conciliacion'],['Cuentas bancarias','landmark','cuentas']]){const b=invBtn(label,icon,()=>invoiceGo(key),'secondary');b.type='button';acts.append(b);}
+  go_.append(acts);grid.append(chart,go_);body.append(grid);}
+ paintTab();body.append(el('p','Cargando indicadores…','fx5-muted'));await load(false);}
 // Secciones en desarrollo: explican lo previsto y por qué todavía no está disponible. No simulan ninguna operación.
 const invoicePlans={
  proformas:['Proformas','file-check-2','Fase 3',['Creación desde clientes, órdenes o catálogo, con productos, servicios, descuentos e impuestos','Vigencia de la oferta, PDF corporativo y envío por correo','Aprobación y aceptación del cliente con un mecanismo seguro, con historial de versiones','Conversión controlada a factura (con la emisión del ambiente activo)'],'Una proforma no es un comprobante tributario.'],
@@ -12120,60 +12243,10 @@ function invoiceReportBlock(){const box=el('section',undefined,'fxb-period fxr-r
   catch(error){grid.replaceChildren(el('p',error.message,'empty-module'));}finally{grid.removeAttribute('aria-busy');}})();
  return box;}
 // Indicadores por período (solo lectura): hoy, mes en curso o un rango; nunca genera documentos tributarios.
-function invoicePeriodBlock(panel,settings){const box=el('section',undefined,'fxb-period');box.setAttribute('aria-labelledby','fxb-period-t');
- const head=el('div',undefined,'fxb-period-head'),h=el('h3','Indicadores del período');h.id='fxb-period-t';const chips=el('div',undefined,'inv-filters');chips.setAttribute('role','group');chips.setAttribute('aria-label','Período');
- const today=new Date(),iso=d=>new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10),first=new Date(today.getFullYear(),today.getMonth(),1),prevFirst=new Date(today.getFullYear(),today.getMonth()-1,1),prevLast=new Date(today.getFullYear(),today.getMonth(),0);
- const custom=el('div',undefined,'fxb-dates');custom.hidden=true;const fromI=el('input'),toI=el('input');fromI.type=toI.type='date';fromI.value=iso(first);toI.value=iso(today);fromI.setAttribute('aria-label','Desde');toI.setAttribute('aria-label','Hasta');
- for(const[i,l]of [[fromI,'Desde'],[toI,'Hasta']]){const w=el('label',undefined,'fxb-date');w.append(el('span',l),i);custom.append(w);i.addEventListener('change',()=>load(fromI.value,toI.value));}
- const grid=el('div',undefined,'fxb-kpis');grid.setAttribute('aria-live','polite');
- const yest=new Date(today.getFullYear(),today.getMonth(),today.getDate()-1),monday=new Date(today.getFullYear(),today.getMonth(),today.getDate()-((today.getDay()+6)%7)),jan=new Date(today.getFullYear(),0,1);
- const periods=[['hoy','Hoy',()=>[iso(today),iso(today)]],['ayer','Ayer',()=>[iso(yest),iso(yest)]],['semana','Esta semana',()=>[iso(monday),iso(today)]],['mes','Este mes',()=>[iso(first),iso(today)]],['anterior','Mes anterior',()=>[iso(prevFirst),iso(prevLast)]],['anio','Este año',()=>[iso(jan),iso(today)]],['rango','Personalizado',null]];let current='mes';
- const fin=el('div',undefined,'fx-fin');fin.setAttribute('aria-live','polite');
- const paintChips=()=>chips.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.key===current)));
- for(const[key,label,range]of periods){const b=button(label,()=>{current=key;paintChips();custom.hidden=key!=='rango';if(range)load(...range());else load(fromI.value,toI.value);},'inv-filter');b.dataset.key=key;chips.append(b);}
- head.append(h,chips);box.append(head,custom,grid,fin);
- async function load(from,to){grid.setAttribute('aria-busy','true');try{const d=await api('/api/invoicing/stats?'+new URLSearchParams({from,to}));const r=d.range,c=r.counts;
-   // Lo facturado del período se muestra una sola vez («Ventas brutas» en Finanzas del período).
-   grid.replaceChildren(invoiceKpis([['badge-check','Autorizadas',String(c.autorizado||0),'Autorizadas por el SRI','green',()=>invoiceShowStatus('autorizado',r)],
-    ['clock','Pendientes',String((c.pendiente||0)+(c.enviado||0)),'Por enviar o en espera del SRI','amber',()=>invoiceShowStatus('pendiente',r)],
-    ['circle-x','Rechazadas',String(c.rechazado||0),c.rechazado?'Revisa y corrige los datos':'Ningún rechazo','red',()=>invoiceShowStatus('rechazado',r)],
-    ['file-pen-line','Borradores',String(c.borrador||0),'Sin número asignado','amber',()=>invoiceShowStatus('borrador',r)]]));
-   grid.append(el('p','Ambiente: '+d.environment_label+' · solo lo registrado, sin estimaciones.','fxb-muted fxb-note'));
-   invoiceFinancialBlock(fin,current,from,to);}
-  catch(error){grid.replaceChildren(el('p',error.message,'empty-module'));}finally{grid.removeAttribute('aria-busy');}}
- paintChips();load(iso(first),iso(today));panel.append(box);}
 for(const[k,v]of Object.entries({'arrow-down-left':'<path d="M17 7 7 17"/><path d="M17 17H7V7"/>','arrow-up-right':'<path d="M7 7h10v10"/><path d="M7 17 17 7"/>',
  'file-minus':'<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M9 15h6"/>',
  'landmark':'<path d="M3 22h18"/><path d="M6 18v-7"/><path d="M10 18v-7"/><path d="M14 18v-7"/><path d="M18 18v-7"/><path d="M12 2 20 7H4z"/>',
  'trending-up':'<path d="M22 7 13.5 15.5 8.5 10.5 2 17"/><path d="M16 7h6v6"/>'}))invIcons[k]??=v;
-// ADI Financial Management 5.0 · Fase 2: indicadores financieros del período y acumulados a la fecha (datos reales; lo que el sistema no
-// registra se muestra como «No disponible» con su motivo, nunca como cero).
-async function invoiceFinancialBlock(box,period,from,to){box.setAttribute('aria-busy','true');let d;
- try{d=await api('/api/invoicing/financial?'+new URLSearchParams({period,from,to}));}catch(error){box.replaceChildren(el('p',error.message,'empty-module'));box.removeAttribute('aria-busy');return;}
- const ip=d.in_period,td=d.to_date,na=(reason)=>['No disponible',reason],count=(n,one,many)=>n===1?'1 '+one:n+' '+many;
- const kp=[['trending-up','Ventas brutas',quoteMoney(ip.gross_sales_cents),count(ip.documents,'factura emitida','facturas emitidas'),'blue'],
-  ['scale','Ventas netas',quoteMoney(ip.net_sales_cents),'Brutas menos notas de crédito autorizadas','teal'],
-  ['file-x-2','Notas de crédito autorizadas',...(ip.credit_notes.available?[quoteMoney(ip.credit_notes.cents),'Autorizadas por el SRI']:na(ip.credit_notes.reason)),'amber'],
-  ['coins','Anticipos recibidos',...(ip.advances_received?[quoteMoney(ip.advances_received.cents),count(ip.advances_received.count,'anticipo','anticipos')]:na('Tabla de anticipos sin aplicar en esta base.')),'magenta'],
-  ['arrow-down-left','Ingresos de caja',...(ip.cash_flow?[quoteMoney(ip.cash_flow.income_cents),count(ip.cash_flow.income_count,'movimiento','movimientos')]:na('Caja sin aplicar en esta base.')),'green'],
-  ['arrow-up-right','Egresos de caja',...(ip.cash_flow?[quoteMoney(ip.cash_flow.outgo_cents),count(ip.cash_flow.outgo_count,'movimiento','movimientos')]:na('Caja sin aplicar en esta base.')),'red']];
- const adv=td.advances,acc=[['wallet','Anticipos disponibles',...(adv?[quoteMoney(adv.available.cents),count(adv.available.count,'anticipo sin aplicar','anticipos sin aplicar')]:na('Sin datos de anticipos.')),'magenta'],
-  ['badge-check','Anticipos aplicados',...(adv?[quoteMoney(adv.applied.cents),'Aplicados a una factura emitida']:na('Sin datos de anticipos.')),'green'],
-  ['receipt-text','Cuentas por cobrar',...(td.receivable_cents!==null&&td.receivable_cents!==undefined?[quoteMoney(td.receivable_cents),'Saldo pendiente de las órdenes']:na('Sin datos de órdenes.')),'amber'],
-  ['file-minus','Cuentas por pagar',...na(td.payable.reason),'slate'],
-  ['banknote','Efectivo disponible',...(td.cash_available_cents!==null&&td.cash_available_cents!==undefined?[quoteMoney(td.cash_available_cents),td.open_registers?count(td.open_registers,'caja abierta','cajas abiertas'):'Ninguna caja abierta']:na('Caja sin aplicar en esta base.')),'teal'],
-  ['landmark','Por conciliar',...(td.pending_transfers?[String(td.pending_transfers.count+(td.pending_vouchers?.count||0)),quoteMoney(td.pending_transfers.cents)+' en transferencias'+(td.pending_vouchers?.count?' · '+count(td.pending_vouchers.count,'voucher','vouchers'):'')]:na('Sin datos bancarios.')),'blue']];
- const fiscal=el('div',undefined,'fx-fiscal');fiscal.dataset.level=d.fiscal.level;fiscal.setAttribute('role','status');
- fiscal.append(invIcon('plug-zap'),el('strong','Ambiente tributario: '+d.environment_label),el('span',d.fiscal.configured?('AZUR · '+(d.fiscal.reason||'Sin novedades')):'AZUR no está configurado en el servidor'),el('small',d.fiscal.checked_at?'Última verificación real: '+formatOrderDate(d.fiscal.checked_at):'Sin verificación registrada'));
- const sec=(title,note,rows)=>{const s=el('section',undefined,'fx-fin-sec');s.append(el('h4',title),el('p',note,'fxb-muted'),invoiceKpis(rows));return s;};
- const label=d.period.label+' · '+dashboardDate(d.period.from)+(d.period.to!==d.period.from?' – '+dashboardDate(d.period.to):'');
- const months=el('section',undefined,'fx-fin-sec fx-months');const legend=el('p',undefined,'fx-legend fxb-muted');legend.append(el('i',undefined,'fx-bar-sales'),el('span','Ventas emitidas sin rechazo'),el('i',undefined,'fx-bar-adv'),el('span','Anticipos recibidos'));months.append(el('h4','Comparativa mensual · últimos 6 meses'),legend);
- const max=Math.max(1,...d.monthly.map(m=>Math.max(m.sales_cents,m.advances_cents||0))),tbl=el('div',undefined,'fx-month-bars');tbl.setAttribute('role','list');
- for(const m of d.monthly){const row=el('div',undefined,'fx-month');row.setAttribute('role','listitem');const[y,mo]=m.month.split('-');const name=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'][Number(mo)-1]+' '+y.slice(2);
-  const bars=el('span',undefined,'fx-month-bars-pair'),b1=el('i',undefined,'fx-bar-sales'),b2=el('i',undefined,'fx-bar-adv');b1.style.setProperty('--w',(m.sales_cents/max*100).toFixed(1)+'%');b2.style.setProperty('--w',((m.advances_cents||0)/max*100).toFixed(1)+'%');bars.append(b1,b2);
-  row.append(el('b',name),bars,el('small',quoteMoney(m.sales_cents)+' · anticipos '+quoteMoney(m.advances_cents||0)));row.setAttribute('aria-label',name+': ventas '+quoteMoney(m.sales_cents)+', anticipos '+quoteMoney(m.advances_cents||0));tbl.append(row);}
- months.append(tbl);
- box.replaceChildren(fiscal,sec('Finanzas del período',label,kp),sec('Acumulado a la fecha','No depende del período elegido',acc),months);box.removeAttribute('aria-busy');}
 async function invoiceSettingsForm(panel){panel.replaceChildren(el('p','Cargando…','empty-module'));let data;try{data=await api('/api/invoicing/settings');}catch(error){panel.replaceChildren(el('p',error.message,'empty-module'));return;}
  const s=data.settings,{form,msg,field,fail,clear}=invForm('inv-settings');
  const group=(icon,title)=>{const box=el('fieldset',undefined,'inv-group'),legend=el('legend');legend.append(invIcon(icon),el('span',title));box.append(legend);form.append(box);return box;};

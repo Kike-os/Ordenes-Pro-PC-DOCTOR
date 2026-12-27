@@ -3434,6 +3434,18 @@ class Handler(BaseHTTPRequestHandler):
                     if path=='/api/invoicing/financial':
                         import financial_dashboard
                         return self.reply(200,financial_dashboard.dashboard(c,reception_now(),arg('period'),arg('from'),arg('to')))
+                    found=re.fullmatch(r'/api/invoicing/financial\.(xlsx|pdf)',path)
+                    if found:
+                        # Panel Financiero Premium 5.0: exportación de lo que muestra el panel (solo lectura; no toca facturas ni secuenciales).
+                        import financial_dashboard,inventory_center as center
+                        now=reception_now();d=financial_dashboard.dashboard(c,now,arg('period'),arg('from'),arg('to'))
+                        title,columns,rows,widths=financial_dashboard.export_table(d);name='panel-financiero-%s-%s'%(d['period']['from'],d['period']['to'])
+                        audit(c,user['id'],'financial_panel_'+found[1],len(rows));c.commit()
+                        if found[1]=='xlsx':return self.reply(200,center.xlsx(title,columns,rows),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',filename=name+'.xlsx')
+                        filters='Período: %s · %s a %s · Ambiente: %s · Solo lo registrado, sin estimaciones'%(d['period']['label'],d['period']['from'],d['period']['to'],d['environment_label'])
+                        fmt=lambda v:('$'+'{:,.2f}'.format(v).replace(',','X').replace('.',',').replace('X','.')) if isinstance(v,(int,float)) else v
+                        rows=[[fmt(x) if i==3 else x for i,x in enumerate(r)] for r in rows]
+                        return self.reply(200,center.report_pdf('Panel financiero',filters,columns,rows,widths,'%d indicadores · El período y el acumulado se muestran por separado · Los anticipos no se suman a las ventas'%len(rows),now,area='Centro de Facturación'),'application/pdf',filename=name+'.pdf')
                     if path=='/api/invoicing/stats':
                         # Indicadores por período (solo lectura): hoy, mes en curso y el rango elegido. No genera documentos tributarios.
                         return self.reply(200,invoicing.stats(c,reception_now(),arg('from'),arg('to')))

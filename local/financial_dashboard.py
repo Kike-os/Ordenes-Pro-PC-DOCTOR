@@ -143,3 +143,44 @@ def dashboard(c, now, period='mes', date_from='', date_to=''):
                    'configured': bool(fiscal.get('configured')), 'environment': fiscal.get('environment', '')},
         'generated_at': now.isoformat(timespec='seconds'),
     }
+
+
+def export_table(d):
+    """Filas del Panel Financiero para PDF/Excel (solo lectura): cada indicador con su alcance («Período» o «Acumulado») para no
+    confundir saldos. Lo que el sistema no registra sale como «No disponible» con su motivo, nunca como cero. Los anticipos se listan
+    aparte: no se suman a las ventas (se aplican al facturar)."""
+    money = lambda cents: None if cents is None else round(cents / 100, 2)
+    ip, td = d['in_period'], d['to_date']
+    rows = []
+
+    def add(scope, group, label, cents=None, count=None, note='', missing=None):
+        rows.append([scope, group, label, 'No disponible' if missing else (money(cents) if cents is not None else ''),
+                     '' if count is None else count, missing or note])
+    add('Período', 'Facturación', 'Ventas brutas', ip['gross_sales_cents'], ip['documents'], 'Emitidas sin rechazo')
+    add('Período', 'Facturación', 'Ventas netas', ip['net_sales_cents'], None, 'Brutas menos notas de crédito autorizadas')
+    cn = ip['credit_notes']
+    add('Período', 'Facturación', 'Notas de crédito autorizadas', cn.get('cents'), None, '', None if cn.get('available') else cn.get('reason'))
+    for key, label in (('autorizado', 'Facturas autorizadas'), ('pendiente', 'Facturas pendientes'), ('enviado', 'Facturas en espera del SRI'),
+                       ('rechazado', 'Facturas rechazadas'), ('borrador', 'Borradores')):
+        add('Período', 'Facturación', label, None, (ip.get('invoices') or {}).get(key, 0))
+    ar = ip.get('advances_received')
+    add('Período', 'Anticipos', 'Anticipos recibidos', ar and ar['cents'], ar and ar['count'], 'No se suman a las ventas', None if ar else 'Tabla de anticipos sin aplicar en esta base.')
+    cf = ip.get('cash_flow')
+    add('Período', 'Caja', 'Ingresos de caja', cf and cf['income_cents'], cf and cf['income_count'], '', None if cf else 'Caja sin aplicar en esta base.')
+    add('Período', 'Caja', 'Egresos de caja', cf and cf['outgo_cents'], cf and cf['outgo_count'], '', None if cf else 'Caja sin aplicar en esta base.')
+    adv = td.get('advances')
+    add('Acumulado', 'Anticipos', 'Anticipos disponibles', adv and adv['available']['cents'], adv and adv['available']['count'], 'Sin aplicar', None if adv else 'Sin datos de anticipos.')
+    add('Acumulado', 'Anticipos', 'Anticipos aplicados', adv and adv['applied']['cents'], None, 'Aplicados a una factura emitida', None if adv else 'Sin datos de anticipos.')
+    rc = td.get('receivable_cents')
+    add('Acumulado', 'Cobros', 'Cuentas por cobrar', rc, None, 'Saldo pendiente de las órdenes', None if rc is not None else 'Sin datos de órdenes.')
+    add('Acumulado', 'Cobros', 'Cuentas por pagar', None, None, '', td['payable']['reason'])
+    ca = td.get('cash_available_cents')
+    add('Acumulado', 'Caja', 'Efectivo disponible', ca, td.get('open_registers'), 'Cajas abiertas en la columna Cantidad', None if ca is not None else 'Caja sin aplicar en esta base.')
+    pt, pv = td.get('pending_transfers'), td.get('pending_vouchers')
+    add('Acumulado', 'Caja', 'Transferencias por conciliar', pt and pt['cents'], pt and pt['count'], '', None if pt else 'Sin datos bancarios.')
+    add('Acumulado', 'Caja', 'Vouchers por liquidar', pv and pv['cents'], pv and pv['count'], '', None if pv else 'Sin datos de tarjetas.')
+    for m in d['monthly']:
+        add('Mensual', 'Comparativa', 'Ventas ' + m['month'], m['sales_cents'], None, 'Anticipos del mes: %s' % ('—' if m.get('advances_cents') is None else '%.2f' % (m['advances_cents'] / 100)))
+    columns = ['Alcance', 'Grupo', 'Indicador', 'Importe (USD)', 'Cantidad', 'Nota']
+    title = 'Panel financiero · %s (%s a %s) · Ambiente: %s' % (d['period']['label'], d['period']['from'], d['period']['to'], d['environment_label'])
+    return title, columns, rows, [14, 14, 30, 14, 10, 40]
