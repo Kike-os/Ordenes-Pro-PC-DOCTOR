@@ -3368,7 +3368,7 @@ class Handler(BaseHTTPRequestHandler):
                     if path=='/api/inventory/stock.xlsx':return self.reply(200,center.stock_xlsx(c),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',filename='existencias-'+now.date().isoformat()+'.xlsx')
                     if path=='/api/inventory/labels.pdf':
                         units_arg=[u for u in (q.get('units',[''])[0] or '').split(',') if u.isdigit()][:500]
-                        return self.reply(200,center.labels_pdf(c,json.dumps(units_arg) if units_arg else None,arg('item'),arg('copies') or '1',arg('size') or '60x40'),'application/pdf',filename='etiquetas.pdf')
+                        return self.reply(200,center.labels_pdf(c,json.dumps(units_arg) if units_arg else None,arg('item'),arg('copies') or '1',arg('size') or '60x40',arg('width') or '',arg('height') or ''),'application/pdf',filename='etiquetas.pdf')
                     if path=='/api/inventory/import/template.csv':return self.reply(200,center.import_template().encode('utf-8'),'text/csv; charset=utf-8',filename='plantilla-inventario.csv')
                     if path=='/api/inventory/export.json':
                         audit(c,user['id'],'inventory_export');c.commit()

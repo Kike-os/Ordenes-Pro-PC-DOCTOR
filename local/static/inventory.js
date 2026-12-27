@@ -85,8 +85,9 @@ function centerProductForm(p,done){const dialog=invDialog(p?'Editar ficha':'Nuev
   form.append(msg,invDialogActions(dialog,save));dialog.append(form);form.elements.category_id.focus();
  form.addEventListener('submit',async event=>{event.preventDefault();clear();save.disabled=true;const body=Object.fromEntries(new FormData(form));body.action='save';if(p)body.id=String(p.id);
   try{const savedP=await api('/api/inventory/products',body);const pic=invPhoto?.files()[0];if(pic&&savedP.catalog_id){try{invPhoto.progress(.3);await scUpload('/api/catalog/'+savedP.catalog_id+'/image',{data:pic.data},x=>invPhoto.progress(.3+x*.7));}catch(error){toast('La ficha se guardó, pero la fotografía no: '+error.message,'warning');}}toast(p?'Ficha actualizada.':'Ficha creada. Regístrale sus unidades.','success');dialog.close();done&&done();}catch(error){fail(error);save.disabled=false;}});}
-function centerLabels({units=[],item='',copies=1}){const size=(()=>{try{return localStorage.getItem('ic-label-size')||'60x40';}catch{return '60x40';}})();
- const link=el('a');link.href='/api/inventory/labels.pdf?'+new URLSearchParams(units.length?{units:units.join(','),size}:{item:String(item),copies:String(copies),size});link.target='_blank';link.rel='noopener';document.body.append(link);link.click();link.remove();}
+function centerLabelSize(){try{return {size:localStorage.getItem('ic-label-size')||'60x40',width:localStorage.getItem('ic-label-w')||'',height:localStorage.getItem('ic-label-h')||''};}catch{return {size:'60x40',width:'',height:''};}}
+function centerLabels({units=[],item='',copies=1}){const pref=centerLabelSize(),size=pref.size,extra=size==='custom'?{width:pref.width,height:pref.height}:{};
+ const link=el('a');link.href='/api/inventory/labels.pdf?'+new URLSearchParams(units.length?{units:units.join(','),size,...extra}:{item:String(item),copies:String(copies),size,...extra});link.target='_blank';link.rel='noopener';document.body.append(link);link.click();link.remove();}
 async function centerUnitDialog(id){const dialog=invDialog('Unidad',true),body=el('div',undefined,'inv-body');body.append(el('p','Cargando…','empty-module'));dialog.append(body);
  let u;try{u=await api('/api/inventory/units/'+id);}catch(error){body.replaceChildren(el('p',error.message,'empty-module'));return;}
  dialog.querySelector('h2').textContent=u.internal_code+' · '+u.product;body.replaceChildren();const facts=el('dl',undefined,'inv-facts');
@@ -252,7 +253,15 @@ async function centerConfig(panel){const tax=await centerTaxonomy(true);panel.re
  const pre=el('section',undefined,'inv-card');pre.append(centerCardHead('Prefijos de códigos internos','tags','Únicos y nunca reutilizables'));
  pre.append(centerTable(['Prefijo','Categoría','Último número','Próximo código'],tax.prefixes.map(p=>centerRow([['Prefijo',el('code',p.prefix)],['Categoría',p.category],['Último número',String(p.last_number)],['Próximo código','PCD-'+p.prefix+'-'+String(p.last_number+1).padStart(6,'0')]]))));panel.append(pre);
  const labels=el('section',undefined,'inv-card ic-card');labels.append(centerCardHead('Etiquetas','printer','Logo original, producto, código de barras y serie'));const{form,field}=invForm('bank-form');
- const size=field('label_size','Tamaño de la etiqueta',{options:[['50x30','50 × 30 mm'],['60x40','60 × 40 mm'],['80x50','80 × 50 mm']]});try{size.value=localStorage.getItem('ic-label-size')||'60x40';}catch{}size.addEventListener('change',()=>{try{localStorage.setItem('ic-label-size',size.value);}catch{}toast('Tamaño de etiqueta guardado en este equipo.','success');});
+ // Catálogo único de tamaños (window.LABEL_SIZES): los mismos que la etiqueta del equipo, con ancho y alto configurables.
+ const size=field('label_size','Tamaño de la etiqueta',{options:labelSizeOptions()});const C=LABEL_SIZES.custom;
+ const wide=field('label_width','Ancho (mm)',{type:'number',mode:'decimal',hint:C.width[0]+'–'+C.width[1]+' mm'}),high=field('label_height','Alto (mm)',{type:'number',mode:'decimal',hint:C.height[0]+'–'+C.height[1]+' mm'});
+ wide.min=String(C.width[0]);wide.max=String(C.width[1]);high.min=String(C.height[0]);high.max=String(C.height[1]);
+ const pref=centerLabelSize();size.value=[...size.options].some(o=>o.value===pref.size)?pref.size:'60x40';wide.value=pref.width||'60';high.value=pref.height||'40';
+ const showCustom=()=>{wide.closest('label').hidden=high.closest('label').hidden=size.value!=='custom';};showCustom();
+ const save=()=>{showCustom();if(size.value==='custom'){const w=Number(wide.value),h=Number(high.value);if(!(w>=C.width[0]&&w<=C.width[1]&&h>=C.height[0]&&h<=C.height[1])){toast('El tamaño personalizado admite ancho '+C.width.join('–')+' mm y alto '+C.height.join('–')+' mm.','error');return;}}
+  try{localStorage.setItem('ic-label-size',size.value);localStorage.setItem('ic-label-w',wide.value);localStorage.setItem('ic-label-h',high.value);}catch{}toast('Tamaño de etiqueta guardado en este equipo.','success');};
+ for(const n of [size,wide,high])n.addEventListener('change',save);
  labels.append(form);panel.append(labels);
  const scan=el('section',undefined,'inv-card ic-card');scan.append(centerCardHead('Lector de códigos de barras','scan-barcode','USB como teclado'));scan.append(el('p','Conecta el lector USB: funciona como un teclado. En «Inventario inicial» o «Registrar mercadería», deja el cursor en el campo de la serie y escanea: el lector escribe la serie y envía Enter, y la unidad se agrega a la lista después de comprobar que no esté duplicada. También puedes escanear en el buscador superior para encontrar una unidad.','inv-form-note'));panel.append(scan);
  const move=el('section',undefined,'inv-card ic-card');move.append(centerCardHead('Traslado futuro a producción','upload','Pendiente de autorización'));

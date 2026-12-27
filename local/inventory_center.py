@@ -28,7 +28,8 @@ ENTRY_REASONS = {'inicial': 'Inventario inicial', 'compra': 'Compra o ingreso de
 EXIT_REASONS = {k: inventory.OUT_REASONS[k] for k in inventory.MANUAL_OUT}
 SOON_DAYS = 30
 MAX_UNITS = 300
-LABEL_SIZES = {'50x30': (50, 30), '60x40': (60, 40), '80x50': (80, 50)}
+import label_sizes
+LABEL_SIZES = label_sizes.SIZES  # catálogo único de tamaños (órdenes e inventario)
 
 
 def _text(data, key, size):
@@ -1733,12 +1734,15 @@ def warranties(c, today, state='', q=''):
 
 # ---- Etiquetas -----------------------------------------------------------------------------------------------------------
 
-def labels_pdf(c, unit_ids=None, item_id=None, copies=1, size='60x40'):
+def labels_pdf(c, unit_ids=None, item_id=None, copies=1, size='60x40', width='', height=''):
     """Etiquetas con el logo original, nombre del producto, código interno en Code 128 y, si existe, la serie original.
     Productos a granel: el código de barras lleva el SKU o el código del catálogo."""
     from code128 import widths as bar_widths
     from document_canvas import Canvas, BLUE, GRAY
-    width_mm, height_mm = LABEL_SIZES.get(size, LABEL_SIZES['60x40'])
+    try:
+        width_mm, height_mm = label_sizes.resolve(size, width, height, '60x40')
+    except ValueError as error:
+        raise InventoryError(str(error), 400)
     scale = 72 / 25.4
     w, h = width_mm * scale, height_mm * scale
     entries = []
