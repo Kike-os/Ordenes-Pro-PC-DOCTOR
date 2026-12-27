@@ -4,6 +4,15 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.30.38 — 2026-12-27 11:20 (UTC-05:00)
+
+Seguimiento de Órdenes 8.0 · Enterprise Compact
+
+### Mejoras realizadas
+
+- Seguimiento de Órdenes 8.0: cuatro indicadores que filtran (activas, listas, entregadas hoy y entregadas con saldo), barra en una línea con búsqueda por código de equipo y tabla de siete columnas con el estado técnico en cinco etapas reales, separado del presupuesto y el pago.
+- Panel lateral Presupuestos Premium 7.0 desde el seguimiento: detalle de servicios y repuestos, total, abonos y saldo con su avance, registrar abono, historiales de pagos y aprobaciones, WhatsApp con plantilla, enlace y PDF. Reutiliza los flujos y permisos existentes.
+
 ## v1.30.37 — 2026-12-27 09:19 (UTC-05:00)
 
 Panel Financiero Premium 5.0 · Enterprise Compact

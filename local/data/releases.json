@@ -8,6 +8,25 @@
   },
   "releases": [
     {
+      "version": "1.30.38",
+      "date": "2026-12-27T11:20:07-05:00",
+      "type": "patch",
+      "status": "publicada",
+      "summary": "Seguimiento de Órdenes 8.0 · Enterprise Compact",
+      "changes": {
+        "features": [],
+        "improvements": [
+          "Seguimiento de Órdenes 8.0: cuatro indicadores que filtran (activas, listas, entregadas hoy y entregadas con saldo), barra en una línea con búsqueda por código de equipo y tabla de siete columnas con el estado técnico en cinco etapas reales, separado del presupuesto y el pago.",
+          "Panel lateral Presupuestos Premium 7.0 desde el seguimiento: detalle de servicios y repuestos, total, abonos y saldo con su avance, registrar abono, historiales de pagos y aprobaciones, WhatsApp con plantilla, enlace y PDF. Reutiliza los flujos y permisos existentes."
+        ],
+        "fixes": [],
+        "security": [],
+        "performance": []
+      },
+      "published_by": "Kike-os",
+      "authorized_by": "Kike-os"
+    },
+    {
       "version": "1.30.37",
       "date": "2026-12-27T09:19:38-05:00",
       "type": "patch",
