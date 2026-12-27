@@ -1609,6 +1609,9 @@ class Handler(BaseHTTPRequestHandler):
                     if stability.due(c,now):stability.run(c,now)
                     return self.reply(200,stability.status(c,now))
                 except versioning.RegistryError:return self.reply(503,{'error':'No se pudo leer la versión instalada.'})
+            if path == '/api/public/ping':
+                # Corporate Footer 4.0: comprobación liviana del estado de conexión. Sin sesión, sin escrituras ni consultas externas.
+                return self.reply(200,{'ok':True,'server_time':reception_now().isoformat(timespec='seconds')})
             if path == '/api/public/version':
                 # Estado real de la versión, sin sesión: la instalada (la del código desplegado) frente al registro publicado. Solo expone notas ya públicas.
                 # La comprobación se guarda 20 minutos para no consultar el registro en cada visita; «refresh=1» la repite (con límite).

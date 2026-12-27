@@ -34,7 +34,7 @@ Pie de página corporativo único para el acceso (inicio de sesión, recuperaci�
 
 ## Conexión real
 
-El interior consulta `/api/public/version` cada 60 s mientras la pestaña está visible, con un límite de 8 s por consulta. También reacciona a los eventos `online` y `offline`. Estados posibles: Comprobando, Conectado, Servidor sin respuesta y Sin conexión a internet. No hay estados simulados.
+El interior consulta `/api/public/ping` (respuesta liviana: no escribe en la base ni consulta el registro remoto) cada 60 s mientras la pestaña está visible, con un límite de 8 s por consulta. También reacciona a los eventos `online` y `offline`. Estados posibles: Comprobando, Conectado, Servidor sin respuesta y Sin conexión a internet. No hay estados simulados.
 
 ## Privacidad
 

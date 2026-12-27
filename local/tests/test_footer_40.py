@@ -57,6 +57,12 @@ class ServerTests(Base):
         self.assertEqual(self.request('/api/public/legal?doc=otro')['status'], 404)
         self.assertEqual(self.request('/api/public/legal')['status'], 404)
 
+    def test_light_connection_check(self):
+        # Comprobación liviana del pie: pública, sin datos ni escrituras; el cliente lee el cuerpo para no dejar la petición abierta.
+        got = self.request('/api/public/ping');self.assertEqual(got['status'], 200);self.assertEqual(set(got['body']), {'ok', 'server_time'})
+        js = (STATIC / 'corporate-footer.js').read_text(encoding='utf-8')
+        self.assertIn("fetch('/api/public/ping?n='", js);self.assertIn('await r.text()', js);self.assertNotIn('/api/public/version', js)
+
     def test_single_component_and_no_fixed_year(self):
         js = (STATIC / 'corporate-footer.js').read_text(encoding='utf-8')
         self.assertIn("timeZone:TZ", js);self.assertIn("const TZ='America/Guayaquil'", js)
@@ -157,7 +163,8 @@ class Capture(Base):
             ctx = br.new_context(viewport={'width': 1366, 'height': 768}, reduced_motion='reduce')
             name, value = cookie.split('=', 1);ctx.add_cookies([{'name': name, 'value': value, 'url': base}])
             p = ctx.new_page();errors = []
-            p.on('pageerror', lambda e: errors.append(str(e)));p.on('console', lambda m: errors.append('console: ' + m.text) if m.type == 'error' else None)
+            p.on('pageerror', lambda e: errors.append(str(e)));# ERR_INTERNET_DISCONNECTED lo provoca la propia prueba al simular el corte de red.
+            p.on('console', lambda m: errors.append('console: ' + m.text) if m.type == 'error' and 'ERR_INTERNET_DISCONNECTED' not in m.text else None)
             p.goto(base + '/#home')
             f = p.locator('footer.corp-footer[data-variant=internal]')
             expect(f.locator('.cf-conn')).to_have_attribute('data-state', 'online', timeout=20000)

@@ -4,7 +4,7 @@
 //   las 00:00 de Ecuador continental (UTC−5, sin horario de verano), aunque la aplicación siga abierta. Se revalida al recuperar el foco,
 //   al volver a la pestaña o de la suspensión, y los temporizadores se limpian al desmontar. Lógica centralizada en window.PCDYear.
 // - Los documentos se abren en una ventana compacta con el contenido real de /api/public/legal (no se redacta texto legal nuevo).
-// - La conexión es real (consulta ligera a /api/public/version y eventos online/offline); la versión es la instalada.
+// - La conexión es real (consulta ligera a /api/public/ping, sin escrituras y eventos online/offline); la versión es la instalada.
 (function(){
 'use strict';
 const TZ='America/Guayaquil';
@@ -86,7 +86,7 @@ function mount(root){if(!root||root.dataset.mounted)return;root.dataset.mounted=
   const conn=node('span',null,'cf-conn');conn.setAttribute('role','status');conn.dataset.state='checking';const dot=node('i',null,'cf-dot'),txt=node('span','Comprobando conexión…');conn.append(dot,txt);left.append(conn);
   const paint=(st,t)=>{conn.dataset.state=st;txt.textContent=t;conn.title=t+' · comprobado a las '+new Intl.DateTimeFormat('es-EC',{timeZone:TZ,hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(new Date());};
   let busy=false;const ping=async()=>{if(busy)return;if(navigator.onLine===false){paint('offline','Sin conexión a internet');return;}busy=true;const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),8000);
-   try{const r=await fetch('/api/public/version?n='+Date.now(),{cache:'no-store',credentials:'same-origin',signal:ctl.signal});paint(r.ok?'online':'down',r.ok?'Conectado':'Servidor no disponible');}catch{paint(navigator.onLine===false?'offline':'down',navigator.onLine===false?'Sin conexión a internet':'Servidor no disponible');}finally{clearTimeout(to);busy=false;}};
+   try{const r=await fetch('/api/public/ping?n='+Date.now(),{cache:'no-store',credentials:'same-origin',signal:ctl.signal});await r.text();/* consumir el cuerpo: si no, la petición queda abierta */paint(r.ok?'online':'down',r.ok?'Conectado':'Servidor no disponible');}catch{paint(navigator.onLine===false?'offline':'down',navigator.onLine===false?'Sin conexión a internet':'Servidor no disponible');}finally{clearTimeout(to);busy=false;}};
   const onOff=()=>paint('offline','Sin conexión a internet'),onOn=()=>ping(),onVis=()=>{if(document.visibilityState==='visible')ping();};
   addEventListener('offline',onOff);addEventListener('online',onOn);document.addEventListener('visibilitychange',onVis);timers.push(setInterval(()=>{if(document.visibilityState==='visible')ping();},60000));ping();
   if(root.dataset.env){const env=node('span',root.dataset.env,'cf-env');left.append(env);}
