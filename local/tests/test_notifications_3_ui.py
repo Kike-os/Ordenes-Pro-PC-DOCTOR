@@ -1,6 +1,7 @@
 """ADI Notification Intelligence 3.0 en el navegador: el panel ocupa su columna y nada queda debajo. Chromium, base temporal y datos ficticios."""
 from http.server import ThreadingHTTPServer
 import os
+import time
 import re
 from threading import Thread
 import unittest
@@ -307,9 +308,19 @@ class NotificationPanelTests(unittest.TestCase):
         self.assertAlmostEqual(s['y'], head['y'] + head['height'], delta=1)
         page.locator('#notify-toggle').click()
         expect(panel).to_be_visible()
-        server = self.request('/api/notifications', cookie=self.cookie)['body']
-        expect(panel.locator('.ani-pills')).to_contain_text('%d sin leer' % server['unread'])
-        expect(panel.locator('.ani-pills')).to_contain_text('%d en total' % server['total'])
+        # El panel se sincroniza con el servidor en su ciclo de consulta (30 s); con el equipo cargado el servidor puede
+        # tener avisos nuevos que el panel aún no consultó. Se espera la sincronización real, sin rebajar la comprobación.
+        pills = panel.locator('.ani-pills')
+        deadline = time.monotonic() + 45
+        while True:
+            server = self.request('/api/notifications', cookie=self.cookie)['body']
+            text = pills.inner_text()
+            if ('%d sin leer' % server['unread']) in text and ('%d en total' % server['total']) in text:
+                break
+            self.assertLess(time.monotonic(), deadline, 'el panel no se sincronizó con el servidor: %r frente a %r' % (text, server['unread']))
+            page.wait_for_timeout(1000)
+        expect(pills).to_contain_text('%d sin leer' % server['unread'])
+        expect(pills).to_contain_text('%d en total' % server['total'])
         expect(page.locator('#notify-badge')).to_have_text(str(server['unread']) if server['unread'] < 100 else '99+')
         # El contenido sigue utilizable y el panel no atrapa el foco ni se cierra al trabajar.
         page.evaluate("location.hash='orders'")
