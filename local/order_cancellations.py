@@ -301,16 +301,33 @@ def stats(c, date_from='', date_to=''):
     if re.fullmatch(r'\d{4}-\d{2}-\d{2}', date_to or ''):
         where.append('substr(c.requested_at,1,10)<=?'); args.append(date_to)
     rows = c.execute('SELECT c.* FROM order_cancellations c WHERE ' + ' AND '.join(where), args).fetchall()
-    states, reasons, recovered, refunds = {k: 0 for k in STATES if k != 'anulada'}, {}, 0, 0
+    states, reasons, recovered, refunds, detail = {k: 0 for k in STATES if k != 'anulada'}, {}, 0, 0, []
     for r in rows:
-        states[state_of(c, r, r['order_id'])] += 1
+        state = state_of(c, r, r['order_id'])
+        states[state] += 1
         reasons[r['reason_code']] = reasons.get(r['reason_code'], 0) + 1
+        got = back = 0
         for p in c.execute("SELECT kind,amount_cents FROM order_payments WHERE order_id=? AND voided_at IS NULL", (r['order_id'],)):
             if p['kind'] == 'devolucion':
-                refunds += p['amount_cents']
+                back += p['amount_cents']
             else:
-                recovered += p['amount_cents']
-    return {'installed': True, 'total': len(rows), 'states': states, 'state_labels': STATES,
+                got += p['amount_cents']
+        recovered += got
+        refunds += back
+        detail.append((r, state, got, back))
+    # Centro de Control Técnico 6.0: detalle por orden (más recientes primero, máximo 200) para «Ver detalle» y el acceso a cada orden.
+    detail.sort(key=lambda x: str(x[0]['requested_at']), reverse=True)
+    info = {}
+    ids = [x[0]['order_id'] for x in detail[:200]]
+    if ids:
+        marks = ','.join('?' * len(ids))
+        for o in c.execute('SELECT o.id,o.code,cl.name client FROM orders o JOIN devices d ON d.id=o.device_id JOIN clients cl ON cl.id=d.client_id WHERE o.id IN (' + marks + ')', ids):
+            info[o['id']] = o
+    out_rows = [{'order_id': r['order_id'], 'code': (info.get(r['order_id']) or {'code': ''})['code'] or 'OP-%05d' % r['order_id'],
+                 'client': (info.get(r['order_id']) or {'client': ''})['client'], 'state': st, 'state_label': STATES.get(st, st),
+                 'reason': REASONS.get(r['reason_code'], r['reason_code']), 'requested_at': r['requested_at'], 'recovered_cents': got, 'refunds_cents': back}
+                for r, st, got, back in detail[:200]]
+    return {'installed': True, 'rows': out_rows, 'total': len(rows), 'states': states, 'state_labels': STATES,
             'reasons': sorted(({'code': k, 'label': REASONS.get(k, k), 'count': v} for k, v in reasons.items()), key=lambda x: -x['count']),
             'recovered_cents': recovered, 'refunds_cents': refunds, 'pending_pickup': states.get('pendiente_retiro', 0) + states.get('pendiente_liquidacion', 0)}
 

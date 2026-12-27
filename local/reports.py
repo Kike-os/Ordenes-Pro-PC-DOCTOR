@@ -170,7 +170,7 @@ def build(c, filters, today):
                  'method': 'Órdenes entregadas en el rango: las que se entregaron en 7 días o menos desde su recepción, sobre todas las entregadas del rango.'},
         'progress': {'value': final_stage, 'total': len(active), 'percent': round(final_stage * 100 / len(active)) if active else None,
                      'method': 'Órdenes activas ahora: las que están en pruebas, listas o esperando entrega, sobre todas las activas.'},
-        'capacity': {'value': None, 'total': None, 'percent': None, 'method': 'El taller no tiene una capacidad definida: no se calcula un porcentaje.'}}
+        'capacity': capacity_indicator(c, len(active))}
 
     # Distribución por estado de las órdenes recibidas en el rango (sin aplicar el filtro de estado, para poder compararlos).
     base = [order for order in every if matches(order, skip=('status',)) and in_range(order['received'])]
@@ -276,3 +276,50 @@ def rows(c, filters, today, group, value):
                                            'status_code': order['status'], 'device': ' '.join(part for part in (DEVICE_TYPES.get(order['type'], order['type'] or ''), order['brand'] or '', order['model'] or '') if part),
                                            'type': order['type'], 'responsible': people.get(order['assigned_to'], 'Sin asignar') if order['assigned_to'] else 'Sin asignar',
                                            'received': order['received'].isoformat() if order['received'] else '', 'delivered': order['delivered'].isoformat() if order['delivered'] else ''} for order in chosen[:MAX_ROWS]]}
+
+
+# Centro de Control Técnico Premium 6.0 · capacidad operativa configurable (solo administración). Se guarda en system_state;
+# sin valor configurado no se calcula ningún porcentaje.
+CAPACITY_KEY = 'workshop_capacity'
+MAX_CAPACITY = 10000
+
+
+def capacity(c):
+    row = c.execute('SELECT value FROM system_state WHERE key=?', (CAPACITY_KEY,)).fetchone()
+    try:
+        value = int(row[0]) if row else 0
+    except (TypeError, ValueError):
+        value = 0
+    return value if 0 < value <= MAX_CAPACITY else None
+
+
+def capacity_indicator(c, active):
+    cap = capacity(c)
+    if not cap:
+        return {'value': None, 'total': None, 'percent': None, 'configured': False,
+                'method': 'El taller no tiene una capacidad definida: no se calcula un porcentaje. Administración puede configurarla.'}
+    return {'value': active, 'total': cap, 'percent': round(active * 100 / cap), 'configured': True,
+            'method': 'Órdenes activas ahora sobre la capacidad máxima configurada del taller (%d equipos).' % cap}
+
+
+def set_capacity(c, value):
+    """Guarda la capacidad máxima (1 a 10000 equipos) o la elimina con 0/vacío. Devuelve el valor guardado o None."""
+    if value in (None, '', 0, '0'):
+        c.execute('DELETE FROM system_state WHERE key=?', (CAPACITY_KEY,))
+        return None
+    try:
+        number = int(str(value).strip())
+    except (TypeError, ValueError):
+        raise ReportError('La capacidad debe ser un número entero de equipos.')
+    if not 1 <= number <= MAX_CAPACITY:
+        raise ReportError('La capacidad debe estar entre 1 y %d equipos.' % MAX_CAPACITY)
+    c.execute('INSERT INTO system_state(key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value', (CAPACITY_KEY, str(number)))
+    return number
+
+
+def buckets(first, last, period):
+    out, start = [], _bucket(first, period)
+    while start <= last and len(out) < MAX_BUCKETS:
+        out.append(start)
+        start = _next(start, period)
+    return out

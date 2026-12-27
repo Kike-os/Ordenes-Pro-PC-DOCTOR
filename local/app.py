@@ -3638,6 +3638,13 @@ class Handler(BaseHTTPRequestHandler):
                 try:finance_filters=reports.parse_filters(parse_qs(urlsplit(self.path).query),reception_now().date())
                 except reports.ReportError as error:return self.reply(400,{'error':str(error)})
                 return self.reply(200,equipment.receivables(c,finance_filters['from'],finance_filters['to']))
+            if path == '/api/reports/finance-series':
+                # Centro de Control Técnico Premium 6.0: ingresos confirmados, gastos operativos y resultado de caja por periodo (solo administración).
+                import mission_control
+                if user['role']!='administrador':return self.reply(403,{'error':'Solo administración consulta el resumen financiero.'})
+                try:series_filters=reports.parse_filters(parse_qs(urlsplit(self.path).query),reception_now().date())
+                except reports.ReportError as error:return self.reply(400,{'error':str(error)})
+                return self.reply(200,mission_control.finance_series(c,reception_now(),series_filters['from'],series_filters['to'],series_filters['period']))
             if path == '/api/reports':
                 counts = [dict(r) for r in c.execute("SELECT s.code,s.label,COUNT(o.id) total FROM statuses s LEFT JOIN orders o ON o.status=s.code GROUP BY s.code ORDER BY CASE s.code WHEN 'pendiente' THEN 1 WHEN 'diagnostico' THEN 2 WHEN 'reparacion' THEN 3 WHEN 'presupuesto' THEN 4 WHEN 'esperando_cliente' THEN 5 WHEN 'esperando_repuesto' THEN 6 WHEN 'revision_recurrente' THEN 7 WHEN 'pruebas' THEN 8 WHEN 'espera_entrega' THEN 9 WHEN 'listo' THEN 10 ELSE 11 END")]
                 # Centro de Control Técnico: indicadores calculados con las órdenes reales; «group» devuelve las órdenes de un segmento.
@@ -7699,6 +7706,13 @@ class Handler(BaseHTTPRequestHandler):
                     status,payload=send_receipt_mail(c,int(receipt_route[1]),user,mode)
                     if status==200:payload['receipt_mail']=receipt_mail_status(c,int(receipt_route[1]))
                     return self.reply(status,payload)
+                if path=='/api/reports/capacity':
+                    # Centro de Control Técnico Premium 6.0: capacidad máxima del taller (solo administración; 0 o vacío la elimina).
+                    if user['role']!='administrador':return self.reply(403,{'error':'Acceso no permitido.'})
+                    try:saved=reports.set_capacity(c,data.get('capacity'))
+                    except reports.ReportError as error:return self.reply(400,{'error':str(error)})
+                    audit(c,user['id'],'workshop_capacity',saved);c.commit()
+                    return self.reply(200,{'capacity':saved})
                 read_route=re.fullmatch(r'/api/tracking/([0-9]+)/read',path)
                 if read_route:
                     # Historial Inteligente 6.0: al cargar el panel se marca leído hasta el último movimiento mostrado (por usuario y orden).
