@@ -4,6 +4,15 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.30.37 — 2026-12-27 09:19 (UTC-05:00)
+
+Panel Financiero Premium 5.0 · Enterprise Compact
+
+### Mejoras realizadas
+
+- Panel Financiero Premium 5.0: diseño compacto con pestañas Resumen, Facturación, Anticipos y Caja; filtros de período, actualización automática, indicadores pulsables marcados como Período o Acumulado y gráficos con detalle al pasar el cursor.
+- Panel financiero: alertas de rechazados, pendientes de autorización y AZUR, accesos a Nueva factura, comprobantes y cobros, y exportación a PDF y Excel con registro de auditoría. Los anticipos no se suman a las ventas y los cálculos no cambian.
+
 ## v1.30.36 — 2026-12-26 20:23 (UTC-05:00)
 
 ADI Live Support Premium 6.0 y campana más rápida
