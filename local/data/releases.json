@@ -8,6 +8,25 @@
   },
   "releases": [
     {
+      "version": "1.30.40",
+      "date": "2026-12-27T17:32:12-05:00",
+      "type": "patch",
+      "status": "publicada",
+      "summary": "Corporate Footer Premium 4.0",
+      "changes": {
+        "features": [],
+        "improvements": [
+          "Corporate Footer Premium 4.0: pie corporativo único en el acceso y en todas las ventanas internas, con el logo y la identidad de PC-DOCTOR S.A. Año automático por la zona de Ecuador (cambia solo el 1 de enero), versión instalada y estado real de conexión.",
+          "Privacidad, Aviso legal, Términos y condiciones, Garantías, Protección de datos y Contáctanos abren los documentos oficiales existentes en ventanas compactas. Integración con ADI Privacy Guard y preferencias de privacidad del navegador con confirmación."
+        ],
+        "fixes": [],
+        "security": [],
+        "performance": []
+      },
+      "published_by": "Kike-os",
+      "authorized_by": "Kike-os"
+    },
+    {
       "version": "1.30.39",
       "date": "2026-12-27T13:18:30-05:00",
       "type": "patch",

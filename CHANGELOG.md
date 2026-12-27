@@ -4,6 +4,15 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.30.40 — 2026-12-27 17:32 (UTC-05:00)
+
+Corporate Footer Premium 4.0
+
+### Mejoras realizadas
+
+- Corporate Footer Premium 4.0: pie corporativo único en el acceso y en todas las ventanas internas, con el logo y la identidad de PC-DOCTOR S.A. Año automático por la zona de Ecuador (cambia solo el 1 de enero), versión instalada y estado real de conexión.
+- Privacidad, Aviso legal, Términos y condiciones, Garantías, Protección de datos y Contáctanos abren los documentos oficiales existentes en ventanas compactas. Integración con ADI Privacy Guard y preferencias de privacidad del navegador con confirmación.
+
 ## v1.30.39 — 2026-12-27 13:18 (UTC-05:00)
 
 Historial Inteligente Premium 6.0
