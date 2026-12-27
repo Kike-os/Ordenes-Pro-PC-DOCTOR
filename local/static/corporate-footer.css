@@ -1,0 +1,91 @@
+/* Corporate Footer Premium 4.0 · PC-DOCTOR S.A. (docs/PIE-DE-PAGINA-4.0.md). Estilos únicos del componente: prefijo .corp-footer / .cf-.
+   Alto exterior 50 px (interior 34 px), Inter 12,5 px, iconos Lucide de 15 px, borde superior de 1 px y transiciones de 180 ms.
+   Tema oscuro por defecto; :root[data-theme=light] activa el claro. Va en el flujo del documento (nunca fijo): no tapa contenido. */
+.corp-footer{--cf-bg:#060d19e6;--cf-line:#1b2b44;--cf-ink:#9fb1ca;--cf-strong:#dbe7f7;--cf-hover:#ffffff;--cf-hover-bg:#13233c;--cf-focus:#60a5fa;--cf-muted:#6f84a3;
+ --cf-modal-bg:#0b1626;--cf-modal-line:#263c5e;--cf-ok:#4ade80;--cf-warn:#fbbf24;--cf-bad:#fb7185;
+ position:relative;z-index:1;box-sizing:border-box;width:100%;min-height:50px;margin-top:auto;padding:8px max(16px,env(safe-area-inset-right)) 8px max(16px,env(safe-area-inset-left));
+ border-top:1px solid var(--cf-line);background:var(--cf-bg);color:var(--cf-ink);font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif;font-size:12.5px;line-height:1.2;
+ backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+:root[data-theme=light] .corp-footer{--cf-bg:#f8fafcf0;--cf-line:#dbe3ee;--cf-ink:#475569;--cf-strong:#0f172a;--cf-hover:#0b3b78;--cf-hover-bg:#e8eef7;--cf-focus:#1d4ed8;--cf-muted:#64748b;--cf-modal-bg:#ffffff;--cf-modal-line:#d6dfeb;--cf-ok:#15803d;--cf-warn:#b45309;--cf-bad:#be123c}
+.corp-footer *{box-sizing:border-box}
+.corp-footer .cf-inner{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:2px 16px;min-height:34px;max-width:2400px;margin:0 auto;padding-right:72px}
+.corp-footer .cf-side{display:flex;flex-wrap:wrap;align-items:center;gap:2px 4px;min-width:0}
+.corp-footer .cf-link{display:inline-flex;align-items:center;gap:6px;height:30px;margin:0;padding:0 8px;border:0;border-radius:7px;background:transparent;color:var(--cf-ink);font:inherit;font-size:12.5px;font-weight:500;line-height:1;white-space:nowrap;text-decoration:none;cursor:pointer;
+ transition:color 180ms ease,background-color 180ms ease;box-shadow:none;transform:none;min-height:0}
+/* El acceso hereda «nav span{font-size:19px}» de la hoja base: el pie fija su propia escala. */
+.corp-footer nav span,.corp-footer span{font-size:inherit;font-weight:inherit;line-height:inherit;letter-spacing:inherit}
+/* «nav a» de la hoja base da width:100% al enlace de versión. */
+.corp-footer .cf-side>.cf-link,.corp-footer .cf-side>a.cf-link{width:auto;flex:none;margin:0}
+.corp-footer .cf-link:hover{color:var(--cf-hover);background:var(--cf-hover-bg);text-decoration:none;transform:none}
+.corp-footer .cf-link:focus-visible{outline:2px solid var(--cf-focus);outline-offset:1px}
+.corp-footer .cf-icon{flex:none;width:15px;height:15px}
+.corp-footer .cf-lang-wrap{position:relative}
+.corp-footer .cf-lang{color:var(--cf-strong)}
+.corp-footer .cf-lang-menu{position:absolute;left:0;bottom:calc(100% + 6px);z-index:40;display:grid;min-width:210px;padding:4px;border:1px solid var(--cf-modal-line);border-radius:10px;background:var(--cf-modal-bg);box-shadow:0 14px 32px #0007}
+.corp-footer .cf-lang-opt{display:flex;align-items:center;justify-content:space-between;gap:10px;height:32px;margin:0;padding:0 10px;border:0;border-radius:7px;background:transparent;color:var(--cf-strong);font:inherit;font-size:12.5px;text-align:left;cursor:pointer;transition:background-color 180ms ease}
+.corp-footer .cf-lang-opt:hover,.corp-footer .cf-lang-opt:focus-visible{background:var(--cf-hover-bg);outline:none}
+.corp-footer .cf-lang-opt .cf-icon{color:var(--cf-ok)}
+.corp-footer .cf-conn{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 8px;color:var(--cf-ink);white-space:nowrap}
+.corp-footer .cf-dot{flex:none;width:8px;height:8px;border-radius:50%;background:#64748b}
+.corp-footer .cf-conn[data-state=online] .cf-dot{background:var(--cf-ok);box-shadow:0 0 0 3px color-mix(in srgb,var(--cf-ok) 22%,transparent)}
+.corp-footer .cf-conn[data-state=down] .cf-dot{background:var(--cf-warn)}.corp-footer .cf-conn[data-state=down]{color:var(--cf-warn)}
+.corp-footer .cf-conn[data-state=offline] .cf-dot{background:var(--cf-bad)}.corp-footer .cf-conn[data-state=offline]{color:var(--cf-bad)}
+.corp-footer .cf-env{padding:3px 8px;border:1px solid var(--cf-line);border-radius:999px;color:var(--cf-muted);font-size:11.5px;white-space:nowrap}
+.corp-footer .cf-version{font-variant-numeric:tabular-nums}
+.corp-footer .cf-copy{display:inline-flex;align-items:center;height:30px;padding:0 8px;color:var(--cf-strong);white-space:nowrap;font-variant-numeric:tabular-nums}
+/* Ventana compacta de documentos. */
+dialog.cf-modal{box-sizing:border-box;width:min(640px,calc(100vw - 24px));max-width:calc(100vw - 24px);max-height:min(78dvh,720px);margin:auto;padding:0;border:1px solid #263c5e;border-radius:14px;background:#0b1626;color:#dbe7f7;
+ font-family:Inter,system-ui,sans-serif;font-size:13px;line-height:1.55;box-shadow:0 24px 64px #000a;display:flex;flex-direction:column;overflow:hidden}
+dialog.cf-modal:not([open]){display:none}
+dialog.cf-modal::backdrop{background:#020617b3;backdrop-filter:blur(2px)}
+:root[data-theme=light] dialog.cf-modal{background:#fff;color:#0f172a;border-color:#d6dfeb}
+dialog.cf-modal .cf-modal-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px 8px 18px;border-bottom:1px solid #1b2b44}
+dialog.cf-modal h2{margin:0;font-size:15px;line-height:1.3;color:inherit}
+dialog.cf-modal .cf-modal-close{display:grid;place-items:center;flex:none;width:32px;height:32px;min-height:0;margin:0;padding:0;border:0;border-radius:8px;background:transparent;color:inherit;cursor:pointer;transition:background-color 180ms ease}
+dialog.cf-modal .cf-modal-close:hover{background:#13233c;transform:none}
+dialog.cf-modal .cf-modal-close:focus-visible{outline:2px solid #60a5fa}
+dialog.cf-modal .cf-icon{width:15px;height:15px;flex:none}
+dialog.cf-modal .cf-modal-meta{margin:0;padding:6px 18px 0;color:#8fa2bd;font-size:11.5px}
+dialog.cf-modal .cf-modal-body{flex:1 1 auto;min-height:0;overflow:auto;padding:10px 18px 14px;overscroll-behavior:contain}
+dialog.cf-modal .cf-modal-body:focus-visible{outline:2px solid #60a5fa;outline-offset:-2px}
+dialog.cf-modal .cf-sec{margin:0 0 10px}
+dialog.cf-modal .cf-sec h3,dialog.cf-modal .cf-h3{margin:10px 0 4px;font-size:13px;font-weight:700;color:inherit}
+dialog.cf-modal p{margin:0 0 6px;overflow-wrap:anywhere}
+dialog.cf-modal .cf-notice{padding:8px 10px;border:1px solid #2a4266;border-radius:9px;background:#0f1f38;color:#c9d8ee;font-size:12.5px}
+dialog.cf-modal .cf-notice.is-error{border-color:#7a3140;color:#fecdd3}
+:root[data-theme=light] dialog.cf-modal .cf-notice{background:#f1f5f9;color:#334155;border-color:#d6dfeb}
+dialog.cf-modal .cf-muted{color:#8fa2bd;font-size:12px}
+dialog.cf-modal .cf-lead{color:inherit;font-weight:500}
+dialog.cf-modal .cf-list{display:grid;gap:8px;margin:6px 0 10px;padding:0;list-style:none}
+dialog.cf-modal .cf-list li{display:grid;gap:2px;padding:8px 10px;border:1px solid #1e3150;border-radius:9px}
+dialog.cf-modal .cf-list span{color:#9fb1ca;font-size:12px}
+dialog.cf-modal .cf-channels{display:grid;gap:6px;margin:8px 0;padding:0;list-style:none}
+dialog.cf-modal .cf-channels a{display:grid;grid-template-columns:18px minmax(0,1fr) auto;align-items:center;gap:10px;padding:9px 12px;border:1px solid #1e3150;border-radius:10px;color:inherit;text-decoration:none;transition:border-color 180ms ease,background-color 180ms ease}
+dialog.cf-modal .cf-channels a:hover{border-color:#3b6aa8;background:#0f1f38;text-decoration:none}
+dialog.cf-modal .cf-channels strong{font-weight:600;overflow-wrap:anywhere;text-align:right}
+dialog.cf-modal .cf-ch-label{color:#9fb1ca}
+dialog.cf-modal .cf-ident{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 14px;margin:6px 0 4px}
+dialog.cf-modal .cf-ident dt{color:#8fa2bd}dialog.cf-modal .cf-ident dd{margin:0;overflow-wrap:anywhere}
+dialog.cf-modal .cf-docs{display:grid;gap:6px;margin:4px 0 0;padding:0;list-style:none}
+dialog.cf-modal .cf-doc{display:grid;grid-template-columns:18px minmax(0,1fr) auto;align-items:center;gap:10px;width:100%;min-height:0;margin:0;padding:9px 12px;border:1px solid #1e3150;border-radius:10px;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;transition:border-color 180ms ease,background-color 180ms ease}
+dialog.cf-modal .cf-doc:hover{border-color:#3b6aa8;background:#0f1f38;transform:none}
+dialog.cf-modal .cf-doc small{color:#8fa2bd;white-space:nowrap}
+dialog.cf-modal .cf-links,dialog.cf-modal .cf-modal-foot{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+dialog.cf-modal .cf-modal-foot{margin:0;padding:10px 18px 14px;border-top:1px solid #1b2b44}
+dialog.cf-modal .cf-modal-link{display:inline-flex;align-items:center;gap:7px;height:32px;min-height:0;margin:0;padding:0 12px;border:1px solid #29426a;border-radius:9px;background:#0d1b30;color:#c9d8ee;font:inherit;font-size:12.5px;font-weight:600;text-decoration:none;cursor:pointer;transition:background-color 180ms ease,border-color 180ms ease,color 180ms ease}
+dialog.cf-modal .cf-modal-link:hover{background:#13284a;border-color:#3b6aa8;color:#fff;text-decoration:none;transform:none}
+dialog.cf-modal .cf-modal-link:focus-visible,dialog.cf-modal .cf-doc:focus-visible,dialog.cf-modal .cf-channels a:focus-visible{outline:2px solid #60a5fa;outline-offset:1px}
+dialog.cf-modal .cf-modal-link.is-danger{border-color:#7a3140;color:#fecdd3}
+dialog.cf-modal .cf-modal-link:disabled{opacity:.55;cursor:default}
+:root[data-theme=light] dialog.cf-modal .cf-modal-link{background:#f8fafc;color:#0b3b78;border-color:#cbd5e1}
+/* Adaptación: en pantallas estrechas los grupos se apilan; el botón de ADI (abajo a la derecha) nunca tapa los enlaces. */
+@media(max-width:1100px){.corp-footer .cf-inner{justify-content:center}.corp-footer .cf-side{justify-content:center}}
+@media(max-width:1500px){.corp-footer .cf-inner{column-gap:10px}.corp-footer .cf-side{column-gap:0}.corp-footer .cf-link{padding:0 5px;gap:4px;font-size:12px}.corp-footer .cf-link .cf-icon{width:14px;height:14px}.corp-footer .cf-conn,.corp-footer .cf-copy{padding:0 6px;font-size:12px}.corp-footer .cf-env{font-size:11px;padding:2px 7px}}
+@media(max-width:720px){.corp-footer{font-size:12px}.corp-footer .cf-inner{padding-right:0;gap:0}.corp-footer .cf-link{height:28px;padding:0 6px;font-size:12px}.corp-footer .cf-conn,.corp-footer .cf-copy{height:28px}}
+@media(max-width:860px){body[data-page=dashboard] .corp-footer{padding-bottom:calc(72px + env(safe-area-inset-bottom))}}
+@media(max-width:720px){body:not([data-page=dashboard]) .corp-footer{padding-bottom:calc(76px + env(safe-area-inset-bottom))}}
+@media(prefers-reduced-motion:reduce){.corp-footer .cf-link,.corp-footer .cf-lang-opt,dialog.cf-modal *{transition:none!important}}
+@media print{.corp-footer{display:none!important}}
+/* Acceso: el pie queda al fondo de la pantalla con Flexbox, debajo de la tarjeta, sin superponerse. */
+body:is([data-page=login],[data-page=register],[data-page=forgot],[data-page=reset]){display:flex;flex-direction:column;min-height:100svh}
+body:is([data-page=login],[data-page=register],[data-page=forgot],[data-page=reset])>.access-shell{flex:1 0 auto;min-height:0}
