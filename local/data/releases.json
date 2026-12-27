@@ -8,6 +8,25 @@
   },
   "releases": [
     {
+      "version": "1.30.39",
+      "date": "2026-12-27T13:18:30-05:00",
+      "type": "patch",
+      "status": "publicada",
+      "summary": "Historial Inteligente Premium 6.0",
+      "changes": {
+        "features": [],
+        "improvements": [
+          "Historial Inteligente Premium 6.0: el botón Historial muestra un contador rosado solo con los movimientos sin leer de cada usuario; al abrir el historial se marcan como leídos y la lectura se guarda en el servidor, en todos los dispositivos. Las acciones propias no generan aviso y las órdenes entregadas no muestran pendientes; al reabrirlas solo cuentan los movimientos nuevos.",
+          "Panel lateral del historial: línea de tiempo agrupada por fecha, búsqueda interna, filtros por categoría, técnico responsable, movimientos manuales o automáticos, indicador Todo leído e impresión o PDF según permisos. Requiere aplicar la migración 154 desde Sistema → Migraciones."
+        ],
+        "fixes": [],
+        "security": [],
+        "performance": []
+      },
+      "published_by": "Kike-os",
+      "authorized_by": "Kike-os"
+    },
+    {
       "version": "1.30.38",
       "date": "2026-12-27T11:20:07-05:00",
       "type": "patch",

@@ -4,6 +4,15 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.30.39 — 2026-12-27 13:18 (UTC-05:00)
+
+Historial Inteligente Premium 6.0
+
+### Mejoras realizadas
+
+- Historial Inteligente Premium 6.0: el botón Historial muestra un contador rosado solo con los movimientos sin leer de cada usuario; al abrir el historial se marcan como leídos y la lectura se guarda en el servidor, en todos los dispositivos. Las acciones propias no generan aviso y las órdenes entregadas no muestran pendientes; al reabrirlas solo cuentan los movimientos nuevos.
+- Panel lateral del historial: línea de tiempo agrupada por fecha, búsqueda interna, filtros por categoría, técnico responsable, movimientos manuales o automáticos, indicador Todo leído e impresión o PDF según permisos. Requiere aplicar la migración 154 desde Sistema → Migraciones.
+
 ## v1.30.38 — 2026-12-27 11:20 (UTC-05:00)
 
 Seguimiento de Órdenes 8.0 · Enterprise Compact
