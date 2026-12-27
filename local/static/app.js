@@ -6258,7 +6258,7 @@ function payNow(){return new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Guay
 const bankLogoFiles=[['pichincha','pichincha'],['guayaquil','guayaquil'],['pacífico','pacifico'],['pacifico','pacifico'],['produbanco','produbanco']];
 function bankLogo(name){const text=String(name||''),file=bankLogoFiles.find(([k])=>text.toLowerCase().includes(k))?.[1],box=el('span',undefined,'bank-logo'),initials=()=>text.split(/\s+/).filter(w=>!/^(banco|del?|la|el|s\.?a\.?)$/i.test(w)).map(w=>w[0]).join('').slice(0,2).toUpperCase()||'B';
  box.setAttribute('aria-hidden','true');if(file){const img=el('img');img.src='/static/bancos/'+file+'.png';img.alt='';img.decoding='async';img.onerror=()=>{img.remove();box.textContent=initials();box.dataset.initials='true';};box.append(img);}else{box.textContent=initials();box.dataset.initials='true';}return box;}
-function paymentDialog(order,{canPayUnit,canPayOrder,multiple,whole,unitName}){const dialog=invDialog('Registrar pago · '+order.code,true),{form,msg,field,fail,clear}=invForm('bank-form inv-sheet-form pay-form pay-pro');dialog.append(form);cashGuard(form);
+function paymentDialog(order,{canPayUnit,canPayOrder,multiple,whole,unitName,done}){const dialog=invDialog('Registrar pago · '+order.code,true),{form,msg,field,fail,clear}=invForm('bank-form inv-sheet-form pay-form pay-pro');dialog.append(form);cashGuard(form);
  const m=order.money,accounts=order.bank_accounts||[],methods=order.pay_methods||order.payment_methods;let key=financeKey();
  // Encabezado: logotipo original de PC-DOCTOR, orden, cliente y saldo pendiente (se actualiza con «Aplicar a»).
  const head=el('div',undefined,'pay-head'),logo=el('img'),who=el('div',undefined,'pay-who'),due=el('div',undefined,'pay-due');logo.src='/static/logo-original.png';logo.alt='PC-DOCTOR S.A.';logo.className='pay-logo';who.append(el('strong','Orden '+order.code),el('span',order.client||''));head.append(logo,who,due);form.append(head,invRequiredNote());
@@ -6335,7 +6335,7 @@ function paymentDialog(order,{canPayUnit,canPayOrder,multiple,whole,unitName}){c
    body.method=method.value;body.bank_account_id=account.value;body.reference=reference.value.trim();label=methods[method.value]+(account.value?' · '+account.selectedOptions[0].textContent+' ('+bank.value+')':'');}
   const file=!proofWrap.hidden&&proof.files[0];if(file&&!['image/jpeg','image/png','application/pdf'].includes(file.type)){fail({message:'El comprobante debe ser JPG, PNG o PDF.',fields:{proof:'Formato no admitido.'}});return;}
   const before=limit();const sur=surOf().extra;if(!await askConfirm('¿Registrar este pago?','Orden '+order.code+' · '+(order.client||'')+'\nMonto: '+equipmentMoney(value)+' · '+label+(sur?'\nRecargo por tarjeta de crédito: '+equipmentMoney(sur)+' (cobrar '+equipmentMoney(surOf().credit+sur)+' con la tarjeta)':'')+(file?'\nComprobante: '+file.name:'')+'\nSaldo anterior: '+equipmentMoney(before)+' · Nuevo saldo: '+equipmentMoney(before-value),'Registrar pago'))return;
-  save.disabled=true;try{if(file){body.proof_upload_id=await cjUpload(file);body.proof_name=file.name;}const result=await api('/api/orders/'+order.id+'/payments',body);dialog.close();toast(result.duplicate?'Este pago ya estaba registrado.':'Pago registrado.','success');await refreshOrderFinance(order.id);}catch(error){save.disabled=false;fail(error);}});}
+  save.disabled=true;try{if(file){body.proof_upload_id=await cjUpload(file);body.proof_name=file.name;}const result=await api('/api/orders/'+order.id+'/payments',body);dialog.close();toast(result.duplicate?'Este pago ya estaba registrado.':'Pago registrado.','success');await refreshOrderFinance(order.id);done?.();}catch(error){save.disabled=false;fail(error);}});}
 // Voucher de Tarjeta Premium 5.0 (DATAFAST u otro procesador): solo los últimos cuatro dígitos; nunca CVV, PIN, banda ni número completo.
 // El encabezado muestra los datos reales del cobro; la modalidad solo se propone si el sistema la conoce (débito o plan aprobado en la proforma).
 function vc5Icons(){if(invIcons['vc5-upload'])return;Object.assign(invIcons,{'vc5-shield':'<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/>','vc5-upload':'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/>','vc5-zoom':'<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/><path d="M11 8v6"/><path d="M8 11h6"/>',
@@ -8660,22 +8660,103 @@ function trackingMenu(anchor,items){if(trackingMenuOpen){const same=trackingMenu
  for(const[label,glyph,run,disabled]of items){const option=button('',()=>{close(false);run();});option.setAttribute('role','menuitem');option.disabled=!!disabled;option.append(systemIcon(glyph),el('span',label));box.append(option);}
  document.body.append(box);const spot=anchor.getBoundingClientRect(),size=box.getBoundingClientRect();box.style.left=Math.max(8,Math.min(innerWidth-size.width-8,spot.right-size.width))+'px';box.style.top=(spot.bottom+size.height+10>innerHeight?Math.max(8,spot.top-size.height-6):spot.bottom+6)+'px';
  anchor.setAttribute('aria-expanded','true');trackingMenuOpen={anchor,close};addEventListener('pointerdown',outside,true);addEventListener('keydown',keys,true);addEventListener('scroll',away,true);addEventListener('resize',away);box.querySelector('button:not(:disabled)')?.focus();}
+// ---- Seguimiento de Órdenes 8.0 · Enterprise Compact ------------------------------------------------------------------------------
+// Barra técnica de cinco segmentos: solo el estado real y la evidencia del historial (nunca un porcentaje inventado). Cada segmento
+// lleva el color de su etapa y el vigente, el de la situación actual (esperar un repuesto es naranja; una incidencia, rojo).
+const TRK8_WORD={done:'completada',current:'etapa actual',pending:'pendiente',unrecorded:'sin registro en el historial'};
+function trk8Steps(row){const st=row.steps||{segments:[],tone:'recepcion',position:1,total:5,delivered:false},bars=el('div',undefined,'trk8-steps');bars.dataset.tone=st.tone;bars.dataset.status=row.status_code;
+ for(const seg of st.segments){const i=el('i');i.dataset.step=seg.key;i.dataset.state=seg.state;bars.append(i);}
+ const now=st.segments.find(seg=>seg.state==='current'),text=(st.delivered?'Entregado · las cinco etapas completas':'Etapa '+st.position+' de '+st.total+(now?' · '+now.label:'')+(st.tone==='repuesto'?' (esperando repuesto)':st.tone==='incidencia'?' (incidencia)':''))+'. '+st.segments.map(seg=>seg.label+': '+TRK8_WORD[seg.state]).join(' · ');
+ bars.title=text;bars.setAttribute('role','img');bars.setAttribute('aria-label',text);return bars;}
+// Presupuesto y pago: estado del presupuesto vigente y del saldo real del equipo (la misma fuente que el detalle de la orden).
+const TRK8_QUOTE={borrador:['Borrador sin enviar','draft'],enviado:['Pendiente de aprobación','wait'],modificacion:['Revisión solicitada','wait'],aprobado:['Presupuesto aprobado','ok'],parcial:['Aprobado parcialmente','ok'],rechazado:['Presupuesto rechazado','bad']};
+function trk8MoneyLines(row){const q=row.quote,f=row.finance||{},money=equipmentMoney;
+ const top=q?(TRK8_QUOTE[q.status]||[q.label||'Presupuesto','draft']):['Crear presupuesto','create'];
+ const pay=f.state==='pagado'?['Pagado','ok']:f.state==='parcial'?['Abono '+money(f.paid_cents)+' · saldo '+money(f.balance_cents),'warn']:f.state==='pendiente'?['Saldo pendiente '+money(f.balance_cents),'bad']:f.state==='credito'?['Saldo a favor '+money(f.credit_cents),'ok']:['Sin cargos registrados','none'];
+ return {top,pay};}
+function trk8Money(row,open){const box=button('',open,'trk8-money'),{top,pay}=trk8MoneyLines(row),q=row.quote;box.dataset.quote=q?q.status:'none';box.dataset.pay=(row.finance||{}).state||'sin_cargos';
+ const first=el('span',undefined,'trk8-quote');first.dataset.tone=top[1];first.append(systemIcon(top[1]==='create'?'M5 12h14 M12 5v14':top[1]==='ok'?'M20 6 9 17l-5-5':top[1]==='bad'?'M18 6 6 18 M6 6l12 12':top[1]==='wait'?'M12 6v6l4 2 M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z':'M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z M14 2v4a2 2 0 0 0 2 2h4'),el('span',top[0]));
+ const second=el('span',pay[0],'trk8-pay');second.dataset.tone=pay[1];box.append(first,second);
+ if(q&&q.stale){box.dataset.stale='1';first.lastChild.textContent=top[0]+' · actualizar estado';}
+ box.title=(q?q.code+' · '+top[0]:'Este equipo aún no tiene presupuesto')+'. '+pay[0]+(q&&q.stale?'. La orden sigue en «'+row.status+'»: actualiza su estado desde la orden si corresponde.':'')+'. Pulsa para abrir el panel de presupuesto y pago.';
+ box.setAttribute('aria-label','Presupuesto y pago de '+row.code+': '+top[0]+'. '+pay[0]+'. Abre el panel lateral.');box.setAttribute('aria-haspopup','dialog');return box;}
+// Panel lateral Presupuestos Premium 7.0: detalle, totales, saldo y su avance, abono, historiales de pagos y aprobaciones, WhatsApp con
+// plantilla, enlace y PDF. Solo lee: cada acción reutiliza el flujo existente (con sus permisos, confirmaciones y registros en el servidor).
+const QP7_ICON={doc:'M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z M14 2v4a2 2 0 0 0 2 2h4 M10 9H8 M16 13H8 M16 17H8',pay:'M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1 M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4',
+ wa:'M7.9 20A9 9 0 1 0 4 16.1L2 22z',link:'M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71 M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71',eye:'M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0 M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
+ down:'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4 M7 10l5 5 5-5 M12 15V3',edit:'M12 20h9 M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z',plus:'M5 12h14 M12 5v14',x:'M18 6 6 18 M6 6l12 12',hist:'M3 12a9 9 0 1 0 3-6.7L3 8 M3 3v5h5 M12 7v5l3 2',check:'M20 6 9 17l-5-5'};
+async function quoteDrawer(row,done){document.querySelector('dialog.qp7-drawer')?.remove();
+ const d=el('dialog',undefined,'qp7-drawer'),head=el('header',undefined,'qp7-head'),body=el('div',undefined,'qp7-body'),foot=el('footer',undefined,'qp7-foot');d.setAttribute('aria-labelledby','qp7-title');
+ const tile=el('span',undefined,'qp7-tile'),titles=el('div',undefined,'qp7-titles'),h=el('h2','Presupuesto y pago');h.id='qp7-title';tile.append(systemIcon(QP7_ICON.doc));
+ titles.append(h,el('p',(row.group?row.group.main_code+' · Equipo '+row.group.unit_no+'/'+row.group.units:row.code)+' · '+row.client,'qp7-sub'));
+ const close=button('',()=>d.close(),'qp7-close');close.append(systemIcon(QP7_ICON.x));close.setAttribute('aria-label','Cerrar el panel de presupuesto y pago');close.title='Cerrar (Esc)';
+ head.append(tile,titles,close);d.append(head,body,foot);document.body.append(d);d.showModal();
+ let changed=false;d.addEventListener('close',()=>{d.remove();if(changed)done?.();});d.addEventListener('click',event=>{if(event.target===d)d.close();});
+ const money=equipmentMoney,section=(title,glyph)=>{const s=el('section',undefined,'qp7-section'),t=el('h3');t.append(systemIcon(glyph),el('span',title));s.append(t);body.append(s);return s;};
+ const act=(label,glyph,run,kind='secondary',title='')=>{const b=button('',run,kind+' qp7-btn');b.append(systemIcon(glyph),el('span',label));if(title)b.title=title;return b;};
+ const link=(label,glyph,href,download)=>{const a=el('a',undefined,'secondary qp7-btn');a.href=href;a.target='_blank';a.rel='noopener';if(download)a.setAttribute('download','');a.append(systemIcon(glyph),el('span',label));return a;};
+ async function load(){body.replaceChildren(el('p','Cargando presupuesto y pagos…','qp7-note'));foot.replaceChildren();let order,quote=null;
+  try{({order}=await api('/api/orders/'+row.id));const unit=(order.group?.units||[]).find(u=>u.id===order.id),brief=unit?.quote||null;if(brief)quote=(await api('/api/quotes/'+brief.id)).quote;}
+  catch(error){body.replaceChildren(el('p',error.message,'qp7-note'));return;}
+  if(!d.isConnected)return;body.replaceChildren();paint(order,quote);}
+ function paint(order,quote){
+  // 1. Estado del presupuesto vigente
+  const top=section('Presupuesto','M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z M14 2v4a2 2 0 0 0 2 2h4');
+  if(quote){const line=el('div',undefined,'qp7-status');line.append(quoteBadge(quote.status,quote.status_label),el('strong',quote.code,'qp7-code'));top.append(line);
+   const facts=el('dl',undefined,'qp7-facts'),fact=(k,v)=>{if(!v)return;const x=el('div');x.append(el('dt',k),el('dd',v));facts.append(x);};
+   fact('Enviado',quote.sent_at?formatOrderDate(quote.sent_at):'Aún no enviado');fact('Decisión',quote.decided_at?formatOrderDate(quote.decided_at):'');fact('Válido hasta',quote.valid_until||'');top.append(facts);
+   // 2. Detalle de servicios y repuestos
+   const items=quote.items||[],groups=[['Servicios',i=>i.category==='servicio'],['Repuestos',i=>i.category==='repuesto'],['Productos y licencias',i=>!['servicio','repuesto'].includes(i.category)]];
+   const det=section('Detalle','M8 6h13 M8 12h13 M8 18h13 M3 6h.01 M3 12h.01 M3 18h.01');
+   if(!items.length)det.append(el('p','El presupuesto todavía no tiene partidas.','qp7-note'));
+   for(const[name,test]of groups){const list=items.filter(test);if(!list.length)continue;const box=el('div',undefined,'qp7-group'),ul=el('ul',undefined,'qp7-items');box.append(el('h4',name+' ('+list.length+')'));
+    for(const item of list){const li=el('li');li.dataset.status=item.status;const txt=el('div');txt.append(el('span',item.description,'qp7-desc'),el('small',item.quantity+' × '+money(item.unit_cents)+' · '+item.status_label));li.append(txt,el('b',money(item.net_cents)));ul.append(li);}
+    box.append(ul);det.append(box);}
+   const t=quote.totals||{},sum=el('dl',undefined,'qp7-totals'),row2=(k,v,cls)=>{const x=el('div',undefined,cls||'');x.append(el('dt',k),el('dd',money(v)));sum.append(x);};
+   row2('Subtotal',(t.base_taxed||0)+(t.base_zero||0));row2('IVA',t.tax||0);row2('Total cotizado',t.quoted||0,'is-total');if(t.approved)row2('Aprobado',t.approved,'is-ok');if(t.rejected)row2('Rechazado',t.rejected,'is-bad');det.append(sum);}
+  else top.append(el('p','Este equipo aún no tiene presupuesto. Puedes crearlo con sus partidas y enviarlo al cliente.','qp7-note'),act('Crear presupuesto',QP7_ICON.plus,()=>{changed=true;d.close();openQuoteEditor(order);},'primary'));
+  // 3. Total, anticipos, abonos y saldo, con la barra de avance de pago (la misma del detalle de la orden)
+  const m=order.money||{},group=order.group||{},multiple=!!group.multiple,whole=group.totals||m,delivered=order.status==='entregado',unitName=multiple?(order.unit_code||'').split('-').pop():'';
+  const fin=section('Total, abonos y saldo',QP7_ICON.pay);fin.append(payStatusStrip(order));
+  const unit=(group.units||[]).find(u=>u.id===order.id),pf=unit?.proformas;
+  if(pf&&pf.paid_cents)fin.append(el('p','Anticipos de proformas vinculadas: '+money(pf.paid_cents)+' ('+pf.codes.join(', ')+'). Se cobran aparte y no se suman al saldo del equipo.','qp7-note'));
+  if(m.credit_cents)fin.append(el('p','Saldo a favor del cliente: '+money(m.credit_cents)+'.','qp7-note'));
+  const canPayUnit=m.balance_cents>0&&!delivered,canPayOrder=multiple&&whole.balance_cents>0;
+  if(canPayUnit||canPayOrder)fin.append(act('Registrar abono',QP7_ICON.plus,()=>paymentDialog(order,{canPayUnit,canPayOrder,multiple,whole,unitName,done:()=>{changed=true;load();}}),'primary','Registra un pago o abono con su confirmación; el saldo se recalcula en el servidor.'));
+  // 4. Historial de pagos
+  const pays=[...(order.payments||[])].sort((a,b)=>a.created_at<b.created_at?1:-1),ph=section('Historial de pagos ('+pays.length+')',QP7_ICON.hist);
+  if(!pays.length)ph.append(el('p','Todavía no hay pagos registrados para este equipo.','qp7-note'));
+  else{const ul=el('ul',undefined,'qp7-log');for(const p of pays){const li=el('li');li.dataset.kind=p.kind;if(p.voided_at)li.dataset.void='1';const txt=el('div');txt.append(el('strong',(p.kind==='devolucion'?'Devolución':p.kind==='asignacion'?'Pago general asignado':'Pago')+' · '+(p.method_label||'')),el('small',formatOrderDate(p.created_at)+' · '+p.receipt+(p.actor?' · '+p.actor:'')+(p.voided_at?' · Anulado':'')));li.append(txt,el('b',(p.kind==='devolucion'?'−':'')+money(p.amount_cents)));ul.append(li);}ph.append(ul);}
+  // 5. Historial de aprobaciones (envíos, decisiones y cambios del presupuesto)
+  if(quote){const ev=quote.events||[],ah=section('Historial de aprobaciones ('+ev.length+')',QP7_ICON.check);
+   if(!ev.length)ah.append(el('p','Sin movimientos registrados en el presupuesto.','qp7-note'));
+   else{const ul=el('ul',undefined,'qp7-log');for(const e of ev){const li=el('li'),txt=el('div');txt.append(el('strong',e.event.charAt(0).toUpperCase()+e.event.slice(1)),el('small',formatOrderDate(e.created_at)+(e.actor?' · '+e.actor:'')));if(e.detail)txt.append(el('span',e.detail,'qp7-detail'));li.append(txt);ul.append(li);}ah.append(ul);}}
+  // Acciones: WhatsApp con la plantilla aprobada (se revisa y confirma antes de enviar), enlace del cliente, PDF y presupuesto completo.
+  const waOk=!!quote&&admin()&&['enviado','modificacion'].includes(quote.status);
+  const wa=act('WhatsApp',QP7_ICON.wa,()=>{d.close();orderMessageComposer(order.id,null,'','presupuesto','whatsapp');},'secondary qp7-wa',waOk?'Abre el mensaje con la plantilla «Presupuesto pendiente» para revisarlo; no se envía nada sin tu confirmación.':!quote?'Primero crea el presupuesto.':!admin()?'Solo administración envía mensajes al cliente.':'El recordatorio por WhatsApp está disponible mientras el presupuesto espera la decisión del cliente.');wa.disabled=!waOk;
+  const copy=act('Copiar enlace',QP7_ICON.link,async()=>{try{let url=order.tracking?.active?order.tracking.url:'';
+    if(!url){if(!await askConfirm('¿Crear el enlace de seguimiento?','La orden '+order.code+' todavía no tiene un enlace activo. Se creará uno (queda registrado) para que el cliente vea el avance y el presupuesto.','Crear enlace'))return;const r=await api('/api/orders/'+order.id+'/tracking',{action:'create'});order.tracking=r.tracking;url=r.tracking.url;}
+    await copyPlain(url,'Enlace de seguimiento copiado.');}catch(error){toast(error.message||'No se pudo copiar el enlace.','error');}},'secondary','Copia el enlace seguro de seguimiento, donde el cliente ve el avance y el presupuesto.');
+  foot.append(wa,copy);
+  if(quote){foot.append(link('Ver PDF',QP7_ICON.eye,'/api/quotes/'+quote.id+'/pdf'),link('Descargar PDF',QP7_ICON.down,'/api/quotes/'+quote.id+'/pdf',true),act(quote.editable?'Editar presupuesto':'Abrir presupuesto',QP7_ICON.edit,()=>{changed=true;d.close();openQuoteEditor(order,quote.id);},'primary','Abre el presupuesto completo: partidas, envío, decisión del cliente y versiones.'));}
+ }
+ load();}
 let trackingWake=null;
 function renderTracking(){
  const root=$('operations-activity'),status=$('tracking-status');if(!root)return;
  const savedPhase=(()=>{try{return sessionStorage.getItem('tracking-phase')||'';}catch{return '';}})();
  const view=trackingView={phase:['activas','entregadas','todas'].includes(savedPhase)?savedPhase:'activas',balance:false,q:'',status:'',technician:'',from:'',to:'',known:new Map(),first:true,data:null,token:0,total:0,start:0,cache:new Map(),busy:false,hover:false,focus:false,touch:false,stale:false,moved:Date.now()};
- root.replaceChildren();root.className='tracking-board';
- const tools=el('form',undefined,'tracking-tools'),advanced=el('div',undefined,'tracking-advanced'),chips=el('div',undefined,'tracking-chips'),wrap=el('div',undefined,'tracking-table-wrap tracking-carousel'),table=el('table',undefined,'tracking-table'),body=el('tbody'),foot=el('div',undefined,'tracking-foot');
+ root.replaceChildren();root.className='tracking-board trk8';
+ const tools=el('form',undefined,'tracking-tools'),advanced=el('div',undefined,'tracking-advanced'),chips=el('div',undefined,'tracking-chips'),wrap=el('div',undefined,'tracking-table-wrap tracking-carousel'),table=el('table',undefined,'tracking-table trk8-table'),body=el('tbody'),foot=el('div',undefined,'tracking-foot');
  tools.setAttribute('role','search');tools.noValidate=true;advanced.id='tracking-advanced';advanced.hidden=true;table.setAttribute('aria-label','Seguimiento de órdenes');
- const head=el('thead'),headRow=el('tr'),titles=['Orden','Cliente','Estado','Último movimiento','Técnico','Acciones'];let sortButton=null;for(const title of titles){const th=el('th',title);th.scope='col';
+ const head=el('thead'),headRow=el('tr'),titles=['Orden y equipo','Cliente','Estado técnico','Presupuesto y pago','Último movimiento','Técnico','Acciones'];let sortButton=null;for(const title of titles){const th=el('th',title);th.scope='col';
   // «Último movimiento» ordena el listado: más reciente primero (por omisión) o más antiguo primero. El orden lo aplica el servidor.
   if(title==='Último movimiento'){th.textContent='';sortButton=button('',()=>{view.sort=({prioridad:'reciente',reciente:'antiguo',antiguo:'prioridad'})[view.sort]||'prioridad';paintSort();load();},'tracking-sort');sortButton.append(el('span',title),systemIcon('M12 5v14 M6 13l6 6 6-6'));th.append(sortButton);th.dataset.sort='true';}
   headRow.append(th);}
  // Por omisión, prioridad: urgentes, en espera de aprobación o respuesta, en proceso y listas para entregar (como el Centro de Seguimiento).
  const paintSort=()=>{const mode=view.sort;sortButton.dataset.direction=mode==='antiguo'?'asc':mode==='reciente'?'desc':'priority';const th=sortButton.closest('th');if(mode==='prioridad')th.removeAttribute('aria-sort');else th.setAttribute('aria-sort',mode==='antiguo'?'ascending':'descending');
   sortButton.title=({prioridad:'Ordenado por prioridad: urgentes, en espera de aprobación, en proceso y listas para entregar. Pulsa para ordenar por el movimiento más reciente.',reciente:'Ordenado del movimiento más reciente al más antiguo. Pulsa para invertir.',antiguo:'Ordenado del movimiento más antiguo al más reciente. Pulsa para volver al orden por prioridad.'})[mode];sortButton.setAttribute('aria-label','Último movimiento: '+sortButton.title);};view.sort='prioridad';view.stateSeen=new Map();paintSort();head.append(headRow);table.append(head,body);wrap.append(table);
- const search=el('input');search.type='search';search.placeholder='Buscar por orden, cliente, teléfono, serie o modelo';search.setAttribute('aria-label','Buscar en el seguimiento');search.maxLength=80;
+ const search=el('input');search.type='search';search.placeholder='Buscar por cliente, teléfono, orden, serie, modelo o código de equipo';search.setAttribute('aria-label','Buscar en el seguimiento');search.maxLength=80;
  const pick=(label,name)=>{const box=el('label',undefined,'tracking-field'),node=el('select');node.name=name;box.append(el('span',label),node);return [box,node];},[stateBox,statePick]=pick('Estado','status'),[techBox,techPick]=pick('Técnico','technician');
  const dateField=(label,name)=>{const box=el('label',undefined,'tracking-field'),node=el('input');node.type='date';node.name=name;box.append(el('span',label),node);return [box,node];},[fromBox,fromNode]=dateField('Movimiento desde','from'),[toBox,toNode]=dateField('Movimiento hasta','to');
  advanced.append(stateBox,techBox,fromBox,toBox);
@@ -8685,11 +8766,11 @@ function renderTracking(){
  for(const[key,label,hint]of [['activas','Activas','Órdenes no entregadas: trabajo pendiente'],['entregadas','Entregadas','Órdenes entregadas (consulta)'],['todas','Todas','Activas y entregadas']]){const b=button('',()=>setPhase(key),'tracking-phase');b.dataset.phase=key;b.title=hint;b.append(el('span',label),stableCount(0,{className:'tracking-phase-count'}));phaseButtons[key]=b;phases.append(b);}
  const paintPhase=()=>{for(const[key,b]of Object.entries(phaseButtons))b.setAttribute('aria-pressed',String(view.phase===key&&!view.balance));};
  // Un estado concreto pertenece a una sola fase: elegir «Entregado» lleva a Entregadas y cualquier otro estado, a Activas.
- const fitPhase=()=>{if(view.status==='entregado'&&['activas','listas'].includes(view.phase))view.phase='entregadas';else if(view.status&&view.status!=='entregado'&&['entregadas','listas'].includes(view.phase))view.phase='activas';};
- function setPhase(key,extra={}){view.phase=key;view.balance=!!extra.balance;if(view.status&&((['activas','listas'].includes(key)&&view.status==='entregado')||(key==='entregadas'&&view.status!=='entregado'))){statePick.value='';view.status='';}
+ const fitPhase=()=>{if(view.status==='entregado'&&['activas','listas'].includes(view.phase))view.phase='entregadas';else if(view.status&&view.status!=='entregado'&&['entregadas','listas','hoy'].includes(view.phase))view.phase='activas';};
+ function setPhase(key,extra={}){view.phase=key;view.balance=!!extra.balance;if(view.status&&((['activas','listas'].includes(key)&&view.status==='entregado')||(['entregadas','hoy'].includes(key)&&view.status!=='entregado'))){statePick.value='';view.status='';}
   if(['activas','entregadas','todas'].includes(key)){try{sessionStorage.setItem('tracking-phase',key);}catch{}}paintPhase();load();}
- const reset=()=>{search.value='';statePick.value='';techPick.value='';fromNode.value='';toNode.value='';Object.assign(view,{q:'',status:'',technician:'',from:'',to:'',balance:false});if(view.phase==='listas')view.phase='activas';paintPhase();load();};
- bar.append(phases,summary);tools.append(search,more);root.append(bar,tools,advanced,chips,wrap,foot);paintPhase();
+ const reset=()=>{search.value='';statePick.value='';techPick.value='';fromNode.value='';toNode.value='';Object.assign(view,{q:'',status:'',technician:'',from:'',to:'',balance:false});if(['listas','hoy'].includes(view.phase))view.phase='activas';paintPhase();load();};
+ summary.classList.add('trk8-kpis');const find=el('label',undefined,'trk8-search');find.append(systemIcon('M21 21l-4.34-4.34 M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16z'),search);tools.classList.add('trk8-tools');tools.append(phases,find,more);root.append(summary,tools,advanced,chips,wrap,foot);paintPhase();
  const apply=()=>{Object.assign(view,{q:search.value.trim(),status:statePick.value,technician:techPick.value,from:fromNode.value,to:toNode.value});fitPhase();paintPhase();load();};
  view.setStatus=code=>{statePick.value=code;view.balance=false;apply();};
  let typing=null;search.addEventListener('input',()=>{clearTimeout(typing);typing=setTimeout(apply,320);});tools.addEventListener('submit',event=>{event.preventDefault();clearTimeout(typing);apply();});for(const node of [statePick,techPick,fromNode,toNode])node.addEventListener('change',apply);
@@ -8706,23 +8787,22 @@ function renderTracking(){
   const id=el('div',undefined,'tracking-id'),code=button(row.code,()=>go('orders',new URLSearchParams({id:String(row.id)})),'order-code-link');code.title='Abrir la orden '+row.code;const who=el('div'),gear=el('small',[row.type_label,row.brand,row.model].filter(Boolean).join(' ')||'Equipo sin especificar');gear.title=gear.textContent+(row.serial?' · Serie '+row.serial:'');who.append(code,gear);
   // Orden con varios equipos: el enlace muestra el identificador de la orden y la etiqueta contigua, el equipo de esta fila.
   if(row.group){const g=row.group,line=el('div',undefined,'tracking-code-line'),unit=el('span','Equipo '+g.unit_no+'/'+g.units,'tracking-unit');code.textContent=g.main_code;code.title='Abrir el equipo '+g.unit_no+' de '+g.units+' de la orden '+g.main_code+' (código del equipo: '+row.code+')';unit.title='Equipo '+g.unit_no+' de '+g.units+' · código individual '+row.code;unit.setAttribute('aria-label',unit.title);line.append(code,unit);who.prepend(line);}
-  id.append(deviceIcon(row.type),who);cell('Orden',id);
+  if(!row.group){const line=el('div',undefined,'tracking-code-line');code.replaceWith(line);line.append(code);}
+  // Prioridad alta o urgente: línea lateral ámbar en la fila y bandera junto al código.
+  if(tr.dataset.priority){const flag=el('span',undefined,'trk8-flag');flag.dataset.priority=row.priority;flag.append(systemIcon('M4 22V4a1 1 0 0 1 .4-.8A6 6 0 0 1 8 2c3 0 5 2 7.333 2q2 0 3.067-.8A1 1 0 0 1 20 4v10a1 1 0 0 1-.4.8A6 6 0 0 1 16 16c-3 0-5-2-8-2a6 6 0 0 0-4 1.528'));flag.title=row.priority==='urgente'?'Urgente':'Prioridad alta';flag.setAttribute('role','img');flag.setAttribute('aria-label',flag.title);who.querySelector('.tracking-code-line').append(flag);}
+  if(row.serial||row.device_code)gear.title+=(row.device_code?' · Código de equipo '+row.device_code:'');
+  id.append(deviceIcon(row.type),who);cell('Orden y equipo',id);
   const client=el('div',undefined,'tracking-who'),clientName=el('span',row.client,'tracking-client');clientName.title=row.client;client.append(clientName);if(row.phone){const phone=el('small',row.phone,'tracking-phone');phone.title='Teléfono: '+row.phone;client.append(phone);}{const helper=el('small','Técnico: '+(row.responsible||'Sin asignar'),'tracking-who-tech');helper.title=helper.textContent;client.append(helper);}cell('Cliente',client);
-  // Estado y etapas: solo se marcan como completadas las que constan en el historial.
+  // Estado técnico (8.0): solo el avance real del equipo, en cinco etapas; los importes van en «Presupuesto y pago».
   const badge=orderBadge(row.status_code,row.status,row.id);if(statusGlyphs[row.status_code]){badge.classList.add('status-icon');badge.prepend(systemIcon(statusGlyphs[row.status_code]));}
-  const steps=el('ol',undefined,'tracking-stages');steps.setAttribute('aria-label','Etapas: '+row.stages.map(stage=>stage.label+' '+({done:'completada',current:'actual',pending:'pendiente',unrecorded:'sin registro'})[stage.state]).join(', '));for(const stage of row.stages){const step=el('li');step.dataset.state=stage.state;step.title=stage.label+' · '+({done:'completada (consta en el historial)',current:'etapa actual',pending:'pendiente',unrecorded:'sin registro en el historial'})[stage.state];steps.append(step);}
-  // Indicador de progreso: refleja solo el estado real. La luz recorre la etapa actual unas pocas veces (no es una animación continua);
-  // al registrarse la entrega, todas las barras quedan en verde y aparece un destello breve, una sola vez.
-  const state=el('div',undefined,'tracking-state'),bars=el('div',undefined,'tracking-progress'),doneMark=el('span',undefined,'tracking-done');doneMark.append(systemIcon('M20 6 9 17l-5-5'));doneMark.title='Orden entregada';bars.append(steps,doneMark);bars.dataset.status=row.status_code;
-  bars.title=row.stages.map(stage=>stage.label+': '+({done:'completada',current:'actual',pending:'pendiente',unrecorded:'sin registro'})[stage.state]).join(' · ');
+  const state=el('div',undefined,'tracking-state trk8-state'),bars=trk8Steps(row);
   {const before=view.stateSeen.get(row.id);if(before&&before!==row.status_code){bars.classList.add(row.status_code==='entregado'?'is-celebrating':'is-advancing');setTimeout(()=>bars.classList.remove('is-celebrating','is-advancing'),2200);}view.stateSeen.set(row.id,row.status_code);}
   badge.title=(row.group?'Estado de este equipo: ':'Estado de la orden: ')+row.status;const extra=el('div',undefined,'tracking-state-extra');extra.append(bars);
   // Estado general de la orden (solo con varios equipos): se calcula con todos sus equipos y nunca dice «completada» si queda alguno en proceso.
   if(row.recurrences){const recur=el('span','×'+row.recurrences,'tracking-recur');recur.title='Revisiones por falla recurrente: '+row.recurrences;recur.setAttribute('aria-label',recur.title);extra.append(recur);}if(row.group){const whole=el('span',row.group.overall.label,'tracking-overall');whole.dataset.overall=row.group.overall.code;whole.title='Estado general de la orden '+row.group.main_code+': '+row.group.overall.label+' ('+row.group.overall.summary+')';whole.setAttribute('aria-label',whole.title);extra.append(whole);}
-  state.append(badge,extra);{const money=financeBadge(row.finance);if(money)state.append(money);}
-  // Presupuesto vigente: su estado real. Si ya está aprobado y la orden sigue esperando esa decisión, se avisa (no se cambia nada solo).
-  if(row.quote){const q=el('span',row.quote.label,'tracking-quote');q.dataset.quote=row.quote.status;q.title=row.quote.code+' · '+row.quote.label+(row.quote.stale?'. La orden sigue en «'+row.status+'»: actualiza su estado desde la orden si corresponde.':'');if(row.quote.stale){q.dataset.stale='1';q.textContent=row.quote.label+' · actualizar estado';}state.append(q);}
-  cell('Estado',state);
+  state.append(badge,extra);cell('Estado técnico',state);
+  // Presupuesto y pago: estado real del presupuesto vigente y del saldo; al pulsarlo se abre el panel lateral Presupuestos Premium 7.0.
+  cell('Presupuesto y pago',trk8Money(row,()=>quoteDrawer(row,()=>refresh())));
   const last=el('div',undefined,'tracking-last');
   if(event){const info=activityInfo(event),when=el('time',formatOrderDate(row.occurred_at));when.dateTime=new Date(row.occurred_at).toISOString();const meta=el('small');meta.append(when,document.createTextNode(' · '+(relativeTime(row.occurred_at)||'')+(event.actor?' · '+event.actor:'')));last.append(el('strong',info.title),meta);last.title=info.detail+(info.comment?' — '+info.comment:'');}
   else last.append(el('small','Sin movimientos registrados'));{const meta=last.querySelector('small');if(meta&&event)meta.title=meta.textContent;}
@@ -8734,10 +8814,10 @@ function renderTracking(){
   act('Ver','M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0 M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',()=>go('orders',new URLSearchParams({id:String(row.id)})),'ver','Ver detalles de la orden');
   const toggle=act('Historial','M3 12a9 9 0 1 0 3-6.7L3 8 M3 3v5h5 M12 7v5l3 2',()=>{const dialog=smallDialog('Historial · '+row.code),holder=el('div',undefined,'tracking-history-dialog');dialog.classList.add('tracking-dialog');dialog.append(holder);history(row,holder);},'historial','Historial de movimientos ('+row.events+') de la orden');toggle.setAttribute('aria-haspopup','dialog');{const total=Number(row.events)||0;toggle.append(stableCount(total,{className:'tracking-history-count',title:total===1?'1 movimiento registrado':total+' movimientos registrados'}));}
   act('QR','M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h3v3h-3z M20 14v.01 M14 20v.01 M17 17h4v4h-4z',()=>openTrackingCard(row.id),'qr','Código QR y tarjeta de seguimiento de la orden').setAttribute('aria-haspopup','dialog');
-  act('Ticket','M6 9V3h12v6 M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2 M6 14h12v7H6z',()=>showDocumentPreview(row.id,'thermal'),'ticket','Ticket de la orden').setAttribute('aria-haspopup','dialog');
+  act('Imprimir','M6 9V3h12v6 M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2 M6 14h12v7H6z',()=>showDocumentPreview(row.id,'thermal'),'ticket','Imprimir el ticket de la orden').setAttribute('aria-haspopup','dialog');
   // Pantallas pequeñas: «Ver» queda a la vista y las demás acciones pasan a un menú, sin perder ninguna función.
-  const menu=button('',()=>trackingMenu(menu,[['Historial ('+countText(row.events)+')','M12 6v6l4 2 M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z',()=>toggle.click(),!row.events],['Código QR y tarjeta','M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h3v3h-3z M17 17h4v4h-4z',()=>openTrackingCard(row.id)],['Ticket','M6 9V3h12v6 M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2 M6 14h12v7H6z',()=>showDocumentPreview(row.id,'thermal')]]),'secondary tracking-more-actions');
-  menu.dataset.action='mas';menu.append(systemIcon('M12 5v.01 M12 12v.01 M12 19v.01'),el('span','Más'));menu.title='Más acciones';menu.setAttribute('aria-label','Más acciones de la orden '+row.code);menu.setAttribute('aria-haspopup','menu');menu.setAttribute('aria-expanded','false');actions.append(menu);
+  const menu=button('',()=>trackingMenu(menu,[['Historial ('+countText(row.events)+')','M12 6v6l4 2 M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z',()=>toggle.click(),!row.events],['Código QR y tarjeta','M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h3v3h-3z M17 17h4v4h-4z',()=>openTrackingCard(row.id)],['Imprimir ticket','M6 9V3h12v6 M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2 M6 14h12v7H6z',()=>showDocumentPreview(row.id,'thermal')],['Presupuesto y pago','M12 2v20 M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6',()=>quoteDrawer(row,()=>refresh())]]),'secondary tracking-more-actions');
+  menu.dataset.action='mas';menu.append(systemIcon('M5 12h.01 M12 12h.01 M19 12h.01'),el('span','Más'));menu.title='Más acciones';menu.setAttribute('aria-label','Más acciones de la orden '+row.code);menu.setAttribute('aria-haspopup','menu');menu.setAttribute('aria-expanded','false');actions.append(menu);
   cell('Acciones',actions);
   return tr;}
 
@@ -8751,15 +8831,19 @@ function renderTracking(){
   chips.replaceChildren();const names={q:'Búsqueda',status:'Estado',technician:'Técnico',from:'Desde',to:'Hasta'};
   for(const[key,label]of Object.entries(names)){if(!view[key])continue;const value=key==='status'?statusNames[view.status]||view.status:key==='technician'?(view.technician==='none'?'Sin asignar':data.options.technicians.find(item=>String(item.id)===view.technician)?.name||view.technician):view[key];const chip=button('',()=>{if(key==='q')search.value='';else if(key==='status')statePick.value='';else if(key==='technician')techPick.value='';else if(key==='from')fromNode.value='';else toNode.value='';apply();},'tracking-chip');chip.append(el('span',label+': '+value),systemIcon('M18 6 6 18 M6 6l12 12'));chip.setAttribute('aria-label','Quitar filtro '+label);chips.append(chip);}
   const extraChip=(text,run)=>{const chip=button('',run,'tracking-chip');chip.append(el('span',text),systemIcon('M18 6 6 18 M6 6l12 12'));chip.setAttribute('aria-label','Quitar filtro '+text);chips.append(chip);};
-  if(view.phase==='listas')extraChip('Vista: Listas para entregar',()=>setPhase('activas'));if(view.balance)extraChip('Con saldo pendiente',()=>setPhase(view.phase));
+  if(view.phase==='listas')extraChip('Vista: Listas para entregar',()=>setPhase('activas'));if(view.phase==='hoy')extraChip('Vista: Entregadas hoy',()=>setPhase('entregadas'));if(view.balance)extraChip('Con saldo pendiente',()=>setPhase(view.phase));
   if(chips.childElementCount>1)chips.append(button('Limpiar todo',reset,'tracking-chip tracking-chip-clear'));
   // La fila de filtros siempre ocupa su sitio (con la vista actual si no hay filtros): filtrar no mueve los paneles de abajo.
   if(!chips.childElementCount)chips.append(el('span',({activas:'Vista: órdenes activas',entregadas:'Vista: órdenes entregadas',todas:'Vista: todas las órdenes'})[view.phase]+' · '+({prioridad:'orden por prioridad',reciente:'movimiento más reciente primero',antiguo:'movimiento más antiguo primero'})[view.sort],'tracking-chips-note'));chips.hidden=false;
   // Contadores compactos (fecha del taller) y alerta de cobro: una orden entregada con saldo sigue a la vista hasta que se pague.
   const p=data.phases||{};for(const[key,b]of Object.entries(phaseButtons)){const n=b.querySelector('.tracking-phase-count'),total=p[key]||0;if(n.dataset.count!==String(total)){n.textContent=countText(total);n.dataset.count=String(total);}b.setAttribute('aria-label',b.firstChild.textContent+': '+total);}
-  const stat=(label,value,run,title,kind)=>{const b=button('',run,'tracking-stat');b.dataset.kind=kind;b.append(el('strong',String(value)),el('span',label));b.title=title;b.setAttribute('aria-label',label+': '+value+'. '+title);return b;};
-  const items=[stat('Activas',p.activas||0,()=>setPhase('activas'),'Ver las órdenes activas','active'),stat('Listas para entregar',p.listas||0,()=>setPhase('listas'),'Ver las órdenes listas o en espera de entrega','ready'),stat('Entregadas hoy',p.entregadas_hoy||0,()=>setPhase('entregadas'),'Entregadas hoy (hora de Ecuador)','today')];
-  if(p.entregadas_saldo){const due=button('',()=>setPhase('entregadas',{balance:true}),'tracking-due');due.append(systemIcon('M12 9v4 M12 17h.01 M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z'),el('span',p.entregadas_saldo+(p.entregadas_saldo===1?' entregada con saldo':' entregadas con saldo')+' · '+equipmentMoney(p.saldo_cents)));due.title='Entregado no es pagado: siguen por cobrar hasta su pago. Pulsa para verlas.';due.setAttribute('aria-pressed',String(!!view.balance));items.push(due);}
+  // Cuatro indicadores (8.0), siempre visibles y con los totales reales; al pulsarlos filtran la tabla. Entregado no es pagado.
+  const kpi=(kind,label,value,hint,run,pressed,glyph,amount)=>{const b=button('',run,'tracking-stat trk8-kpi');b.dataset.kind=kind;const icon=el('span',undefined,'trk8-kpi-icon'),text=el('span',undefined,'trk8-kpi-text');icon.append(systemIcon(glyph));
+   text.append(el('span',label,'trk8-kpi-label'),el('strong',countText(value),'trk8-kpi-value'));if(amount)text.append(el('small',amount,'trk8-kpi-amount'));b.append(icon,text);b.title=hint;b.setAttribute('aria-pressed',String(!!pressed));b.setAttribute('aria-label',label+': '+value+(amount?' · '+amount:'')+'. '+hint);return b;};
+  const items=[kpi('active','Órdenes activas',p.activas||0,'Ver las órdenes activas (no entregadas)',()=>setPhase('activas'),view.phase==='activas'&&!view.balance,'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z M12 6v6l4 2'),
+   kpi('ready','Listas para entregar',p.listas||0,'Ver las órdenes listas o en espera de entrega',()=>setPhase('listas'),view.phase==='listas','M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z M12 22V12 M3.29 7 12 12l8.71-5'),
+   kpi('today','Entregadas hoy',p.entregadas_hoy||0,'Ver las órdenes entregadas hoy (hora de Ecuador)',()=>setPhase('hoy'),view.phase==='hoy','M21.801 10A10 10 0 1 1 17 3.335 M9 11l3 3L22 4'),
+   kpi('due','Entregadas con saldo',p.entregadas_saldo||0,'Entregado no es pagado: siguen por cobrar hasta su pago. Pulsa para verlas.',()=>setPhase('entregadas',{balance:true}),!!view.balance,'M12 2v20 M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6',equipmentMoney(p.saldo_cents||0)+' por cobrar')];
   const sign=JSON.stringify([p.activas,p.listas,p.entregadas_hoy,p.entregadas_saldo,p.saldo_cents,view.balance,view.phase]);if(summary.dataset.sign!==sign){summary.dataset.sign=sign;summary.replaceChildren(...items);}
 }
 
@@ -8768,7 +8852,7 @@ function renderTracking(){
  // copias). Si todas caben, queda quieta. Se pausa con el cursor encima, con foco o texto seleccionado dentro (buscador, botones),
  // con ventanas abiertas, con la pestaña oculta y con «reducir movimiento». Un solo temporizador para todo el panel.
  const SIZE=50,DWELL=5000,GLIDE=850,still=matchMedia('(prefers-reduced-motion:reduce)');
- const filtered=()=>!!(view.q||view.status||view.technician||view.from||view.to||view.balance||view.phase==='listas');
+ const filtered=()=>!!(view.q||view.status||view.technician||view.from||view.to||view.balance||['listas','hoy'].includes(view.phase));
  const query=page=>{const next=new URLSearchParams();for(const key of ['q','status','technician','from','to'])if(view[key])next.set(key,view[key]);next.set('phase',view.phase);if(view.balance)next.set('balance','1');if(view.sort!=='reciente')next.set('sort',view.sort);next.set('page',String(page));next.set('size',String(SIZE));return '/api/tracking?'+next.toString();};
  const selecting=()=>{const sel=document.getSelection?.();return !!sel&&!sel.isCollapsed&&!!sel.anchorNode&&root.contains(sel.anchorNode);};
  const interacting=()=>view.hover||view.focus||view.touch||selecting()||!!document.querySelector('dialog[open]')||(window.UiSelect?.isOpen?.()??false);

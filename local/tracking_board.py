@@ -19,8 +19,14 @@ COUNTERS = (('pending', 'En espera', ('pendiente',)), ('process', 'En proceso', 
 
 # Fases del seguimiento: «Entregado» es el único estado final. Activas = todo lo demás (también lo reabierto por garantía o
 # revisión). Es solo una vista: filtrar nunca cambia el estado de una orden. «Entregado» no es «pagado»: el saldo se sigue cobrando.
-PHASES = {'activas': "o.status!='entregado'", 'entregadas': "o.status='entregado'", 'listas': "o.status IN ('listo','espera_entrega')", 'todas': '1=1'}
+PHASES = {'activas': "o.status!='entregado'", 'entregadas': "o.status='entregado'", 'listas': "o.status IN ('listo','espera_entrega')", 'hoy': "o.status='entregado'", 'todas': '1=1'}
 OWED = '(' + equipment.BUDGET + '-' + equipment.PAID + ')>0'
+# Seguimiento 8.0: cinco etapas técnicas (sin datos financieros). El avance sale del estado real y del historial; nunca de un porcentaje.
+STEPS = (('recepcion', 'Recepción', ('pendiente',)), ('diagnostico', 'Diagnóstico', ('diagnostico', 'presupuesto', 'esperando_cliente')),
+         ('reparacion', 'Reparación', ('reparacion', 'esperando_repuesto', 'revision_recurrente')), ('pruebas', 'Pruebas y calidad', ('pruebas',)),
+         ('listo', 'Listo para entregar', ('listo', 'espera_entrega')))
+# Color de la etapa vigente: esperar un repuesto (naranja) y una falla recurrente (incidencia, rojo) se distinguen de la reparación.
+TONES = {'esperando_repuesto': 'repuesto', 'revision_recurrente': 'incidencia', 'entregado': 'entregado'}
 
 
 # Prioridad del seguimiento diario (solo ordena; no cambia nada): primero lo urgente y de prioridad alta; después, con el
@@ -77,9 +83,12 @@ def build(c, filters):
     where, args = [PHASES[filters.get('phase', 'todas')]], []
     if filters.get('balance'):
         where.append(OWED)
+    if filters.get('phase') == 'hoy':  # entregadas hoy (fecha del taller, Ecuador)
+        where.append("substr(COALESCE(o.delivered_at,''),1,10)=?")
+        args.append(reception_now().date().isoformat())
     if filters['q']:
         # Orden, cliente, teléfono (con o sin espacios ni guiones), marca, modelo, serie, estado y tipo de equipo.
-        where.append("(instr(lower(COALESCE(o.code,'')||' '||cl.name||' '||COALESCE(cl.phone,'')||' '||COALESCE(d.brand,'')||' '||COALESCE(d.model,'')||' '||COALESCE(d.serial,'')||' '||s.label||' '||COALESCE(NULLIF(d.kind,''),d.category,'')),lower(?))>0"
+        where.append("(instr(lower(COALESCE(o.code,'')||' '||cl.name||' '||COALESCE(cl.phone,'')||' '||COALESCE(d.brand,'')||' '||COALESCE(d.model,'')||' '||COALESCE(d.serial,'')||' '||COALESCE(d.code,'')||' '||s.label||' '||COALESCE(NULLIF(d.kind,''),d.category,'')),lower(?))>0"
                      " OR (length(?)>=6 AND instr(replace(replace(replace(COALESCE(cl.phone,''),' ',''),'-',''),'+',''),?)>0))")
         import phones  # 1.5.251: «099 123 4567» y «+593 99…» encuentran el mismo número (formato antiguo o E.164)
         digits = phones.as_query(filters['q']) or re.sub(r'\D', '', filters['q'])
@@ -107,11 +116,11 @@ def build(c, filters):
     pages = max(1, (total + size - 1) // size)
     page = min(filters['page'], pages)
     rows = [dict(row) for row in c.execute(
-        "SELECT o.id,o.group_id,o.unit_no,COALESCE(o.code,'OP-'||printf('%05d',o.id)) code,o.status status_code,s.label status,o.priority,o.received_at,o.created_at,cl.name client,COALESCE(cl.phone,'') phone,COALESCE(d.serial,'') serial,"
+        "SELECT o.id,o.group_id,o.unit_no,COALESCE(o.code,'OP-'||printf('%05d',o.id)) code,o.status status_code,s.label status,o.priority,o.received_at,o.created_at,cl.name client,COALESCE(cl.phone,'') phone,COALESCE(d.serial,'') serial,COALESCE(d.code,'') device_code,"
         "COALESCE(NULLIF(d.kind,''),d.category) type,d.brand,d.model,COALESCE(u.name,'') responsible,h.id event_id,h.event,h.comment,h.occurred_at,h.status_label,COALESCE(a.name,'') actor,"
         "(SELECT p.status_label FROM order_history p WHERE p.order_id=o.id AND p.id<h.id AND p.status_label!='' ORDER BY p.id DESC LIMIT 1) previous_label,"
         "(SELECT COUNT(*) FROM order_history x WHERE x.order_id=o.id) events,(SELECT COUNT(*) FROM order_recurrences r WHERE r.order_id=o.id) recurrences," + equipment.BUDGET + " budget_cents," + equipment.PAID + " paid_cents,"
-        "(SELECT q.code||'|'||q.status FROM quotes q WHERE q.order_id=o.id AND q.deleted_at='' ORDER BY q.version DESC LIMIT 1) quote " + source +
+        "(SELECT q.id||'|'||q.code||'|'||q.status FROM quotes q WHERE q.order_id=o.id AND q.deleted_at='' ORDER BY q.version DESC LIMIT 1) quote " + source +
         # Orden por fecha del último movimiento: lo más reciente primero (por omisión) o lo más antiguo primero.
         (' ORDER BY COALESCE(h.id,0) ASC,o.id ASC' if filters.get('sort') == 'antiguo' else PRIORITY_ORDER if filters.get('sort') == 'prioridad' else ' ORDER BY COALESCE(h.id,0) DESC,o.id DESC') + ' LIMIT ? OFFSET ?', (*args, size, (page - 1) * size))]
     seen = {}
@@ -140,10 +149,12 @@ def build(c, filters):
         # Estado financiero del equipo: la misma fuente que la tarjeta del detalle de la orden.
         row['finance'] = equipment.summary(row.pop('budget_cents'), row.pop('paid_cents'))
         row['stages'] = stages(row['status_code'], seen.get(row['id'], set()), statuses, bool(row['received_at'] or row['created_at']))
+        row['steps'] = steps(row['status_code'], seen.get(row['id'], set()), statuses, bool(row['received_at'] or row['created_at']))
         # Presupuesto vigente (solo lectura). Si ya está aprobado y la orden sigue esperando esa decisión, se señala: el estado de la orden
         # lo cambia el personal; la tabla nunca lo cambia por su cuenta.
-        code, _, state = (row.pop('quote') or '').partition('|')
-        row['quote'] = {'code': code, 'status': state, 'label': QUOTE_LABELS.get(state, ''), 'stale': state in ('aprobado', 'parcial') and row['status_code'] in ('presupuesto', 'esperando_cliente')} if code and state != 'cancelado' else None
+        quote_id, _, rest = (row.pop('quote') or '').partition('|')
+        code, _, state = rest.partition('|')
+        row['quote'] = {'id': int(quote_id), 'code': code, 'status': state, 'label': QUOTE_LABELS.get(state, ''), 'stale': state in ('aprobado', 'parcial') and row['status_code'] in ('presupuesto', 'esperando_cliente')} if code and state != 'cancelado' else None
     # Contadores compactos con la fecha del taller (Ecuador). Las entregadas con saldo siguen visibles como cuentas por cobrar.
     today = reception_now().date().isoformat()
     owed = c.execute("SELECT COUNT(*),COALESCE(SUM(" + equipment.BUDGET + '-' + equipment.PAID + "),0) FROM orders o WHERE o.status='entregado' AND " + OWED).fetchone()
@@ -166,6 +177,20 @@ def stages(current, labels, statuses, received):
         state = 'current' if index == position else ('done' if evidence else 'unrecorded') if index < position else 'pending'
         out.append({'label': label, 'state': state})
     return out
+
+
+def steps(current, labels, statuses, received):
+    """Cinco segmentos: «done» con evidencia en el historial, «unrecorded» si quedó atrás sin registro, «current» la vigente y «pending»
+    las posteriores. Una orden entregada completa los cinco. `tone` es el color de la etapa vigente."""
+    delivered = current == 'entregado'
+    position = len(STEPS) if delivered else next((index for index, (_, _, codes) in enumerate(STEPS) if current in codes), 0)
+    out = []
+    for index, (key, label, codes) in enumerate(STEPS):
+        evidence = delivered or any(statuses.get(code) in labels for code in codes) or (index == 0 and received)
+        state = 'current' if index == position else ('done' if evidence else 'unrecorded') if index < position else 'pending'
+        out.append({'key': key, 'label': label, 'state': state})
+    tone = TONES.get(current) or (STEPS[position][0] if position < len(STEPS) else 'entregado')
+    return {'segments': out, 'tone': tone, 'position': min(position + 1, len(STEPS)), 'total': len(STEPS), 'delivered': delivered}
 
 
 def history(c, order_id):
