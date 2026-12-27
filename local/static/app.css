@@ -18597,3 +18597,5 @@ dialog.hx6-drawer .hx6-btn{flex:none;display:inline-flex;align-items:center;gap:
 @media(max-width:520px){dialog.hx6-drawer{width:100vw;border-radius:0}.hx6-foot{flex-wrap:wrap}}
 @media(prefers-reduced-motion:reduce){dialog.hx6-drawer[open],.tracking-actions button[data-action=historial].hx6-bump .hx6-count,.hx6-item{animation:none;transition:none}}
 @media print{dialog.hx6-drawer{display:none}}
+/* Tamaños de etiqueta (docs/ETIQUETAS-TAMANOS.md): el selector muestra tamaño y aplicación completos en la ventana del documento. */
+.document-preview-options label:has(select[name=label_size]){max-width:340px;flex:0 1 330px;min-width:0}.document-preview-options select[name=label_size]{width:100%}
