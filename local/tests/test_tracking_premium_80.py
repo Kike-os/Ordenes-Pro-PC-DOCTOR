@@ -158,7 +158,9 @@ class Capture(Base):
             expect(row(ids['pruebas']).locator('.trk8-pay')).to_have_text('Saldo pendiente $100,00')
             # Al menos cuatro órdenes visibles en la tabla a 1366×768.
             wrap = root.locator('.tracking-carousel').bounding_box();first = root.locator('.tracking-row').first.bounding_box()
-            self.assertGreaterEqual((wrap['height'] - 31) / first['height'], 3.9, (wrap, first))
+            # Seguimiento 6.0: el encabezado de columnas queda solo para lectores de pantalla (--track-head: 0 px en escritorio).
+            head = float(root.locator('.tracking-carousel').evaluate("n=>parseFloat(getComputedStyle(n).getPropertyValue('--track-head'))||0"))
+            self.assertGreaterEqual((wrap['height'] - head) / first['height'], 3.9, (wrap, first, head))
             root.evaluate('n=>n.scrollIntoView({block:"start"})');p.wait_for_timeout(300);p.screenshot(path=SHOTS + '/resumen-1366.png')
             # Indicadores filtran: listas para entregar → solo el equipo listo; volver a activas.
             kpis.nth(1).click();expect(kpis.nth(1)).to_have_attribute('aria-pressed', 'true')

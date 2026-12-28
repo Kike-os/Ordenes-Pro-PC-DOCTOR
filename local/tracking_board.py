@@ -116,7 +116,7 @@ def build(c, filters):
     pages = max(1, (total + size - 1) // size)
     page = min(filters['page'], pages)
     rows = [dict(row) for row in c.execute(
-        "SELECT o.id,o.group_id,o.unit_no,COALESCE(o.code,'OP-'||printf('%05d',o.id)) code,o.status status_code,s.label status,o.priority,o.received_at,o.created_at,cl.name client,COALESCE(cl.phone,'') phone,COALESCE(d.serial,'') serial,COALESCE(d.code,'') device_code,"
+        "SELECT o.id,o.group_id,o.unit_no,COALESCE(o.code,'OP-'||printf('%05d',o.id)) code,o.status status_code,s.label status,o.priority,o.received_at,o.created_at,COALESCE(o.estimated_delivery,'') estimated_delivery,COALESCE(o.delivered_at,'') delivered_at,cl.name client,COALESCE(cl.phone,'') phone,COALESCE(d.serial,'') serial,COALESCE(d.code,'') device_code,"
         "COALESCE(NULLIF(d.kind,''),d.category) type,d.brand,d.model,COALESCE(u.name,'') responsible,h.id event_id,h.event,h.comment,h.occurred_at,h.status_label,COALESCE(a.name,'') actor,"
         "(SELECT p.status_label FROM order_history p WHERE p.order_id=o.id AND p.id<h.id AND p.status_label!='' ORDER BY p.id DESC LIMIT 1) previous_label,"
         "(SELECT COUNT(*) FROM order_history x WHERE x.order_id=o.id) events,(SELECT COUNT(*) FROM order_recurrences r WHERE r.order_id=o.id) recurrences," + equipment.BUDGET + " budget_cents," + equipment.PAID + " paid_cents,"

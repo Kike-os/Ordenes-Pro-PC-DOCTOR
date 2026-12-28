@@ -18865,3 +18865,95 @@ body[data-page=dashboard] .operations-home .ops-overdue-more{color:#cbd5e1;font-
 @media(max-width:359px){body[data-page=dashboard] .operations-home #operations-states.cc-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}body[data-page=dashboard] .operations-home .cc-title{font-size:12px;hyphens:auto}}
 @media(prefers-reduced-motion:reduce){body[data-page=dashboard] .operations-home .cc-card,body[data-page=dashboard] .operations-home .cc-open,body[data-page=dashboard] .operations-home .operations-actions button{transition:none}
  body[data-page=dashboard] .operations-home .cc-card:hover,body[data-page=dashboard] .operations-home .operations-actions button:hover{transform:none}}
+/* ===== Seguimiento de Órdenes Premium 6.0 — Enterprise Compact: cada orden en dos filas compactas.
+   Arriba: orden, estado con icono, progreso de cinco etapas, entrega y acciones. Abajo: cliente, presupuesto y pago,
+   último movimiento y técnico responsable. Colores por estado real; acotado a .trk8 del inicio. ===== */
+.trk8 .tracking-row{--tone:#3b82f6}
+.trk8 .tracking-row[data-tone=recibido]{--tone:#3b82f6}.trk8 .tracking-row[data-tone=diagnostico]{--tone:#38bdf8}.trk8 .tracking-row[data-tone=reparacion]{--tone:#8b5cf6}
+.trk8 .tracking-row[data-tone=aprobacion]{--tone:#facc15}.trk8 .tracking-row[data-tone=repuesto]{--tone:#fb923c}.trk8 .tracking-row[data-tone=listo]{--tone:#22c55e}
+.trk8 .tracking-row[data-tone=entregado]{--tone:#10b981}.trk8 .tracking-row[data-tone=cancelado]{--tone:#94a3b8}
+.trk8 .tracking-row .trk8-state>.status-label{background:color-mix(in srgb,var(--tone) 15%,#0b1424);border:1px solid color-mix(in srgb,var(--tone) 45%,transparent);color:color-mix(in srgb,var(--tone) 70%,#fff)}
+.trk8 .tracking-row .trk8-state>.status-label svg{color:var(--tone)}
+.trk8 .trk6-due{display:inline-flex;align-items:center;gap:5px;height:20px;padding:0 8px;border-radius:999px;border:1px solid #2c4468;background:#0f1d33;color:#a9bbd6;font-size:11.5px;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+.trk8 .trk6-due svg{flex:none;width:12px;height:12px}
+.trk8 .trk6-due[data-kind=today]{border-color:#80663d;background:#282319;color:#ffca77}
+.trk8 .trk6-due[data-kind=late]{border-color:#b91c1c;background:#3a1218;color:#fca5a5}
+.trk8 .trk6-due[data-kind=done]{border-color:#2f7a5c;background:#10291f;color:#6ee7b7}
+.trk8 .trk6-due[data-kind=none]{border-style:dashed;color:#8fa5c4}
+.trk8 .trk6-new{display:inline-flex;align-items:center;height:16px;margin-right:6px;padding:0 6px;border-radius:999px;background:linear-gradient(180deg,#f472b6,#db2777);color:#fff;font-size:10.5px;font-weight:700;white-space:nowrap}
+.trk8 .tracking-last[data-unread=false] strong{color:#c3d0e3;font-weight:600}
+.trk8 .trk6-avatar{flex:none;display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:linear-gradient(135deg,#1d4ed8,#0e7490);color:#fff;font-size:11px;font-weight:700;letter-spacing:.02em;box-shadow:0 0 0 1px #ffffff1f inset}
+.trk8 .tracking-tech[data-assigned=false] .trk6-avatar{background:#1b2a42;color:#8fa5c4}
+.trk8 .tracking-tech[data-assigned=false] .trk6-tech-name{color:#8fa5c4;font-style:italic}
+@media(min-width:861px){
+ .tracking-pro .trk8 .tracking-carousel.tracking-cascade{--track-row:96px;--track-head:0px}
+ .trk8 .tracking-carousel .trk8-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+ .trk8 .tracking-carousel .trk8-table,.trk8 .tracking-carousel .trk8-table>tbody{display:block;width:100%}
+ .tracking-pro .trk8 .tracking-carousel .trk8-table .tracking-row{box-sizing:border-box;display:grid;grid-template-columns:minmax(196px,22%) repeat(6,minmax(0,1fr));grid-template-rows:50px 46px;
+  grid-template-areas:"order state state state acts acts acts" "client money money last last tech tech";height:var(--track-row);border-bottom:1px solid var(--trk8-line)}
+ .tracking-pro .trk8 .tracking-carousel .trk8-table .tracking-row>td{box-sizing:border-box;display:flex;align-items:center;height:auto;min-width:0;padding:4px 10px;border:0;overflow:hidden}
+ .tracking-pro .trk8 .tracking-carousel .trk8-table .tracking-row>td::before{content:none}
+ .tracking-pro .trk8 .tracking-carousel .trk8-table .tracking-row>td:nth-child(1){grid-area:order}
+ .tracking-pro .trk8 .tracking-carousel .trk8-table .tracking-row>td:nth-child(2){grid-area:client}
+ .tracking-pro .trk8 .tracking-carousel .trk8-table .tracking-row>td:nth-child(3){grid-area:state}
+ .tracking-pro .trk8 .tracking-carousel .trk8-table .tracking-row>td:nth-child(4){grid-area:money}
+ .tracking-pro .trk8 .tracking-carousel .trk8-table .tracking-row>td:nth-child(5){grid-area:last}
+ .tracking-pro .trk8 .tracking-carousel .trk8-table .tracking-row>td:nth-child(6){grid-area:tech}
+ .tracking-pro .trk8 .tracking-carousel .trk8-table .tracking-row>td:nth-child(7){grid-area:acts;justify-content:flex-end}
+ .tracking-pro .trk8 .tracking-carousel .trk8-table .tracking-row>td:is(:nth-child(2),:nth-child(4),:nth-child(5),:nth-child(6)){border-top:1px solid #ffffff0a}
+ .tracking-pro .trk8 .tracking-carousel .trk8-table .tracking-row>td:is(:nth-child(4),:nth-child(5),:nth-child(6)){border-left:1px solid #ffffff08}
+ .tracking-pro .trk8 .tracking-carousel .trk8-table .tracking-row>td:is(:nth-child(1),:nth-child(2)){box-shadow:3px 0 0 color-mix(in srgb,var(--tone) 75%,transparent) inset}
+ .tracking-pro .trk8 .tracking-carousel .trk8-table .tracking-row[data-overdue]>td:is(:nth-child(1),:nth-child(2)){box-shadow:3px 0 0 #ef4444 inset}
+ .tracking-pro .trk8 .tracking-carousel .trk8-table .tracking-row[data-overdue]{background:linear-gradient(90deg,#ef44440f,transparent 40%)}
+ .tracking-pro .trk8 .tracking-carousel .trk8-table .tracking-row[data-priority]:not([data-closed])>td:first-child{box-shadow:3px 0 0 #f59e0b inset}
+ .tracking-pro .trk8 .tracking-carousel .trk8-table .tracking-row[data-priority=urgente]:not([data-closed])>td:first-child{box-shadow:3px 0 0 #f43f5e inset}
+ .trk8 .tracking-carousel .tracking-row[data-closed] .trk8-flag{display:none}
+ .trk8 .tracking-carousel .tracking-id{display:flex;align-items:center;gap:9px;min-width:0;width:100%}
+ #operations-activity.trk8 .tracking-carousel .trk8-table .tracking-id small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal;overflow:hidden;line-height:1.2}
+ #operations-activity.trk8 .tracking-carousel .trk8-table .tracking-id .order-code-link{white-space:nowrap;overflow:visible;text-overflow:clip;max-width:none}
+ .trk8 .tracking-carousel .tracking-who{display:grid;gap:1px;min-width:0;width:100%}
+ .trk8 .tracking-carousel .tracking-who .tracking-client{font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .trk8 .tracking-carousel .trk8-table .tracking-who-tech{display:none}
+ .trk8 .tracking-carousel .trk8-state{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;width:100%;min-width:0}
+ .trk8 .tracking-carousel .trk8-state>.status-label{flex:none;max-width:100%;height:24px;padding:0 9px;border-radius:8px;font-size:12.5px;white-space:nowrap}
+ .trk8 .tracking-carousel .trk8-state .tracking-state-extra{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;min-width:0}
+ .trk8 .tracking-carousel .trk8-state .trk8-steps{flex:0 0 112px;width:112px}
+ body[data-page=dashboard] .trk8 .tracking-carousel button.trk8-money{display:grid;gap:3px;align-content:center;padding:2px 6px;border-radius:8px}
+ .trk8 .tracking-carousel .trk8-pay{white-space:normal;line-height:1.25}
+ .trk8 .tracking-carousel .tracking-last{display:grid;gap:2px;min-width:0;width:100%}
+ .trk8 .tracking-carousel .tracking-last strong{display:flex;align-items:center;min-width:0;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .trk8 .tracking-carousel .tracking-last small{display:flex;min-width:0;font-size:11.5px;color:var(--trk8-mute);white-space:nowrap}
+ .trk8 .tracking-carousel .tracking-last .trk6-when{flex:none;color:#c3d0e3;font-variant-numeric:tabular-nums}
+ .trk8 .tracking-carousel .tracking-last .trk6-ago{min-width:0;overflow:hidden;text-overflow:ellipsis}
+ #operations-activity.trk8 .tracking-carousel .trk8-table .tracking-tech{display:flex;flex-direction:row;flex-wrap:nowrap;align-items:center;gap:8px;min-width:0;width:100%}
+ #operations-activity.trk8 .tracking-carousel .trk8-table .tracking-tech>.trk6-avatar{display:grid;place-items:center;max-width:none;width:26px;height:26px;padding:0;margin:0;line-height:1;text-align:center;font-size:11px;font-weight:700;color:#fff;overflow:visible}
+ #operations-activity.trk8 .tracking-carousel .trk8-table .tracking-tech>.trk6-tech-name{max-width:none;text-overflow:clip;min-width:0;font-weight:600;line-height:1.2;white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+ #operations-activity.trk8 .tracking-carousel .trk8-table .tracking-tech em{flex:none;margin-left:auto;position:static}
+ .tracking-pro .trk8 .tracking-carousel .trk8-table .tracking-actions{display:flex;align-items:center;justify-content:flex-end;gap:6px;width:auto;min-width:0}
+ .tracking-pro .trk8 .tracking-carousel .trk8-table .tracking-actions button{display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:none;width:auto;min-width:0;max-width:none;height:32px;min-height:32px;margin:0;padding:0 11px;border-radius:9px;font-size:13px;
+  --a:#94a3b8;border:1px solid color-mix(in srgb,var(--a) 38%,transparent);background:color-mix(in srgb,var(--a) 11%,#0b1424);color:color-mix(in srgb,var(--a) 55%,#fff);box-shadow:0 1px 2px #0004;transition:background-color .18s ease,border-color .18s ease,transform .18s ease,box-shadow .18s ease}
+ .tracking-pro .trk8 .tracking-carousel .trk8-table .tracking-actions button>span:not(.hx6-count){display:inline}
+ .tracking-pro .trk8 .tracking-carousel .trk8-table .tracking-actions button svg{width:15px;height:15px}
+ .tracking-pro .trk8 .tracking-carousel .trk8-table .tracking-actions button[data-action=ver]{--a:#22d3ee}
+ .tracking-pro .trk8 .tracking-carousel .trk8-table .tracking-actions button[data-action=historial]{--a:#a78bfa;justify-content:center}
+ .tracking-pro .trk8 .tracking-carousel .trk8-table .tracking-actions button:is([data-action=qr],[data-action=ticket]){--a:#7b93b5}
+ .tracking-pro .trk8 .tracking-carousel .trk8-table .tracking-actions button[data-action=historial] .hx6-count{flex:none;width:auto;min-width:20px;height:18px;padding:0 5px;margin:0}
+ .tracking-pro .trk8 .tracking-carousel .trk8-table .tracking-actions button:hover:not(:disabled){background:color-mix(in srgb,var(--a) 22%,#0b1424);border-color:color-mix(in srgb,var(--a) 65%,transparent);transform:translateY(-1px);box-shadow:0 4px 12px #0006}
+ .tracking-pro .trk8 .tracking-carousel .trk8-table .tracking-actions button:focus-visible{outline:2px solid var(--a);outline-offset:2px}
+ .tracking-pro .trk8 .tracking-carousel .trk8-table .tracking-actions button[aria-busy=true]{opacity:.7;cursor:progress}
+ .tracking-pro .trk8 .tracking-carousel .trk8-table .tracking-actions .tracking-more-actions{display:none}
+}
+@media(min-width:861px) and (max-width:1279px){
+ .tracking-pro .trk8 .tracking-carousel .trk8-table .tracking-row{grid-template-columns:minmax(200px,27%) repeat(6,minmax(0,1fr))}
+ #operations-activity.trk8 .tracking-carousel .trk8-table .tracking-tech em{display:none}
+ .tracking-pro .trk8 .tracking-carousel .trk8-table .tracking-actions button:is([data-action=qr],[data-action=ticket]){width:32px;padding:0}
+ .tracking-pro .trk8 .tracking-carousel .trk8-table .tracking-actions button:is([data-action=qr],[data-action=ticket])>span{display:none}
+ .trk8 .tracking-carousel .trk8-state .trk8-steps{flex-basis:84px;width:84px}
+}
+@media(max-width:860px){
+ .tracking-pro .trk8 .tracking-carousel.tracking-cascade{--track-row:292px}
+ .trk8 .tracking-carousel .trk8-table .tracking-row>td:nth-child(3){overflow:visible}
+ #operations-activity.trk8 .tracking-carousel .trk8-state>.tracking-state-extra{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;min-width:0}
+ #operations-activity.trk8 .tracking-carousel .trk8-table .tracking-who-tech{white-space:normal;overflow:visible}
+}
+@media(prefers-reduced-motion:reduce){.tracking-pro .trk8 .tracking-carousel .trk8-table .tracking-actions button{transition:none}.tracking-pro .trk8 .tracking-carousel .trk8-table .tracking-actions button:hover{transform:none}}
