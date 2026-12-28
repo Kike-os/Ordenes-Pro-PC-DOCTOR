@@ -8,6 +8,25 @@
   },
   "releases": [
     {
+      "version": "1.30.42",
+      "date": "2026-12-27T21:01:37-05:00",
+      "type": "patch",
+      "status": "publicada",
+      "summary": "Centro de Control Técnico Premium 6.0",
+      "changes": {
+        "features": [],
+        "improvements": [
+          "Centro de Control Técnico Premium 6.0: encabezado compacto EN VIVO, filtros con períodos rápidos, estado actual del taller separado del período, capacidad del taller configurable por administración, gráficas con ampliación, PNG, tabla de datos y detalle, vista ejecutiva y preferencias por usuario.",
+          "Finanzas del tablero con gastos operativos (sin retiros ni depósitos), capital invertido del Kardex y resultado de caja rotulado como no contable; conciliaciones con las cancelaciones reales de reparaciones; Mission Control con rotación y opción de ocultar datos financieros y personales."
+        ],
+        "fixes": [],
+        "security": [],
+        "performance": []
+      },
+      "published_by": "Kike-os",
+      "authorized_by": "Kike-os"
+    },
+    {
       "version": "1.30.41",
       "date": "2026-12-27T18:58:37-05:00",
       "type": "patch",

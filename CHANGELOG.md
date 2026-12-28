@@ -4,6 +4,15 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.30.42 — 2026-12-27 21:01 (UTC-05:00)
+
+Centro de Control Técnico Premium 6.0
+
+### Mejoras realizadas
+
+- Centro de Control Técnico Premium 6.0: encabezado compacto EN VIVO, filtros con períodos rápidos, estado actual del taller separado del período, capacidad del taller configurable por administración, gráficas con ampliación, PNG, tabla de datos y detalle, vista ejecutiva y preferencias por usuario.
+- Finanzas del tablero con gastos operativos (sin retiros ni depósitos), capital invertido del Kardex y resultado de caja rotulado como no contable; conciliaciones con las cancelaciones reales de reparaciones; Mission Control con rotación y opción de ocultar datos financieros y personales.
+
 ## v1.30.41 — 2026-12-27 18:58 (UTC-05:00)
 
 Tamaños de etiqueta para órdenes e inventario
