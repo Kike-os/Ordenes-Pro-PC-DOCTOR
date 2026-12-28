@@ -8643,8 +8643,8 @@ const COMMAND_CARDS=[
  ['listo','Coordinar retiro','M16 16l2 2 4-4 M21 10V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l2-1.14 M7.5 4.27l9 5.15 M3.29 7L12 12l8.71-5 M12 22V12'],
  ['entregado','Historial separado','M18 6 7 17l-5-5 M22 10l-7.5 7.5L13 16']];
 const COMMAND_ARROW='M5 12h14 M12 5l7 7-7 7';
-function setCommandCount(card,value){const node=card.querySelector('.cc-count'),code=card.dataset.status,target=Math.max(0,Number(value)||0),from=Number(node.dataset.value||0);node.dataset.value=String(target);
- card.setAttribute('aria-label',(statusNames[code]||code)+': '+target+(target===1?' orden':' órdenes')+'. Abrir Órdenes con este estado');
+function setCommandCount(card,value){const node=card.querySelector('.cc-count'),code=card.dataset.status,target=Math.max(0,Number(value)||0),from=Number(node.dataset.value||0);node.dataset.value=String(target);card.dataset.zero=String(target===0);
+ card.setAttribute('aria-label',(statusNames[code]||code)+': '+target+(target===1?' orden':' órdenes')+(card.dataset.active==='true'?'. Filtro activo: pulsa para quitarlo':'. Filtrar el seguimiento por este estado'));
  if(from===target){node.textContent=String(target);return;}
  if(matchMedia('(prefers-reduced-motion: reduce)').matches||!card.isConnected||Math.abs(target-from)>400){node.textContent=String(target);return;}
  // Animación breve y única (≈450 ms) solo cuando el número cambia de verdad; nunca en bucle.
@@ -8653,17 +8653,41 @@ function setCommandCount(card,value){const node=card.querySelector('.cc-count'),
  node.dataset.frame=String(requestAnimationFrame(step));}
 function paintCommandCards(counts,overdue){const root=$('operations-states');if(!root)return;root.classList.add('cc-grid');
  for(const[code,hint,icon]of COMMAND_CARDS){let card=root.querySelector('.cc-card[data-status="'+code+'"]');
-  if(!card){card=button('',()=>go('orders',new URLSearchParams({status:code})),'cc-card');card.dataset.status=code;
+  if(!card){card=button('',()=>pickCommandState(code),'cc-card');card.dataset.status=code;
    const top=el('span',undefined,'cc-top'),ic=el('span',undefined,'cc-icon');ic.append(systemIcon(icon));top.append(ic,el('span',statusNames[code],'cc-title'));
-   const count=el('strong','0','cc-count');count.dataset.value='0';const foot=el('span',undefined,'cc-foot'),arrow=el('span',undefined,'cc-arrow');arrow.append(systemIcon(COMMAND_ARROW));arrow.setAttribute('aria-hidden','true');
-   foot.append(el('span',hint,'cc-hint'),arrow);card.append(top,count,el('span',undefined,'cc-sep'),foot);root.append(card);}
+   const count=el('strong','0','cc-count');count.dataset.value='0';const foot=el('span',undefined,'cc-foot');
+   foot.append(el('span',hint,'cc-hint'));card.append(top,count,foot);
+   // Centro de Operaciones 6.0: la tarjeta filtra el seguimiento del inicio; la flecha (esquina superior derecha) abre Órdenes con ese estado.
+   const cell=el('div',undefined,'cc-cell'),open=el('a',undefined,'cc-open');cell.dataset.status=code;open.href='#orders?status='+code;open.append(systemIcon(COMMAND_ARROW));open.title='Abrir Órdenes con el estado «'+statusNames[code]+'»';open.setAttribute('aria-label',open.title);cell.append(card,open);root.append(cell);}
   setCommandCount(card,counts[code]||0);
   const late=code==='entregado'?0:Number(overdue[code]||0),hintNode=card.querySelector('.cc-hint');
   hintNode.textContent=late?(late===1?'1 con entrega vencida':late+' con entrega vencida'):hint;card.dataset.late=late?'true':'false';
   card.title='Abrir Órdenes con el estado «'+statusNames[code]+'»'+(late?' · '+hintNode.textContent+' según la fecha estimada registrada':'');}}
+function pickCommandState(code){const view=trackingView,board=$('operations-activity');
+ if(currentModule!=='home'||!view?.setStatus||!board){go('orders',new URLSearchParams({status:code}));return;}
+ const next=view.status===code?'':code;view.setStatus(next);
+ for(const card of document.querySelectorAll('#operations-states .cc-card'))card.dataset.active=String(card.dataset.status===next);
+ const panel=board.closest('section');if(panel&&panel.getBoundingClientRect().top>innerHeight*.6)panel.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});}
+// Barra compacta de entregas vencidas (Centro de Operaciones 6.0): oculta sin vencimientos; una orden → «Ver orden»; varias → cantidad y «Ver órdenes».
+// Solo se repinta si cambia la lista (sin parpadeos); al entregar la orden, el servidor deja de incluirla y la alerta se retira sola.
+function paintOverdueBar(rows,total){const anchor=$('operations-states');if(!anchor)return;let bar=$('operations-overdue');
+ const count=Math.max(Number(total)||0,rows.length),sign=JSON.stringify([count,rows.map(r=>[r.id,r.estimated_delivery])]);
+ if(!bar){bar=el('section',undefined,'ops-overdue');bar.id='operations-overdue';bar.setAttribute('aria-label','Entregas vencidas');bar.setAttribute('aria-live','polite');anchor.after(bar);}
+ if(bar.dataset.sign===sign)return;bar.dataset.sign=sign;bar.replaceChildren();bar.hidden=!count;if(!count)return;
+ const icon=el('span',undefined,'ops-overdue-icon'),text=el('div',undefined,'ops-overdue-text');icon.append(systemIcon('m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3 M12 9v4 M12 17h.01'));
+ const when=row=>row.estimated_delivery?'fecha estimada '+dashboardDate(row.estimated_delivery):'';
+ if(count===1&&rows[0]){const row=rows[0];text.append(el('strong','1 entrega vencida'),el('span',[row.code,row.client,when(row)].filter(Boolean).join(' · ')));
+  bar.append(icon,text,button('Ver orden',()=>go('orders',new URLSearchParams({id:String(row.id)})),'secondary ops-overdue-action'));return;}
+ text.append(el('strong',count+' entregas vencidas'),el('span','Órdenes con la fecha estimada de entrega superada'));
+ const list=el('ul',undefined,'ops-overdue-list');list.id='operations-overdue-list';list.hidden=true;
+ for(const row of rows){const item=el('li'),info=el('span');info.append(el('b',row.code),document.createTextNode(' · '+[row.client,row.status,when(row)].filter(Boolean).join(' · ')));item.append(info,button('Ver orden',()=>go('orders',new URLSearchParams({id:String(row.id)})),'text-action'));list.append(item);}
+ if(count>rows.length)list.append(el('li','Se muestran las '+rows.length+' más antiguas.','ops-overdue-more'));
+ const toggle=button('Ver órdenes',()=>{list.hidden=!list.hidden;toggle.setAttribute('aria-expanded',String(!list.hidden));toggle.textContent=list.hidden?'Ver órdenes':'Ocultar';},'secondary ops-overdue-action');toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-controls',list.id);
+ bar.append(icon,text,toggle,list);}
 async function refresh(){
  const data=await api('/api/dashboard');
  paintCommandCards(data.counts||{},data.overdue_by_status||{});
+ paintOverdueBar(data.overdue_orders||[],Object.values(data.overdue_by_status||{}).reduce((a,b)=>a+Number(b||0),0));
  renderAttention(data.attention,data.today);renderTracking();renderMaintenanceRows($('operations-maintenance'),data.maintenance,data.today,true);
  renderHomeDeliveries(data.deliveries);renderHomeAppointments(data.appointments||[],data.today);renderHomeAssistance(data.assistance);watchHomeAssistance(data.assistance);
  // La carga inicial solo trae las citas de hoy; la agenda completa añade la próxima cita y deja el panel al día.
