@@ -4,6 +4,15 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.30.44 — 2026-12-28 13:54 (UTC-05:00)
+
+Seguimiento de Órdenes Premium 6.0: filas compactas en dos niveles
+
+### Mejoras realizadas
+
+- Seguimiento de Órdenes Premium 6.0: cada orden en dos filas compactas. Arriba: estado con icono y color real, progreso de cinco etapas, indicador de entrega (vencida en rojo, hoy, fecha o sin fecha) y botones Ver, Historial, QR e Imprimir de 32 px con foco, descripción y estado de carga.
+- Abajo: cliente, presupuesto y pago, último movimiento con fecha y hora completas (marca «Nuevo» si hay movimientos sin leer) y técnico con iniciales y nombre completo. Al entregar se cierran los indicadores operativos y se conservan historial y saldo. Sin cambios en la base ni en cálculos.
+
 ## v1.30.43 — 2026-12-28 08:21 (UTC-05:00)
 
 Centro de Operaciones Premium 6.0
