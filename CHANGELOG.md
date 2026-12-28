@@ -4,6 +4,15 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.30.43 — 2026-12-28 08:21 (UTC-05:00)
+
+Centro de Operaciones Premium 6.0
+
+### Mejoras realizadas
+
+- Centro de Operaciones Premium 6.0: seis tarjetas de estado compactas en una fila (iconos Lucide, colores originales, contador en cero atenuado). La tarjeta filtra el Seguimiento de Órdenes del inicio y la flecha abre Órdenes con ese estado; las entregadas siguen separadas.
+- Barra de entregas vencidas bajo las tarjetas: oculta sin vencimientos, «Ver orden» con una, cantidad y «Ver órdenes» con varias; se retira sola al entregar. Cabecera con botones compactos y distribución de 6, 3 y 2 columnas según el ancho.
+
 ## v1.30.42 — 2026-12-27 21:01 (UTC-05:00)
 
 Centro de Control Técnico Premium 6.0
