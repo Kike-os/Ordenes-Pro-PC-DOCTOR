@@ -19220,3 +19220,23 @@ body[data-page=dashboard] .ic6-gap{color:#8fa5c4;padding:0 2px}
 }
 @media(prefers-reduced-motion:reduce){body[data-page=dashboard] :is(.ic6-kpi,.ic6-new,.ic6-row,.ic6-icon,.ic6-page,.ic6-sort svg,.ic6-expand svg){transition:none}body[data-page=dashboard] :is(.ic6-menu-list,.ic6-expanded){animation:none}}
 @container ic6 (max-width:360px){body[data-page=dashboard] .ic6-table tbody tr.ic6-row>td:is(.ic6-c-num,.ic6-c-money,.ic6-c-extra)::before{font-size:9.5px;letter-spacing:0}body[data-page=dashboard] .ic6-table tbody tr.ic6-row>td.ic6-c-num{padding:5px 6px}body[data-page=dashboard] .ic6-table tbody tr.ic6-row{padding:10px}}
+/* ===== Mail Pro · barra de selección sin superposición (todas las carpetas). Flex con 8 px de separación, sin posiciones absolutas
+   en la fila; el contador nunca se recorta. Paneles estrechos (container query sobre la barra): solo iconos de 32 × 32 con descripción. ===== */
+.mail-v2 .mail-bulk{container:mailbulk / inline-size;display:flex;flex-wrap:nowrap;align-items:center;gap:8px;box-sizing:border-box;min-width:0;max-width:100%;overflow:hidden}
+.mail-v2 .mail-bulk .mail-check{flex:0 0 17px;accent-color:#3b82f6}
+.mail-v2 .mail-bulk .mail-bulk-label{flex:0 0 auto;margin:0;white-space:nowrap;overflow:visible}
+.mail-v2 .mail-bulk .mail-bulk-actions{position:static;flex:1 1 0;display:none;align-items:center;justify-content:flex-end;gap:8px;min-width:0;margin:0;padding:0;overflow:visible}
+.mail-v2 .mail-bulk[data-active=true] .mail-bulk-actions{display:flex}
+.mail-v2 .mail-bulk .mail-bulk-actions .mail-bulk-button{flex:0 0 auto;margin:0;white-space:nowrap}
+.mail-v2 .mail-bulk .mail-bulk-actions .mail-bulk-button[hidden]{display:none}
+.mail-v2 .mail-bulk .mail-bulk-actions .mail-bulk-button[data-kind=danger]{background:#2a1418;border-color:#7a3340;color:#ffc2c5}
+.mail-v2 .mail-bulk .mail-bulk-actions .mail-bulk-button[data-kind=danger] .system-icon{color:#ff8a8f}
+.mail-v2 .mail-bulk .mail-bulk-actions .mail-bulk-button[data-kind=danger]:hover{background:#3d1a1e;border-color:#e5484d;color:#fff}
+.mail-v2 .mail-bulk .mail-bulk-menu{position:fixed;top:auto;right:auto}
+@container mailbulk (max-width:559px){
+ .mail-v2 .mail-bulk .mail-bulk-actions .mail-bulk-button{width:32px;min-width:32px;height:32px;min-height:32px;padding:0;justify-content:center;gap:0;border-radius:8px}
+ .mail-v2 .mail-bulk .mail-bulk-actions .mail-bulk-button>span{display:none}
+ .mail-v2 .mail-bulk .mail-bulk-actions .mail-bulk-button .system-icon{width:16px;height:16px}
+}
+@container mailbulk (max-width:339px){.mail-v2 .mail-bulk[data-active=true] .mail-bulk-label{padding-left:6px;padding-right:6px;font-size:12px}.mail-v2 .mail-bulk[data-active=true] .mail-bulk-label .system-icon{display:none}}
+@media (max-width:359px){.mail-v2 .mail-bulk{padding-left:6px;padding-right:6px}}
