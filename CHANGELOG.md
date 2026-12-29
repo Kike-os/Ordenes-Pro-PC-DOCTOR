@@ -4,6 +4,15 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.31.0 — 2026-12-28 21:56 (UTC-05:00)
+
+Inventory Center Premium 6.0 e Inventory Control Premium 5.0
+
+### Mejoras realizadas
+
+- Inventory Center Premium 6.0: catálogo Enterprise Compact con cinco indicadores que filtran, buscador único compatible con lectores (incluye código de barras), tabla de ocho columnas con encabezado fijo, orden y páginas de 10/25/50/100, columnas por usuario, panel desplegable con costos, margen, series y reservas, y menú de acciones con iconos.
+- Inventory Control Premium 5.0: conteo físico y conciliación (migración 147), garantías de compra y al cliente con reclamaciones (migración 148), trazabilidad de series, ADI Inventory Intelligence de solo lectura con alertas de productos por agotarse y precios bajo el costo, y menú por grupos con Ajustes, Auditoría y Rentabilidad.
+
 ## v1.30.44 — 2026-12-28 13:54 (UTC-05:00)
 
 Seguimiento de Órdenes Premium 6.0: filas compactas en dos niveles

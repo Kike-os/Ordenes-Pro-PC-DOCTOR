@@ -8,6 +8,25 @@
   },
   "releases": [
     {
+      "version": "1.31.0",
+      "date": "2026-12-28T21:56:38-05:00",
+      "type": "minor",
+      "status": "publicada",
+      "summary": "Inventory Center Premium 6.0 e Inventory Control Premium 5.0",
+      "changes": {
+        "features": [],
+        "improvements": [
+          "Inventory Center Premium 6.0: catálogo Enterprise Compact con cinco indicadores que filtran, buscador único compatible con lectores (incluye código de barras), tabla de ocho columnas con encabezado fijo, orden y páginas de 10/25/50/100, columnas por usuario, panel desplegable con costos, margen, series y reservas, y menú de acciones con iconos.",
+          "Inventory Control Premium 5.0: conteo físico y conciliación (migración 147), garantías de compra y al cliente con reclamaciones (migración 148), trazabilidad de series, ADI Inventory Intelligence de solo lectura con alertas de productos por agotarse y precios bajo el costo, y menú por grupos con Ajustes, Auditoría y Rentabilidad."
+        ],
+        "fixes": [],
+        "security": [],
+        "performance": []
+      },
+      "published_by": "Kike-os",
+      "authorized_by": "Kike-os"
+    },
+    {
       "version": "1.30.44",
       "date": "2026-12-28T13:54:01-05:00",
       "type": "patch",
