@@ -4,6 +4,15 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.31.1 — 2026-12-29 13:38 (UTC-05:00)
+
+Mail Pro: corrección de la barra de selección
+
+### Mejoras realizadas
+
+- Mail Pro: la barra de selección ya no superpone los botones al contador; «1 seleccionado» y «3 seleccionados» se ven completos con 8 px de separación, usando Flexbox y Container Queries, en todas las carpetas (Bandeja de entrada, Enviados, Borradores, Archivados, Spam, Papelera y personalizadas).
+- Mail Pro: en paneles estrechos (320–400 px) las acciones pasan a iconos de 32×32 con su nombre como descripción: Restaurar, Eliminar definitivamente en rojo con su confirmación y Más opciones, cuyo menú se abre dentro de la pantalla. La barra se oculta sin selección.
+
 ## v1.31.0 — 2026-12-28 21:56 (UTC-05:00)
 
 Inventory Center Premium 6.0 e Inventory Control Premium 5.0
