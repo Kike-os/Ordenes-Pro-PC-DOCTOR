@@ -13897,7 +13897,7 @@ async function invoiceComposer(existing=null,done=null,mode='factura',preset={})
   cfl.hidden=t>setup.consumer_final_limit_cents;if(cfl.hidden)cfc.checked=false;noticeValidation.refreshActive(dialog);}
  cashIn.addEventListener('input',paint);
  // Carga de un borrador existente.
- for(const item of existing?.items||[])if(item.code!=='RECARGO-TARJETA')addLine({...item});if(!existing&&!P)payLine('efectivo');paint();
+ for(const item of existing?.items||preset.items||[])if(item.code!=='RECARGO-TARJETA')addLine({...item});if(!existing&&!P)payLine('efectivo');paint();
  const editable=P?['borrador','modificacion']:['borrador','aprobada'];
  if(p&&!editable.includes(p.status)){for(const b of buttons)b.disabled=true;msg.textContent=(P?'Esta proforma':'Esta venta')+' ya no se puede editar ('+p.status_label+').';}
  // Teclado: F2 busca productos; Ctrl+Enter crea la factura o guarda la proforma; Ctrl+S guarda el borrador.

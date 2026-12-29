@@ -18,7 +18,7 @@ STOCK_SQL = '(SELECT COALESCE(SUM(m.direction*m.quantity),0) FROM inventory_move
 def _items(c):
     import inventory_center
     hidden = inventory_center.archived_ids(c)
-    rows = c.execute('SELECT i.id,i.tracking,i.min_stock,i.active,g.name,COALESCE(g.code,i.sku) code,' + STOCK_SQL + ' stock FROM inventory_items i '
+    rows = c.execute('SELECT i.id,i.tracking,i.min_stock,i.active,g.name,COALESCE(g.code,i.sku) code,g.price_cents,g.taxed,' + STOCK_SQL + ' stock FROM inventory_items i '
                      'JOIN catalog_items g ON g.id=i.catalog_id WHERE i.active=1').fetchall()
     return [r for r in rows if r['id'] not in hidden]
 
@@ -28,7 +28,7 @@ def analyze(c, now):
     items = _items(c)
     ids = [r['id'] for r in items]
     out = {'agotados': [], 'bajo_minimo': [], 'series_repetidas': [], 'inconsistencias': [], 'movimientos_duplicados': [], 'baja_rotacion': [],
-           'variaciones_costo': [], 'garantias_por_vencer': {'cliente': 0, 'proveedor': 0}, 'reposicion': [], 'resumen': {}}
+           'variaciones_costo': [], 'por_agotarse': [], 'bajo_costo': [], 'garantias_por_vencer': {'cliente': 0, 'proveedor': 0}, 'reposicion': [], 'resumen': {}}
     if not ids:
         out['resumen'] = {'productos': 0, 'unidades': 0, 'valor_cents': 0}
         return out
@@ -48,6 +48,8 @@ def analyze(c, now):
             out['agotados'].append(base)
         elif 0 < r['stock'] < r['min_stock']:
             out['bajo_minimo'].append(base)
+        if r['min_stock'] and 0 < r['stock'] <= r['min_stock']:
+            out['por_agotarse'].append(base)   # Inventory Center 6.0: en el mínimo o por debajo, aún con existencias
         used = exits_recent.get(r['id'], 0) or 0
         if r['min_stock'] and r['stock'] < r['min_stock']:
             qty = r['min_stock'] - max(r['stock'], 0) + used
@@ -84,6 +86,16 @@ def analyze(c, now):
         if before and abs(last[0]['unit_cost_cents'] - before) * 10000 >= COST_JUMP_BP * before:
             out['variaciones_costo'].append({'item_id': r['id'], 'name': r['name'], 'previous_cents': before, 'last_cents': last[0]['unit_cost_cents'],
                                              'change_bp': (last[0]['unit_cost_cents'] - before) * 10000 // before, 'at': last[0]['created_at'][:10]})
+    # Inventory Center 6.0: precio de venta (sin IVA) inferior al costo promedio vigente. Sin precio no se informa.
+    import quotes
+    rate = quotes.tax_rate(c)
+    for r in items:
+        history = histories[r['id']]
+        cost = history[-1][2] if history else 0
+        price = r['price_cents'] or 0
+        net = (2 * price * 10000 + (10000 + rate)) // (2 * (10000 + rate)) if r['taxed'] and rate else price
+        if price and cost and net < cost:
+            out['bajo_costo'].append({'item_id': r['id'], 'name': r['name'], 'code': r['code'] or '', 'price_cents': price, 'net_cents': net, 'cost_cents': cost})
     try:
         import inventory_warranties
         out['garantias_por_vencer'] = inventory_warranties.expiring(c, today)

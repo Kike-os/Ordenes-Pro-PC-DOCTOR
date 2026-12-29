@@ -321,7 +321,8 @@ RULES = {'ordenes_vencidas': ('alta', 'Operaciones técnicas'), 'ordenes_sin_mov
          'inventario_agotado': ('media', 'Inventario y logística'), 'inventario_series_repetidas': ('alta', 'Inventario y logística'),
          'inventario_inconsistente': ('alta', 'Inventario y logística'), 'inventario_movimiento_duplicado': ('media', 'Inventario y logística'),
          'inventario_variacion_costo': ('media', 'Inventario y logística'), 'inventario_baja_rotacion': ('informativa', 'Inventario y logística'),
-         'inventario_garantias_por_vencer': ('informativa', 'Inventario y logística'), 'inventario_reposicion': ('informativa', 'Inventario y logística')}
+         'inventario_garantias_por_vencer': ('informativa', 'Inventario y logística'), 'inventario_reposicion': ('informativa', 'Inventario y logística'),
+         'inventario_por_agotarse': ('media', 'Inventario y logística'), 'inventario_bajo_costo': ('alta', 'Inventario y logística')}
 
 
 def insights(c, now):
@@ -422,6 +423,12 @@ def insights(c, now):
         if a['agotados']:
             add('inventario_agotado', 'Productos agotados', 'media', '%d productos sin existencias.' % len(a['agotados']), names(a['agotados']),
                 'Existencias en 0 o menos con mínimo definido o con ventas recientes.', 'Revisa la reposición sugerida en el Centro de Inventario.', '#inventory')
+        if a.get('por_agotarse'):
+            add('inventario_por_agotarse', 'Productos próximos a agotarse', 'media', '%d productos en su mínimo o por debajo, aún con existencias.' % len(a['por_agotarse']),
+                names(a['por_agotarse']), 'Existencias frente al mínimo de cada ficha.', 'Planifica la compra antes de que se agoten.', '#inventory')
+        if a.get('bajo_costo'):
+            add('inventario_bajo_costo', 'Precios inferiores al costo', 'alta', '%d productos con precio de venta (sin IVA) menor que su costo promedio.' % len(a['bajo_costo']),
+                names(a['bajo_costo']), 'Precio sin IVA frente al costo promedio vigente.', 'Revisa el precio en la ficha; ADI no cambia precios.', '#inventory')
         if a['series_repetidas']:
             add('inventario_series_repetidas', 'Series repetidas en el inventario', 'alta', '%d números de serie aparecen en más de una unidad.' % len(a['series_repetidas']),
                 [r['serial'] for r in a['series_repetidas']], 'Series normalizadas (mayúsculas y sin espacios).', 'Revisa el control de series; ADI no corrige unidades.', '#inventory')

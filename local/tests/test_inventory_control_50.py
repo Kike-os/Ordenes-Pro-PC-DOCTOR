@@ -92,13 +92,14 @@ class InventoryControlTests(test_inventory_center.InventoryCenterTests):
             page.on('pageerror', lambda e: errors.append(str(e)))
             page.goto(base + '/#inventory')
             page.evaluate("()=>{centerState.tab='catalogo';centerState.catalog.view='activo';return renderInventoryCenter();}")
-            page.wait_for_selector('.ic-catalog tbody tr', timeout=30000)
-            heads = ' '.join(page.locator('.ic-catalog thead th').all_text_contents())
+            page.wait_for_selector('.ic6-table tbody tr', timeout=30000)
+            heads = ' '.join(page.locator('.ic6-table thead th').all_text_contents())
             for col in ('Físicas', 'Reservadas', 'Disponibles'):
                 self.assertIn(col, heads)
             page.get_by_role('button', name='Acciones de SSD SATA 2.5" Kingston Con existencias').click()
-            items = page.locator('.ic-menu-list:visible [role=menuitem]').all_text_contents()
-            for action in ('Ver producto', 'Editar información', 'Registrar entrada', 'Registrar salida', 'Consultar Kardex', 'Consultar garantía', 'Imprimir etiqueta', 'Archivar producto'):
+            items = page.locator('.ic6-menu-list:visible [role=menuitem]').all_text_contents()
+            # Inventory Center 6.0: mismas acciones con los nombres del menú nuevo.
+            for action in ('Ver ficha completa', 'Editar producto', 'Registrar entrada', 'Registrar salida', 'Consultar movimientos', 'Consultar garantía', 'Imprimir etiquetas', 'Archivar producto'):
                 self.assertIn(action, items)
             page.keyboard.press('Escape')
             self.assertEqual(page.evaluate('()=>document.documentElement.scrollWidth-innerWidth'), 0)

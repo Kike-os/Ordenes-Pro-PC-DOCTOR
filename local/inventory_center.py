@@ -307,7 +307,7 @@ def _category_ids(c, category_id):
 PRODUCT_VIEWS = {'activo': 'Inventario activo', 'sin_existencias': 'Sin existencias', 'baja': 'Dados de baja', 'archivado': 'Historial archivado'}
 
 
-def products(c, q='', category_id='', brand_id='', state='', view='', counts=None):
+def products(c, q='', category_id='', brand_id='', state='', view='', counts=None, kpis=None):
     """Catálogo de productos físicos. La búsqueda también encuentra el producto por el código interno o la serie de una de sus unidades.
     Con `view` (pantalla del catálogo), cada ficha cae en una sola vista: activo (en uso y con existencias), sin existencias (en uso, en 0),
     dados de baja (desactivadas) o historial archivado; `counts` recibe cuántas hay en cada vista con los mismos filtros. Sin `view` se
@@ -333,17 +333,23 @@ def products(c, q='', category_id='', brand_id='', state='', view='', counts=Non
             continue
         if _id(brand_id) and r['brand_id'] != int(brand_id):
             continue
-        hay = ' '.join(str(v or '') for v in (r['name'], r['sku'], r['model'], r['brand'], r['category_name'], r['parent_name'], r['catalog_code'], r['location'])).lower()
+        hay = ' '.join(str(v or '') for v in (r['name'], r['sku'], r['model'], r['brand'], r['category_name'], r['parent_name'], r['catalog_code'], r['location'], r['barcode'] if 'barcode' in r.keys() else '')).lower()
         if words and r['id'] not in unit_hits and not all(w in hay for w in words):
             continue
         item = _product_dict(c, r)
         if view:
             item['archived'] = archive_code(c, r['id']) if r['id'] in archived else ''
             where = 'archivado' if item['archived'] else 'baja' if not item['active'] else 'activo' if item['stock'] > 0 else 'sin_existencias'
+            # Inventory Center 6.0: «En el mínimo» cuenta las fichas en uso con existencias que llegaron a su mínimo o bajaron de él.
+            at_min = where == 'activo' and item['stock_state'] in ('minimo', 'critico')
             if counts is not None:
                 counts[where] = counts.get(where, 0) + 1
+            if kpis is not None and at_min:
+                kpis['minimo'] = kpis.get('minimo', 0) + 1
             if where != view:
                 continue
+        if state == 'al_minimo' and item['stock_state'] not in ('minimo', 'critico'):
+            continue
         if (state == 'bajo' and not item['low'] or state in inventory.STOCK_STATES and (item['stock_state'] != state or not item['active'])
                 or state == 'inactivo' and item['active'] or state == 'activo' and not item['active'] or state == 'sin_alertas' and item['alerts_enabled']):
             continue
