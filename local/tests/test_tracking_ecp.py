@@ -9,12 +9,17 @@ import unittest
 import app
 import test_tracking_60 as t6
 
+expect = t6.expect
+
 SHOTS = '/workspaces/respaldos-ordenes-pro/capturas/seguimiento-ecp'
 LONG = 'María Alejandra de los Ángeles Villavicencio Montesdeoca Ficticia'
 
 
 @unittest.skipUnless(t6.sync_playwright, 'Playwright no está instalado')
-class TrackingEnterpriseCompact(t6.Browser):
+class TrackingEnterpriseCompact(t6.Base):
+    serve = t6.Browser.serve
+    page = t6.Browser.page
+
     def test_sin_cortes_insignia_nuevo_y_filas_completas(self):
         ids = self.seed60()
         with app.connect() as c:
@@ -26,10 +31,12 @@ class TrackingEnterpriseCompact(t6.Browser):
             for w, h in ((1366, 768), (1920, 1080)):
                 ctx, p, errors = self.page(br, base, w, h)
 
+                fake = {'on': True}
+
                 def unread(route):   # movimientos sin leer simulados solo en la respuesta (la base no cambia)
                     resp = route.fetch();body = resp.json()
                     for r in body.get('rows') or []:
-                        if r['id'] == ids['diagnostico']:
+                        if r['id'] == ids['diagnostico'] and fake['on']:
                             r['unread'] = 3
                     route.fulfill(response=resp, body=json.dumps(body))
                 p.route('**/api/tracking?*', unread)
@@ -65,6 +72,32 @@ class TrackingEnterpriseCompact(t6.Browser):
                         self.assertLess(bb['y'] - title['y'], 40);self.assertGreaterEqual(bb['x'], title['x'])   # junto al título (misma línea o a continuación)
                         self.assertEqual(r.locator('button[data-action=historial] .hx6-count').inner_text().strip(), '3')
                         self.assertRegex(r.locator('.tracking-last small').inner_text(), r'\d{1,2}:\d{2}')
+                # Cabecera: título, estado en vivo con hora y botón de historial completo con icono.
+                head = p.locator('section.tracking-pro>header')
+                self.assertGreaterEqual(float(head.locator('h2').evaluate('n=>parseFloat(getComputedStyle(n).fontSize)')), 18)
+                self.assertRegex(head.locator('.tracking-status').inner_text(), r'\d{1,2}:\d{2}')
+                expect(head.locator('a[href="#activity"] svg')).to_have_count(1)
+                # Al leer el historial desaparecen la insignia «NUEVO» y el contador.
+                if w == 1366:
+                    root.get_by_role('button', name='Todas').first.click() if not root.get_by_role('tab', name='Todas').count() else root.get_by_role('tab', name='Todas').first.click()
+                    p.wait_for_timeout(800)
+
+                    def detail(route):   # el panel de historial ve los 3 pendientes simulados; marcar como leído responde 0
+                        if route.request.method == 'POST':
+                            fake['on'] = False
+                            route.fulfill(status=200, content_type='application/json', body=json.dumps({'reads': {'available': True, 'unread': 0, 'last_read_id': 999999, 'unread_ids': []}}))
+                            return
+                        resp = route.fetch();body = resp.json()
+                        body['reads'] = {'available': True, 'unread': 3, 'last_read_id': 0, 'unread_ids': [x['id'] for x in body.get('rows', [])][:3]}
+                        route.fulfill(response=resp, body=json.dumps(body))
+                    p.route('**/api/tracking/%d' % ids['diagnostico'], detail);p.route('**/api/tracking/%d/read' % ids['diagnostico'], detail)
+                    r = root.locator('.tracking-row[data-order="%d"]' % ids['diagnostico'])
+                    r.locator('button[data-action=historial]').click();expect(p.locator('dialog.hx6-drawer[open]')).to_be_visible(timeout=10000)
+                    expect(p.locator('dialog.hx6-drawer .hx6-read')).to_contain_text('Leído', timeout=10000)   # el panel marcó los movimientos como leídos
+                    p.keyboard.press('Escape');p.wait_for_timeout(1200)
+                    r = root.locator('.tracking-row[data-order="%d"]' % ids['diagnostico'])
+                    expect(r.locator('.trk6-new')).to_have_count(0, timeout=10000)
+                    expect(r.locator('button[data-action=historial] .hx6-count')).to_be_hidden()
                 self.assertEqual([e for e in errors if 'favicon' not in e], [])
                 ctx.close()
         self.assertEqual(self.snapshot(), before)

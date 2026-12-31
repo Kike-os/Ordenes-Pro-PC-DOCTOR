@@ -19247,13 +19247,85 @@ body[data-page=dashboard] .ic6-gap{color:#8fa5c4;padding:0 2px}
 #operations-activity.trk8 .tracking-carousel .trk8-table .tracking-last .trk-ecp-head>strong{display:inline;min-width:0;overflow:visible;text-overflow:clip;white-space:normal;font-size:13px}
 .trk8 .tracking-last .trk6-new{flex:none;display:inline-flex;align-items:center;vertical-align:1px;width:auto;height:16px;margin:0 0 0 6px;padding:0 6px;border-radius:5px;border:1px solid #f472b680;background:#f472b61f;color:#f9a8d4;
  font-size:9.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;line-height:1;box-shadow:none}
-@media(min-width:861px){
- .tracking-pro .trk8 .tracking-carousel.tracking-cascade{--track-row:132px}
- .tracking-pro .trk8 .tracking-carousel .trk8-table .tracking-row{grid-template-rows:52px 72px;padding-bottom:7px;border-bottom:1px solid var(--trk8-line);background-clip:padding-box}
- .tracking-pro .trk8 .tracking-carousel .trk8-table .tracking-row+.tracking-row{box-shadow:0 -1px 0 #00000059}
- #operations-activity.trk8 .tracking-carousel .trk8-table .tracking-who .tracking-client{white-space:normal;text-overflow:clip;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.22;overflow-wrap:anywhere}
- .trk8 .tracking-carousel .tracking-last{gap:3px;align-content:center}
- #operations-activity.trk8 .tracking-carousel .trk8-table .tracking-last small{text-overflow:clip;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal;line-height:1.3;overflow:hidden}
- #operations-activity.trk8 .tracking-carousel .trk8-table .tracking-last small>.trk6-when,#operations-activity.trk8 .tracking-carousel .trk8-table .tracking-last small>.trk6-ago{display:inline;overflow:visible;text-overflow:clip}
 }
+/* Seguimiento de Órdenes Premium 6.0 · rediseño integral (v1.31.2). Solo el seguimiento del inicio: cabecera, indicadores, herramientas y
+   cada orden como tarjeta de cinco columnas (orden y cliente · estado técnico · presupuesto y pagos · último seguimiento · acciones). */
+section.tracking-pro>header{display:flex;align-items:center;gap:14px;min-height:52px}
+section.tracking-pro>header h2#activity-title{font-size:18px;font-weight:750;letter-spacing:-.01em;color:#f1f5ff}
+section.tracking-pro>header .activity-sub{font-size:13px;color:#8fa5c4}
+section.tracking-pro>header .tracking-status{display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 12px;border-radius:999px;border:1px solid #1f3a5c;background:#0c1a2e;color:#c9d6ea;font-size:12.5px;font-weight:600;white-space:nowrap}
+section.tracking-pro>header .tracking-status[data-state=ok]{border-color:#1f5a46;background:#0b2219;color:#b7f0d6}
+section.tracking-pro>header>a[href="#activity"]{display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 13px;border-radius:9px;border:1px solid #2b4466;background:#0f1d33;color:#cfe0ff;font-size:13px;font-weight:650;text-decoration:none;white-space:nowrap;transition:background-color .18s ease,border-color .18s ease}
+section.tracking-pro>header>a[href="#activity"]:hover{background:#16294a;border-color:#3b82f6}
+section.tracking-pro>header>a[href="#activity"]:focus-visible{outline:2px solid #3b82f6;outline-offset:2px}
+section.tracking-pro>header>a[href="#activity"] svg{width:15px;height:15px}
+.trk8 .trk8-kpis .trk8-kpi{min-height:66px;border-color:color-mix(in srgb,var(--k) 30%,#1b2b44)}
+.trk8 .trk8-kpis .trk8-kpi .trk8-kpi-value{font-size:24px;color:color-mix(in srgb,var(--k) 35%,#fff);font-variant-numeric:tabular-nums}
+.trk8 .trk8-kpis .trk8-kpi .trk8-kpi-icon{color:var(--k);background:color-mix(in srgb,var(--k) 16%,transparent)}
+.trk8 .trk8-tools{align-items:center}
+.trk8 .trk8-tools>*{min-height:40px}
+.trk8 .tracking-last .trk6-new{animation:trk-ecp-arrive 1.6s ease-out 1}
+@keyframes trk-ecp-arrive{0%{opacity:0;transform:scale(.8)}20%{opacity:1;transform:scale(1.08)}40%{box-shadow:0 0 0 4px #f472b633}100%{transform:none;box-shadow:0 0 0 0 #f472b600}}
+.trk8 .tracking-actions button[data-action=historial][data-delivered=true] .hx6-count{display:none}
+@media(min-width:861px){
+ .tracking-pro .trk8 .tracking-carousel.tracking-cascade{--track-row:156px;--trk-acts:286px}
+ .tracking-pro .trk8 .tracking-carousel .trk8-table .tracking-row{grid-template-columns:minmax(0,1.35fr) minmax(0,1.1fr) minmax(0,1.1fr) minmax(0,1.4fr) var(--trk-acts);grid-template-rows:78px 58px;
+  grid-template-areas:"order state money last acts" "client state money tech acts";padding:6px 4px;border:0;border-bottom:8px solid transparent;border-radius:12px;background:#0b1628 padding-box;
+  box-shadow:inset 3px 0 0 color-mix(in srgb,var(--tone) 80%,transparent),inset 0 0 0 1px #ffffff10;transition:background-color .18s ease}
+ .tracking-pro .trk8 .tracking-carousel .trk8-table .tracking-row:hover{background-color:#0e1c33}
+ .tracking-pro .trk8 .tracking-carousel .trk8-table .tracking-row[data-priority]:not([data-closed]):not([data-overdue]){box-shadow:inset 3px 0 0 #f59e0b,inset 0 0 0 1px #f59e0b26}
+ .tracking-pro .trk8 .tracking-carousel .trk8-table .tracking-row[data-priority=urgente]:not([data-closed]):not([data-overdue]){box-shadow:inset 3px 0 0 #f43f5e,inset 0 0 0 1px #f43f5e26}
+ .tracking-pro .trk8 .tracking-carousel .trk8-table .tracking-row[data-overdue]{box-shadow:inset 3px 0 0 #ef4444,inset 0 0 0 1px #ef444426;background:linear-gradient(90deg,#ef444412,transparent 45%) padding-box,#0b1628 padding-box}
+ .tracking-pro .trk8 .tracking-carousel .trk8-table .tracking-row>td{border:0!important;box-shadow:none!important;padding:3px 12px}
+ .tracking-pro .trk8 .tracking-carousel .trk8-table .tracking-row>td:nth-child(1){align-items:flex-end}
+ .tracking-pro .trk8 .tracking-carousel .trk8-table .tracking-row>td:nth-child(2){align-items:flex-start}
+ .tracking-pro .trk8 .tracking-carousel .trk8-table .tracking-row>td:nth-child(5){align-items:flex-end}
+ .tracking-pro .trk8 .tracking-carousel .trk8-table .tracking-row>td:nth-child(6){align-items:flex-start}
+ .tracking-pro .trk8 .tracking-carousel .trk8-table .tracking-row>td:is(:nth-child(3),:nth-child(4),:nth-child(5),:nth-child(6)){border-left:1px solid #ffffff0c!important}
+ .tracking-pro .trk8 .tracking-carousel .trk8-table .tracking-row>td:nth-child(7){padding-left:8px;padding-right:10px}
+ #operations-activity.trk8 .tracking-carousel .trk8-table .tracking-who .tracking-client{font-size:13.5px;white-space:normal;text-overflow:clip;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.22;overflow-wrap:anywhere}
+ #operations-activity.trk8 .tracking-carousel .trk8-table .tracking-id .order-code-link{font-size:14px}
+ .trk8 .tracking-carousel .tracking-last{gap:3px;align-content:end}
+ #operations-activity.trk8 .tracking-carousel .trk8-table .tracking-last small{text-overflow:clip;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal;line-height:1.25;overflow:hidden}
+ #operations-activity.trk8 .tracking-carousel .trk8-table .tracking-last small>.trk6-when,#operations-activity.trk8 .tracking-carousel .trk8-table .tracking-last small>.trk6-ago{display:inline;overflow:visible;text-overflow:clip}
+ #operations-activity.trk8 .tracking-carousel .trk8-table .tracking-tech>.trk6-avatar{width:22px;height:22px;font-size:10px}
+ #operations-activity.trk8 .tracking-carousel .trk8-table .tracking-tech>.trk6-tech-name{font-size:12.5px;color:#c3d0e3;-webkit-line-clamp:1}
+ .tracking-pro .trk8 .tracking-carousel .trk8-table .tracking-actions{flex-wrap:nowrap;gap:6px}
+ #operations-activity.trk8 .tracking-carousel .trk8-table .tracking-code-line{flex-wrap:wrap;gap:2px 8px;min-width:0}
+ #operations-activity.trk8 .tracking-carousel .trk8-table .tracking-code-line .order-code-link{flex:none}
+ #operations-activity.trk8 .tracking-carousel .trk8-table .trk8-money{max-width:100%;min-width:0}
+ #operations-activity.trk8 .tracking-carousel .trk8-table .trk8-quote{height:auto;min-height:22px;max-width:100%;white-space:normal;line-height:1.2;padding-top:2px;padding-bottom:2px}
+ #operations-activity.trk8 .tracking-carousel .trk8-table .trk8-quote>span{white-space:normal;overflow:visible;text-overflow:clip}
+ .tracking-pro .trk8 .tracking-carousel .trk8-table .tracking-actions button{height:34px;min-height:34px;border-radius:9px}
+}
+@media(min-width:1600px){.tracking-pro .trk8 .tracking-carousel.tracking-cascade{--trk-acts:392px}}
+@media(min-width:861px) and (max-width:1599px){
+ .tracking-pro .trk8 .tracking-carousel .trk8-table .tracking-actions button:is([data-action=qr],[data-action=ticket]){width:34px;padding:0}
+ .tracking-pro .trk8 .tracking-carousel .trk8-table .tracking-actions button:is([data-action=qr],[data-action=ticket])>span{display:none}
+}
+@media(min-width:861px) and (max-width:1365px){
+ .tracking-pro .trk8 .tracking-carousel.tracking-cascade{--trk-acts:206px;--track-row:158px}
+ #operations-activity.trk8 .tracking-carousel .trk8-table .tracking-tech>.trk6-tech-name{-webkit-line-clamp:2}
+ #operations-activity.trk8 .tracking-carousel .trk8-table .tracking-id>div{display:flex;flex-wrap:wrap;align-items:center;gap:1px 6px;min-width:0}
+ #operations-activity.trk8 .tracking-carousel .trk8-table .tracking-id>div>small{flex:1 0 100%}
+ .tracking-pro .trk8 .tracking-carousel .trk8-table .tracking-row{grid-template-columns:minmax(0,1.25fr) minmax(0,1.15fr) minmax(0,1fr) var(--trk-acts);grid-template-rows:68px 70px;
+  grid-template-areas:"order state money acts" "client last last tech"}
+ .tracking-pro .trk8 .tracking-carousel .trk8-table .tracking-row>td:nth-child(1){align-items:center}
+ .tracking-pro .trk8 .tracking-carousel .trk8-table .tracking-row>td:nth-child(2){align-items:center;border-top:1px solid #ffffff0c!important}
+ .tracking-pro .trk8 .tracking-carousel .trk8-table .tracking-row>td:nth-child(5){align-items:center;border-top:1px solid #ffffff0c!important}
+ .tracking-pro .trk8 .tracking-carousel .trk8-table .tracking-row>td:nth-child(6){align-items:center;border-top:1px solid #ffffff0c!important}
+ .tracking-pro .trk8 .tracking-carousel .trk8-table .tracking-row>td:nth-child(3){border-left:0!important}
+ .tracking-pro .trk8 .tracking-carousel .trk8-table .tracking-actions button[data-action=historial]{width:auto;padding:0 9px}
+ .tracking-pro .trk8 .tracking-carousel .trk8-table .tracking-actions button:is([data-action=ver],[data-action=historial])>span:not(.hx6-count){display:none}
+ .tracking-pro .trk8 .tracking-carousel .trk8-table .tracking-actions button[data-action=ver]{width:34px;padding:0}
+}
+@media(max-width:860px){
+ .tracking-pro .trk8 .tracking-carousel.tracking-cascade{--track-row:318px}
+ #operations-activity.trk8 .tracking-carousel .trk8-table .tracking-who :is(.tracking-client,.tracking-who-tech){white-space:normal;text-overflow:clip;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+ section.tracking-pro>header{flex-wrap:wrap;gap:8px 12px}
+ #operations-activity.trk8 .tracking-carousel .trk8-table .tracking-last small{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;text-overflow:clip}
+ #operations-activity.trk8 .tracking-carousel .trk8-table .tracking-last small>.trk6-ago{display:inline;overflow:visible;text-overflow:clip}
+ .trk8 .trk8-kpis .trk8-kpi .trk8-kpi-label{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.2}
+}
+@media(prefers-reduced-motion:reduce){.trk8 .tracking-last .trk6-new{animation:none}.tracking-pro .trk8 .tracking-carousel .trk8-table .tracking-row{transition:none}}
 

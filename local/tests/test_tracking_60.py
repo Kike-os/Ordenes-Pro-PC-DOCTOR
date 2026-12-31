@@ -57,12 +57,14 @@ class Browser(Base):
             # Colores por estado real del sistema.
             for key, tone in (('recibida', 'recibido'), ('diagnostico', 'aprobacion'), ('repuesto', 'repuesto'), ('pruebas', 'reparacion'), ('listo', 'listo')):
                 expect(row(ids[key])).to_have_attribute('data-tone', tone)
-            # Dos filas: estado y acciones arriba; presupuesto, último movimiento y técnico abajo, en la misma franja.
+            # Rediseño 6.0 (v1.31.2), cinco columnas en 1366: orden y cliente · estado técnico · presupuesto y pagos · último seguimiento (con el técnico) · acciones.
             r = row(ids['diagnostico']);box = lambda sel: r.locator(sel).bounding_box()
-            top, acts, money, last, tech = box('td:nth-child(3)'), box('td:nth-child(7)'), box('td:nth-child(4)'), box('td:nth-child(5)'), box('td:nth-child(6)')
-            self.assertLess(abs(top['y'] - acts['y']), 2);self.assertGreater(money['y'], top['y'] + top['height'] - 2)
-            self.assertLess(abs(money['y'] - last['y']), 2);self.assertLess(abs(last['y'] - tech['y']), 2)
-            self.assertLess(abs(money['width'] - last['width']), 3);self.assertLess(abs(last['width'] - tech['width']), 3)
+            order, client, top, money, last, tech, acts = (box('td:nth-child(%d)' % n) for n in (1, 2, 3, 4, 5, 6, 7))
+            self.assertLess(abs(order['x'] - client['x']), 2);self.assertGreaterEqual(client['y'], order['y'] + order['height'] - 2)
+            self.assertLess(order['x'] + order['width'], top['x'] + 2);self.assertLess(top['x'] + top['width'], money['x'] + 2)
+            self.assertLess(money['x'] + money['width'], last['x'] + 2);self.assertLess(last['x'] + last['width'], acts['x'] + 2)
+            self.assertLess(abs(last['x'] - tech['x']), 2);self.assertGreaterEqual(tech['y'], last['y'] + last['height'] - 2)
+            self.assertGreater(top['height'], order['height'] + 20);self.assertLess(abs(top['height'] - money['height']), 2)
             # Entrega vencida (fecha estimada pasada) en rojo; hoy y fecha futura con su indicador; sin fecha, explícito.
             expect(r).to_have_attribute('data-overdue', 'true')
             expect(r.locator('.trk6-due')).to_have_attribute('data-kind', 'late');expect(r.locator('.trk6-due')).to_contain_text('Entrega vencida')

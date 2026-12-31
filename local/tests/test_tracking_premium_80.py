@@ -149,7 +149,7 @@ class Capture(Base):
             self.assertNotIn('$', row(ids['pruebas']).locator('td').nth(2).inner_text())
             # Prioridad alta: bandera y línea ámbar; equipos múltiples: «Equipo 1/2».
             expect(row(ids['repuesto']).locator('.trk8-flag')).to_have_attribute('aria-label', 'Prioridad alta')
-            self.assertIn('inset', row(ids['repuesto']).locator('td').first.evaluate('n=>getComputedStyle(n).boxShadow'))
+            self.assertIn('inset', row(ids['repuesto']).evaluate('n=>getComputedStyle(n).boxShadow+" "+getComputedStyle(n.querySelector("td")).boxShadow'))
             expect(row(ids['listo']).locator('.tracking-unit')).to_have_text('Equipo 1/2')
             # Presupuesto y pago: estados reales.
             expect(row(ids['recibida']).locator('.trk8-quote')).to_have_text('Crear presupuesto')
