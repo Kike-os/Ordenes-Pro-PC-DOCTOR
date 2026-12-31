@@ -8,6 +8,25 @@
   },
   "releases": [
     {
+      "version": "1.31.2",
+      "date": "2026-12-31T15:45:38-05:00",
+      "type": "patch",
+      "status": "publicada",
+      "summary": "Seguimiento de Órdenes Premium 6.0: rediseño integral",
+      "changes": {
+        "features": [],
+        "improvements": [
+          "Seguimiento de Órdenes Premium 6.0: cabecera con estado en vivo, hora de sincronización y botón de historial; indicadores en azul, verde, turquesa y ámbar; pestañas, buscador y filtros a la misma altura; cada orden como tarjeta de cinco columnas (orden y cliente, estado técnico, presupuesto y pagos, último seguimiento y acciones).",
+          "Seguimiento: sin textos cortados (nombres y fechas completos en dos líneas), altura uniforme para que el desplazamiento automático muestre órdenes completas, insignia pequeña «NUEVO» junto al título en lugar de la barra rosada, que desaparece al leer el historial, y sin contadores pendientes en órdenes entregadas."
+        ],
+        "fixes": [],
+        "security": [],
+        "performance": []
+      },
+      "published_by": "Kike-os",
+      "authorized_by": "Kike-os"
+    },
+    {
       "version": "1.31.1",
       "date": "2026-12-29T13:38:05-05:00",
       "type": "patch",

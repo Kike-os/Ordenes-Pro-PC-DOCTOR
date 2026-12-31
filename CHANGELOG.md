@@ -4,6 +4,15 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.31.2 — 2026-12-31 15:45 (UTC-05:00)
+
+Seguimiento de Órdenes Premium 6.0: rediseño integral
+
+### Mejoras realizadas
+
+- Seguimiento de Órdenes Premium 6.0: cabecera con estado en vivo, hora de sincronización y botón de historial; indicadores en azul, verde, turquesa y ámbar; pestañas, buscador y filtros a la misma altura; cada orden como tarjeta de cinco columnas (orden y cliente, estado técnico, presupuesto y pagos, último seguimiento y acciones).
+- Seguimiento: sin textos cortados (nombres y fechas completos en dos líneas), altura uniforme para que el desplazamiento automático muestre órdenes completas, insignia pequeña «NUEVO» junto al título en lugar de la barra rosada, que desaparece al leer el historial, y sin contadores pendientes en órdenes entregadas.
+
 ## v1.31.1 — 2026-12-29 13:38 (UTC-05:00)
 
 Mail Pro: corrección de la barra de selección
