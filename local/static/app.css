@@ -19328,4 +19328,45 @@ section.tracking-pro>header>a[href="#activity"] svg{width:15px;height:15px}
  .trk8 .trk8-kpis .trk8-kpi .trk8-kpi-label{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.2}
 }
 @media(prefers-reduced-motion:reduce){.trk8 .tracking-last .trk6-new{animation:none}.tracking-pro .trk8 .tracking-carousel .trk8-table .tracking-row{transition:none}}
+/* Seguimiento de Órdenes · versión de la imagen de referencia (v1.31.3): desde 1366 px una sola tabla con encabezado de columnas fijo,
+   filas compactas (número, equipo y cliente; estado; presupuesto; último seguimiento con fecha; acciones), insignia «NUEVO» sólida,
+   cabecera «En vivo · hora» con enlace «Historial completo». El teléfono, el técnico y el autor quedan en la descripción emergente. */
+section.tracking-pro>header .tracking-status{height:auto;padding:0;border:0;background:none;font-size:13.5px;font-weight:600;color:#e2ebf8}
+section.tracking-pro>header .tracking-status[data-state=ok]{border:0;background:none;color:#e2ebf8}
+section.tracking-pro>header>a[href="#activity"]{height:auto;padding:0 0 0 16px;border:0;border-left:1px solid #2a3d5a;border-radius:0;background:none;color:#38bdf8;font-size:14px;font-weight:700}
+section.tracking-pro>header>a[href="#activity"]:hover{background:none;color:#7dd3fc;text-decoration:underline}
+.trk8 .tracking-last .trk6-new{border:0;background:#db2777;color:#fff;border-radius:6px;height:18px;padding:0 7px;font-size:10px}
+.trk8 .trk8-kpis .trk8-kpi .trk8-kpi-amount{padding-left:12px;border-left:1px solid #ffffff1f}
+@media(min-width:1366px){
+ .tracking-pro .trk8 .tracking-carousel.tracking-cascade{--track-row:100px;--track-head:44px;--trk-acts:304px;--trk-cols:minmax(0,1.3fr) minmax(0,1.15fr) minmax(0,1fr) minmax(0,1.3fr) var(--trk-acts);
+  border:1px solid #1d3050;border-radius:12px;background:#0a1424}
+ .trk8 .tracking-carousel .trk8-table thead{position:sticky;top:0;z-index:2;display:block;width:100%;height:var(--track-head);overflow:visible;clip-path:none;white-space:normal;background:#0f1d33;border-bottom:1px solid #1d3050}
+ .trk8 .tracking-carousel .trk8-table thead tr{display:grid;grid-template-columns:var(--trk-cols);height:100%;align-items:center;padding:0 4px}
+ .trk8 .tracking-carousel .trk8-table thead th{display:flex;align-items:center;height:100%;padding:0 12px;font-size:12.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:#dbe6f6;text-align:left;border:0;background:none}
+ .trk8 .tracking-carousel .trk8-table thead th:is(:nth-child(2),:nth-child(6)){display:none}
+ #operations-activity.trk8 .tracking-carousel .trk8-table thead th{width:auto;max-width:none;min-width:0;overflow:visible;text-overflow:clip;white-space:nowrap;position:static}
+ #operations-activity.trk8 .tracking-carousel .trk8-table thead th>*{max-width:none;overflow:visible}
+ .trk8 .tracking-carousel .trk8-table thead th .tracking-sort{all:unset;display:inline-flex;align-items:center;gap:6px;cursor:pointer;font:inherit;letter-spacing:inherit;text-transform:inherit;color:inherit}
+ .trk8 .tracking-carousel .trk8-table thead th .tracking-sort:focus-visible{outline:2px solid #3b82f6;outline-offset:2px;border-radius:4px}
+ .trk8 .tracking-carousel .trk8-table thead th .tracking-sort svg{width:13px;height:13px;opacity:.55}
+ .tracking-pro .trk8 .tracking-carousel .trk8-table .tracking-row{grid-template-columns:var(--trk-cols);grid-template-rows:52px 40px;grid-template-areas:"order state money last acts" "client state money last acts";
+  padding:4px 4px;border:0;border-bottom:1px solid #1a2b45;border-radius:0;background:transparent;box-shadow:inset 3px 0 0 color-mix(in srgb,var(--tone) 85%,transparent)}
+ .tracking-pro .trk8 .tracking-carousel .trk8-table .tracking-row[data-overdue]{box-shadow:inset 3px 0 0 #ef4444;background:linear-gradient(90deg,#ef444410,transparent 45%)}
+ .tracking-pro .trk8 .tracking-carousel .trk8-table .tracking-row[data-priority]:not([data-closed]):not([data-overdue]){box-shadow:inset 3px 0 0 #f59e0b}
+ .tracking-pro .trk8 .tracking-carousel .trk8-table .tracking-row[data-priority=urgente]:not([data-closed]):not([data-overdue]){box-shadow:inset 3px 0 0 #f43f5e}
+ .tracking-pro .trk8 .tracking-carousel .trk8-table .tracking-row>td:nth-child(6){display:none}
+ #operations-activity.trk8 .tracking-carousel .trk8-table .tracking-code-line{flex-wrap:nowrap}
+ #operations-activity.trk8 .tracking-carousel .trk8-table .tracking-row>td{overflow:hidden}
+ .tracking-pro .trk8 .tracking-carousel .trk8-table .tracking-row>td:nth-child(7){justify-content:flex-start;padding-left:12px}
+ .tracking-pro .trk8 .tracking-carousel .trk8-table .tracking-row>td:nth-child(7) .tracking-actions{justify-content:flex-start}
+ .tracking-pro .trk8 .tracking-carousel .trk8-table .tracking-row>td:nth-child(5){align-items:center}
+ .tracking-pro .trk8 .tracking-carousel .trk8-table .tracking-row>td:is(:nth-child(3),:nth-child(4),:nth-child(5),:nth-child(7)){border-left:1px solid #1a2b45!important}
+ #operations-activity.trk8 .tracking-carousel .trk8-table .tracking-who .tracking-phone{display:none}
+ #operations-activity.trk8 .tracking-carousel .trk8-table .tracking-who .tracking-client{font-size:14px;font-weight:750;color:#f1f5ff}
+ #operations-activity.trk8 .tracking-carousel .trk8-table .tracking-id small{font-size:12.5px;font-weight:500;color:#c3d0e3}
+ .trk8 .tracking-carousel .tracking-last .trk-ecp-head{font-size:14px}
+ #operations-activity.trk8 .tracking-carousel .trk8-table .tracking-last .trk-ecp-head>strong{font-size:14px;font-weight:750;color:#f1f5ff}
+ #operations-activity.trk8 .tracking-carousel .trk8-table .tracking-last small{font-size:13px;color:#c3d0e3;-webkit-line-clamp:1}
+ #operations-activity.trk8 .tracking-carousel .trk8-table .tracking-last small>.trk6-ago{display:none}
+}
 

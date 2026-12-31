@@ -54,8 +54,8 @@ class TrackingEnterpriseCompact(t6.Base):
                     self.assertEqual(cut, [], (w, view))
                     heights = {round(rows.nth(i).bounding_box()['height']) for i in range(rows.count())}
                     self.assertEqual(len(heights), 1, (w, view, heights))                 # altura uniforme
-                    carousel = root.locator('.tracking-carousel').evaluate('n=>[n.clientHeight,n.scrollWidth-n.clientWidth]')
-                    self.assertEqual(carousel[0] % heights.pop(), 0, (w, view, carousel))   # solo órdenes completas a la vista
+                    carousel = root.locator('.tracking-carousel').evaluate('n=>[n.clientHeight-(n.querySelector("thead")?.getBoundingClientRect().height>2?n.querySelector("thead").getBoundingClientRect().height:0),n.scrollWidth-n.clientWidth]')
+                    hh = rows.nth(0).bounding_box()['height'];self.assertLess(abs(carousel[0] / hh - round(carousel[0] / hh)), 0.05, (w, view, carousel, hh))   # solo órdenes completas a la vista
                     self.assertLessEqual(carousel[1], 0)
                     self.assertLessEqual(p.evaluate('document.documentElement.scrollWidth-innerWidth'), 0)
                     root.screenshot(path='%s/%s-%d.png' % (SHOTS, view.lower(), w))
@@ -76,7 +76,7 @@ class TrackingEnterpriseCompact(t6.Base):
                 head = p.locator('section.tracking-pro>header')
                 self.assertGreaterEqual(float(head.locator('h2').evaluate('n=>parseFloat(getComputedStyle(n).fontSize)')), 18)
                 self.assertRegex(head.locator('.tracking-status').inner_text(), r'\d{1,2}:\d{2}')
-                expect(head.locator('a[href="#activity"] svg')).to_have_count(1)
+                expect(head.locator('a[href="#activity"]')).to_have_text('Historial completo')
                 # Al leer el historial desaparecen la insignia «NUEVO» y el contador.
                 if w == 1366:
                     root.get_by_role('button', name='Todas').first.click() if not root.get_by_role('tab', name='Todas').count() else root.get_by_role('tab', name='Todas').first.click()

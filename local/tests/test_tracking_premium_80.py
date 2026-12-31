@@ -136,7 +136,7 @@ class Capture(Base):
             expect(kpis.nth(0)).to_contain_text('Órdenes activas');expect(kpis.nth(0).locator('.trk8-kpi-value')).to_have_text('6')
             expect(kpis.nth(1).locator('.trk8-kpi-value')).to_have_text('1');expect(kpis.nth(3)).to_contain_text('$0,00 por cobrar')
             heads = [t.strip().lower() for t in root.locator('thead th').all_inner_texts()]
-            self.assertEqual(heads, ['orden y equipo', 'cliente', 'estado técnico', 'presupuesto y pago', 'último movimiento', 'técnico', 'acciones'])
+            self.assertEqual(heads, ['orden y cliente', 'cliente', 'estado técnico', 'presupuesto y pagos', 'último seguimiento', 'técnico', 'acciones'])
             # Barra de herramientas en una sola línea (fases, buscador y filtros a la misma altura).
             tops = [(lambda b: b['y'] + b['height'] / 2)(root.locator(sel).bounding_box()) for sel in ('.tracking-phases', '.trk8-search', '.tracking-more')]
             self.assertLess(max(tops) - min(tops), 8, tops)

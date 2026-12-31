@@ -8997,15 +8997,15 @@ async function historyDrawer(row,onRead){document.querySelector('dialog.hx6-draw
  else if(reads.available&&!reads.unread)onRead?.(reads);}
 let trackingWake=null;
 function renderTracking(){
- const root=$('operations-activity'),status=$('tracking-status');if(!root)return;{const full=document.querySelector('section.tracking-pro>header>a[href="#activity"]');if(full&&!full.querySelector('svg')){full.prepend(systemIcon('M3 12a9 9 0 1 0 3-6.7L3 8 M3 3v5h5 M12 7v5l3 2'));full.title='Ver el historial completo de movimientos';}}
+ const root=$('operations-activity'),status=$('tracking-status');if(!root)return;{const full=document.querySelector('section.tracking-pro>header>a[href="#activity"]');if(full)full.title='Ver el historial completo de movimientos';}
  const savedPhase=(()=>{try{return sessionStorage.getItem('tracking-phase')||'';}catch{return '';}})();
  const view=trackingView={phase:['activas','entregadas','todas'].includes(savedPhase)?savedPhase:'activas',balance:false,q:'',status:'',technician:'',from:'',to:'',known:new Map(),first:true,data:null,token:0,total:0,start:0,cache:new Map(),busy:false,hover:false,focus:false,touch:false,stale:false,moved:Date.now()};
  root.replaceChildren();root.className='tracking-board trk8';
  const tools=el('form',undefined,'tracking-tools'),advanced=el('div',undefined,'tracking-advanced'),chips=el('div',undefined,'tracking-chips'),wrap=el('div',undefined,'tracking-table-wrap tracking-carousel'),table=el('table',undefined,'tracking-table trk8-table'),body=el('tbody'),foot=el('div',undefined,'tracking-foot');
  tools.setAttribute('role','search');tools.noValidate=true;advanced.id='tracking-advanced';advanced.hidden=true;table.setAttribute('aria-label','Seguimiento de órdenes');
- const head=el('thead'),headRow=el('tr'),titles=['Orden y equipo','Cliente','Estado técnico','Presupuesto y pago','Último movimiento','Técnico','Acciones'];let sortButton=null;for(const title of titles){const th=el('th',title);th.scope='col';
+ const head=el('thead'),headRow=el('tr'),titles=['Orden y cliente','Cliente','Estado técnico','Presupuesto y pagos','Último seguimiento','Técnico','Acciones'];let sortButton=null;for(const title of titles){const th=el('th',title);th.scope='col';
   // «Último movimiento» ordena el listado: más reciente primero (por omisión) o más antiguo primero. El orden lo aplica el servidor.
-  if(title==='Último movimiento'){th.textContent='';sortButton=button('',()=>{view.sort=({prioridad:'reciente',reciente:'antiguo',antiguo:'prioridad'})[view.sort]||'prioridad';paintSort();load();},'tracking-sort');sortButton.append(el('span',title),systemIcon('M12 5v14 M6 13l6 6 6-6'));th.append(sortButton);th.dataset.sort='true';}
+  if(title==='Último seguimiento'){th.textContent='';sortButton=button('',()=>{view.sort=({prioridad:'reciente',reciente:'antiguo',antiguo:'prioridad'})[view.sort]||'prioridad';paintSort();load();},'tracking-sort');sortButton.append(el('span',title),systemIcon('M12 5v14 M6 13l6 6 6-6'));th.append(sortButton);th.dataset.sort='true';}
   headRow.append(th);}
  // Por omisión, prioridad: urgentes, en espera de aprobación o respuesta, en proceso y listas para entregar (como el Centro de Seguimiento).
  const paintSort=()=>{const mode=view.sort;sortButton.dataset.direction=mode==='antiguo'?'asc':mode==='reciente'?'desc':'priority';const th=sortButton.closest('th');if(mode==='prioridad')th.removeAttribute('aria-sort');else th.setAttribute('aria-sort',mode==='antiguo'?'ascending':'descending');
@@ -9029,7 +9029,7 @@ function renderTracking(){
  view.setStatus=code=>{statePick.value=code;view.balance=false;apply();};
  let typing=null;search.addEventListener('input',()=>{clearTimeout(typing);typing=setTimeout(apply,320);});tools.addEventListener('submit',event=>{event.preventDefault();clearTimeout(typing);apply();});for(const node of [statePick,techPick,fromNode,toNode])node.addEventListener('change',apply);
  const clock=value=>new Intl.DateTimeFormat('es-EC',{timeZone:'America/Guayaquil',hour:'2-digit',minute:'2-digit'}).format(value);
- const paintStatus=state=>{if(!status)return;status.dataset.state=state;status.textContent=state==='ok'?'En vivo · sincronizado '+clock(new Date(trackingStamp+clockOffset)):state==='loading'?'Sincronizando…':'Sin conexión · último dato '+(trackingStamp?clock(new Date(trackingStamp+clockOffset)):'no disponible');};
+ const paintStatus=state=>{if(!status)return;status.dataset.state=state;status.textContent=state==='ok'?'En vivo · '+clock(new Date(trackingStamp+clockOffset)):state==='loading'?'Sincronizando…':'Sin conexión · último dato '+(trackingStamp?clock(new Date(trackingStamp+clockOffset)):'no disponible');};
  const fill=(node,first,items,value)=>{node.replaceChildren(new Option(first,''));for(const[code,label]of items)node.add(new Option(label,code));node.value=value;};
  function rows(row){
   const tr=el('tr',undefined,'tracking-row');tr.dataset.order=row.id;tr.dataset.sign=trackingSign(row);tr.dataset.tone=TRK6_TONE[row.status_code]||'recibido';if(row.status_code==='entregado')tr.dataset.closed='true';if(row.group)tr.dataset.group=row.group.overall.code;if(row.priority==='urgente'||row.priority==='alta')tr.dataset.priority=row.priority;
@@ -9056,7 +9056,7 @@ function renderTracking(){
   // Presupuesto y pago: estado real del presupuesto vigente y del saldo; al pulsarlo se abre el panel lateral Presupuestos Premium 7.0.
   cell('Presupuesto y pago',trk8Money(row,()=>quoteDrawer(row,()=>refresh())));
   const last=el('div',undefined,'tracking-last');
-  if(event){const info=activityInfo(event),when=el('time',formatOrderDate(row.occurred_at));when.dateTime=new Date(row.occurred_at).toISOString();const meta=el('small');when.className='trk6-when';meta.append(when,el('span',' · '+(relativeTime(row.occurred_at)||'')+(event.actor?' · '+event.actor:''),'trk6-ago'));const head=el('span',undefined,'trk-ecp-head');head.append(el('strong',info.title));last.append(head,meta);last.title=info.detail+(info.comment?' — '+info.comment:'');}
+  if(event){const info=activityInfo(event),when=el('time',formatOrderDate(row.occurred_at));when.dateTime=new Date(row.occurred_at).toISOString();const meta=el('small');when.className='trk6-when';meta.append(when,el('span',' · '+(relativeTime(row.occurred_at)||'')+(event.actor?' · '+event.actor:''),'trk6-ago'));const head=el('span',undefined,'trk-ecp-head');head.append(el('strong',info.title));last.append(head,meta);last.title=info.detail+(info.comment?' — '+info.comment:'')+' · '+formatOrderDate(row.occurred_at)+(event.actor?' · '+event.actor:'')+' · Técnico: '+(row.responsible||'Sin asignar');}
   else last.append(el('small','Sin movimientos registrados'));{const meta=last.querySelector('small');if(meta&&event)meta.title=meta.textContent;}
   {const unread=Number(row.unread)||0;last.dataset.unread=String(unread>0);if(unread>0&&event&&row.status_code!=='entregado'){/* Enterprise Compact Premium: insignia pequeña «NUEVO» junto al título; el número de pendientes queda en el contador de Historial. */const dot=el('span','Nuevo','trk6-new');dot.title=unread===1?'1 movimiento pendiente de leer':unread+' movimientos pendientes de leer';dot.setAttribute('aria-label',dot.title);(last.querySelector('.trk-ecp-head')||last).append(dot);}}
   cell('Último movimiento',last);
@@ -9118,7 +9118,8 @@ function renderTracking(){
  view.page=1;view.offset=0;view.moved=Date.now();wrap.classList.add('tracking-cascade');wrap.tabIndex=0;wrap.setAttribute('role','region');wrap.setAttribute('aria-label','Seguimiento de órdenes en movimiento automático. Flechas arriba y abajo para recorrerlo; se detiene mientras lo usas.');
  const pages=()=>Math.max(1,Math.ceil(view.total/SIZE));
  function paintMotion(){const text=!view.total||fits()?'':still.matches?'Movimiento reducido':interacting()?'En pausa':'En movimiento';if(mode.textContent!==text){mode.textContent=text;mode.dataset.state=text?(text==='En movimiento'?'run':'pause'):'';}}
- function paintFoot(){const total=view.total,n=pages();count.textContent=total?(filtered()?'Resultados: ':'')+total+(total===1?' orden':' órdenes')+(n>1?' · página '+view.page+' de '+n:''):(filtered()?'Sin resultados':view.phase==='activas'?'Sin órdenes activas':'0 órdenes');
+ function paintFoot(){const total=view.total,n=pages(),first=body.querySelector('.tracking-row'),headH=table.tHead?.offsetHeight||0,seen=first&&first.offsetHeight?Math.max(1,Math.min(body.querySelectorAll('.tracking-row').length,Math.floor((wrap.clientHeight-headH+2)/first.offsetHeight))):0;
+  count.textContent=total?(filtered()?'Resultados: ':'')+(seen&&seen<total?'Mostrando 1–'+seen+' de ':'')+total+(total===1?' orden':' órdenes')+(n>1?' · página '+view.page+' de '+n:''):(filtered()?'Sin resultados':view.phase==='activas'?'Sin órdenes activas':'0 órdenes');
   const moving=total>1&&!fits();prevBtn.disabled=nextBtn.disabled=!moving;prevBtn.parentElement.hidden=!moving;wrap.dataset.empty=String(!total);wrap.dataset.still=String(!moving);paintMotion();}
  function note(row,tr){const before=view.known.get(row.id);
   // Movimiento nuevo desde la última sincronización: resalte discreto; si además cambió el estado, se avisa.

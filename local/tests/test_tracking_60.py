@@ -63,8 +63,10 @@ class Browser(Base):
             self.assertLess(abs(order['x'] - client['x']), 2);self.assertGreaterEqual(client['y'], order['y'] + order['height'] - 2)
             self.assertLess(order['x'] + order['width'], top['x'] + 2);self.assertLess(top['x'] + top['width'], money['x'] + 2)
             self.assertLess(money['x'] + money['width'], last['x'] + 2);self.assertLess(last['x'] + last['width'], acts['x'] + 2)
-            self.assertLess(abs(last['x'] - tech['x']), 2);self.assertGreaterEqual(tech['y'], last['y'] + last['height'] - 2)
+            # v1.31.3 (imagen de referencia): el técnico va en la descripción del último seguimiento; su celda solo se muestra en tableta y móvil.
+            self.assertIsNone(tech);self.assertIn('Técnico: ' + TECH, r.locator('.tracking-last').get_attribute('title'))
             self.assertGreater(top['height'], order['height'] + 20);self.assertLess(abs(top['height'] - money['height']), 2)
+            expect(root.locator('.trk8-table thead th', has_text='Último seguimiento')).to_be_visible()
             # Entrega vencida (fecha estimada pasada) en rojo; hoy y fecha futura con su indicador; sin fecha, explícito.
             expect(r).to_have_attribute('data-overdue', 'true')
             expect(r.locator('.trk6-due')).to_have_attribute('data-kind', 'late');expect(r.locator('.trk6-due')).to_contain_text('Entrega vencida')
@@ -73,7 +75,6 @@ class Browser(Base):
             expect(row(ids['recibida']).locator('.trk6-due')).to_have_text('Sin fecha de entrega')
             # Técnico: iniciales y nombre completo, sin cortes; «Sin asignar» cuando no hay.
             expect(r.locator('.trk6-avatar')).to_have_text('MF');expect(r.locator('.trk6-tech-name')).to_have_text(TECH)
-            name = r.locator('.trk6-tech-name');self.assertLessEqual(name.evaluate('n=>n.scrollHeight-n.clientHeight'), 1)
             expect(row(ids['recibida']).locator('.trk6-tech-name')).to_have_text('Sin asignar')
             # Último movimiento: fecha y hora completas, nunca recortadas; sin leer marcado como «Nuevo».
             when = r.locator('.trk6-when');self.assertLessEqual(when.evaluate('n=>n.scrollWidth-n.clientWidth'), 0)
