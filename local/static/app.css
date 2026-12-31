@@ -19240,3 +19240,20 @@ body[data-page=dashboard] .ic6-gap{color:#8fa5c4;padding:0 2px}
 }
 @container mailbulk (max-width:339px){.mail-v2 .mail-bulk[data-active=true] .mail-bulk-label{padding-left:6px;padding-right:6px;font-size:12px}.mail-v2 .mail-bulk[data-active=true] .mail-bulk-label .system-icon{display:none}}
 @media (max-width:359px){.mail-v2 .mail-bulk{padding-left:6px;padding-right:6px}}
+/* Seguimiento de Órdenes · Enterprise Compact Premium (v1.31.2): filas con altura suficiente (cliente y último movimiento en dos líneas sin cortes),
+   insignia «NUEVO» pequeña junto al título del movimiento, separación entre órdenes y alineación vertical. Solo el seguimiento del inicio (.trk8). */
+.trk8 .tracking-last .trk-ecp-head{display:block;min-width:0}
+#operations-activity.trk8 .tracking-carousel .trk8-table .tracking-last .trk-ecp-head{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.25;font-size:13px}
+#operations-activity.trk8 .tracking-carousel .trk8-table .tracking-last .trk-ecp-head>strong{display:inline;min-width:0;overflow:visible;text-overflow:clip;white-space:normal;font-size:13px}
+.trk8 .tracking-last .trk6-new{flex:none;display:inline-flex;align-items:center;vertical-align:1px;width:auto;height:16px;margin:0 0 0 6px;padding:0 6px;border-radius:5px;border:1px solid #f472b680;background:#f472b61f;color:#f9a8d4;
+ font-size:9.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;line-height:1;box-shadow:none}
+@media(min-width:861px){
+ .tracking-pro .trk8 .tracking-carousel.tracking-cascade{--track-row:132px}
+ .tracking-pro .trk8 .tracking-carousel .trk8-table .tracking-row{grid-template-rows:52px 72px;padding-bottom:7px;border-bottom:1px solid var(--trk8-line);background-clip:padding-box}
+ .tracking-pro .trk8 .tracking-carousel .trk8-table .tracking-row+.tracking-row{box-shadow:0 -1px 0 #00000059}
+ #operations-activity.trk8 .tracking-carousel .trk8-table .tracking-who .tracking-client{white-space:normal;text-overflow:clip;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.22;overflow-wrap:anywhere}
+ .trk8 .tracking-carousel .tracking-last{gap:3px;align-content:center}
+ #operations-activity.trk8 .tracking-carousel .trk8-table .tracking-last small{text-overflow:clip;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal;line-height:1.3;overflow:hidden}
+ #operations-activity.trk8 .tracking-carousel .trk8-table .tracking-last small>.trk6-when,#operations-activity.trk8 .tracking-carousel .trk8-table .tracking-last small>.trk6-ago{display:inline;overflow:visible;text-overflow:clip}
+}
+
