@@ -8,6 +8,25 @@
   },
   "releases": [
     {
+      "version": "1.31.3",
+      "date": "2027-01-01T10:34:28-05:00",
+      "type": "patch",
+      "status": "publicada",
+      "summary": "Seguimiento de Órdenes: tabla como la imagen de referencia",
+      "changes": {
+        "features": [],
+        "improvements": [
+          "Seguimiento de Órdenes como la imagen de referencia: desde 1366 px una sola tabla con encabezado de columnas fijo (orden y cliente, estado técnico, presupuesto y pagos, último seguimiento y acciones), filas compactas con número, equipo y cliente, y último seguimiento con título y fecha.",
+          "Seguimiento: insignia «NUEVO» rosa sólida, cabecera «En vivo · hora» con enlace «Historial completo» y pie «Mostrando 1–N de T órdenes». El teléfono, el técnico y el autor del movimiento se muestran en la descripción emergente; tableta y móvil conservan su diseño."
+        ],
+        "fixes": [],
+        "security": [],
+        "performance": []
+      },
+      "published_by": "Kike-os",
+      "authorized_by": "Kike-os"
+    },
+    {
       "version": "1.31.2",
       "date": "2026-12-31T15:45:38-05:00",
       "type": "patch",

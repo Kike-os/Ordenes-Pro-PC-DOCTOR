@@ -4,6 +4,15 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.31.3 — 2027-01-01 10:34 (UTC-05:00)
+
+Seguimiento de Órdenes: tabla como la imagen de referencia
+
+### Mejoras realizadas
+
+- Seguimiento de Órdenes como la imagen de referencia: desde 1366 px una sola tabla con encabezado de columnas fijo (orden y cliente, estado técnico, presupuesto y pagos, último seguimiento y acciones), filas compactas con número, equipo y cliente, y último seguimiento con título y fecha.
+- Seguimiento: insignia «NUEVO» rosa sólida, cabecera «En vivo · hora» con enlace «Historial completo» y pie «Mostrando 1–N de T órdenes». El teléfono, el técnico y el autor del movimiento se muestran en la descripción emergente; tableta y móvil conservan su diseño.
+
 ## v1.31.2 — 2026-12-31 15:45 (UTC-05:00)
 
 Seguimiento de Órdenes Premium 6.0: rediseño integral
