@@ -4,6 +4,15 @@ Generado desde `local/data/releases.json` con `python local/versioning.py change
 
 Numeración semántica: MAYOR (cambios que rompen compatibilidad), MENOR (nuevas funcionalidades compatibles), PARCHE (corrección de errores).
 
+## v1.31.4 — 2027-01-01 13:10 (UTC-05:00)
+
+Seguimiento de Órdenes: columna Acciones Enterprise Compact Premium sin botones cortados
+
+### Mejoras realizadas
+
+- Seguimiento de Órdenes: la columna Acciones ya no corta el botón Imprimir. Desde 1280 px la tabla reparte el ancho real en 24/18/17/23/18 %, sin anchos fijos ni desplazamiento horizontal, y la celda de acciones se adapta a su propio ancho.
+- Botones de acciones de 34 × 34 px con iconos Lucide (Ver turquesa, Historial violeta, QR azul, Imprimir gris plateado), descripción emergente propia, contador de Historial en la esquina sin cambiar el ancho y menú «Más» cuando no caben.
+
 ## v1.31.3 — 2027-01-01 10:34 (UTC-05:00)
 
 Seguimiento de Órdenes: tabla como la imagen de referencia

@@ -8,6 +8,25 @@
   },
   "releases": [
     {
+      "version": "1.31.4",
+      "date": "2027-01-01T13:10:52-05:00",
+      "type": "patch",
+      "status": "publicada",
+      "summary": "Seguimiento de Órdenes: columna Acciones Enterprise Compact Premium sin botones cortados",
+      "changes": {
+        "features": [],
+        "improvements": [
+          "Seguimiento de Órdenes: la columna Acciones ya no corta el botón Imprimir. Desde 1280 px la tabla reparte el ancho real en 24/18/17/23/18 %, sin anchos fijos ni desplazamiento horizontal, y la celda de acciones se adapta a su propio ancho.",
+          "Botones de acciones de 34 × 34 px con iconos Lucide (Ver turquesa, Historial violeta, QR azul, Imprimir gris plateado), descripción emergente propia, contador de Historial en la esquina sin cambiar el ancho y menú «Más» cuando no caben."
+        ],
+        "fixes": [],
+        "security": [],
+        "performance": []
+      },
+      "published_by": "Kike-os",
+      "authorized_by": "Kike-os"
+    },
+    {
       "version": "1.31.3",
       "date": "2027-01-01T10:34:28-05:00",
       "type": "patch",
