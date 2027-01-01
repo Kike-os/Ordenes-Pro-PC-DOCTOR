@@ -1,0 +1,18 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#060d19"><meta name="referrer" content="no-referrer"><title>Entra al directo | PC-DOCTOR S.A.</title><meta name="description" content="Participa por videollamada en la transmisión en vivo de PC-DOCTOR S.A."><link rel="icon" href="/favicon.ico?v=2" sizes="48x48"><link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png?v=2"><link rel="stylesheet" href="/static/design-tokens.css"><link rel="stylesheet" href="/static/live-guests.css?v=1"><script defer src="/static/live-guests.js?v=1"></script></head>
+<body><header class="lg-top"><a href="/" class="lg-brand"><img src="/static/logo-original.png" alt="PC-DOCTOR S.A." width="2826" height="2049"><span><strong>PC-DOCTOR S.A.</strong><small>Servicio técnico especializado</small></span></a><span class="lg-live" aria-hidden="true">EN VIVO</span></header>
+<main class="lg-main"><section class="lg-card" aria-labelledby="lg-title">
+<h1 id="lg-title" tabindex="-1">Entra al directo</h1><p class="lg-lead" id="lg-lead">Muéstranos tu equipo por videollamada y lo revisamos en vivo.</p>
+<noscript><p class="lg-message" data-kind="error">Activa JavaScript para pedir tu turno.</p></noscript>
+<form id="lg-form" hidden novalidate>
+<label for="lg-name">Nombre</label><input id="lg-name" name="name" maxlength="60" autocomplete="given-name" aria-describedby="e-name"><small class="lg-error" id="e-name"></small>
+<label for="lg-city">Ciudad</label><input id="lg-city" name="city" maxlength="60" autocomplete="address-level2" aria-describedby="e-city"><small class="lg-error" id="e-city"></small>
+<label for="lg-issue">¿Qué falla tiene tu equipo?</label><textarea id="lg-issue" name="issue" rows="3" maxlength="200" placeholder="Por ejemplo: laptop Asus, no enciende" aria-describedby="e-issue"></textarea><small class="lg-error" id="e-issue"></small>
+<label class="lg-check"><input type="checkbox" name="adult" aria-describedby="e-adult"><span>Soy mayor de 18 años.</span></label><small class="lg-error" id="e-adult"></small>
+<label class="lg-check"><input type="checkbox" name="consent" aria-describedby="e-consent"><span>Autorizo que mi nombre, imagen y voz salgan en vivo en YouTube y TikTok, donde el video puede quedar publicado. Leí el <a href="/privacidad" target="_blank" rel="noopener">aviso de privacidad</a>.</span></label><small class="lg-error" id="e-consent"></small>
+<button class="lg-primary" type="submit">Pedir mi turno</button></form>
+<div id="lg-turn" hidden><p class="lg-state" id="lg-state" role="status" aria-live="polite"></p><p class="lg-detail" id="lg-detail"></p>
+<ul class="lg-tips" id="lg-tips" hidden><li>Pon el celular acostado y usa audífonos.</li><li>Cierra el video del directo para que no haga eco.</li><li>No muestres claves, documentos ni datos personales.</li></ul>
+<a class="lg-primary lg-enter" id="lg-enter" hidden target="_blank" rel="noopener noreferrer">Entrar con mi cámara</a>
+<button class="lg-secondary" type="button" id="lg-leave" hidden>Salir de la lista</button><button class="lg-secondary" type="button" id="lg-again" hidden>Pedir otro turno</button></div>
+<p class="lg-message" id="lg-message" role="alert"></p></section>
+<footer class="lg-foot">PC-DOCTOR S.A. · Otavalo, Ecuador<br><a href="/citas">Agendar una cita</a> · <a href="/privacidad">Privacidad</a></footer></main></body></html>

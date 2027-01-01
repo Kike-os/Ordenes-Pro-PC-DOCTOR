@@ -1474,7 +1474,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.cache_policy = 'public, max-age=86400'
                 return self.reply(200, preview.read_bytes(), 'image/png')
             return self.reply(404, {'error': 'Imagen no disponible.'})
-        files = {**{'/static/'+name:name for name in ('battery-widget.js','battery-widget.css','customer-device.js','customer-device.css','cre7.css','smart-links.css','notice-validation.js','notice-validation.css','privacy-center.js','privacy-center.css','corporate-footer.js','corporate-footer.css')}, '/static/label.css':'label.css','/static/tracking.css':'tracking.css','/static/design-tokens.css':'design-tokens.css','/static/public-identity.css':'public-identity.css','/static/public-identity.js':'public-identity.js','/static/licencias.css':'licencias.css','/static/licencias-5.css':'licencias-5.css','/static/app.css':'app.css','/static/app.js':'app.js','/static/i18n.js':'i18n.js','/static/service-picker.js':'service-picker.js','/static/licenses.js':'licenses.js','/static/inventory.js':'inventory.js','/static/sales.js':'sales.js','/static/reschedule.js':'reschedule.js','/static/form-validation.js':'form-validation.js','/static/appointments.js':'appointments.js','/static/pqrs.js':'pqrs.js','/static/pqrs-admin.js':'pqrs-admin.js','/static/adi-widget.js':'adi-widget.js','/static/booking-premium.js':'booking-premium.js','/static/adi-realtime.js':'adi-realtime.js','/static/adi-orb.js':'adi-orb.js','/static/ui-select.js':'ui-select.js','/static/ticket.css':'ticket.css','/static/phone-input.js':'phone-input.js','/static/phone-input.css':'phone-input.css','/static/libphonenumber-max.js':'libphonenumber-max.js','/static/seguimiento-a4.css':'seguimiento-a4.css','/static/seguimiento-informe-a4.css':'seguimiento-informe-a4.css','/static/portal.css':'portal.css','/static/ticket.js':'ticket.js','/static/quote.css':'quote.css','/static/quote-sign.js':'quote-sign.js','/static/quote-premium.css':'quote-premium.css','/static/quote-premium.js':'quote-premium.js','/static/echarts.min.js':'echarts.min.js','/static/logo-original.png':'logo-original.png',
+        files = {**{'/static/'+name:name for name in ('battery-widget.js','battery-widget.css','customer-device.js','customer-device.css','cre7.css','smart-links.css','notice-validation.js','notice-validation.css','privacy-center.js','privacy-center.css','corporate-footer.js','corporate-footer.css','live-guests.css','live-guests.js','live-control.js')}, '/static/label.css':'label.css','/static/tracking.css':'tracking.css','/static/design-tokens.css':'design-tokens.css','/static/public-identity.css':'public-identity.css','/static/public-identity.js':'public-identity.js','/static/licencias.css':'licencias.css','/static/licencias-5.css':'licencias-5.css','/static/app.css':'app.css','/static/app.js':'app.js','/static/i18n.js':'i18n.js','/static/service-picker.js':'service-picker.js','/static/licenses.js':'licenses.js','/static/inventory.js':'inventory.js','/static/sales.js':'sales.js','/static/reschedule.js':'reschedule.js','/static/form-validation.js':'form-validation.js','/static/appointments.js':'appointments.js','/static/pqrs.js':'pqrs.js','/static/pqrs-admin.js':'pqrs-admin.js','/static/adi-widget.js':'adi-widget.js','/static/booking-premium.js':'booking-premium.js','/static/adi-realtime.js':'adi-realtime.js','/static/adi-orb.js':'adi-orb.js','/static/ui-select.js':'ui-select.js','/static/ticket.css':'ticket.css','/static/phone-input.js':'phone-input.js','/static/phone-input.css':'phone-input.css','/static/libphonenumber-max.js':'libphonenumber-max.js','/static/seguimiento-a4.css':'seguimiento-a4.css','/static/seguimiento-informe-a4.css':'seguimiento-informe-a4.css','/static/portal.css':'portal.css','/static/ticket.js':'ticket.js','/static/quote.css':'quote.css','/static/quote-sign.js':'quote-sign.js','/static/quote-premium.css':'quote-premium.css','/static/quote-premium.js':'quote-premium.js','/static/echarts.min.js':'echarts.min.js','/static/logo-original.png':'logo-original.png',
                  '/favicon.ico':'favicon.ico','/static/favicon.ico':'favicon.ico','/static/favicon-16.png':'favicon-16.png','/static/favicon-32.png':'favicon-32.png','/static/logo-firma.png':'logo-firma.png','/static/favicon-48.png':'favicon-48.png',
                  '/apple-touch-icon.png':'apple-touch-icon.png','/apple-touch-icon-precomposed.png':'apple-touch-icon.png','/static/apple-touch-icon.png':'apple-touch-icon.png'}
         # Logotipos de marcas: solo nombres simples dentro de static/brands; si el archivo no existe la interfaz usa un icono genérico.
@@ -1547,6 +1547,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200 if ok else 400,page,'text/html; charset=utf-8')
             if path == '/citas':
                 return self.page('appointments.html')
+            if path in ('/directo','/directo/control'):
+                # Entrar al Directo: turno del seguidor y panel de administración (los datos del panel exigen sesión en la API).
+                return self.page('live-guests.html' if path=='/directo' else 'live-control.html')
+            if path in ('/api/public/live','/api/public/live/turn'):
+                import live_guests
+                if path=='/api/public/live':return self.reply(200,{'open':live_guests.is_open(c)})
+                try:result=live_guests.view(c,self.headers.get('X-Live-Token',''),reception_now());c.commit();return self.reply(200,result)
+                except live_guests.LiveError as error:return self.reply(error.status,{'error':str(error)})
             if path in ('/pqrs','/pqrs/seguimiento'):
                 # 1.5.278 · PQRS públicas: formulario y seguimiento (la misma página; el script elige la vista por la ruta).
                 return self.page('pqrs.html')
@@ -2409,6 +2417,10 @@ class Handler(BaseHTTPRequestHandler):
                 try:after=max(0,int(parse_qs(urlsplit(self.path).query).get('after',['0'])[0]))
                 except ValueError:after=0
                 return self.reply(200,live_support.detail(c,conv,after,appointments.stamp(appointments.now()),user))
+            if path=='/api/live-guests':
+                import live_guests
+                try:return self.reply(200,live_guests.panel(c,user,reception_now()))
+                except live_guests.LiveError as error:return self.reply(error.status,{'error':str(error)})
             # 1.5.278 · PQRS en el panel: administración, todas; técnicos, solo las asignadas (lo decide pqrs.py, no la interfaz).
             if path=='/api/pqrs' or path.startswith('/api/pqrs/'):
                 import pqrs
@@ -4745,6 +4757,14 @@ class Handler(BaseHTTPRequestHandler):
                         return self.reply(error.status,{'error':str(error),'fields':error.fields})
                     c.commit()
                     return self.reply(201,result)
+                if path in ('/api/public/live/join','/api/public/live/leave'):
+                    import live_guests
+                    try:
+                        if path=='/api/public/live/join':
+                            if limited(c,'live-join:'+digest(self.client_address[0]),8,1800):return self.reply(429,{'error':'Demasiadas solicitudes. Inténtalo más tarde.'})
+                            return self.reply(201,live_guests.join(c,data,reception_now()))
+                        return self.reply(200,live_guests.leave(c,data.get('token'),reception_now()))
+                    except live_guests.LiveError as error:return self.reply(error.status,{'error':str(error),'fields':error.fields})
                 if path=='/api/public/pqrs' or path.startswith('/api/public/pqrs/'):
                     # 1.5.278 · PQRS públicas. Límites por conexión contra el abuso; los errores no revelan si una orden o un caso existen.
                     import pqrs
@@ -6708,6 +6728,12 @@ class Handler(BaseHTTPRequestHandler):
                     except status_messages.MessageError as error:return self.reply(error.status,{'error':str(error)})
                     audit(c,user['id'],'status_message_composed',int(status_message[1]))
                     return self.reply(200,result)
+                if path=='/api/live-guests':
+                    import live_guests
+                    try:
+                        result=live_guests.act(c,user,data,reception_now());number=str(data.get('id') or '')
+                        audit(c,user['id'],'live_guest_'+str(data.get('action',''))[:20],int(number) if number.isdigit() else None);return self.reply(200,result)
+                    except live_guests.LiveError as error:c.rollback();return self.reply(error.status,{'error':str(error),'fields':error.fields})
                 if path=='/api/pqrs/settings' or re.fullmatch(r'/api/pqrs/[0-9]+',path):
                     import pqrs
                     now=reception_now()

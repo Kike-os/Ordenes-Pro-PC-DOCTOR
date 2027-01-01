@@ -1,0 +1,27 @@
+/* Entrar al Directo: página pública y panel. Usa los tokens corporativos de design-tokens.css. */
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;min-height:100svh;background:linear-gradient(160deg,var(--op-bg),var(--op-panel));color:var(--op-text);font:400 1rem/1.5 var(--op-font);color-scheme:dark}
+:root[data-theme=light] body{color-scheme:light}
+a{color:var(--op-accent)}:focus-visible{outline:3px solid var(--op-focus);outline-offset:2px}
+.lg-top,.lg-main{width:min(640px,100% - 32px);margin-inline:auto}.lg-control .lg-top,.lg-control .lg-main{width:min(860px,100% - 32px)}
+.lg-top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 0}
+.lg-brand{display:flex;align-items:center;gap:12px;min-width:0;color:inherit;text-decoration:none}.lg-brand img{width:56px;height:auto}.lg-brand strong,.lg-brand small{display:block}.lg-brand small{color:var(--op-muted);font-size:.8rem}
+.lg-live{flex:none;padding:5px 12px;border-radius:99px;background:#b91c1c;color:#fff;font-size:.8rem;font-weight:700}
+.lg-main{padding-bottom:40px}.lg-card{display:block;margin:0 0 16px;padding:24px;background:var(--op-panel);border:1px solid var(--op-line);border-radius:var(--op-radius)}
+h1{margin:0;font-size:1.8rem;line-height:1.15;outline:0}h2{margin:0 0 12px;font-size:1.1rem}.lg-lead{margin:8px 0 20px;color:var(--op-muted)}
+form>label:not(.lg-check){display:block;margin:16px 0 6px;font-weight:600}
+input:not([type=checkbox]),textarea{width:100%;min-height:48px;padding:11px 13px;background:var(--op-field);color:var(--op-text);border:1px solid var(--op-control-line);border-radius:var(--op-field-radius);font:inherit;resize:vertical}
+input::placeholder,textarea::placeholder{color:var(--op-muted);opacity:1}[aria-invalid=true]{border-color:var(--op-error)!important}
+.lg-check{display:flex;gap:12px;align-items:flex-start;margin-top:16px;cursor:pointer}.lg-check input{flex:none;width:22px;height:22px;margin:1px 0 0;accent-color:var(--op-action-bg)}
+.lg-error{display:block;color:var(--op-error);font-size:.9rem}.lg-error:empty,.lg-message:empty,.lg-detail:empty{display:none}
+.lg-primary,.lg-secondary{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:11px 20px;border-radius:var(--op-field-radius);border:1px solid var(--op-control-line);font:600 1rem/1.2 var(--op-font);text-decoration:none;text-align:center;cursor:pointer}
+.lg-primary{background:var(--op-action-bg);color:var(--op-action-text)}.lg-secondary{background:transparent;color:var(--op-text)}button:disabled{opacity:.6;cursor:wait}
+#lg-form .lg-primary,#lg-turn>.lg-primary,#lg-turn>.lg-secondary{width:100%;margin-top:20px}.lg-enter{min-height:60px;background:var(--op-ok-bg);border-color:var(--op-ok);color:var(--op-text);font-size:1.15rem}:root[data-theme=light] .lg-enter{color:var(--op-ok)}
+.lg-state{margin:20px 0 4px;font-size:1.35rem;font-weight:700;line-height:1.3}.lg-detail{margin:6px 0 0;color:var(--op-muted)}.lg-tips{margin:16px 0 0;padding-left:20px}.lg-tips li{margin:6px 0}
+.lg-message{margin:16px 0;padding:12px 14px;border-radius:var(--op-field-radius);background:var(--op-error-bg);color:var(--op-text);border:1px solid var(--op-error)}.lg-message[data-kind=ok]{background:var(--op-ok-bg);border-color:var(--op-ok)}
+.lg-foot{text-align:center;color:var(--op-muted);font-size:.9rem}
+.lg-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:8px 0 16px}.lg-small{min-height:44px;padding:9px 16px}
+.lg-list{list-style:none;margin:0;padding:0}.lg-person{display:flex;gap:16px;align-items:center;justify-content:space-between;padding:14px 0;border-top:1px solid var(--op-line)}.lg-list .lg-person:first-child,#lc-current .lg-person{border-top:0;padding-top:0}
+.lg-person>div:first-child{min-width:0;overflow-wrap:anywhere}.lg-person strong{font-size:1.05rem}.lg-person p{margin:2px 0 0}.lg-person small{color:var(--op-muted)}.lg-person small[data-on=true]{color:var(--op-ok)}
+.lg-actions{display:flex;gap:8px;flex:none}.lg-empty{margin:0;color:var(--op-muted)}summary{cursor:pointer;font-weight:600;min-height:28px}details form button{margin-top:12px}
+@media(max-width:560px){.lg-card{padding:18px}.lg-person{display:block}.lg-actions{margin-top:12px}.lg-actions>*{flex:1}.lg-head{flex-wrap:wrap}h1{font-size:1.55rem}.lg-brand img{width:46px}}
