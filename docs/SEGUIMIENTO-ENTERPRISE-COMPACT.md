@@ -16,3 +16,13 @@ Rediseño visual del seguimiento del inicio (`section.tracking-pro`, `#operation
   En órdenes entregadas no se muestra ni la insignia ni el contador.
 - **Pruebas:** `local/tests/test_tracking_ecp.py` (1366 y 1920; Activas, Entregadas y Todas; lectura del historial) y las de seguimiento
   actualizadas a la nueva distribución.
+
+## Columna Acciones Enterprise Compact Premium (v1.31.4)
+
+- Corrige el botón **Imprimir** cortado: la columna Acciones tenía 304 px fijos y la celda recortaba el contenido; en 1920 px los botones con nombre no cabían.
+- Desde 1280 px la tabla de cinco columnas reparte el ancho real del contenedor: orden y cliente 24 %, estado técnico 18 %, presupuesto y pagos 17 %, último seguimiento 23 % y acciones 18 %. Entre 861 y 1279 px (por ejemplo, 1366 px con zoom al 125 %) se mantiene la vista de dos franjas.
+- Botones de 34 × 34 px, iconos Lucide de 17 px (Eye turquesa, History violeta, QrCode azul, Printer gris plateado), separación de 6 px, radio de 8 px, fondo translúcido y transiciones de 180 ms.
+- La celda de acciones es un contenedor (`container: trkacts`). Con 390 px o más, los botones muestran también su nombre. Por debajo de 170 px, Historial, QR e Imprimir pasan al menú «Más». Los móviles usan el menú existente.
+- Descripción emergente propia (`data-tip`), sin `title` duplicado. El nombre accesible completo queda en `aria-label`. El contador de Historial se muestra en la esquina superior derecha sin cambiar el ancho del botón.
+- La celda ya no usa `overflow: hidden`: los botones caben por construcción.
+- Prueba: `local/tests/test_tracking_acciones.py` (1280, 1366, 1440 y 1920 px, zoom 100 % y 125 %, nombres largos y 12 novedades).

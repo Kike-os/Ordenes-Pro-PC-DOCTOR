@@ -84,7 +84,7 @@ class Browser(Base):
                 b = r.locator('[data-action=%s]' % name_);expect(b).to_be_visible();expect(b).to_contain_text(label)
                 h = b.bounding_box()['height'];self.assertTrue(32 <= round(h) <= 34, (name_, h))
                 rad = float(b.evaluate('n=>parseFloat(getComputedStyle(n).borderTopLeftRadius)'));self.assertTrue(8 <= rad <= 10, (name_, rad))
-                self.assertTrue(b.get_attribute('title'))
+                self.assertTrue(b.get_attribute('data-tip') and b.get_attribute('aria-label'))   # descripción emergente propia (v1.31.4) y nombre accesible
             colors = {n: r.locator('[data-action=%s]' % n).evaluate('n=>getComputedStyle(n).borderColor') for n in ('ver', 'historial', 'qr')}
             self.assertEqual(len(set(colors.values())), 3, colors)
             expect(r.locator('.tracking-more-actions')).to_be_hidden()
